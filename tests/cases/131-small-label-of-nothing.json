@@ -1,0 +1,11 @@
+{
+ "about": "a small label for a shape the part does not have",
+ "base": "kettle",
+ "expect": "has no shape named 'whistle'",
+ "patch": [
+  {
+   "set": "names/2/shape",
+   "value": "whistle"
+  }
+ ]
+}

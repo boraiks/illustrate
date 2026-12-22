@@ -177,6 +177,13 @@
   {"part": "motor", "text": "Electric coils inside turn the shaft.", "anchors": [[0.7, 5.6, -20], [1.1, 8.5, -40]]},
   {"part": "vanes", "text": "They turn the swirling air so it streams straight out.", "anchors": [[2.4, 6.2, -35], [2.8, 6.2, -55]]}
  ],
+ "names": [
+  {"part": "shaft"},
+  {"part": "rotor", "shape": "spinner", "name": "Nose cone"},
+  {"part": "motor", "shape": "coils", "name": "Copper coils"},
+  {"part": "motor", "shape": "hub", "name": "Motor housing"},
+  {"part": "duct", "anchors": [[3.52, 0.98, 60], [3.52, 0.98, 90], [3.52, 0.98, -110]], "name": "Intake lip"}
+ ],
  "steps": [
   {
    "name": "Spin",

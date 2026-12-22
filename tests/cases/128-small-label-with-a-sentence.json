@@ -1,0 +1,14 @@
+{
+ "about": "a small label that says what the part does",
+ "base": "blender",
+ "expect": "more than 3",
+ "patch": [
+  {
+   "set": "names/0",
+   "value": {
+    "part": "lid",
+    "name": "Lid keeps the drink inside"
+   }
+  }
+ ]
+}

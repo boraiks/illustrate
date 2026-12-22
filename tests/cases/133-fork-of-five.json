@@ -1,0 +1,11 @@
+{
+ "about": "a fork with five prongs",
+ "base": "jet-engine",
+ "expect": "two or three prongs",
+ "patch": [
+  {
+   "set": "names/2/fork",
+   "value": 5
+  }
+ ]
+}

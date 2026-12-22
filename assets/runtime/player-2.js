@@ -21,7 +21,7 @@ function updateEmphasis(dt){
   if (pinned !== lastPinShown){ lastPinShown = pinned;
     $('pickhint').textContent = ZM.on ? 'Right-drag to move. Esc to go back.'
       : pinned ? 'Click it again, or empty space, to see all.' : 'Scroll to zoom. Click a part to single it out.';
-    LABELS.forEach(L => L.el && L.el.setAttribute('aria-pressed', String(pinned === L.id))); }
+    LABELS.concat(NAMES).forEach(L => L.el && L.el.setAttribute('aria-pressed', String(pinned === L.id))); }
   const em = emphId(), zone = (!em && stepIdx >= 0 && !overview) ? STEPS[stepIdx].zone : [];
   Object.values(parts).forEach(p => {
     const strong = (pinned && em === pinned && LOOK.ink.fadePin) ? LOOK.ink.fadePin/LOOK.ink.fade : 1;
@@ -47,6 +47,12 @@ function updateEmphasis(dt){
     L.line.setAttribute('stroke', q && !hv ? '#c9c9c9' : '#1a1a1a');
     L.line.setAttribute('stroke-width', em === L.id ? 1.5 : hv ? 1.15 : 0.85);
   });
+  NAMES.forEach(N => {
+    const on = em === N.id || (!em && zone.includes(N.id)), q = (!!em && em !== N.id) || (!em && zone.length > 0 && !zone.includes(N.id)), hv = hover === N.id;
+    N.el.classList.toggle('on', on); N.el.classList.toggle('q', q); N.el.classList.toggle('hov', hv);
+    N.lines.forEach(l => { l.setAttribute('stroke', q && !hv ? '#d2d2d2' : on || hv ? '#1a1a1a' : '#555'); l.setAttribute('stroke-width', em === N.id ? 1.1 : hv ? 0.95 : 0.7); });
+  });
+  showNames();
   BOXES.forEach(B => { const on = !!B.part && em === B.part; B.el.classList.toggle('on', on); B.el.classList.toggle('q', !!em && !on);
     B.el.classList.toggle('hov', !!B.part && hover === B.part);
     B.op += ((on && B.vis ? 1 : 0) - B.op)*(RM ? 1 : Math.min(1, dt*8)); B.line.style.opacity = B.op.toFixed(3); });
@@ -113,6 +119,48 @@ LABELS.forEach(L => {
   d.addEventListener('click', e => { e.stopPropagation(); if (pinned === L.id) release(); else { pinned = L.id; pinnedSpool = null; } });
   d.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' '){ e.preventDefault(); e.stopPropagation(); d.click(); } });
 });
+/* ---------------- small labels: bare names ----------------
+   Chosen and placed by the build (scripts/names.py) in room that everything else left over. Here too they come last: the
+   labels, the magnifier and the boxes have their lines first, and a name shows only when the drawing keeps clear of it in
+   the view on the page and its own line finds a way. Its box, its points and the views it must leave are the build's. */
+const NAMES = (DATA.names || []).map(n => ({id:n.part, name:n.name, rows:n.lines, r:n.box, to:n.to, turn:n.turn, steps:n.steps, paths:null, shown:true}));
+NAMES.forEach((N, i) => {
+  const d = document.createElement('div'), first = DATA.routes && DATA.routes.open && DATA.routes.open.names && DATA.routes.open.names[i], side = first ? first[0][0][0] - N.r[2] : 0; d.className = 'small';
+  N.rows.forEach((t, k) => { if (k) d.appendChild(document.createElement('br')); const s = document.createElement('span'); s.textContent = t; d.appendChild(s); });
+  d.setAttribute('role', 'button'); d.setAttribute('aria-label', N.name); d.setAttribute('aria-pressed', 'false'); d.tabIndex = 0; d.dataset.part = N.id; d.dataset.block = 'name:' + N.name;
+  d.style.cssText = 'left:' + N.r[0] + 'px;top:' + N.r[1] + 'px;width:' + (N.r[2] - N.r[0]) + 'px;text-align:' + (side > 0 ? 'right' : first && first[0][0][0] < N.r[0] ? 'left' : 'center');
+  labelsEl.appendChild(d); N.el = d; N.lines = N.to.map(() => leaderLine('0.7'));
+  d.addEventListener('mouseenter', () => { hover = N.id; hoverSpool = null; });
+  d.addEventListener('mouseleave', () => { if (hover === N.id) hover = null; });
+  d.addEventListener('click', e => { e.stopPropagation(); if (pinned === N.id) release(); else { pinned = N.id; pinnedSpool = null; } });
+  d.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' '){ e.preventDefault(); e.stopPropagation(); d.click(); } });
+});
+// does the drawing keep clear of this name in the view on the page (or the one it is moving to)? The build tried the plain
+// views, and turned ones at five angles across by three up and down
+function nameClear(N){
+  const i = opening || overview || stepIdx < 0 ? -1 : stepIdx, p = stepView(i), v = viewAnim ? {az:viewAnim.az1, el:viewAnim.el1, pan:viewAnim.p1} : {az, el, pan};
+  if (Math.abs(v.az - p.az) < 2e-3 && Math.abs(v.el - p.el) < 2e-3 && Math.abs(v.pan - p.pan) < 1e-3) return i < 0 || N.steps[i] === '1';
+  if (Math.abs(v.pan) > 1e-3) return false;
+  const V = LOOK.view, A = [V.azMin, V.azMin/2, 0, V.azMax/2, V.azMax], E = [V.elMin, 0, V.elMax], a = clamp((v.az - AZ0)/D2R, A[0], A[4]), e = clamp((v.el - EL0)/D2R, E[0], E[2]);
+  for (let y=0;y<3;y++) for (let x=0;x<5;x++) if (N.turn[y*5 + x] !== '1' && a > (A[x-1] ?? -1e9) && a < (A[x+1] ?? 1e9) && e > (E[y-1] ?? -1e9) && e < (E[y+1] ?? 1e9)) return false;
+  return true;
+}
+// their lines, after all the others. In a plain view the build's plan holds even where the page has led the labels' lines
+// its own way: what it left out stays out, what it placed keeps its line as long as that is still clean
+function placeNames(world, others){
+  const built = DATA.routes && DATA.routes[stateKey()];
+  const fixed = others.filter(P => P), hit = (P, r) => { for (let i=0;i<P.length-1;i++) if (ROUTE.hits(P[i], P[i+1], r, LINE.margin)) return true; return false; };
+  NAMES.forEach((N, i) => { N.paths = null; if (!nameClear(N) || fixed.some(P => hit(P, N.r))) return;
+    const rects = world.rects.concat(NAMES.filter(o => o !== N).map(o => o.r)), W2 = {rects, circle:world.circle}, own = N.r, all = N.to.map(g => g.map((a, k) => { const e = endPoint(a, [N.id], k*2); return {p:e.p, k:e.k, e}; }).filter(x => x.e.on)), at = P => all.flat().find(x => Math.hypot(x.p[0] - P[P.length-1][0], x.p[1] - P[P.length-1][1]) < 1.5);
+    const B = built && built.names && built.names[i]; let got = null;
+    if (built && built.names && !B) return;   // the build left it out here: rows of blades stand before its part, or there is no way
+    // the build has looked, more strictly than the page does, whether the points can be seen in this very view: no rays here
+    if (B && B.every(P => at(P) && ROUTE.legal(P, {own}, W2) && fixed.every(F => ROUTE.lineGap(P, F) >= LINE.apart - 0.5))) got = B;
+    for (let n=0;!got && n<12;n++){ const targets = all.map(g => g.filter(x => x.e.known() !== false)); if (targets.some(g => !g.length)) break; const r = ROUTE.name({starts:nameStarts(own), targets, own}, W2, fixed); if (!r) break; if (r.paths.every(P => { const x = at(P); return x && x.e.seen(); })) got = r.paths; }
+    if (got){ N.paths = got; fixed.push(...got); } });
+  NAMES.forEach(N => N.lines.forEach((l, k) => { const P = N.paths && N.paths[k]; l.setAttribute('d', P ? pathOf(P) : ''); }));
+}
+function showNames(){ NAMES.forEach(N => { const on = !!N.paths && nameClear(N); if (on === N.shown) return; N.shown = on; N.el.classList.toggle('gone', !on); N.el.tabIndex = on ? 0 : -1; N.lines.forEach(l => { l.style.display = on ? '' : 'none'; }); }); }
 function leaderLine(w){ const l = document.createElementNS(NS, 'path'); l.setAttribute('stroke', '#1a1a1a'); l.setAttribute('stroke-width', w); l.setAttribute('fill', 'none'); l.setAttribute('stroke-linejoin', 'miter'); leadersEl.appendChild(l); return l; }
 let lastPinShown;
 
@@ -244,7 +292,7 @@ function textRect(el, whole){
 const TIGHT = new Set(['intro', 'pickhint']);
 // everything a line must keep clear of: all text and controls, the boxes and the card, and the magnifier
 function lineWorld(){
-  const rects = []; document.querySelectorAll('[data-block]').forEach(el => { if (el.dataset.block === 'lens' || !el.offsetWidth || BOXES.some(B => B.part && B.el === el)) return; rects.push(textRect(el, !(TIGHT.has(el.dataset.block) || el.dataset.block.startsWith('label:')))); });
+  const rects = []; document.querySelectorAll('[data-block]').forEach(el => { if (el.dataset.block === 'lens' || el.dataset.block.startsWith('name:') || !el.offsetWidth || BOXES.some(B => B.part && B.el === el)) return; rects.push(textRect(el, !(TIGHT.has(el.dataset.block) || el.dataset.block.startsWith('label:')))); });
   const w = {rects, of:{}}; BOXES.forEach(B => { if (B.part) rects.push(w.of[B.part] = textRect(B.el, true)); });
   if (LENS){ rects.push(LENS.captionRect()); w.circle = LENS.circle; } return w;
 }
@@ -305,6 +353,7 @@ function placeLines(){
   LABELS.forEach((L, i) => { L.path = R.labels[i]; L.vis = !!L.path; L.seen = L.vis || (jobs.labels[i].ends || []).length > 0; L.line.setAttribute('d', L.path ? pathOf(L.path) : ''); L.line.style.display = L.vis ? '' : 'none'; L.el.classList.toggle('hid', !L.vis); });
   if (LENS) LENS.route(R.lens);
   BOXES.forEach(B => { B.path = null; B.vis = false; }); jobs.boxes.forEach((J, i) => { const B = J.B; B.path = R.boxes[i]; B.vis = !!B.path; B.seen = B.vis || (J.ends || []).length > 0; B.line.setAttribute('d', B.path ? pathOf(B.path) : ''); });
+  if (NAMES.length){ placeNames(world, LABELS.map(L => L.path).concat(LENS ? [LENS.path()] : [], BOXES.map(B => B.path))); showNames(); }
   placeMs.push(performance.now() - t0); if (placeMs.length > 400) placeMs.shift();
   linesReady = true; linesKey = LENS ? LENS.key() : '';
 }
@@ -314,6 +363,11 @@ function lineProblems(){
   all.forEach(([n, P, lens, own]) => { world.rects.forEach(r => { if (r === own) return; for (let i=0;i<P.length-1;i++) if (ROUTE.hits(P[i], P[i+1], r, LINE.margin - 0.5)){ bad.push('line of ' + n + ' / text at ' + r.map(Math.round)); break; } });
     if (world.circle) for (let i=0;i<P.length-1;i++) if (ROUTE.pointSeg(world.circle, P[i], P[i+1]) < world.circle[2] + (lens ? (i ? 5 : -1) : 5)){ bad.push('line of ' + n + ' / the magnifier'); break; } });
   for (let i=0;i<all.length;i++) for (let j=i+1;j<all.length;j++) if (ROUTE.lineGap(all[i][1], all[j][1]) < LINE.apart - 1) bad.push('line of ' + all[i][0] + ' / line of ' + all[j][0]);
+  // the small labels: no line over one of them, theirs over no text and no other line (the prongs of a fork leave from one point)
+  const on = NAMES.filter(N => N.shown), over = (P, r) => { for (let i=0;i<P.length-1;i++) if (ROUTE.hits(P[i], P[i+1], r, LINE.margin - 0.5)) return true; return false; };
+  on.forEach((N, i) => { all.forEach(([n, P]) => { if (over(P, N.r)) bad.push('line of ' + n + ' / the name ' + N.name); });
+    N.paths.forEach(P => { if (world.rects.some(r => over(P, r)) || on.some(o => o !== N && over(P, o.r))) bad.push('line of the name ' + N.name + ' / a text'); if (world.circle && P.slice(1).some((q, k) => ROUTE.pointSeg(world.circle, P[k], q) < world.circle[2] + 5)) bad.push('line of the name ' + N.name + ' / the magnifier');
+      all.forEach(([n, S]) => { if (ROUTE.lineGap(P, S) < LINE.apart - 1) bad.push('line of the name ' + N.name + ' / line of ' + n); }); on.slice(i + 1).forEach(o => o.paths.forEach(S => { if (ROUTE.lineGap(P, S) < LINE.apart - 1) bad.push('line of the name ' + N.name + ' / line of the name ' + o.name); })); }); });
   return bad;
 }
 

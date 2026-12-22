@@ -1,0 +1,377 @@
+"""The small labels: bare names for parts that deserve a name but no sentence. They are placed last, when the framing, the
+labels, their lines, the magnifier and the boxes all stand: a name takes a place that is free then, or it is left out
+(the last in the list first), and nothing ever moves or shrinks for it. The page follows the same rule (player-2.js):
+in every state the other lines come first, and a name shows only where the drawing and those lines leave it alone.
+Python standard library only."""
+import copy
+import math
+
+import lens as LN
+import outline as OL
+import route as RO
+
+SPEC = RO.LAYOUT["names"]
+SIZE, LINE_H, CELL = SPEC["size"], SPEC["line"], 4
+GW, GH = 1280 // CELL, 800 // CELL
+
+
+class Field:
+    """what is taken on the page, as counts over small cells, so that thousands of places can be tried"""
+    def __init__(self):
+        self.a = [bytearray(GW) for _ in range(GH)]
+        self.s = None
+
+    def rect(self, r, m):
+        x0, x1 = max(0, int(math.floor((r[0] - m) / CELL))), min(GW, int(math.ceil((r[2] + m) / CELL)))
+        for y in range(max(0, int(math.floor((r[1] - m) / CELL))), min(GH, int(math.ceil((r[3] + m) / CELL)))):
+            if x1 > x0:
+                self.a[y][x0:x1] = b"\x01" * (x1 - x0)
+
+    def points(self, occ):
+        for cell in occ.values():
+            for q in cell:
+                x, y = int(q[0] // CELL), int(q[1] // CELL)
+                if 0 <= x < GW and 0 <= y < GH:
+                    self.a[y][x] = 1
+
+    def view(self, cam, pts):
+        """the drawing seen by a camera (OL.Camera.project, written out: this runs over every point of fifteen views)"""
+        W, H = OL.W, OL.H
+        (x0, _, x2), (y0, y1, y2), (z0, z1, z2) = cam.x, cam.y, cam.z
+        D, c0, t, up, a = cam.dist, cam.center + cam.pan, cam.t, cam.up, self.a
+        kx, ky, ax, ay = 0.5 * W / (t * W / H), 0.5 * H / t, 0.5 * W - OL.P("OX") + cam.off[0], 0.5 * H - OL.P("OY") + cam.off[1]
+        for p in pts:
+            wx, wy, wz = (p[0], p[1] - c0, p[2]) if up else (p[1] - c0, -p[0], p[2])
+            vz = D - wx * z0 - wy * z1 - wz * z2
+            if vz > 1e-6:
+                x, y = int((wx * x0 + wz * x2) / vz * kx + ax) // CELL, int(ay - (wx * y0 + wy * y1 + wz * y2) / vz * ky) // CELL
+                if 0 <= x < GW and 0 <= y < GH:
+                    a[y][x] = 1
+        return self
+
+    def close(self):
+        s = [[0] * (GW + 1)]
+        for row in self.a:
+            up, run, out = s[-1], 0, [0]
+            for i, v in enumerate(row):
+                run += v
+                out.append(up[i + 1] + run)
+            s.append(out)
+        self.s = s
+        return self
+
+    def free(self, r, m=0.0):
+        x0, x1 = max(0, int((r[0] - m) // CELL)), min(GW, int((r[2] + m) // CELL) + 1)
+        y0, y1 = max(0, int((r[1] - m) // CELL)), min(GH, int((r[3] + m) // CELL) + 1)
+        return self.s[y1][x1] - self.s[y0][x1] - self.s[y1][x0] + self.s[y0][x0] == 0
+
+
+def layouts(V, text):
+    """the ways to set a name: on one line, or on two of about equal length; [(lines, width, height)]"""
+    w = lambda t: V.text_width(t, SIZE) * 1.02 + 2
+    ws = text.split()
+    out = [([text], w(text), LINE_H)]
+    if len(ws) > 1:
+        two = min(([" ".join(ws[:k]), " ".join(ws[k:])] for k in range(1, len(ws))), key=lambda L: max(w(x) for x in L))
+        out.append((two, max(w(x) for x in two), 2 * LINE_H))
+    return out
+
+
+class Eye:
+    """what a reader sees of a point: as the labels judge it (validate.Sight), and dense rows of blades hide what is behind
+    them too. A label's line may end on a blade in front of its part; a small name is easily taken for the wrong thing"""
+    def __init__(self, sight, d):
+        self.sight, F = sight, OL.Frame(d)
+        self.L, self.rows = self.sight.L, []
+        self.fine = copy.copy(sight)        # the same, shape by shape: for a piece, the other pieces of its part hide it too
+        self.fine.nodes = []
+        for n in sight.nodes:
+            m = copy.copy(n)
+            m.pid = "%s/%s" % (n.pid, n.sh.get("name") or "")
+            self.fine.nodes.append(m)
+        for p in d["parts"]:
+            for sh in p.get("shapes", []):
+                if sh.get("type") == "blades" and sh.get("count", 0) >= 16:
+                    for s in sh["at"] if isinstance(sh["at"], list) else [sh["at"]]:
+                        ch = max(sh["chord"]) if isinstance(sh["chord"], list) else sh["chord"]
+                        self.rows.append((p["id"], s, ch * 0.45, F.radius(sh["hub"], s), F.radius(sh["tip"], s), None if sh.get("spool") else sh.get("cutWith")))
+
+    def at(self, shape):
+        """this eye, looking for one named piece of a part"""
+        e = copy.copy(self)
+        e.shape = shape
+        return e
+
+    shape = None
+
+    def sees(self, p, pid, cam, cuts):
+        S, who_ = (self.sight, pid) if self.shape is None else (self.fine, "%s/%s" % (pid, self.shape))
+        back = cam.z if cam.up else (-cam.z[1], cam.z[0], cam.z[2])
+        # the labels' test forgives what lies within a hair of the point (0.018 of the length): a casing right at the tips of
+        # its vanes would not count. Asked from a little behind the point, it does
+        q = [p[k] - back[k] * self.L * 0.016 for k in range(3)]
+        if not (S.sees(p, who_, cam, cuts) and S.sees(tuple(q) + tuple(p[3:]), who_, cam, cuts)):
+            return False
+        for i in range(1, 40):
+            q = [p[k] + back[k] * self.L * 0.012 * i for k in range(3)]
+            r = math.hypot(q[0], q[2])
+            for who, s, half, r0, r1, layer in self.rows:
+                if who != pid and abs(q[1] - s) < half and r0 < r < r1:
+                    w = cuts.get(layer) if layer else None
+                    if not (w and w[0] <= math.degrees(math.atan2(q[0], q[2])) <= w[1]):
+                        return False
+        return True
+
+
+def rims(d, step_len):
+    """points on the rims of bevelled plates: the page draws such a plate wider than its outline by the bevel, and a name
+    stands closer to the drawing than anything else does"""
+    parts = []
+    for p in d["parts"]:
+        for sh in p.get("shapes", []):
+            b = sh.get("bevel") or 0
+            if sh.get("type") != "plate" or b <= 0:
+                continue
+            o = [tuple(q[:2]) for q in sh["outline"]]
+            o = [q for i, q in enumerate(o) if math.dist(q, o[i - 1]) > 1e-9]
+            turn = 1 if sum(o[i - 1][0] * q[1] - q[0] * o[i - 1][1] for i, q in enumerate(o)) > 0 else -1
+            out = []
+            for i, q in enumerate(o):
+                n1, n2 = [(turn * (v[1] - u[1]) / math.dist(u, v), -turn * (v[0] - u[0]) / math.dist(u, v)) for u, v in ((o[i - 1], q), (q, o[(i + 1) % len(o)]))]
+                k = b / max(0.4, 1 + n1[0] * n2[0] + n1[1] * n2[1])
+                out.append([q[0] + (n1[0] + n2[0]) * k, q[1] + (n1[1] + n2[1]) * k])
+            parts.append({"id": p["id"], "shapes": [dict(sh, outline=out, thickness=max(1e-4, sh["thickness"] - 2 * b))]})
+    return OL.sample_parts({"walls": d.get("walls"), "parts": parts}, step_len, 24) if parts else []
+
+
+def turn_nodes():
+    """the turned views in which each name's place is tried: five across, three up and down"""
+    T = OL.P("TURN")
+    a0, a1, e0, e1 = min(t[0] for t in T), max(t[0] for t in T), min(t[1] for t in T), max(t[1] for t in T)
+    return [(a, e) for e in (e0, 0, e1) for a in (a0, a0 / 2, 0, a1 / 2, a1)]
+
+
+def targets(V, d, n, sight, base, cuts0):
+    """the points a name's lines may go to in the opening view: one list for a single line, one list for each prong of a
+    fork; for each list whether any of it can be seen; and the piece it belongs to. The last result: other choices of
+    pieces a fork may go to instead"""
+    F = OL.Frame(d)
+    pid = n["part"]
+    part = next(p for p in d["parts"] if p["id"] == pid)
+    see = lambda a: sight.sees(OL.loc(*F.point(a)), pid, base, cuts0)
+
+    def of(shapes):
+        eye = sight.at(shapes[0]["name"]) if len(shapes) == 1 and shapes[0].get("name") else sight
+        if len(shapes) == 1 and shapes[0].get("type") == "spout":       # half a thin tube, painted on one side only: point at its root
+            at = shapes[0]["at"]
+            q = [at[0], at[1], at[2] if len(at) > 2 else 0]
+            return [q] if eye.sees(OL.loc(*F.point(q)), pid, base, cuts0) else []
+        return V.more_points(dict(d, parts=[dict(p, shapes=shapes) if p["id"] == pid else p for p in d["parts"]]), pid, base, eye, cuts0)
+    named = lambda k: [sh for sh in part["shapes"] if sh.get("name") == k]
+    if isinstance(n.get("fork"), list):
+        out = [[a] if isinstance(a, list) else of(named(a)) for a in n["fork"]]
+        return out, [bool(g) and (see(g[0]) if isinstance(a, list) else True) for g, a in zip(out, n["fork"])], [None if isinstance(a, list) else a for a in n["fork"]], []
+    if n.get("fork"):           # so many like pieces of one shape: neighbouring rows, or neighbours round a ring
+        page = lambda a: base.project([OL.loc(*F.point(a))])[0]
+        sh, k = named(n["shape"])[0], n["fork"]
+        at = sh.get("at") if sh["type"] == "blades" and isinstance(sh.get("at"), list) else None
+        groups = [g for g in ([of([dict(sh, at=[s])]) for s in at] if at else [[a] for a in of([sh])]) if g]
+        if at and groups:       # where each row stands on the page, measured along one line of the machine
+            r, _, ph = groups[0][0]
+            spot = {id(g): page([r, sum(a[1] for a in g) / len(g), ph]) for g in groups}
+        else:
+            spot = {id(g): page(g[0]) for g in groups}
+        groups.sort(key=lambda g: spot[id(g)][0])
+        sets = []
+        for i in range(len(groups)):
+            pick = [groups[i]]
+            for g in groups[i + 1:]:
+                if len(pick) < k and math.dist(spot[id(g)], spot[id(pick[-1])]) >= 24:
+                    pick.append(g)
+            if len(pick) == k:      # close neighbours, and of those the rows seen best
+                sets.append((abs(math.dist(spot[id(pick[0])], spot[id(pick[-1])]) - 34 * (k - 1)) - 3 * min(len(g) for g in pick), pick))
+        sets = [q for _, q in sorted(sets, key=lambda q: q[0])[:6]]
+        return (sets[0], [True] * k, [n["shape"]] * k, sets[1:]) if sets else ([[]], [False], [None], [])
+    if n.get("anchors"):
+        ok = [a for a in n["anchors"] if see(a)]
+        return [ok], [bool(ok)], [None], []
+    pts = of(named(n["shape"]) if n.get("shape") else part["shapes"])
+    return [pts], [bool(pts)], [n.get("shape")], []
+
+
+def place(V, R, d, center, dist, off, scene, states, sight):
+    """choose the places, then route every name in every plain view; states: {key: {cam, cuts, step, world, lines}} as
+    route_lines left them. d["names"] keeps only what is shown, with its place, its lines and where it must hide"""
+    names = d.get("names") or []
+    if not names:
+        d.pop("names", None)
+        return
+    F, M = OL.Frame(d), SPEC["clear"]
+    cuts0 = (d.get("cut") or {}).get("layers") or {}
+    sight, base = Eye(sight, d), OL.Camera(center, dist, off=off)
+    title = {p["id"]: p.get("name", p["id"]) for p in d["parts"]}
+    steps = d["steps"]
+    # what no name may come near, in any state: every text, control, box, picture and the magnifier
+    fixed_rects = [r for k in [None, "off"] + list(range(len(steps))) for nm, r in V.page_blocks(d, k).items() if "of the page" not in nm]
+    fixed_rects += [r for st in states.values() for r in st["world"]["rects"]]
+    fixed_rects = [list(r) for r in {tuple(round(v, 1) for v in r) for r in fixed_rects}]
+    taken = Field()
+    for r in fixed_rects:
+        taken.rect(r, 0)
+    taken.close()
+    hero = Field()
+    hero.points(scene.views[0]["occ"])
+    rim = rims(d, 6 / OL.scale_of(d, dist))
+    hero.view(base, rim).close()
+    step_view = {v["step"]: v for v in scene.views if v["step"] is not None}
+    step_hero = {}
+    for i, v in step_view.items():
+        step_hero[i] = Field()
+        step_hero[i].points(v["occ"])
+        step_hero[i].view(OL.Camera(center, dist, *(steps[i].get("camera") or [0, 0]), steps[i].get("pan", 0), off), rim)
+        for m in v["marks"]:
+            step_hero[i].rect(m, 0)
+        step_hero[i].close()
+    seen_in = {}
+
+    def ends(j, st, key):
+        """the points of name j that show in this view, as page points"""
+        out = []
+        for group, piece in zip(goal[j], pieces[j]):
+            g = []
+            for k, a in enumerate(group):
+                q = st["cam"].project([OL.loc(*F.point(a))])[0]
+                kk = (key[0] == "s" and key, j, str(a))
+                if kk not in seen_in:
+                    seen_in[kk] = (sight.at(piece) if piece else sight).sees(OL.loc(*F.point(a)), names[j]["part"], st["cam"], st["cuts"])
+                if q and seen_in[kk]:
+                    g.append({"p": q, "k": k * 2.0})
+            out.append(g)
+        return out if all(out) else []
+
+    goal, pieces, others, live = [], [], [], []
+    body = Field().view(base, scene.parts + rim).close()
+    for j, n in enumerate(names):
+        g, ok, of, more = targets(V, d, n, sight, base, cuts0)
+        goal.append(g)
+        others.append(more)
+        pieces.append(of)
+        for a in [a for q in g for a in q] if all(ok) and (n.get("anchors") or isinstance(n.get("fork"), list)) else []:
+            x, y = base.project([OL.loc(*F.point(a))])[0]
+            if body.free([x - 5, y - 5, x + 5, y + 5]):
+                R.err("names/%d/%s" % (j, "fork" if n.get("fork") else "anchors"), "the point %s of '%s' lies beside the drawing, not on it" % (a, n.get("name") or title[n["part"]]),
+                      "Give a point on the surface: r as the profile has it at that s; or name the shape and let the build find points.")
+        if not all(ok):
+            what = n.get("name") or title[n["part"]]
+            if n.get("fork"):
+                R.err("names/%d/fork" % j, "not every one of the like pieces of '%s' can be seen in the opening view" % what, "Fork only to pieces the reader sees, facing the reader and outside the cut; or point to one of them.")
+            else:
+                R.err("names/%d" % j, "nothing of '%s' can be seen in the opening view" % what, "Name a part the reader sees, or give [r, s, phi] anchors that face the reader, outside the cut.")
+        else:
+            live.append(j)
+    if R.errors:
+        return
+    op = states["open"]
+    open_lines = op["lines"]
+    X0, X1, Y0, Y1 = SPEC["area"]
+    away = lambda r, q: math.hypot(max(r[0] - q[0], 0, q[0] - r[2]), max(r[1] - q[1], 0, q[1] - r[3]))
+
+    def places(j, E):
+        """the places near its part that name j could take on the opening page, best first: [(cost, box, lines of text, lines)]"""
+        spots, reach, found = [e["p"] for g in E for e in g], SPEC["reach"], []
+        for lines, w, h in layouts(V, names[j].get("name") or title[names[j]["part"]]):
+            y = max(Y0, 4 * math.floor((min(p[1] for p in spots) - reach - h) / 4))
+            while y <= min(Y1 - h, max(p[1] for p in spots) + reach):
+                x = max(X0, 6 * math.floor((min(p[0] for p in spots) - reach - w) / 6))
+                while x <= min(X1 - w, max(p[0] for p in spots) + reach):
+                    r = [x, y, x + w, y + h]
+                    if taken.free(r, 16) and hero.free(r, M):
+                        far = max(min(away(r, e["p"]) for e in g) for g in E)
+                        if far <= reach:
+                            found.append((far + 6 * (len(lines) - 1), r, lines))
+                    x += 6
+                y += 4
+        found.sort(key=lambda q: q[0])
+        kept, cells = [], {}
+        for _, r, lines in found:
+            cell = (int(r[0] // 36), int(r[1] // 24))
+            if cells.get(cell, 0) >= 2 or len(kept) >= SPEC["keep"]:
+                continue
+            if any(RO.hits(a, b, r, RO.M) for P in open_lines for a, b in zip(P, P[1:])):
+                continue
+            got = RO.name_lines({"starts": RO.name_starts(r, len(lines)), "targets": E, "own": r}, op["world"], open_lines, bent=False)
+            if not got:
+                continue
+            cost = got[1] + 6 * (len(lines) - 1) + max(0, max(RO.length(P) for P in got[0]) - 110) * 0.9      # near its part before all
+            cost += sum(12 for q in fixed_rects if V.gap(r, q) < 24)
+            for i, F_ in step_hero.items():       # better a place that lasts through the steps
+                if not F_.free(r, M) or any(RO.hits(a, b, r, RO.M) for P in states["s%d" % i]["lines"] for a, b in zip(P, P[1:])):
+                    cost += 45 if names[j]["part"] in steps[i]["zone"] else 25
+            cells[cell] = cells.get(cell, 0) + 1
+            kept.append((cost, r, lines, got[0]))
+        return kept
+    options = []
+    for j in range(len(names)):
+        kept = []
+        for k, g in enumerate([goal[j]] + others[j]):       # a fork may go to other neighbours of its row
+            goal[j] = g
+            kept += [(c + 3 * k, r, lines, P, g) for c, r, lines, P in places(j, ends(j, op, "open"))]
+        options.append(sorted(kept, key=lambda q: q[0])[:SPEC["keep"]])
+    beside = {}
+
+    def together(j, a, k, b):
+        """may name j stand at its place a while name k stands at its place b?"""
+        if (j, a, k, b) not in beside:
+            r, P, q, S = options[j][a][1], options[j][a][3], options[k][b][1], options[k][b][3]
+            beside[(j, a, k, b)] = V.gap(r, q) >= 16 and not any(RO.hits(u, v, q, RO.M) for p in P for u, v in zip(p, p[1:])) and not any(RO.hits(u, v, r, RO.M) for p in S for u, v in zip(p, p[1:])) \
+                and all(RO.line_gap(p, s) >= RO.LINE["apart"] for p in P for s in S)
+        return beside[(j, a, k, b)]
+    beam = [(0.0, ())]          # the first names count most: a later one is left out before an earlier one
+    n = len(names)
+    for j in range(n):
+        nxt = []
+        for cost, got in beam:
+            nxt += [(cost + options[j][a][0], got + (a,)) for a in range(len(options[j])) if all(b is None or together(j, a, k, b) for k, b in enumerate(got))]
+            nxt.append((cost + 1000.0 * 2 ** (n - 1 - j), got + (None,)))
+        nxt.sort(key=lambda q: q[0])
+        beam = nxt[:SPEC["beam"]]
+    best = [None if a is None else options[j][a] for j, a in enumerate(beam[0][1])]
+    # the turned views: where the drawing comes within 16 px of a name, the name goes while the reader looks from there
+    pts, cell = {}, 4.0 / OL.scale_of(d, dist)
+    for q in scene.parts + scene.flows.get(id(OL.OPENING), []):      # one point for every 4 px of the drawing's body is enough
+        pts.setdefault((q[0] // cell, q[1] // cell, q[2] // cell), q)
+    pts = list(pts.values()) + rim
+    turned = [Field().view(OL.Camera(center, dist, a, e, 0, off), pts).close() for a, e in turn_nodes()] if any(best) else []
+    shown = [j for j in range(n) if best[j]]
+    out = []
+    for j in shown:
+        _, r, lines, _, goal[j] = best[j]
+        o = {"part": names[j]["part"], "name": names[j].get("name") or title[names[j]["part"]], "lines": lines, "box": [round(v, 1) for v in r], "to": [g[:8] for g in goal[j]],
+             "turn": "".join("1" if f.free(r, M) else "0" for f in turned), "steps": "".join("1" if step_hero[i].free(r, M) else "0" for i in range(len(steps)))}
+        out.append((j, r, len(lines), o))
+    routes, count = d["routes"], {}
+    for key, st in states.items():
+        got, own = list(st["lines"]), []
+        for j, r, nl, o in out:
+            i = int(key[1:]) if key[0] == "s" else None
+            res = None
+            if (i is None or o["steps"][i] == "1") and not any(RO.hits(a, b, r, RO.M) for P in got for a, b in zip(P, P[1:])):
+                E = ends(j, st, key)
+                world = dict(st["world"], rects=st["world"]["rects"] + [q for jj, q, _, _ in out if jj != j])
+                if E:
+                    res = RO.name_lines({"starts": RO.name_starts(r, nl), "targets": E, "own": r}, world, got)
+            own.append([[[round(x, 2), round(y, 2)] for x, y in P] for P in res[0]] if res else None)
+            if res:
+                got += res[0]
+        routes[key]["names"] = own
+        count[key] = sum(q is not None for q in own)
+    if out:
+        d["names"] = [o for _, _, _, o in out]
+    else:
+        d.pop("names")
+        for r in routes.values():
+            r.pop("names", None)
+    left = [names[j].get("name") or title[names[j]["part"]] for j in range(n) if not best[j]]
+    st_ = [count["s%d" % i] for i in range(len(steps))]
+    R.notes.append("small labels: %d of %d placed%s%s" % (len(out), n, "; in the steps %s" % (str(st_[0]) if len(set(st_)) == 1 else ", ".join(map(str, st_))) if out else "",
+                                                         " (no free place near its part for: %s)" % ", ".join(left) if left else ""))

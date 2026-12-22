@@ -1,0 +1,16 @@
+{
+ "about": "a fork with prongs to a shape that is a single piece",
+ "base": "jet-engine",
+ "expect": "so there is nothing to fork to",
+ "patch": [
+  {
+   "set": "names/3",
+   "value": {
+    "part": "nacelle",
+    "shape": "fanCowl",
+    "fork": 2,
+    "name": "Fan cowl"
+   }
+  }
+ ]
+}

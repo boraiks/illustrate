@@ -65,7 +65,7 @@
      "spool": "rotor",
      "paint": {"count": 8, "share": 0.5, "material": "copper"}
     },
-    {"type": "lathe", "profile": [[0.18, 2.2], [0.18, 12.4]], "material": "shaft-light", "spool": "rotor"}
+    {"type": "lathe", "name": "motorShaft", "profile": [[0.18, 2.2], [0.18, 12.4]], "material": "shaft-light", "spool": "rotor"}
    ]
   },
   {
@@ -113,7 +113,7 @@
      "layer": "jar"
     },
     {
-     "type": "handle",
+     "type": "handle", "name": "jarHandle",
      "path": [[5.1, 27.5, 90], [7.3, 26.8, 90], [8.0, 24.0, 90], [7.9, 18.0, 90], [7.1, 15.2, 90], [4.4, 14.4, 90]],
      "width": 1.0,
      "depth": 0.75,
@@ -132,7 +132,7 @@
      "material": "plastic-black",
      "layer": "jar"
     },
-    {"type": "revolve", "profile": [[0, 32.3, 0], [1.3, 32.3, 1], [1.4, 33.4, 1], [0, 33.6, 0]], "material": "plastic-clear", "whole": true}
+    {"type": "revolve", "name": "fillerCap", "profile": [[0, 32.3, 0], [1.3, 32.3, 1], [1.4, 33.4, 1], [0, 33.6, 0]], "material": "plastic-clear", "whole": true}
    ]
   },
   {
@@ -184,6 +184,13 @@
   {"part": "blades", "text": "Sharp arms bent up and down, so they cut at two heights.", "anchors": [[2.6, 12.9, -28], [2.0, 12.7, -60]]},
   {"part": "smoothie", "text": "Spun round so fast that it dips into a whirlpool in the middle.", "anchors": [[4.4, 22.0, -28], [3.5, 20.0, -50]]},
   {"part": "jar", "text": "Holds the food and lets you watch it turn smooth.", "anchors": [[5.3, 28.0, -28], [5.2, 27.0, 40], [5.0, 26.0, -60]]}
+ ],
+ "names": [
+  {"part": "lid"},
+  {"part": "jar", "shape": "jarHandle", "name": "Handle"},
+  {"part": "base"},
+  {"part": "lid", "shape": "fillerCap", "name": "Filler cap"},
+  {"part": "motor", "shape": "motorShaft", "name": "Motor shaft"}
  ],
  "steps": [
   {

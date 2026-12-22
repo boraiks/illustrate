@@ -225,6 +225,7 @@ Before the book style the side pictures were small lit scenes: props in a settin
 | `parts` | list of 1 to 16 | required | the machine's parts |
 | `flows` | list | none | streaks of air, gas, liquid or current |
 | `labels` | list of 1 to 7 | required | labels with leaders |
+| `names` | list of up to 8 | none | small labels: bare names for further parts, most wanted first; placed in free room only, the last left out first |
 | `steps` | list of 4 to 6 | required | the story, one step each |
 | `lens` | object | step 1 for both | the magnifier on the opening page and while off |
 | `boxes` | list of 0 or 2 | none | neighbouring-topic side boxes |
@@ -1270,6 +1271,20 @@ Before the book style the side pictures were small lit scenes: props in a settin
 
 ```json
 {"part": "fan", "text": "Its blades suck air in and push it toward the front.", "anchors": [[2.6, 1.8, -40]]}
+```
+
+### names[]
+
+| key | type and range | default | meaning |
+|---|---|---|---|
+| `part` | part id | required | a part without a label; or a labelled one, then with shape, anchors or fork, for a piece of it |
+| `name` | 1 to 3 words | the part's name | the plain, correct name, capital first, no punctuation, no codes; needed for a piece |
+| `shape` | name of a shape in the part | the whole part | the piece it points at |
+| `anchors` | 1 to 6 points [r, s, phi] | found by the build | instead of shape: points of the piece, the first that shows is used |
+| `fork` | 2 or 3 with a shape (a row of blades, an array); or a list of 2 or 3 points or shape names | one line | a line to each of so many like pieces, from one point at the text |
+
+```json
+{"part": "compressor", "shape": "compStators", "fork": 2, "name": "Stator vanes"}
 ```
 
 ### steps[]

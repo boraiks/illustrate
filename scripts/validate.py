@@ -23,6 +23,7 @@ import detail as DT  # noqa: E402
 import thumbs as TH  # noqa: E402
 import lens as LN  # noqa: E402
 import scenes as SC  # noqa: E402
+import names as NM  # noqa: E402
 import expand as EX  # noqa: E402
 import solids as SO  # noqa: E402
 import route as RO  # noqa: E402
@@ -41,7 +42,7 @@ MOVE_SHAPES = {"box", "cylinder", "cone", "sphere", "knob", "spout", "handle", "
 FLOW_KINDS = ["cold", "gas", "hot", "liquid", "electric", "oil"]
 MARKS = ["in", "squeeze", "heat", "turn", "out"]
 LIMITS = {"intro": 35, "label": 16, "caption": 1, "lensCaption": 6, "boxCaption": 14, "frameCaption": 12, "fact": 18, "title": 6, "stepName": 2,
-          "labels": 7, "steps": (4, 6), "facts": (1, 3), "boxes": 2, "quote": 80}
+          "labels": 7, "names": 8, "name": 3, "steps": (4, 6), "facts": (1, 3), "boxes": 2, "quote": 80}
 
 
 class Report:
@@ -180,13 +181,13 @@ NUM_KEYS = {"entry", "turns", "wire", "bevel", "fov", "zoom", "idle", "start", "
 # the shape of the file: which members are objects and which are lists, checked before anything reads inside them
 STRUCT = {
     "": {"meta": dict, "view": dict, "walls": dict, "cut": dict, "materials": dict, "spools": dict, "motion": dict, "parts": list,
-         "flows": list, "labels": list, "steps": list, "lens": dict, "boxes": list, "facts": list},
+         "flows": list, "labels": list, "names": list, "steps": list, "lens": dict, "boxes": list, "facts": list},
     "cut": {"layers": dict}, "materials/*": {}, "spools/*": {},
     "motion": {"drive": dict, "quantities": dict, "gauges": list, "glow": dict, "hand": dict},
     "motion/quantities/*": {}, "motion/gauges/*": {},
     "parts/*": {"shapes": list, "air": dict}, "parts/*/shapes/*": {},
     "flows/*": {"parts": list, "heat": dict, "path": list}, "flows/*/parts/*": {},
-    "labels/*": {"anchors": list},
+    "labels/*": {"anchors": list}, "names/*": {"anchors": list},
     "steps/*": {"zone": list, "flows": list, "marks": list, "cut": dict, "camera": list, "thumb": dict}, "steps/*/flows/*": {}, "steps/*/marks/*": {},
     "boxes/*": {"captions": list, "frames": list, "picture": dict, "bookPicture": dict, "sources": list, "anchors": list}, "boxes/*/bookPicture": {"items": list, "notes": list, "patch": dict}, "boxes/*/bookPicture/items/*": {}, "boxes/*/bookPicture/notes/*": {}, "boxes/*/sources/*": {}, "boxes/*/frames/*": {"change": dict, "add": list, "remove": list, "items": list, "notes": list}, "boxes/*/frames/*/add/*": {}, "boxes/*/frames/*/items/*": {}, "boxes/*/frames/*/notes/*": {}, "boxes/*/picture": {"items": list, "place": dict}, "boxes/*/picture/items/*": {},
     "facts/*": {"picture": dict, "bookPicture": dict, "source": dict}, "facts/*/bookPicture": {"items": list, "notes": list, "patch": dict}, "facts/*/bookPicture/items/*": {}, "facts/*/bookPicture/notes/*": {}, "facts/*/picture": {"items": list, "place": dict}, "facts/*/picture/items/*": {},
@@ -1483,6 +1484,78 @@ def check_open(R, d, ext):
                       "Draw it as a \"housing\" (its outline from the bottom up, a wall thickness; it has a floor by itself, and \"feet\"), or close the profile across the axis at s = %g." % s0)
 
 
+def check_names(R, C, d):
+    """the small labels: a bare, correct name for a part (or a piece of one) that has no label of its own"""
+    names = d.get("names")
+    if names is None:
+        return
+    if not isinstance(names, list) or len(names) > LIMITS["names"]:
+        R.err("names", "should list at most %d small labels" % LIMITS["names"], "With the labels that makes a full page; name the parts a reader would ask about.")
+        return
+    labelled = {l.get("part") for l in d.get("labels") or [] if isinstance(l, dict)}
+    taken = {str(C.parts[p].get("name", "")).lower(): "the label of '%s'" % p for p in labelled if p in C.parts}
+    for i, n in enumerate(names):
+        p = "names/%d" % i
+        if not check_keys(R, p, n, {"part", "name", "shape", "anchors", "fork"}, {"part"}):
+            continue
+        part = C.parts.get(n.get("part"))
+        if part is None:
+            R.err(p + "/part", "unknown part %r" % (n.get("part"),), "Name a part id from parts.")
+            continue
+        piece = [k for k in ("shape", "anchors", "fork") if k in n]
+        shapes = [sh for sh in part.get("shapes") or [] if isinstance(sh, dict)]
+        mine = [sh["name"] for sh in shapes if isinstance(sh.get("name"), str)]
+        many = "fork" in n and isinstance(n["fork"], int) and not isinstance(n["fork"], bool)
+        if many:
+            if "shape" not in n or "anchors" in n:
+                R.err(p + "/fork", "a number of prongs needs the shape whose pieces they go to", "{\"shape\": \"compStators\", \"fork\": 2}; or list two or three points or shapes.")
+                continue
+            if n["fork"] not in (2, 3):
+                R.err(p + "/fork", "a fork has two or three prongs", "Write 2 or 3.")
+                continue
+        elif len(piece) > 1:
+            R.err(p, "a small label points with one of shape, anchors or fork, not %s" % " and ".join(piece), "shape: a named piece of the part; anchors: points of it, the first that shows is used; fork: two or three like pieces, a line to each.")
+            continue
+        if n["part"] in labelled and not piece:
+            R.err(p + "/part", "'%s' has a label already" % n["part"], "Name a piece of it (\"shape\", \"anchors\" or \"fork\"), or another part.")
+            continue
+        for k in ([n["shape"]] if "shape" in n else []) + ([x for x in n["fork"] if not isinstance(x, list)] if isinstance(n.get("fork"), list) else []):
+            if k not in mine:
+                R.err(p + ("/shape" if "shape" in n else "/fork"), "part '%s' has no shape named %r" % (n["part"], k), "Its named shapes: %s." % (", ".join(mine) or "none; give the shape a \"name\", or use anchors"))
+        if many and any(sh.get("name") == n["shape"] and not (sh.get("type") == "array" or sh.get("type") == "blades") for sh in shapes):
+            R.err(p + "/fork", "'%s' is one piece, so there is nothing to fork to" % n["shape"], "A number of prongs is for rows of blades and arrays; else list two or three points or shapes.")
+        if piece and "name" not in n:
+            R.err(p + "/name", "a piece of a part needs its own name", "What a mechanic would call it, in plain words: \"Fuel nozzles\".")
+            continue
+        t = n.get("name", part.get("name", ""))
+        check_text(R, p + "/name", t, LIMITS["name"], name="small label")
+        if isinstance(t, str) and t.strip():
+            if re.search(r"[.,:;!?]", t) or t != t.strip():
+                R.err(p + "/name", "a small label is a bare name, without punctuation", "Say what the part does in a label, or leave it to the reader.")
+            elif re.search(r"\b[A-Z]{2,}\b|[a-z][A-Z]|_|\d", t):
+                R.err(p + "/name", "%r reads like a code, not a name" % t, "Write the plain name in full: \"Fan blades\", not \"HPC\" or \"fanRow\".")
+            elif not t[0].isupper():
+                R.err(p + "/name", "a small label starts with a capital letter", "As the labels do: \"Nose cone\".")
+            if text_width(t, 12) > 150:
+                R.err(p + "/name", "this name is too long to stand beside its part", "Use one to three short words.")
+            low = t.lower()
+            if low in taken:
+                R.err(p + "/name", "%r is already the name of %s" % (t, taken[low]), "Every name stands on the page once; one label may fork to like parts.")
+            taken.setdefault(low, "another small label")
+        for j, a in enumerate(n.get("anchors") or []):
+            point3(R, C, p + "/anchors/%d" % j, a)
+        if "anchors" in n and not 1 <= len(n["anchors"]) <= 6:
+            R.err(p + "/anchors", "should be 1 to 6 points", "[[r, s, phi], ...] on the part; the first that shows is used.")
+        if isinstance(n.get("fork"), list):
+            if not 2 <= len(n["fork"]) <= 3:
+                R.err(p + "/fork", "a fork has two or three prongs", "One for each of the like pieces.")
+            for j, a in enumerate(n["fork"]):
+                if isinstance(a, list):
+                    point3(R, C, p + "/fork/%d" % j, a)
+        elif "fork" in n and not many:
+            R.err(p + "/fork", "should be 2, 3 or a list", "2 with a shape, or two or three points or shape names.")
+
+
 def check_scope(R, d):
     t = str((d.get("meta") or {}).get("title", "")).lower()
     if d.get("orientation", "horizontal") != "upright" and any(w in t for w in UPRIGHT_WORDS):
@@ -1840,7 +1913,7 @@ def route_lines(R, d, ext, center, dist, off, slots):
     for p in d["parts"]:
         sh = [x for x in p["shapes"] if not x.get("auto")]
         turned[p["id"]] = [x["layer"] for x in sh] if sh and all(x.get("type") == "revolve" and x.get("layer") in cuts0 for x in sh) else []
-    routes = {}
+    routes, states = {}, {}
     RO.MEMO.clear()
     sight, base = Sight(d, ext), OL.Camera(center, dist, off=off)
     more, known, lost = {}, {}, []
@@ -1916,6 +1989,7 @@ def route_lines(R, d, ext, center, dist, off, slots):
         got = RO.page(jobs, lens, bx, world)
         rnd = lambda P: [[round(x, 2), round(y, 2)] for x, y in P] if P else None
         routes[key] = {"labels": [rnd(P) for P in got["labels"]], "lens": rnd(got["lens"]), "boxes": [rnd(P) for P in got["boxes"]]}
+        states[key] = {"cam": cam, "cuts": cuts, "step": vi, "world": world, "lines": [P for P in got["labels"] + [got["lens"]] + got["boxes"] if P]}
         for i, P in enumerate(got["labels"]):
             if P is None and jobs[i]["ends"] and (key == "open" or labels[i]["part"] in (st.get("zone") or [])):
                 R.err("labels/%d" % i, "on %s, no line can lead from the label of '%s' to its part without touching a text or another line" % (where, labels[i]["part"]),
@@ -1934,6 +2008,7 @@ def route_lines(R, d, ext, center, dist, off, slots):
     R.notes.append("lines routed in %d views: %d straight, %d with one bend, %d with two" % (len(routes), *[sum(len(P) == n for P in every) for n in (2, 3, 4)]))
     if lost:
         R.notes.append("the magnifier's line is left out on %s: another label's line lies across every way there" % ", ".join(lost))
+    return states, sight
 
 
 def line_problems(got, world, own=()):
@@ -2233,7 +2308,7 @@ def _validate(d):
     if not isinstance(d, dict):
         R.err("", "the file should hold one JSON object", "See the example in reference/spec.md.")
         return R, None
-    top = {"format", "orientation", "detail", "sidePictures", "meta", "view", "walls", "cut", "materials", "spools", "motion", "parts", "flows", "labels", "steps", "lens", "boxes", "facts"}
+    top = {"format", "orientation", "detail", "sidePictures", "meta", "view", "walls", "cut", "materials", "spools", "motion", "parts", "flows", "labels", "names", "steps", "lens", "boxes", "facts"}
     check_keys(R, "", d, top, {"format", "meta", "parts", "motion", "labels", "steps"})
     if d.get("orientation", "horizontal") not in ("horizontal", "upright"):
         R.err("orientation", "orientation is \"horizontal\" (the default: the axis lies left to right) or \"upright\" (the axis stands up, on a base)",
@@ -2570,6 +2645,7 @@ def _validate(d):
             if x not in C.parts:
                 R.err("motion/hand/parts/%d" % j, "unknown part %r" % x, "Name the parts the reader grabs to turn it.")
         num(R, "motion/hand/max", hand.get("max"), 0.01, 1)
+    check_names(R, C, d)
     # labels
     labels = d.get("labels") or []
     if not isinstance(labels, list) or not (1 <= len(labels) <= LIMITS["labels"]):
@@ -2861,7 +2937,9 @@ def _validate(d):
         out["labels"][i]["slot"] = s_
     check_blocks(R, out, slots)
     lens_gate(R, out)
-    route_lines(R, out, ext_t, center, dist, off, slots)
+    states, sight = route_lines(R, out, ext_t, center, dist, off, slots)
+    if not R.errors:
+        NM.place(sys.modules[__name__], R, out, center, dist, off, scene, states, sight)      # last: nothing moves for them
     check_words(R, d)
     check_scope(R, d)
     if R.errors:

@@ -157,6 +157,47 @@ def strip_variant(d, rnd):
     return "boxes/1 -> %s" % json.dumps(b)[:120]
 
 
+def name_variant(d, rnd):
+    """small labels put together at random, right or wrong"""
+    ps = [p for p in d.get("parts") or [] if isinstance(p, dict) and p.get("id")]
+    out = []
+    if rnd.random() < 0.5:      # well formed, but any piece of any part, seen or not, in any number and order
+        words = ["Rim", "Back plate", "Small round window", "Long outer cover", "Knob end", "Inner wall", "Seal", "Wire guide"]
+        rnd.shuffle(words)
+        for w in words[:rnd.choice([1, 3, 5, 8])]:
+            p = rnd.choice(ps)
+            named = [s for s in p.get("shapes") or [] if isinstance(s, dict) and isinstance(s.get("name"), str)]
+            n = {"part": p["id"], "name": w}
+            if named:
+                s = rnd.choice(named)
+                n["shape"] = s["name"]
+                if s.get("type") in ("blades", "array") and rnd.random() < 0.6:
+                    n["fork"] = rnd.choice([2, 3])
+            elif any(isinstance(q, dict) and q.get("part") == p["id"] for q in d.get("labels") or []):
+                continue
+            out.append(n)
+        d["names"] = out
+        return "names (well formed) -> %s" % json.dumps(out)[:80]
+    for _ in range(rnd.choice([1, 2, 3, 5, 8, 9])):
+        p = rnd.choice(ps)
+        named = [s["name"] for s in p.get("shapes") or [] if isinstance(s, dict) and isinstance(s.get("name"), str)]
+        n = {"part": p["id"], "name": rnd.choice(["Rim", "Back plate", "Small round window", "Lid", "a b c d e", "HPC", "Name.", "", 7, None, p.get("name")])}
+        k = rnd.random()
+        if k < 0.35 and named:
+            n["shape"] = rnd.choice(named + ["nope"])
+            if rnd.random() < 0.5:
+                n["fork"] = rnd.choice([2, 3, 1, True, "2", [1, 2]])
+        elif k < 0.55:
+            n["anchors"] = rnd.choice([[[rnd.uniform(0, 8), rnd.uniform(-2, 30), rnd.uniform(-180, 180)]], [], [[1]], "x", [[1e9, 0, 0]]])
+        elif k < 0.75:
+            n["fork"] = rnd.choice([[[rnd.uniform(0, 8), rnd.uniform(0, 30), -30], [rnd.uniform(0, 8), rnd.uniform(0, 30), -30]], named[:3], [[2, 2, 0]], 2, {}, [None, 3], [[], []]])
+        if rnd.random() < 0.3:
+            del n["name"]
+        out.append(n)
+    d["names"] = out if rnd.random() < 0.95 else rnd.choice([{}, "x", 3, [None], [[]]])
+    return "names -> %s" % json.dumps(d["names"])[:90]
+
+
 def event_variant(d, rnd, ids):
     """events, holds, moving parts, the switch and boiling, written right or wrong"""
     qs = list(((d.get("motion") or {}).get("quantities") or {}).keys()) or ["x"]
@@ -198,6 +239,8 @@ def mutate(base, rnd):
         return d, event_variant(d, rnd, ids_of(d))
     if rnd.random() < 0.18:
         return d, strip_variant(d, rnd)
+    if rnd.random() < 0.15:
+        return d, name_variant(d, rnd)
     if rnd.random() < 0.3:
         return d, scene_variant(d, rnd)
     if rnd.random() < 0.2 and d.get("steps"):

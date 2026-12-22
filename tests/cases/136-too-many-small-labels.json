@@ -1,0 +1,39 @@
+{
+ "about": "nine small labels",
+ "base": "blender",
+ "expect": "at most 8 small labels",
+ "patch": [
+  {
+   "set": "names",
+   "value": [
+    {
+     "part": "lid"
+    },
+    {
+     "part": "lid"
+    },
+    {
+     "part": "lid"
+    },
+    {
+     "part": "lid"
+    },
+    {
+     "part": "lid"
+    },
+    {
+     "part": "lid"
+    },
+    {
+     "part": "lid"
+    },
+    {
+     "part": "lid"
+    },
+    {
+     "part": "lid"
+    }
+   ]
+  }
+ ]
+}

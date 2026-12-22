@@ -6,7 +6,8 @@ import json
 import math
 import pathlib
 
-LINE = json.loads((pathlib.Path(__file__).resolve().parent.parent / "assets" / "runtime" / "layout.json").read_text(encoding="utf-8"))["lines"]
+LAYOUT = json.loads((pathlib.Path(__file__).resolve().parent.parent / "assets" / "runtime" / "layout.json").read_text(encoding="utf-8"))
+LINE = LAYOUT["lines"]
 Q2 = math.sqrt(0.5)
 DIR = [(1, 0), (Q2, Q2), (0, 1), (-Q2, Q2), (-1, 0), (-Q2, -Q2), (0, -1), (Q2, -Q2)]
 M, LEG, C = LINE["margin"], LINE["minLeg"], LINE["cost"]
@@ -267,6 +268,51 @@ def page(labels, lens, boxes, world):
         if r:
             fixed.append(r)
     return {"labels": a, "lens": el, "boxes": b}
+
+
+def name_starts(r, lines):
+    """where the line of a small label may leave it: the middle of a side first"""
+    g, h, x, y = LAYOUT["names"]["gap"], LAYOUT["names"]["line"], (r[0] + r[2]) / 2, (r[1] + r[3]) / 2
+    out = [{"p": (r[2] + g, y), "n": (1, 0), "k": 0}, {"p": (r[0] - g, y), "n": (-1, 0), "k": 0}, {"p": (x, r[3] + g - 2), "n": (0, 1), "k": 2}, {"p": (x, r[1] - g + 1), "n": (0, -1), "k": 2}]
+    for f in (0.2, 0.8):
+        X = r[0] + (r[2] - r[0]) * f
+        out += [{"p": (X, r[3] + g - 2), "n": (0, 1), "k": 5}, {"p": (X, r[1] - g + 1), "n": (0, -1), "k": 5}]
+    return out
+
+
+def name_lines(J, world, fixed, bent=True):
+    """the lines of a small label, or None: one line to the best of its points, straight or with one bend; or a fork, two or
+    three straight lines that leave the text at one point, one to each like part. ([paths], cost)"""
+    if len(J["targets"]) == 1:
+        for b in range(2 if bent else 1):
+            o = options({"starts": J["starts"], "ends": J["targets"][0], "own": J["own"]}, world, b, fixed)
+            if o:
+                return [o[0][2]], o[0][0]
+        return None
+    best = None
+    for S in J["starts"]:
+        got, cost = [], S["k"]
+        for g in J["targets"]:
+            one = None
+            for E in g:
+                P = [S["p"], E["p"]]
+                u = unit(*P)
+                if u[0] * S["n"][0] + u[1] * S["n"][1] < LINE["outward"] or math.dist(*P) < LEG:
+                    continue
+                w = clear(P, J, world)
+                if w is None or any(line_gap(P, F) < LINE["apart"] for F in fixed):
+                    continue
+                k = 0.6 * length(P) + w + E["k"]
+                if one is None or k < one[1] - 1e-9:
+                    one = (P, k)
+            if one is None:
+                break
+            got.append(one[0])
+            cost += one[1]
+        else:
+            if best is None or cost < best[1] - 1e-9:
+                best = (got, cost)
+    return best
 
 
 def text_starts(side, r, lx, lines):

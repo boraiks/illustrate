@@ -68,7 +68,7 @@
      "material": "plastic-red"
     },
     {"type": "box", "at": [7.2, 6.3, 79], "size": [0.6, 1.4, 1.9], "tilt": -6, "material": "plastic-white", "name": "switch"},
-    {"type": "tube", "path": [[12.4, 4.9, 90], [13.6, 4.5, 90], [15.0, 3.5, 90], [16.4, 2.1, 90]], "radius": 0.32, "material": "rubber"}
+    {"type": "tube", "name": "cord", "path": [[12.4, 4.9, 90], [13.6, 4.5, 90], [15.0, 3.5, 90], [16.4, 2.1, 90]], "radius": 0.32, "material": "rubber"}
    ]
   },
   {
@@ -120,7 +120,7 @@
      "material": "metal-brushed",
      "layer": "core"
     },
-    {"type": "lathe", "profile": [[0.15, 1.2], [0.15, 6.6]], "segments": [32, 1], "material": "shaft-light", "spool": "fan"},
+    {"type": "lathe", "name": "motorShaft", "profile": [[0.15, 1.2], [0.15, 6.6]], "segments": [32, 1], "material": "shaft-light", "spool": "fan"},
     {
      "type": "lathe",
      "profile": [[0.8, 3.3], [0.8, 5.4]],
@@ -213,6 +213,13 @@
   },
   {"part": "handle", "text": "Holds the switch and brings in the electricity.", "anchors": [[9.0, 6.0, 90], [7.0, 7.9, 90]]},
   {"part": "nozzle", "text": "Squeezes the air into a flat, fast stream.", "anchors": [[2.6, 21.0, -40], [3.0, 20.0, -50]]}
+ ],
+ "names": [
+  {"part": "body"},
+  {"part": "handle", "shape": "switch", "name": "Switch"},
+  {"part": "handle", "shape": "cord", "name": "Power cord"},
+  {"part": "motor", "shape": "motorShaft", "name": "Motor shaft"},
+  {"part": "heater", "shape": "spacers", "name": "Mica supports"}
  ],
  "steps": [
   {

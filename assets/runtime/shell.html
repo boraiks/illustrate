@@ -35,6 +35,12 @@
   .lab.on{color:#000}
   .lab.hid{opacity:.42}
   .lab.hid.on{opacity:1}
+  /* small labels: a bare name close to its part, lighter than the labels; it goes where the drawing or another line needs the place */
+  .small{position:absolute;z-index:3;font-size:12px;line-height:15px;color:#4a4a4a;cursor:pointer;white-space:nowrap;transition:color .18s,opacity .25s}
+  .small span{border-bottom:1px dotted transparent;transition:border-color .18s}
+  .small:hover,.small.on,.small.hov{color:#000} .small:hover span,.small.on span,.small.hov span,.small:focus-visible span{border-bottom-color:#8a8a8a}
+  .small.q{color:#a6a6a6}
+  .small.gone{opacity:0;pointer-events:none}
   #pickhint{display:block;margin-top:9px;font-size:12px;line-height:1.3;color:var(--soft)}
   #power{left:1032px;top:44px;width:208px;display:flex;gap:14px;font-size:12.5px}
   #power .t{font-weight:700;font-size:13px;line-height:16px;white-space:nowrap}

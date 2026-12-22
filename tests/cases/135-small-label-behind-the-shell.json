@@ -1,0 +1,21 @@
+{
+ "about": "a small label on a point that is cut away",
+ "base": "ducted-fan",
+ "expect": "can be seen in the opening view",
+ "patch": [
+  {
+   "set": "names/4",
+   "value": {
+    "part": "duct",
+    "anchors": [
+     [
+      0.5,
+      5.0,
+      160
+     ]
+    ],
+    "name": "Inner wall"
+   }
+  }
+ ]
+}

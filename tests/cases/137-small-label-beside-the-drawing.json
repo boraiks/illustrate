@@ -1,0 +1,21 @@
+{
+ "about": "a small label whose point lies in the air in front of the duct",
+ "base": "ducted-fan",
+ "expect": "lies beside the drawing",
+ "patch": [
+  {
+   "set": "names/4",
+   "value": {
+    "part": "duct",
+    "anchors": [
+     [
+      4.6,
+      0.2,
+      80
+     ]
+    ],
+    "name": "Intake lip"
+   }
+  }
+ ]
+}

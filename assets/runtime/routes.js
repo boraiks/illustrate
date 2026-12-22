@@ -83,9 +83,18 @@ const ROUTE = (function(){
     boxes.forEach(B => { const r = solve([B], world, fixed).paths[0]; b.push(r); if (r) fixed.push(r); });
     return {labels:a.paths, lens:l.paths[0], boxes:b};
   }
+  // the lines of a small label (scripts/route.py, name_lines): one, straight or with one bend, or a fork of two or three
+  // straight ones that leave the text at one point. null when there is no clean way
+  function name(J, world, fixed){
+    if (J.targets.length === 1){ for (let b=0;b<=1;b++){ const o = options({starts:J.starts, ends:J.targets[0], own:J.own}, world, b, fixed); if (o.length) return {paths:[o[0].P], cost:o[0].c}; } return null; }
+    let best = null; for (const S of J.starts){ const got = []; let cost = S.k, ok = true;
+      for (const g of J.targets){ let one = null; for (const E of g){ const P = [S.p, E.p], dx = E.p[0] - S.p[0], dy = E.p[1] - S.p[1], n = Math.hypot(dx, dy) || 1; if ((dx*S.n[0] + dy*S.n[1])/n < LINE.outward || n < LINE.minLeg) continue; const w = clear(P, J, world); if (w === null || fixed.some(F => lineGap(P, F) < LINE.apart)) continue; const k = 0.6*n + w + E.k; if (!one || k < one.k - 1e-9) one = {P, k}; } if (!one){ ok = false; break; } got.push(one.P); cost += one.k; }
+      if (ok && (!best || cost < best.cost - 1e-9)) best = {paths:got, cost}; }
+    return best;
+  }
   // a finished route, allowing for rounding
   function legal(P, L, world){ for (let i=0;i<P.length-1;i++){ if (world.rects.some(r => r !== L.own && hits(P[i], P[i+1], r, M - 0.4))) return false; if (world.circle && pointSeg(world.circle, P[i], P[i+1]) < world.circle[2] + (L.lens ? (i ? 5.5 : -1) : M - 0.4)) return false; } return true; }
-  return {page, solve, clear, legal, lineGap, hits, pointSeg, len};
+  return {page, name, solve, clear, legal, lineGap, hits, pointSeg, len};
 })();
 // where a line may leave a text: the usual place first, then its other lines and sides. r: the text's own rectangle
 function textStarts(side, r, lx, lines){
@@ -93,6 +102,10 @@ function textStarts(side, r, lx, lines){
   if (side === 'L' || side === 'R'){ const x = side === 'L' ? r[2] + g : r[0] - g, n = side === 'L' ? 1 : -1; for (let i=0;i<lines;i++) add(x, r[1] + 10 + i*h, n, 0, i*k.otherLine); const X = side === 'L' ? r[2] - 16 : r[0] + 16; add(X, r[1] - g, 0, -1, k.otherSide); add(X, r[3] + g, 0, 1, k.otherSide); }
   else { const y = side === 'T' ? r[3] + g : r[1] - g, n = side === 'T' ? 1 : -1; add(lx, y, 0, n, 0); [0.1, 0.5, 0.85].forEach(f => add(r[0] + w*f, y, 0, n, k.otherLine)); const Y = side === 'T' ? r[3] - h/2 : r[1] + h/2; add(r[0] - g, Y, -1, 0, k.otherSide); add(r[2] + g, Y, 1, 0, k.otherSide); }
   return out;
+}
+function nameStarts(r){
+  const g = LAYOUT.names.gap, x = (r[0] + r[2])/2, y = (r[1] + r[3])/2, out = [{p:[r[2] + g, y], n:[1, 0], k:0}, {p:[r[0] - g, y], n:[-1, 0], k:0}, {p:[x, r[3] + g - 2], n:[0, 1], k:2}, {p:[x, r[1] - g + 1], n:[0, -1], k:2}];
+  [0.2, 0.8].forEach(f => { const X = r[0] + (r[2] - r[0])*f; out.push({p:[X, r[3] + g - 2], n:[0, 1], k:5}, {p:[X, r[1] - g + 1], n:[0, -1], k:5}); }); return out;
 }
 function rimStarts(c){ const out = []; for (let i=0;i<24;i++){ const a = i*Math.PI/12, n = [Math.cos(a), Math.sin(a)]; out.push({p:[c[0] + n[0]*c[2], c[1] + n[1]*c[2]], n, k:0}); } return out; }
 function boxStarts(r){ const g = 0.6, out = []; for (let i=1;i<6;i++){ const x = r[0] + (r[2]-r[0])*i/6, y = r[1] + (r[3]-r[1])*i/6; out.push({p:[r[2] + g, y], n:[1, 0], k:0}, {p:[r[0] - g, y], n:[-1, 0], k:0}, {p:[x, r[1] - g], n:[0, -1], k:0}, {p:[x, r[3] + g], n:[0, 1], k:0}); } return out; }

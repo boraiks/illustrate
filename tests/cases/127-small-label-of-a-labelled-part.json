@@ -1,0 +1,13 @@
+{
+ "about": "a small label for a part that has a label already, without saying which piece",
+ "base": "blender",
+ "expect": "'jar' has a label already",
+ "patch": [
+  {
+   "set": "names/0",
+   "value": {
+    "part": "jar"
+   }
+  }
+ ]
+}

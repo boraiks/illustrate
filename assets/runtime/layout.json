@@ -225,6 +225,17 @@
       "maxBottom": 568
     }
   },
+  "names": {
+    "note": "Small labels, bare names (scripts/names.py, player-2.js). size, line: type and line height; gap: from the text to its line; clear: how far from the drawing one is placed; area: x0, x1, y0, y1 in which they are placed; reach: the longest line; keep: places weighed for each; beam: sets of places weighed together.",
+    "size": 12,
+    "line": 15,
+    "gap": 5,
+    "clear": 18,
+    "area": [290, 1030, 28, 606],
+    "reach": 215,
+    "keep": 60,
+    "beam": 240
+  },
   "wide": {
     "note": "When the second box is a strip or a row it is wide: it runs along the bottom right, beside the steps, and the steps, their caption and the play controls move into the space left of it. box: x, y, width; bottom: how far down it may run; center, room: the steps' own space; thumb, thumbGap: the narrower thumbnails for more than five steps; caption, line: the caption's place (two lines) and its line height; transport: the play controls; gap: between frames, by their number.",
     "box": [780, 604, 460],

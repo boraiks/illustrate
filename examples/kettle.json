@@ -111,7 +111,7 @@
    "id": "element",
    "name": "Heating element",
    "shapes": [
-    {"type": "revolve", "profile": [[0, 3.0, 0], [5.65, 3.0, 0], [5.65, 3.3, 0], [0, 3.3, 0]], "material": "steel", "layer": "core"},
+    {"type": "revolve", "name": "jugFloor", "profile": [[0, 3.0, 0], [5.65, 3.0, 0], [5.65, 3.3, 0], [0, 3.3, 0]], "material": "steel", "layer": "core"},
     {"type": "ring", "r": 3.6, "s": 2.75, "thickness": 0.35, "material": "hot-wire"},
     {"type": "ring", "r": 2.2, "s": 2.75, "thickness": 0.3, "material": "hot-wire"}
    ]
@@ -175,6 +175,12 @@
   {"part": "pipe", "text": "Carries steam from the top of the jug down to the switch."},
   {"part": "disc", "text": "Two metals stuck together: steam heat makes it snap and switch off."},
   {"part": "jug", "text": "Holds the water and lets you watch it boil."}
+ ],
+ "names": [
+  {"part": "lid"},
+  {"part": "handle"},
+  {"part": "base", "shape": "plug", "name": "Round plug"},
+  {"part": "element", "shape": "jugFloor", "name": "Metal floor"}
  ],
  "steps": [
   {

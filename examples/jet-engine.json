@@ -1636,6 +1636,15 @@
   },
   {"part": "nozzle", "text": "The hot gas leaves here at high speed.", "slot": "right-1", "anchors": [[2.6, 35.6, 20], [2.6, 35.6, -20]]}
  ],
+ "names": [
+  {"part": "spinner"},
+  {"part": "combustor", "shape": "fuelNozzles", "name": "Fuel nozzles"},
+  {"part": "compressor", "shape": "compStators", "fork": 2, "name": "Stator vanes"},
+  {"part": "nacelle", "shape": "fanCowl", "name": "Fan cowl"},
+  {"part": "bypass", "shape": "ogvRow", "name": "Outlet guide vanes"},
+  {"part": "nacelle", "shape": "intakeLip", "name": "Intake lip"},
+  {"part": "core", "shape": "cowlSkin", "name": "Core cowl"}
+ ],
  "steps": [
   {
    "name": "Suck",

@@ -85,6 +85,7 @@ def main():
     failed += spec_coverage(seen)
     failed += runtime_checks()
     failed += line_tests()
+    failed += name_tests()
     failed += lens_gate_tests()
     sys.path.insert(0, str(HERE))
     import lens_calibration as LC
@@ -223,6 +224,83 @@ def line_tests():
     B = {"starts": [{"p": (100, 300), "n": (1, 0), "k": 0}], "ends": [{"p": (400, 100), "k": 0}]}
     two = RO.solve([A, B], {"rects": [], "circle": None})[0]
     bad += say(all(two) and RO.line_gap(*two) >= 5 or two.count(None) == 1, "two lines that would cross do not")
+    return bad
+
+
+def name_tests():
+    """the small labels: they change nothing else on the page, keep every rule of the page, go in the stated order, and
+    the router twin for forks behaves"""
+    import names as NM
+    import route as RO
+    bad = 0
+
+    def say(ok, what):
+        print(("PASS" if ok else "FAIL") + "  small labels: " + what)
+        return not ok
+    load = lambda n: json.loads((ROOT / "examples" / (n + ".json")).read_text(encoding="utf-8"))
+    for n in ("jet-engine", "ducted-fan", "hair-dryer", "water-pump", "blender", "kettle"):
+        d = load(n)
+        with_, without = validate.validate(copy.deepcopy(d))[1], validate.validate({k: v for k, v in d.items() if k != "names"})[1]
+        strip = lambda o: ([l["slot"] for l in o["labels"]], o["view"], {k: {q: v for q, v in r.items() if q != "names"} for k, r in o["routes"].items()})
+        same = strip(with_) == strip(without) and "names" not in without and not any("names" in r for r in without["routes"].values())
+        out, wrong = with_["names"], []
+        blocks = [q for k in [None, "off"] + list(range(len(d["steps"]))) for b, q in validate.page_blocks(with_, k).items() if "of the page" not in b] + [validate.label_rect(with_, l, l["slot"])[0] for l in with_["labels"]]
+        for i, a in enumerate(out):
+            wrong += ["%s stands %.1f px from another text" % (a["name"], validate.gap(a["box"], q)) for q in blocks + [b["box"] for b in out[i + 1:]] if validate.gap(a["box"], q) < 15.9]
+        for key, r in with_["routes"].items():
+            other = [P for P in r["labels"] + [r["lens"]] + r["boxes"] if P]
+            for i, own in enumerate(r["names"]):
+                rest = [P for j, q in enumerate(r["names"]) if q and j != i for P in q]
+                for P in own or []:
+                    if any(RO.hits(a, b, q, 5.9) for a, b in zip(P, P[1:]) for q in blocks[:0] + [x["box"] for j, x in enumerate(out) if j != i and r["names"][j]]) or any(RO.line_gap(P, S) < 4.9 for S in other + rest):
+                        wrong.append("%s: a line of %s comes too close to another" % (key, out[i]["name"]))
+                if own and any(RO.hits(a, b, out[i]["box"], 5.9) for S in other for a, b in zip(S, S[1:])):
+                    wrong.append("%s: a line runs over %s" % (key, out[i]["name"]))
+        bad += say(same and out and not wrong, "%s: %d placed, framing, labels and their lines as without them%s" % (n, len(out), "" if same else " (CHANGED)") + ("" if not wrong else " (%s)" % wrong[0]))
+    # with no room at all, nothing is placed, nothing fails and a note says so
+    d = load("blender")
+    keep, NM.SPEC = NM.SPEC, dict(NM.SPEC, area=[290, 300, 28, 40])
+    try:
+        R, out = validate.validate(copy.deepcopy(d))
+    finally:
+        NM.SPEC = keep
+    bad += say(out is not None and "names" not in out and any("small labels: 0 of 5 placed" in q for q in R.notes), "a page without room for any gets none, with a note and no error")
+    # one free place for two names: the first in the list gets it, whichever way round they are listed
+    points = next(x for x in validate.validate(load("blender"))[1]["names"] if x["name"] == "Lid")["to"][0][:3]
+    pair, first = [{"part": "lid", "name": "Lid", "anchors": points}, {"part": "lid", "name": "Rim", "anchors": points}], []
+    for q in (pair, pair[::-1]):
+        NM.SPEC = dict(keep, area=[738, 770, 60, 84])
+        try:
+            out = validate.validate(dict(load("blender"), names=q))[1]
+        finally:
+            NM.SPEC = keep
+        first.append([x["name"] for x in (out or {}).get("names", [])])
+    bad += say(first == [["Lid"], ["Rim"]], "where only one fits, the first in the list stays (%s, turned round %s)" % (first[0], first[1]))
+    # what a name points at is really in view: another piece of the same part hides it, and so does a wall right in front
+    OL = validate.OL
+    for n, part, shape, inside in (("blender", "motor", "motorShaft", 5.0), ("jet-engine", "compressor", "compStators", None)):
+        out = validate.validate(load(n))[1]
+        OL.set_orientation(out)
+        F, v = OL.Frame(out), out["view"]
+        cam, cuts = OL.Camera(v["center"], v["distance"], off=v.get("offset", (0, 0))), out["cut"]["layers"]
+        eye = NM.Eye(validate.Sight(out, OL.extent(out)), out)
+        pt = lambda a: OL.loc(*F.point(a))
+        if inside:
+            q = pt([0.18, inside, 30])
+            bad += say(eye.sees(q, part, cam, cuts) and not eye.at(shape).sees(q, part, cam, cuts), "a shaft inside its motor's core does not count as seen")
+        else:
+            sh = next(s for p in out["parts"] for s in p["shapes"] if s.get("name") == shape)
+            q = pt([F.radius(sh["tip"], 17.6), 17.6, 30])
+            bad += say(not eye.at(shape).sees(q, part, cam, cuts), "a vane tip right behind the casing does not count as seen")
+            fork = next(x for x in out["names"] if x["name"] == "Stator vanes")
+            bad += say(len(fork["to"]) == 2 and all(eye.at(shape).sees(pt(a), part, cam, cuts) for g in fork["to"] for a in g), "both prongs of the stator vanes go to vanes in view")
+    # forks: two prongs from one point, or nothing
+    r = [600, 100, 660, 115]
+    J = {"starts": RO.name_starts(r, 1), "own": r, "targets": [[{"p": (600, 220), "k": 0}], [{"p": (660, 220), "k": 0}]]}
+    got = RO.name_lines(J, {"rects": [], "circle": None}, [])
+    bad += say(got and len(got[0]) == 2 and got[0][0][0] == got[0][1][0], "a fork leaves the text at one point")
+    got = RO.name_lines(J, {"rects": [(640, 150, 700, 200), (500, 150, 610, 200)], "circle": None}, [[(560, 210), (700, 210)]])
+    bad += say(got is None, "a fork that cannot reach every piece is not drawn in part")
     return bad
 
 

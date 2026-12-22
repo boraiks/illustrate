@@ -64,6 +64,16 @@ One control (`drive`), a target from a table, a `lag` toward it, a few derived q
 
 Leave `view` out: the build finds the largest drawing that fits every step and reports how much of the stage it fills. Seven labels at most, one per part the steps talk about, each with two or three anchors facing the reader (phi between -70 and -20 is the upper front; through the cut, inner parts show at phi near -40; on a part at phi 90, its side is at about phi 80). Leave `slot` out. Leaders are routed for you: straight when nothing is in the way, else with one calm bend; the build adds further points of the part they may go to.
 
+**Small labels** (`names`) give a bare name to parts that deserve one but no sentence, as the books do between their full labels. Which is which:
+
+- A **label** (a sentence) goes to a part the story needs: it does something in a step, and a reader could not guess what.
+- A **small label** goes to a part a reader would point at and ask "what is that?", whose name is answer enough: a lid, a spout, a handle, a flange, a nose cone, fuel nozzles, windings.
+- **No name** for screws, seams, brackets, clear glass and anything the drawing only suggests. Name only what is really drawn.
+
+The name must be right and plain: what a mechanic calls it, in words a child can read ("Copper windings", not "Stator" beside "Stator vanes", not "Thingy", not a code). No two names on the page alike. Name the `shape` when the piece is a named one: the build then finds a point where that very piece shows, with nothing before it, not even another piece of the same part. For like pieces, fork: `"shape": "compStators", "fork": 2` draws two lines to neighbouring rows from one point.
+
+List three to six, most wanted first. They are placed last, close to their part, in room that everything else left free: the drawing, the labels, the magnifier and the boxes never move or shrink for them. One that finds no free place is left out, the last in the list first, and the build names it in a NOTE; that is no fault, so leave it or drop it from the list. An upright drawing with seven labels has room for few. In a step or a turned view a small label steps aside when the drawing or another line needs its place.
+
 ## 9. Writing like the book
 
 The jet page's own words are the model; the bad versions show what to avoid.

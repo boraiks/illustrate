@@ -7,7 +7,7 @@ switched off) and checked by its own rule set at several moments (the streaks mo
 sizes, some smaller than the page's design size. Any problem the page reports is a disagreement with the build. Each page is
 also opened the way a reader opens it: no check may run and no banner may show; with <code>#check</code> the banner must.
 Every thin line is routed in every state a reader can reach (steps, after Pause, off, picked parts, three cutaway positions, turned to
-each limit) and must keep clear of all text and of the other lines. The side pictures must be there right after the first frame, also when
+each limit) and must keep clear of all text and of the other lines. The small labels that show are those the build planned. The side pictures must be there right after the first frame, also when
 the page was opened out of sight and shown later.
 <code>await runParity()</code> from the console; results in <code>PARITY</code>.</p>
 <div id="log"></div><div id="frame"></div>
@@ -33,7 +33,10 @@ async function checkPage(url, snaps, w, h, noLines){
     const A = win.__illustrate, n = win.document.querySelectorAll('.thumb').length;
     if (A.frames().some(q => q.on)) out.bad.push('the page opens with a frame of its strip marked');
     A.advance(300); A.paintPictures();
-    for (let i=0;i<n;i++){ A.goStep(i); A.advance(700); }
+    // the small labels: in every plain view the page shows just those that the build found room for
+    const names = where => A.names().forEach(q => { if (q.shown !== q.planned) out.bad.push(where + ': the small label "' + q.name + '" is ' + (q.shown ? 'shown, not planned' : 'planned, not shown')); });
+    A.advance(1200); names('opening page'); out.names = [A.names().filter(q => q.shown).length];
+    for (let i=0;i<n;i++){ A.goStep(i); A.advance(2500); names('step ' + (i + 1)); out.names.push(A.names().filter(q => q.shown).length); }
     for (let k=0;k<snaps;k++){
       A.advance(173 + 311*k);   // a different moment of the moving streaks each time
       A.checkAll(true).problems.forEach(p => { if (!out.problems.includes(p)) out.problems.push(p); });

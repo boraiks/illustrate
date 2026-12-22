@@ -423,11 +423,12 @@ function advance(ms){ for (let t=0; t<ms; t+=16){ clockOffset += 16; tick(clock(
 /* ---------------- checks: layout and consistency ---------------- */
 // every rectangle is measured in design pixels (the 1280 by 800 page), whatever size the page is shown at
 function designRect(el, sr){ sr = sr || stage.getBoundingClientRect(); const k = sr.width/W || 1, r = el.getBoundingClientRect(); return {left:(r.left - sr.left)/k, right:(r.right - sr.left)/k, top:(r.top - sr.top)/k, bottom:(r.bottom - sr.top)/k, width:r.width/k, height:r.height/k}; }
-function blockRects(){ const sr = stage.getBoundingClientRect(); return [...document.querySelectorAll('[data-block]')].filter(e => e.offsetParent !== null && e.getBoundingClientRect().width > 0).map(e => ({name:e.dataset.block, r:designRect(e, sr), el:e})); }
+function blockRects(){ const sr = stage.getBoundingClientRect(); return [...document.querySelectorAll('[data-block]')].filter(e => !e.classList.contains('gone') && e.offsetParent !== null && e.getBoundingClientRect().width > 0).map(e => ({name:e.dataset.block, r:designRect(e, sr), el:e})); }
 function gapOf(a, b){ return Math.max(a.left-b.right, b.left-a.right, a.top-b.bottom, b.top-a.bottom); }
 // the 16 px rule: text blocks, controls and the drawing keep 16 page px from each other
 function checkNow(min){
   min = min || 16;
+  if (!ZM.on) placeLines();   // the small labels come and go with the view
   const bl = blockRects(), bad = [];
   for (let i=0;i<bl.length;i++) for (let j=i+1;j<bl.length;j++){
     if (bl[i].el.contains(bl[j].el) || bl[j].el.contains(bl[i].el)) continue;
@@ -453,7 +454,7 @@ function checkNow(min){
   const ey = Math.floor((min - 0.5)*bh/H), ex = Math.floor((min - 0.5)*bw/W); let edge = 0;
   for (let y=0;y<bh;y++){ const row = (bh-1-y)*bw*4; for (let x=0;x<bw;x++) if ((y < ey || x < ex || x >= bw - ex) && px[row+x*4+3] > 90) edge++; }
   bl.forEach(b => { if (b.r.bottom > H - 4 || b.r.right > W - 4 || b.r.left < 4 || b.r.top < 0) bad.push(b.name + ' runs off the page'); });
-  if (!ZM.on){ placeLines(); lineProblems().forEach(p => bad.push(p)); }
+  if (!ZM.on){ lineProblems().forEach(p => bad.push(p)); }
   if (edge) bad.push('page edge / 3D object ('+edge+' px within '+min+' px)');
   return bad;
 }
@@ -463,7 +464,7 @@ function sweepLines(turned){
   const saved = snapshot(), out = {states:0, straight:0, one:0, two:0, dropped:[], hidden:0, fromBuild:0, problems:[], plain:{straight:0, one:0, two:0, dropped:[]}}, pin0 = pinned;
   const look = name => { drawArrows(); placeLines(); out.states++; if (linesFrom === 'build') out.fromBuild++;
     LABELS.forEach(L => count(name, L.id, L.path, L.seen)); if (LENS) count(name, 'lens', LENS.path(), true); BOXES.forEach(B => { if (B.part && pinned === B.part) count(name, 'box ' + B.part, B.path, B.seen); });
-    lineProblems().forEach(p => out.problems.push(name + ': ' + p)); };
+    lineProblems().forEach(p => out.problems.push(name + ': ' + p)); if (NAMES.length) (out.names || (out.names = {}))[name] = NAMES.filter(N => N.shown).length; };
   // hidden: the part cannot be seen in that state, so there is nothing to point at; dropped: it can, but no clean way leads there
   const count = (name, id, P, seen) => { if (!seen){ out.hidden++; return; } const plain = !/turned|cutaway/.test(name); [out].concat(plain ? [out.plain] : []).forEach(o => { if (!P) o.dropped.push(name + ': ' + id); else o[['straight', 'one', 'two'][P.length - 2]]++; }); };
   const base = () => { az = CAM.az; el = CAM.el; pan = 0; };
@@ -616,6 +617,7 @@ window.__illustrate = {
   pe:(r,s,phDeg)=>projE(r, s, phDeg*D2R).map(Math.round),
   lines:()=>LABELS.map(L=>[L.id, L.path]).concat(LENS ? [['lens', LENS.path()]] : [], BOXES.filter(B=>B.part).map(B=>['box '+B.part, B.path])), linesFrom:()=>linesFrom, placeMs:()=>{ const q = placeMs.slice().sort((x, y) => x - y); return {n:q.length, median:Math.round(q[q.length >> 1]), worst:Math.round(q[q.length - 1])}; }, lineProblems, sweepLines, stateKey,
   info:()=>({calls:renderer.info.render.calls, triangles:renderer.info.render.triangles}),
+  names:()=>NAMES.map((N, i) => { const R = DATA.routes && DATA.routes[stateKey()]; return {name:N.name, part:N.id, shown:N.shown, planned:!!(R && R.names && R.names[i]), box:N.r, paths:N.paths, el:N.el}; }),
   frames:()=>FRAMES.map(F => ({el:F.el, step:F.f.step, drive:F.f.drive, on:F.on})), press:i=>pressFrame(FRAMES[i]),
   fact:()=>({shown:factShown, sel:cardSel(), ret:factReturn}), showFact,
   overview:()=>overview, pinned:()=>pinned, lens:()=>LENS ? LENS.state() : null,

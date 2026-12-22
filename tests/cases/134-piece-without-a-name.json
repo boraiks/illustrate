@@ -1,0 +1,14 @@
+{
+ "about": "a piece of a labelled part without its own name",
+ "base": "water-pump",
+ "expect": "a piece of a part needs its own name",
+ "patch": [
+  {
+   "set": "names/0",
+   "value": {
+    "part": "motor",
+    "shape": "windings"
+   }
+  }
+ ]
+}

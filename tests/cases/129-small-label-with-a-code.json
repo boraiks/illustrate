@@ -1,0 +1,11 @@
+{
+ "about": "a small label with a code for a name",
+ "base": "jet-engine",
+ "expect": "reads like a code",
+ "patch": [
+  {
+   "set": "names/2/name",
+   "value": "HPC vanes"
+  }
+ ]
+}

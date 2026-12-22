@@ -22,7 +22,7 @@ Read `reference/spec.md` (the complete format: every key, type, range and defaul
 2. **Find proportions** from cutaway or section drawings (`reference/authoring.md` sections 1 and 2).
 3. **Research the side material.** The card and the two side boxes need real sources: a page you have read, its address and the sentence on it that supports your words. **The card is never empty**: look for one to three fun facts (small true stories with a surprise); if a real search finds none, give a sourced fact that is useful to know (`"kind": "info"`, shown as "Good to know"). **Every box teaches something an adult did not know** (see below), and **every box and every fact has a picture** (`bookPicture`) of the very thing it tells. Only when you truly have no web access: `"facts": "offline"`, and no `boxes` unless you are certain of every caption. Never invent a source, a quote or a number.
 4. **Plan the body and the cut.** List what holds what (motor on a shelf, shelf on the housing, housing on its feet), then where the wedge opens. Cases are a `housing`, pipes and outlets a `port`, feet under a lying machine a `stand`; the knob, handle and outlet sit on the wall that stays or on the edge of the cut. A cut machine is still one body: the build refuses anything that hangs free.
-5. **Write the subject file** in this order: `meta`, `walls`, `cut`, `materials`, `parts`, `spools` and `motion`, `flows`, `steps` (each close-up only a caption: `"lens": {"caption": "The toothed coupling"}`), `labels`, `lens`, `boxes`, `facts`. Leave out `view`, label `slot`, label `anchors` unless you want a particular point, `thumb`, lens cameras and hand detail: the build does them, and measures every close-up for readability. Give each step its moment with `hold` when its subject needs one (a glowing element, a boiling liquid); name a small shape you want a close-up of (`"name": "plug"`, then `"look": ["plug"]`); use `motion.events`, `move` and a `switch` control for a machine that acts on its own (a kettle switching itself off).
+5. **Write the subject file** in this order: `meta`, `walls`, `cut`, `materials`, `parts`, `spools` and `motion`, `flows`, `steps` (each close-up only a caption: `"lens": {"caption": "The toothed coupling"}`), `labels`, `names`, `lens`, `boxes`, `facts`. Leave out `view`, label `slot`, label `anchors` unless you want a particular point, `thumb`, lens cameras and hand detail: the build does them, and measures every close-up for readability. Give each step its moment with `hold` when its subject needs one (a glowing element, a boiling liquid); name a small shape you want a close-up of (`"name": "plug"`, then `"look": ["plug"]`); use `motion.events`, `move` and a `switch` control for a machine that acts on its own (a kettle switching itself off).
 6. **Run the writing checklist** below.
 7. **Build.** `py scripts/build.py subject.json -o subject.html` on Windows, `python3 scripts/build.py subject.json -o subject.html` elsewhere. It validates first and writes nothing when a check fails. It prints the framing it chose, how much of the stage the drawing fills, the detail and thumbnails it added, and warnings.
 8. **Fix what it reports.** Each message gives the place (a JSON path), what is wrong and what to do; `reference/spec.md` ends with the common ones. Treat warnings as things to fix. Do not work round a limit by squeezing text.
@@ -34,7 +34,8 @@ Read `reference/spec.md` (the complete format: every key, type, range and defaul
 The jet page is the model. Its words, as examples:
 
 - **Intro**: what the thing is, then the one idea of how it works, warm and direct. "An airliner's jet engine is a turbofan. It burns fuel to spin a big fan, and throwing air backward pushes the engine, and the plane, forward."
-- **Labels**: the name, then what it does, with a concrete verb. "Fan. Its big blades pull air in and push most of it around the core." "Turbines. The hot gas rushes through their blades and spins them." Never a bare name, never the name again in other words ("Fan. The fan of the engine."), never a list of specifications.
+- **Labels**: the name, then what it does, with a concrete verb. "Fan. Its big blades pull air in and push most of it around the core." "Turbines. The hot gas rushes through their blades and spins them." Never the name again in other words ("Fan. The fan of the engine."), never a list of specifications.
+- **Small labels** (`names`): three to six bare names, one to three words, for parts a reader would ask about but the story does not need: "Nose cone", "Fuel nozzles", "Lid". The plain, correct name, never a code. The build puts them where there is room and leaves out the rest.
 - **Steps**: one continuous story, each caption one plain sentence that follows from the one before. "The spinning fan pulls air in at the front." then "Rows of compressor blades pack the core air into a small space." then "Fuel is sprayed into the squeezed air and burns non-stop."
 - **Comparisons, not raw numbers**: "so hot it could melt the blades", not "1,500 degrees". The validator warns on figures with units.
 - **A real, named example** where it helps, with a fact or two about it, as the book does.
@@ -53,7 +54,8 @@ The jet page is the model. Its words, as examples:
 
 - Would a curious ten-year-old follow every sentence without help?
 - Does the intro say what the thing is, then how it works, in under 35 words?
-- Does every label say what the part does, with a verb? Does any label only name the part?
+- Does every label say what the part does, with a verb? Does any label only name the part (then make it a small label)?
+- Is every small label the right name of something really drawn, in words a child can read?
 - Do the step captions tell one story in order, each following from the one before?
 - Is there a raw number that a comparison would say better?
 - Does any box repeat a step? Is every box caption and fact backed by a quote you read?
@@ -64,7 +66,7 @@ The jet page is the model. Its words, as examples:
 
 ## Content rules
 
-- Limits: intro 35 words; label (name and text) 16 words; one sentence per step caption; lens caption 6 words; box caption 14 words; a strip's or a row's frame caption 12 words; fact 18 words. The validator enforces them.
+- Limits: intro 35 words; label (name and text) 16 words; small label 3 words; one sentence per step caption; lens caption 6 words; box caption 14 words; a strip's or a row's frame caption 12 words; fact 18 words. The validator enforces them.
 - No invented numbers anywhere, and no unsourced magnitudes either ("thousands of times a minute"): compare with something familiar, or put the number in a sourced fun fact. Gauges show percent of full.
 - Side pictures (`bookPicture`) are drawn from library props (or `made` from simple solids), floating on the paper with no setting. Never draw a real, named person or a brand.
 - No emoji, no long dashes, no HTML in text.
