@@ -1,0 +1,1812 @@
+{
+ "format": "illustrate/1",
+ "orientation": "upright",
+ "meta": {
+  "title": "Steam engine",
+  "language": "en",
+  "intro": "A steam engine turns heat into movement. Steam from a boiler pushes a piston up and down, and a crank turns that push into spinning.",
+  "offCaption": "Off. Drag the flywheel round to go through one turn slowly, or open the steam.",
+  "drawingLabel": "Cutaway drawing of an upright steam engine with one cylinder: a piston and a slide valve above, a crank, a cam and a big flywheel below"
+ },
+ "cut": {
+  "layers": {
+   "block": [
+    -90,
+    90
+   ]
+  }
+ },
+ "axes": {
+  "crank": {
+   "at": [
+    0,
+    4.7,
+    0
+   ],
+   "toward": 90
+  },
+  "middle": {
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "toward": 180
+  },
+  "valve-line": {
+   "at": [
+    4.2,
+    0,
+    90
+   ],
+   "toward": "along"
+  }
+ },
+ "spools": {
+  "crank": {
+   "speed": "spin",
+   "max": 0.8,
+   "dir": 1,
+   "axis": "crank"
+  }
+ },
+ "links": {
+  "piston": {
+   "type": "slider",
+   "crank": "crank",
+   "throw": 1.7,
+   "rod": 6.0,
+   "bore": "barrel"
+  },
+  "valve": {
+   "type": "follower",
+   "cam": "crank",
+   "axis": "valve-line",
+   "opens": 110,
+   "closes": 380,
+   "lift": 1.2,
+   "base": 0.9,
+   "roller": 0.3
+  }
+ },
+ "cycle": {
+  "crank": "crank",
+  "kind": "turn",
+  "start": 70
+ },
+ "motion": {
+  "drive": {
+   "name": "Steam",
+   "idle": 0.2,
+   "start": 0.4,
+   "labels": [
+    "Off",
+    "Slow",
+    "Fast"
+   ]
+  },
+  "quantities": {
+   "target": {
+    "type": "table",
+    "of": "drive",
+    "points": [
+     [
+      0,
+      0
+     ],
+     [
+      0.0999,
+      0
+     ],
+     [
+      0.1,
+      0.18
+     ],
+     [
+      0.2,
+      0.18
+     ],
+     [
+      1,
+      1
+     ]
+    ]
+   },
+   "spin": {
+    "type": "lag",
+    "target": "target",
+    "up": 0.9,
+    "down": 1.2,
+    "off": 1.6,
+    "coast": 3,
+    "snap": 0.004
+   },
+   "on": {
+    "type": "table",
+    "of": "drive",
+    "points": [
+     [
+      0,
+      0
+     ],
+     [
+      0.0999,
+      0
+     ],
+     [
+      0.1,
+      1
+     ],
+     [
+      1,
+      1
+     ]
+    ]
+   },
+   "pushes": {
+    "type": "cycle",
+    "points": [
+     [
+      0,
+      0.7
+     ],
+     [
+      15,
+      1
+     ],
+     [
+      145,
+      1
+     ],
+     [
+      165,
+      0
+     ],
+     [
+      325,
+      0
+     ],
+     [
+      345,
+      0.5
+     ],
+     [
+      360,
+      0.7
+     ]
+    ]
+   },
+   "lifts": {
+    "type": "cycle",
+    "points": [
+     [
+      0,
+      0
+     ],
+     [
+      190,
+      0
+     ],
+     [
+      210,
+      1
+     ],
+     [
+      285,
+      1
+     ],
+     [
+      300,
+      0
+     ],
+     [
+      360,
+      0
+     ]
+    ]
+   },
+   "topOut": {
+    "type": "cycle",
+    "points": [
+     [
+      0,
+      0
+     ],
+     [
+      180,
+      0
+     ],
+     [
+      200,
+      1
+     ],
+     [
+      300,
+      1
+     ],
+     [
+      315,
+      0
+     ],
+     [
+      360,
+      0
+     ]
+    ]
+   },
+   "steamTop": {
+    "type": "mul",
+    "of": [
+     "pushes",
+     "on"
+    ]
+   },
+   "steamLow": {
+    "type": "mul",
+    "of": [
+     "lifts",
+     "on"
+    ]
+   },
+   "oldSteam": {
+    "type": "mul",
+    "of": [
+     "topOut",
+     "on"
+    ]
+   }
+  },
+  "running": "spin",
+  "gauges": [
+   {
+    "name": "Engine speed",
+    "of": "spin"
+   }
+  ],
+  "hand": {
+   "spool": "crank",
+   "parts": [
+    "flywheel",
+    "crank"
+   ],
+   "plane": -4.2,
+   "max": 0.4
+  }
+ },
+ "parts": [
+  {
+   "id": "frame",
+   "name": "Frame",
+   "shapes": [
+    {
+     "type": "plate",
+     "name": "bed",
+     "plane": "cross",
+     "s": 0.25,
+     "thickness": 0.5,
+     "material": "casing",
+     "outline": [
+      [
+       -5.6,
+       -2.3
+      ],
+      [
+       5.6,
+       -2.3
+      ],
+      [
+       5.6,
+       2.3
+      ],
+      [
+       -5.6,
+       2.3
+      ]
+     ]
+    },
+    {
+     "type": "plate",
+     "name": "postRight",
+     "plane": "cross",
+     "about": "middle",
+     "s": 0,
+     "thickness": 1.3,
+     "material": "paint-green",
+     "outline": [
+      [
+       1.9,
+       0.4
+      ],
+      [
+       2.6,
+       0.4
+      ],
+      [
+       2.6,
+       13.7
+      ],
+      [
+       1.9,
+       13.7
+      ]
+     ]
+    },
+    {
+     "type": "plate",
+     "name": "postLeft",
+     "plane": "cross",
+     "about": "middle",
+     "s": 0,
+     "thickness": 1.3,
+     "material": "paint-green",
+     "outline": [
+      [
+       -2.6,
+       0.4
+      ],
+      [
+       -1.9,
+       0.4
+      ],
+      [
+       -1.9,
+       13.7
+      ],
+      [
+       -2.6,
+       13.7
+      ]
+     ]
+    },
+    {
+     "type": "revolve",
+     "name": "bearingRight",
+     "whole": true,
+     "about": "crank",
+     "material": "brass",
+     "profile": [
+      [
+       0.46,
+       1.75
+      ],
+      [
+       0.62,
+       1.75
+      ],
+      [
+       0.62,
+       2.75
+      ],
+      [
+       0.46,
+       2.75
+      ]
+     ]
+    },
+    {
+     "type": "revolve",
+     "name": "bearingLeft",
+     "whole": true,
+     "about": "crank",
+     "material": "brass",
+     "profile": [
+      [
+       0.46,
+       -2.75
+      ],
+      [
+       0.62,
+       -2.75
+      ],
+      [
+       0.62,
+       -1.75
+      ],
+      [
+       0.46,
+       -1.75
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "cylinder",
+   "name": "Cylinder",
+   "detail": "off",
+   "shapes": [
+    {
+     "type": "revolve",
+     "name": "barrel",
+     "outer": true,
+     "layer": "block",
+     "material": "casing",
+     "profile": [
+      [
+       1.9,
+       14.0
+      ],
+      [
+       1.9,
+       19.0
+      ],
+      [
+       2.3,
+       19.0
+      ],
+      [
+       2.3,
+       14.0
+      ]
+     ]
+    },
+    {
+     "type": "revolve",
+     "name": "lowCover",
+     "layer": "block",
+     "material": "casing",
+     "profile": [
+      [
+       0.38,
+       13.55
+      ],
+      [
+       0.38,
+       14.1
+      ],
+      [
+       1.95,
+       14.1
+      ],
+      [
+       1.95,
+       14.0
+      ],
+      [
+       2.75,
+       14.02
+      ],
+      [
+       2.75,
+       13.55
+      ]
+     ]
+    },
+    {
+     "type": "revolve",
+     "name": "topCover",
+     "outer": true,
+     "layer": "block",
+     "material": "casing",
+     "profile": [
+      [
+       0,
+       18.94
+      ],
+      [
+       0,
+       19.5
+      ],
+      [
+       2.7,
+       19.5
+      ],
+      [
+       2.7,
+       18.97
+      ],
+      [
+       1.95,
+       18.97
+      ],
+      [
+       1.95,
+       18.94
+      ]
+     ]
+    },
+    {
+     "type": "charge",
+     "name": "steamAbove",
+     "link": "piston",
+     "r": 1.88,
+     "crown": 6.2,
+     "top": 18.93,
+     "clip": "block",
+     "by": "on",
+     "states": [
+      [
+       0,
+       "steam",
+       1
+      ],
+      [
+       165,
+       "steam",
+       0.7
+      ],
+      [
+       345,
+       "steam",
+       1
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "chest",
+   "name": "Steam chest",
+   "detail": "off",
+   "shapes": [
+    {
+     "type": "plate",
+     "name": "portBlock",
+     "plane": "cross",
+     "about": "middle",
+     "s": 0,
+     "thickness": 2.4,
+     "material": "casing",
+     "outline": [
+      [
+       2.12,
+       14.05
+      ],
+      [
+       3.42,
+       14.05
+      ],
+      [
+       3.42,
+       18.93
+      ],
+      [
+       2.12,
+       18.93
+      ]
+     ],
+     "clip": "block"
+    },
+    {
+     "type": "plate",
+     "name": "chestWall",
+     "plane": "cross",
+     "about": "middle",
+     "s": 0,
+     "thickness": 2.4,
+     "material": "casing",
+     "outline": [
+      [
+       3.4,
+       13.4
+      ],
+      [
+       5.4,
+       13.4
+      ],
+      [
+       5.4,
+       19.4
+      ],
+      [
+       3.4,
+       19.4
+      ],
+      [
+       3.4,
+       19.0
+      ],
+      [
+       5.0,
+       19.0
+      ],
+      [
+       5.0,
+       13.8
+      ],
+      [
+       3.4,
+       13.8
+      ]
+     ],
+     "clip": "block"
+    },
+    {
+     "type": "plate",
+     "name": "chestBack",
+     "plane": "cross",
+     "about": "middle",
+     "s": 1.33,
+     "thickness": 0.3,
+     "material": "casing",
+     "outline": [
+      [
+       3.4,
+       13.45
+      ],
+      [
+       5.35,
+       13.45
+      ],
+      [
+       5.35,
+       19.35
+      ],
+      [
+       3.4,
+       19.35
+      ]
+     ]
+    },
+    {
+     "type": "tube",
+     "name": "topPort",
+     "radius": 0.3,
+     "bore": 0.2,
+     "clip": "block",
+     "material": "pipe",
+     "segments": 40,
+     "sides": 24,
+     "path": [
+      [
+       1.93,
+       18.7,
+       90
+      ],
+      [
+       2.5,
+       18.6,
+       90
+      ],
+      [
+       2.9,
+       18.0,
+       90
+      ],
+      [
+       3.15,
+       17.82,
+       90
+      ],
+      [
+       3.36,
+       17.8,
+       90
+      ]
+     ]
+    },
+    {
+     "type": "tube",
+     "name": "lowPort",
+     "radius": 0.3,
+     "bore": 0.2,
+     "clip": "block",
+     "material": "pipe",
+     "segments": 40,
+     "sides": 24,
+     "path": [
+      [
+       1.93,
+       14.3,
+       90
+      ],
+      [
+       2.5,
+       14.4,
+       90
+      ],
+      [
+       2.9,
+       15.0,
+       90
+      ],
+      [
+       3.15,
+       15.18,
+       90
+      ],
+      [
+       3.36,
+       15.2,
+       90
+      ]
+     ]
+    },
+    {
+     "type": "revolve",
+     "name": "gland",
+     "whole": true,
+     "clip": "block",
+     "about": "valve-line",
+     "material": "brass",
+     "profile": [
+      [
+       0.18,
+       13.0
+      ],
+      [
+       0.42,
+       13.0
+      ],
+      [
+       0.42,
+       13.95
+      ],
+      [
+       0.18,
+       13.95
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "steam-pipe",
+   "name": "Steam pipe",
+   "shapes": [
+    {
+     "type": "tube",
+     "name": "inPipe",
+     "radius": 0.5,
+     "bore": 0.36,
+     "clip": "block",
+     "material": "pipe-warm",
+     "segments": 40,
+     "sides": 24,
+     "path": [
+      [
+       7.6,
+       18.3,
+       90
+      ],
+      [
+       6.4,
+       18.3,
+       90
+      ],
+      [
+       5.05,
+       18.3,
+       90
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "outlet",
+   "name": "Exhaust pipe",
+   "shapes": [
+    {
+     "type": "tube",
+     "name": "outPipe",
+     "radius": 0.42,
+     "bore": 0.3,
+     "clip": "block",
+     "material": "pipe",
+     "segments": 40,
+     "sides": 24,
+     "path": [
+      [
+       3.41,
+       16.5,
+       90
+      ],
+      [
+       2.95,
+       16.5,
+       90
+      ],
+      [
+       3.0,
+       16.5,
+       110
+      ],
+      [
+       3.5,
+       16.5,
+       135
+      ],
+      [
+       5.0,
+       16.4,
+       122
+      ],
+      [
+       6.6,
+       16.3,
+       112
+      ],
+      [
+       7.6,
+       16.3,
+       110
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "piston",
+   "name": "Piston",
+   "shapes": [
+    {
+     "type": "revolve",
+     "name": "pistonBody",
+     "whole": true,
+     "rides": "piston",
+     "clip": "block",
+     "material": "metal-brushed",
+     "profile": [
+      [
+       0,
+       5.3
+      ],
+      [
+       1.86,
+       5.3
+      ],
+      [
+       1.86,
+       5.6
+      ],
+      [
+       1.76,
+       5.6
+      ],
+      [
+       1.76,
+       5.75
+      ],
+      [
+       1.86,
+       5.75
+      ],
+      [
+       1.86,
+       5.95
+      ],
+      [
+       1.76,
+       5.95
+      ],
+      [
+       1.76,
+       6.1
+      ],
+      [
+       1.86,
+       6.1
+      ],
+      [
+       1.86,
+       6.3
+      ],
+      [
+       0,
+       6.3
+      ]
+     ]
+    },
+    {
+     "type": "lathe",
+     "name": "pistonRod",
+     "rides": "piston",
+     "material": "polished",
+     "profile": [
+      [
+       0,
+       0.8
+      ],
+      [
+       0.32,
+       0.8
+      ],
+      [
+       0.32,
+       5.35
+      ],
+      [
+       0,
+       5.35
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "crosshead",
+   "name": "Crosshead",
+   "shapes": [
+    {
+     "type": "plate",
+     "name": "slider",
+     "rides": "piston",
+     "phi": 90,
+     "thickness": 1.0,
+     "material": "brass",
+     "outline": [
+      [
+       -0.4,
+       -1.84
+      ],
+      [
+       0.98,
+       -1.84
+      ],
+      [
+       0.98,
+       1.84
+      ],
+      [
+       -0.4,
+       1.84
+      ],
+      [
+       -0.4,
+       0.42
+      ],
+      [
+       0.64,
+       0.42
+      ],
+      [
+       0.64,
+       -0.42
+      ],
+      [
+       -0.4,
+       -0.42
+      ]
+     ]
+    },
+    {
+     "type": "cylinder",
+     "name": "crossPin",
+     "rides": "piston",
+     "at": [
+      0,
+      0,
+      90
+     ],
+     "axis": "radial",
+     "radius": 0.24,
+     "length": 2.2,
+     "material": "polished"
+    }
+   ]
+  },
+  {
+   "id": "rod",
+   "name": "Connecting rod",
+   "shapes": [
+    {
+     "type": "plate",
+     "name": "rodBody",
+     "plane": "cross",
+     "rides": "piston.rod",
+     "s": 0,
+     "thickness": 0.66,
+     "bevel": 0.06,
+     "material": "forged",
+     "outline": [
+      [
+       "arc",
+       0,
+       0,
+       0.72,
+       35,
+       325
+      ],
+      [
+       -0.27,
+       1.2
+      ],
+      [
+       -0.22,
+       5.4
+      ],
+      [
+       "arc",
+       0,
+       6.0,
+       0.5,
+       215,
+       505
+      ],
+      [
+       0.22,
+       5.4
+      ],
+      [
+       0.27,
+       1.2
+      ]
+     ],
+     "holes": [
+      [
+       [
+        "arc",
+        0,
+        0,
+        0.41,
+        0,
+        360
+       ]
+      ],
+      [
+       [
+        "arc",
+        0,
+        6.0,
+        0.25,
+        0,
+        360
+       ]
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "crank",
+   "name": "Crank",
+   "shapes": [
+    {
+     "type": "plate",
+     "name": "webRight",
+     "plane": "cross",
+     "spool": "crank",
+     "s": 0.72,
+     "thickness": 0.5,
+     "bevel": 0.06,
+     "material": "forged",
+     "outline": [
+      [
+       "arc",
+       0,
+       1.7,
+       0.68,
+       270,
+       450
+      ],
+      [
+       0.8,
+       0
+      ],
+      [
+       "arc",
+       0,
+       0,
+       1.9,
+       125,
+       235
+      ],
+      [
+       -0.8,
+       0
+      ]
+     ]
+    },
+    {
+     "type": "plate",
+     "name": "webLeft",
+     "plane": "cross",
+     "spool": "crank",
+     "s": -0.72,
+     "thickness": 0.5,
+     "bevel": 0.06,
+     "material": "forged",
+     "outline": [
+      [
+       "arc",
+       0,
+       1.7,
+       0.68,
+       270,
+       450
+      ],
+      [
+       0.8,
+       0
+      ],
+      [
+       "arc",
+       0,
+       0,
+       1.9,
+       125,
+       235
+      ],
+      [
+       -0.8,
+       0
+      ]
+     ]
+    },
+    {
+     "type": "cylinder",
+     "name": "crankPin",
+     "spool": "crank",
+     "at": [
+      1.7,
+      0,
+      0
+     ],
+     "radius": 0.4,
+     "length": 1.7,
+     "sides": 32,
+     "material": "polished"
+    },
+    {
+     "type": "lathe",
+     "name": "shaftRight",
+     "spool": "crank",
+     "material": "shaft-light",
+     "profile": [
+      [
+       0,
+       0.6
+      ],
+      [
+       0.45,
+       0.6
+      ],
+      [
+       0.45,
+       4.9
+      ],
+      [
+       0,
+       4.9
+      ]
+     ]
+    },
+    {
+     "type": "lathe",
+     "name": "shaftLeft",
+     "spool": "crank",
+     "material": "shaft-light",
+     "profile": [
+      [
+       0,
+       -5.1
+      ],
+      [
+       0.45,
+       -5.1
+      ],
+      [
+       0.45,
+       -0.6
+      ],
+      [
+       0,
+       -0.6
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "flywheel",
+   "name": "Flywheel",
+   "shapes": [
+    {
+     "type": "revolve",
+     "name": "rim",
+     "whole": true,
+     "spool": "crank",
+     "material": "paint-red",
+     "profile": [
+      [
+       3.2,
+       -4.7
+      ],
+      [
+       3.9,
+       -4.7
+      ],
+      [
+       3.9,
+       -3.7
+      ],
+      [
+       3.2,
+       -3.7
+      ]
+     ]
+    },
+    {
+     "type": "revolve",
+     "name": "hub",
+     "whole": true,
+     "spool": "crank",
+     "material": "paint-red",
+     "profile": [
+      [
+       0.44,
+       -4.75
+      ],
+      [
+       0.95,
+       -4.75
+      ],
+      [
+       0.95,
+       -3.65
+      ],
+      [
+       0.44,
+       -3.65
+      ]
+     ]
+    },
+    {
+     "type": "array",
+     "name": "spokes",
+     "spool": "crank",
+     "count": 6,
+     "material": "paint-red",
+     "shapes": [
+      {
+       "shape": "cylinder",
+       "at": [
+        2.05,
+        -4.2
+       ],
+       "radius": 0.2,
+       "length": 2.5,
+       "axis": "radial"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "valve",
+   "name": "Slide valve",
+   "shapes": [
+    {
+     "type": "plate",
+     "name": "valveBody",
+     "rides": "valve",
+     "phi": 90,
+     "thickness": 1.7,
+     "material": "brass",
+     "outline": [
+      [
+       14.2,
+       -0.76
+      ],
+      [
+       14.8,
+       -0.76
+      ],
+      [
+       14.8,
+       -0.3
+      ],
+      [
+       17.0,
+       -0.3
+      ],
+      [
+       17.0,
+       -0.76
+      ],
+      [
+       17.6,
+       -0.76
+      ],
+      [
+       17.6,
+       0.3
+      ],
+      [
+       14.2,
+       0.3
+      ]
+     ]
+    },
+    {
+     "type": "lathe",
+     "name": "valveRod",
+     "rides": "valve",
+     "material": "polished",
+     "profile": [
+      [
+       0,
+       5.95
+      ],
+      [
+       0.16,
+       5.95
+      ],
+      [
+       0.16,
+       14.3
+      ],
+      [
+       0,
+       14.3
+      ]
+     ]
+    },
+    {
+     "type": "roller",
+     "name": "valveRoller",
+     "link": "valve",
+     "length": 0.6,
+     "material": "polished"
+    }
+   ]
+  },
+  {
+   "id": "cam",
+   "name": "Cam",
+   "shapes": [
+    {
+     "type": "cam",
+     "name": "valveCam",
+     "link": "valve",
+     "s": 4.2,
+     "thickness": 0.6,
+     "material": "drum-dark"
+    }
+   ]
+  }
+ ],
+ "flows": [
+  {
+   "id": "top-steam",
+   "kind": "hot",
+   "rate": "steamTop",
+   "count": 90,
+   "spread": 0.2,
+   "path": [
+    [
+     8.2,
+     18.3,
+     90
+    ],
+    [
+     6.4,
+     18.3,
+     90
+    ],
+    [
+     4.9,
+     18.3,
+     90
+    ],
+    [
+     3.9,
+     18.1,
+     90
+    ],
+    [
+     3.41,
+     17.8,
+     90
+    ],
+    [
+     3.0,
+     18.1,
+     90
+    ],
+    [
+     2.5,
+     18.6,
+     90
+    ],
+    [
+     1.9,
+     18.7,
+     90
+    ],
+    [
+     0.6,
+     18.5,
+     90
+    ]
+   ]
+  },
+  {
+   "id": "low-steam",
+   "kind": "hot",
+   "rate": "steamLow",
+   "count": 100,
+   "spread": 0.2,
+   "path": [
+    [
+     8.2,
+     18.3,
+     90
+    ],
+    [
+     6.4,
+     18.3,
+     90
+    ],
+    [
+     4.9,
+     18.0,
+     90
+    ],
+    [
+     4.75,
+     16.5,
+     90
+    ],
+    [
+     4.75,
+     14.8,
+     90
+    ],
+    [
+     3.9,
+     14.8,
+     90
+    ],
+    [
+     3.41,
+     15.2,
+     90
+    ],
+    [
+     3.0,
+     14.9,
+     90
+    ],
+    [
+     2.5,
+     14.4,
+     90
+    ],
+    [
+     1.9,
+     14.3,
+     90
+    ],
+    [
+     0.7,
+     14.5,
+     90
+    ]
+   ]
+  },
+  {
+   "id": "old-steam",
+   "kind": "smoke",
+   "rate": "oldSteam",
+   "count": 90,
+   "spread": 0.18,
+   "path": [
+    [
+     0.6,
+     18.5,
+     90
+    ],
+    [
+     1.9,
+     18.7,
+     90
+    ],
+    [
+     2.5,
+     18.6,
+     90
+    ],
+    [
+     3.0,
+     18.1,
+     90
+    ],
+    [
+     3.41,
+     17.8,
+     90
+    ],
+    [
+     3.65,
+     17.2,
+     90
+    ],
+    [
+     3.41,
+     16.5,
+     90
+    ],
+    [
+     2.95,
+     16.5,
+     90
+    ],
+    [
+     3.0,
+     16.5,
+     110
+    ],
+    [
+     3.5,
+     16.5,
+     135
+    ],
+    [
+     5.0,
+     16.4,
+     122
+    ],
+    [
+     6.6,
+     16.3,
+     112
+    ],
+    [
+     8.2,
+     16.3,
+     109
+    ]
+   ]
+  }
+ ],
+ "labels": [
+  {
+   "part": "steam-pipe",
+   "text": "Brings hot steam from the boiler."
+  },
+  {
+   "part": "valve",
+   "text": "Slides up and down to send steam above or below the piston."
+  },
+  {
+   "part": "piston",
+   "text": "Steam pushes it down, then up again."
+  },
+  {
+   "part": "rod",
+   "text": "Joins the sliding piston to the turning crank."
+  },
+  {
+   "part": "crank",
+   "text": "Turns the up and down push into spinning."
+  },
+  {
+   "part": "flywheel",
+   "text": "So heavy that it keeps the engine turning between pushes."
+  },
+  {
+   "part": "cam",
+   "text": "Turns with the crank and lifts the slide valve at the right moment."
+  }
+ ],
+ "names": [
+  {
+   "part": "cylinder"
+  },
+  {
+   "part": "crosshead"
+  },
+  {
+   "part": "outlet"
+  },
+  {
+   "part": "chest"
+  },
+  {
+   "part": "frame"
+  }
+ ],
+ "steps": [
+  {
+   "name": "Steam in",
+   "caption": "Hot steam rushes in from the boiler and through a gap above the slide valve.",
+   "zone": [
+    "steam-pipe",
+    "chest",
+    "valve"
+   ],
+   "crank": [
+    0,
+    120
+   ],
+   "moment": 60,
+   "mark": "in",
+   "flows": [
+    {
+     "flow": "top-steam"
+    }
+   ],
+   "lens": {
+    "caption": "The slide valve, down",
+    "look": [
+     "valve",
+     "chest"
+    ]
+   }
+  },
+  {
+   "name": "Down",
+   "caption": "The steam spreads out above the piston and pushes it down.",
+   "zone": [
+    "piston",
+    "cylinder",
+    "chest"
+   ],
+   "crank": [
+    0,
+    160
+   ],
+   "moment": 80,
+   "mark": "squeeze",
+   "flows": [
+    {
+     "flow": "top-steam"
+    }
+   ],
+   "marks": [
+    {
+     "type": "push",
+     "from": [
+      0.9,
+      18.6,
+      0
+     ],
+     "to": [
+      0.9,
+      17.0,
+      0
+     ],
+     "by": "pushes"
+    }
+   ],
+   "lens": {
+    "caption": "The piston in its cylinder",
+    "look": [
+     "piston",
+     "cylinder"
+    ]
+   }
+  },
+  {
+   "name": "Turn",
+   "caption": "The piston pushes the rod, and the rod swings the crank round.",
+   "zone": [
+    "rod",
+    "crank",
+    "frame"
+   ],
+   "crank": [
+    20,
+    160
+   ],
+   "moment": 90,
+   "mark": "turn",
+   "marks": [
+    {
+     "type": "turn",
+     "about": "crank",
+     "r": 2.75,
+     "s": 0,
+     "from": 20,
+     "to": 110,
+     "by": "on"
+    }
+   ],
+   "lens": {
+    "caption": "The crank and its rod"
+   }
+  },
+  {
+   "name": "Switch",
+   "caption": "The turning cam lifts the slide valve, which now lets steam in below the piston.",
+   "zone": [
+    "cam",
+    "valve",
+    "chest"
+   ],
+   "crank": [
+    130,
+    260
+   ],
+   "moment": 215,
+   "flows": [
+    {
+     "flow": "low-steam"
+    }
+   ],
+   "lens": {
+    "caption": "The slide valve, up",
+    "look": [
+     "valve",
+     "chest"
+    ]
+   }
+  },
+  {
+   "name": "Up",
+   "caption": "The new steam pushes the piston up, and the old steam is swept out through the exhaust pipe.",
+   "zone": [
+    "piston",
+    "outlet",
+    "chest"
+   ],
+   "crank": [
+    195,
+    300
+   ],
+   "moment": 245,
+   "mark": "out",
+   "flows": [
+    {
+     "flow": "low-steam"
+    },
+    {
+     "flow": "old-steam"
+    }
+   ],
+   "marks": [
+    {
+     "type": "push",
+     "from": [
+      0.9,
+      14.6,
+      0
+     ],
+     "to": [
+      0.9,
+      15.8,
+      0
+     ],
+     "by": "lifts"
+    }
+   ],
+   "lens": {
+    "caption": "The piston on its way up",
+    "look": [
+     "piston",
+     "cylinder"
+    ]
+   }
+  },
+  {
+   "name": "Coast",
+   "caption": "The heavy flywheel carries the crank past the top, and it all starts again.",
+   "zone": [
+    "flywheel",
+    "frame"
+   ],
+   "crank": [
+    290,
+    360
+   ],
+   "moment": 330,
+   "mark": "turn",
+   "marks": [
+    {
+     "type": "turn",
+     "about": "crank",
+     "r": 4.2,
+     "s": -4.2,
+     "from": 20,
+     "to": 100,
+     "by": "on"
+    }
+   ],
+   "lens": {
+    "caption": "The flywheel and its spokes"
+   }
+  }
+ ],
+ "lens": {
+  "opening": {
+   "step": 1
+  },
+  "off": {
+   "step": 3
+  }
+ },
+ "boxes": [],
+ "facts": "offline"
+}

@@ -153,6 +153,17 @@ def runtime_checks():
     bad += say("!CHECKING) return" in shown and "if (!CHECKING" in self_, "page: the layout check runs and shows only with #check in the address")
     rect = re.search(r"function blockRects\(.*", js).group(0)
     bad += say("designRect" in rect and "getBoundingClientRect()/" not in js, "page: gaps are measured in design pixels, whatever size the page is shown at")
+    p2 = (rt / "player-2.js").read_text(encoding="utf-8")
+    cut_ = re.search(r"^function cutAway\(.*", p2, re.M).group(0)
+    bad += say("clippingPlanes" in cut_ and "if (!MECH && !DATA.extent) return" in cut_, "page: what the cut has taken away hides nothing in a boxy machine (else a cut box loses its label lines)")
+    # the examples in the text are the real thing: the fixtures are built from them
+    spec = (ROOT / "reference" / "spec.md").read_text(encoding="utf-8")
+    shown = lambda head: json.loads(re.search(r"```json\n(.*?)```", spec[spec.index(head):], re.S).group(1))
+    kept = lambda n: json.loads((HERE / "fixtures" / (n + ".json")).read_text(encoding="utf-8"))
+    a, b = shown("## Machines that are not round"), kept("door-chime")
+    bad += say(a["cut"] == b["cut"] and a["parts"][0] == b["parts"][0], "spec: the box-shaped case in the text is the one that builds (tests/fixtures/door-chime.json)")
+    a, b = shown("### A second example"), kept("steam-engine")
+    bad += say(all(b[k] == v for k, v in a.items()), "spec: the steam engine in the text is the one that builds (tests/fixtures/steam-engine.json)")
     props = "".join((rt / f).read_text(encoding="utf-8") for f in ("props.js", "props-book.js", "props-states.js", "strips.js"))
     missing = [k for k in scenes.PROPS if not re.search(r"\b%s\(P" % k, props)]
     bad += say(not missing, "props: all %d props of the list are drawn by the runtime%s" % (len(scenes.PROPS), " (missing: %s)" % ", ".join(missing) if missing else ""))

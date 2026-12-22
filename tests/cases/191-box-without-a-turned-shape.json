@@ -1,0 +1,6 @@
+{
+ "about": "a machine of plates only: no turned shape is needed",
+ "base": "../tests/fixtures/door-chime",
+ "expect": "pass",
+ "patch": []
+}

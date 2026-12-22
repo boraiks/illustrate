@@ -1192,7 +1192,9 @@ function buildShape(part, sh){
     // phi, and the plate stands out of that plane both ways (a handle, a fin, a bracket); cross: the outline is drawn
     // across the axis at s, u to the right of phi's radial line and v out along it (a flange, a guard)
     const shp = new T.Shape(sh.outline.map(p => new T.Vector2(p[0], p[1])));
-    (sh.holes || []).forEach(h => shp.holes.push(new T.Path(h.map(p => new T.Vector2(p[0], p[1])))));
+    // (a hole has to run the other way round than the edge, or its walls would show their back: the author need not know)
+    const way = P => P.reduce((a, p, i) => { const q = P[(i + 1) % P.length]; return a + p[0]*q[1] - q[0]*p[1]; }, 0) > 0;
+    (sh.holes || []).forEach(h => shp.holes.push(new T.Path((!MECH && way(h) === way(sh.outline) ? h.slice().reverse() : h).map(p => new T.Vector2(p[0], p[1])))));
     const bev = sh.bevel || 0, th = sh.thickness;
     const g = new T.ExtrudeGeometry(shp, {depth:Math.max(1e-4, th - 2*bev), bevelEnabled:bev > 0, bevelThickness:bev, bevelSize:bev, bevelSegments:3, curveSegments:24});
     g.translate(0, 0, -(th - 2*bev)/2);
@@ -1271,7 +1273,7 @@ function boredTube(curve, segs, ro, ri, sides){
 }
 /* what fills the cylinder: a see-through body between the piston's crown and the head, whose colour tells what it is.
    states: [crank angle, what, how dense]; between two of them colour and density change smoothly */
-const GAS = {none:'#ffffff', air:'#a9d3f5', mixture:'#7fc4d8', squeezed:'#3f9fb4', fire:'#ff9a1f', burnt:'#7d7480'}, CHARGES = [];
+const GAS = {none:'#ffffff', air:'#a9d3f5', mixture:'#7fc4d8', squeezed:'#3f9fb4', fire:'#ff9a1f', burnt:'#7d7480', steam:'#f4f9fd'}, CHARGES = [];
 function makeCharge(part, sh, N, C){
   const m = clearMat(part.id, {c:GAS.mixture, body:0.4, rim:0.15}); m.userData.gas = true; const g = new T.CylinderGeometry(sh.r, sh.r, 1, 72, 1, false); g.translate(0, 0.5, 0); m.side = T.BackSide;
   if (C){ m.clippingPlanes = C.planes; m.clipIntersection = true; }

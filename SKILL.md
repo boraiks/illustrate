@@ -1,23 +1,33 @@
 ---
 name: illustrate
-description: Make one self-contained, offline HTML page that explains how a machine works, in the manner of a children's reference book cutaway, a turnable 3D drawing with labels, 4 to 6 steps with a spotlight and a magnifier, a cutaway slider, a working control, and sourced side boxes and facts with small pen and wash drawings. Use it when someone asks to illustrate, explain visually or make an interactive cutaway of a machine or device that works round a main axis (jet engine, turbine, fan, pump, electric motor, hair dryer, blender, drill, rocket engine) or of a one-cylinder engine with its piston, crank and valves, or a submarine with its rooms and tanks. The agent writes only a declarative JSON file; a fixed, tested runtime draws it.
+description: Make one self-contained, offline HTML page that explains how a machine works, in the manner of a children's reference book cutaway, a turnable 3D drawing with labels, 4 to 6 steps with a spotlight and a magnifier, a cutaway slider, a working control, and sourced side boxes and facts with small pen and wash drawings. Use it when someone asks to illustrate, explain visually or make an interactive cutaway of a machine or device that works round a main axis (jet engine, turbine, fan, pump, electric motor, hair dryer, blender, drill, rocket engine) or by one crank and piston (petrol or steam engine, piston pump), of a boxy device (toaster, radio), or of a submarine with its rooms and tanks. The agent writes only a declarative JSON file; a fixed, tested runtime draws it.
 ---
 
 # illustrate
 
 You produce one HTML file that works offline and reads like a spread from a children's reference book: a big cutaway drawing in the middle, plain labels round it, a short story in steps, and side boxes and facts with small pen and wash drawings. You never write drawing or page code: you write a subject file (JSON), and `scripts/build.py` checks it and assembles the page from the fixed runtime in `assets/`. The build also frames the drawing, places the labels, adds the small detail that makes a machine look real, draws the step thumbnails and aims the close-ups.
 
-Read `reference/spec.md` (the complete format: every key, type, range and default) before writing anything, `reference/authoring.md` (how to describe a real machine and how to write like the book) before the geometry and the text, and `reference/library.md` before any picture (the props the side pictures are drawn from). `examples/jet-engine.json` is the canonical worked example, the standard for look and explanation. The references never depend on reading an example; the examples only illustrate.
+Read `reference/spec.md` (the complete format: every key, type, range and default; it opens with a table of what your kind of machine needs, so read those parts first) before writing anything, `reference/authoring.md` (how to describe a real machine and how to write like the book) before the geometry and the text, and `reference/library.md` before any picture (the props the side pictures are drawn from). `examples/jet-engine.json` is the canonical worked example, the standard for look and explanation. The references never depend on reading an example; the examples only illustrate.
 
 ## What it can and cannot draw today
 
-- Draws well: machines built round one axis that something flows through or turns round, lying down (jet engine, turbine, fan, pump, motor, hair dryer, drill) or standing up with `"orientation": "upright"` (blender, kettle, mixer, coffee grinder, juicer), including see-through jars and tanks with liquid and pieces moving inside.
-- Draws roughly: handles, feet, knobs, spouts and brackets off the axis; boxy housings.
-- Draws round bodies with rooms (a submarine): an outer skin opened by several stepped `windows`, a second hull inside, furnished rooms, tanks that fill and empty. See `reference/spec.md`, Windows, and `examples/submarine.json`.
-- Draws with linked axes: an upright engine with **one** cylinder (petrol, diesel, gas): crank, rod, piston, cams, valves, plain gears on parallel shafts. See `reference/spec.md`, Machines with more than one axis, and start from `examples/petrol-engine.json`.
-- Not supported yet, and refused by the build in plain words: engines with several cylinders, belts and chains in view, bevel, worm and planetary gears, clockwork (escapements, pendulums), the bodies of cars and other vehicles.
-- Cannot draw: levers and other linkages, locks, printers, washing machines, living things, maps, timelines, abstract processes.
-- At the edge: tell the user in one sentence, offer the closest subject it does well, and never fake a shape. `reference/spec.md` keeps the full, current list.
+**Does well**
+
+- Machines built round one axis that something flows through or turns round, lying down (jet engine, turbine, fan, pump, motor, hair dryer, drill) or standing up with `"orientation": "upright"` (blender, kettle, mixer, coffee grinder, juicer), with see-through jars and tanks, liquid and pieces moving inside.
+- An upright machine with **one** cylinder and a crank: petrol, diesel or gas engine, steam engine with a slide valve, piston pump; with cams, valves and plain gears. `reference/spec.md`, Machines with more than one axis; start from `examples/petrol-engine.json` or the second example there.
+- Round bodies with rooms (a submarine), opened by stepped windows. `reference/spec.md`, Windows; `examples/submarine.json`.
+
+**Does roughly** (readable and true, but plainer)
+
+- Boxy machines made of plates (toaster, radio, door chime). `reference/spec.md`, Machines that are not round.
+- Handles, feet, knobs, spouts and brackets off the axis; a lever or a latch as one piece that shifts or tips between two positions.
+
+**Refuses or cannot draw**
+
+- Refused by the build in plain words: engines with several cylinders, belts and chains in view, bevel, worm and planetary gears, clockwork (escapements, pendulums), the bodies of cars and other vehicles.
+- Cannot draw: linkages in which rods and levers move one another (other than crank, rod and piston), locks, printers, washing machines, living things, maps, timelines, abstract processes.
+
+At the edge: tell the user in one sentence, offer the closest subject it does well, and never fake a shape. `reference/spec.md` keeps the full, current list.
 
 ## Workflow
 

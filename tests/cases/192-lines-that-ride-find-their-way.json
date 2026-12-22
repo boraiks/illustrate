@@ -1,0 +1,6 @@
+{
+ "about": "a steam engine without one anchor by hand: the build finds lines that stay clear through the whole turn",
+ "base": "../tests/fixtures/steam-engine",
+ "expect": "pass",
+ "patch": []
+}

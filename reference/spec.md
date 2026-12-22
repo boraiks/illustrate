@@ -2,6 +2,22 @@
 
 One JSON object describes one machine. The runtime draws it; the validator (`scripts/validate.py`, also run by `scripts/build.py`) rejects anything outside this page. Unknown keys are errors. This page is complete on its own: every key, type, range and default is in the tables at the end, each with a short valid snippet. The examples only illustrate. `examples/jet-engine.json` is the canonical worked example: the standard for look and explanation. `examples/water-pump.json` was written the way a new author would write it (no camera nudges, no hand detail, default framing); `examples/hair-dryer.json` shows parts off the axis, a glowing coil and a wire; `examples/blender.json` is upright, with a see-through jar and a swirling drink; `examples/ducted-fan.json` is the smallest.
 
+## Read this first
+
+This page is long because it is complete. You need not read all of it. Read the parts that your machine needs, and come back for a table when you use its key.
+
+| your machine | read |
+|---|---|
+| any | Frame and units; What the build does for you; Shapes; One body; What this skill can and cannot draw today; Moments, events and parts that move; Pictures. Then, under Field reference, the tables of the keys you use: at least The file, meta, cut, motion, motion.drive, the two or three quantities you need, parts, your shapes, labels, names, steps, steps[].lens with only a caption, boxes, facts, a source, a book picture |
+| a round case with things inside it (a pump, a dryer, a blender) | the tables housing, port, stand, revolve |
+| a box-shaped case (a toaster, a radio, a door chime) | Machines that are not round; the table plate |
+| liquid in it | What a liquid's motion looks like; the table contents |
+| a crank that drives something, gears, a cam | Machines with more than one axis; the tables axes, links, cycle |
+| a hull or a body with rooms | Windows; the tables revolve.windows and pool |
+| a second box that shows a change or compares kinds | Strips and rows |
+
+Skip unless a message sends you there: the older scenes, a scene, scene.place, scene.items, view, steps[].lens by hand, steps[].thumb. Common validator messages, near the end, is for looking up.
+
 ## Frame and units
 
 - The machine has one main axis. `orientation` says how it is drawn: `horizontal` (the default) lays the axis left to right, as for an engine, a dryer or a pump; `upright` stands it up on a base, as for a blender, a kettle or a mixer, with its own page arrangement (labels in two columns either side, a contact shadow under the base).
@@ -28,7 +44,7 @@ A material names a `role` and may add `seams`, `ribs`, `rivets`; a shape may als
 
 - Plastic (moulded, soft highlights): `plastic-red`, `plastic-blue`, `plastic-white`, `plastic-grey`, `plastic-black`, `plastic-yellow`, `plastic-green`, `plastic-light`, `plastic-dark`.
 - Paint on metal: `paint`, `paint-cowl`, `paint-inner`, `paint-red`, `paint-blue`, `paint-yellow`, `paint-white`, `paint-green`.
-- Metal: `casing`, `housing`, `frame`, `metal-brushed`, `polished`, `drum-light`, `drum-dark`, `shaft-light`, `shaft-light-stripe`, `shaft-dark`, `shaft-dark-stripe`, `fitting-metal`, `bolt`, `bracket`, `pipe`, `pipe-dark`, `pipe-warm`, `copper`, `wire`, `brass`, `fitting-brass`, `clamp-red`, `acoustic-panel`, `marking`.
+- Metal: `casing`, `housing`, `frame`, `metal-brushed`, `polished`, `drum-light`, `drum-dark`, `shaft-light`, `shaft-light-stripe`, `shaft-dark`, `shaft-dark-stripe`, `fitting-metal`, `bolt`, `bracket`, `pipe`, `pipe-dark`, `pipe-warm`, `copper`, `wire`, `brass`, `fitting-brass`, `forged` (warm brown forged steel: cranks and rods), `clamp-red`, `acoustic-panel`, `marking`.
 - Ships and vehicles: `hull-dark` (deep blue-grey steel with bands of light, for a round body), `hull-plate` (the same paint on flat pieces), `hull-light`, and the paint of rooms: `room-ochre`, `room-green`, `room-blue`.
 - Blades: `fan-blade`, `blade-light`, `blade-dark`, `blade-hot`, `blade-warm`, `vane`, `vane-hot`, `vane-light`.
 - Hot metal in an engine: `liner`, `disc-warm`, `disc-hot`, `plug` (and the `-hot`, `-warm` blades) warm up inside the `motion.glow` region.
@@ -93,7 +109,7 @@ To steer it: `look` (other parts), `hide`, `recipe` (`section`, `rotor`, `inside
 - A part with `move` goes between two positions with a quantity: a switch lever tips (`turn`, about a `pivot`), a disc snaps out (`shift`). Moving parts are made of small pieces (boxes, cylinders, plates, knobs, whole revolves).
 - `drive.kind: "switch"` draws an on/off switch instead of a lever (labels: two single words). A thermostat cycles with two events (above and below); a toaster pops with a state and a moving part; a valve opens at a pressure with an event and a `move`.
 
-Labels: leave nchors out and the build finds a point of the part the reader sees in the opening view; see-through parts (glass, clear plastic) never hide an anchor, and a liquid carries its label inside it, next to the cut.
+Labels: leave `anchors` out and the build finds a point of the part the reader sees in the opening view; see-through parts (glass, clear plastic) never hide an anchor, and a liquid carries its label inside it, next to the cut.
 
 ## What a liquid's motion looks like
 
@@ -141,15 +157,42 @@ A wedge takes one slice out of a whole layer, so everything inside shows along i
 
 **Water in a tank** of a machine that lies down is a `pool`: the space between two walls, filled from below to a level that a quantity sets. The surface stays level. A step shows it filling or emptying with `sweep`, which runs a quantity from one value to the other again and again. (In a standing machine a liquid is `contents`.)
 
+## Machines that are not round
+
+A machine need not have a turned shape in it. A toaster, a radio, a sewing machine's case or a steam engine's frame is made of `plate`s, `box`es, cylinders and tubes, and the build takes its size from all of them. What to know:
+
+- **Stand it up** (`"orientation": "upright"`) when it is about as tall as it is wide. The two columns of labels leave a tall, narrow room: a machine up to three quarters as wide as it is tall fills it well, one as wide as it is tall still does, one twice as wide comes out small, and lies down better if it has a long side to lie along.
+- **A `plate` with `"plane": "cross"` in a machine that stands up is a plan**: you draw what you would see from above, `[u, v]` with u to the right and v toward the reader, and `thickness` is its height, half of it above and half below `s`. A whole case is one such plan pulled up. (In a machine that lies down the same plate is a slice across it: a bulkhead, a flange.)
+- **The wall** of a case is one plan with a hole in it. Name a cut layer as its `clip` and its front is cut open as a turned wall would be, with a pale cut face: a wedge of `[-80, 50]` takes away the front and the front left corner. Floor and lid are plans without `clip`, so that their edges stay whole. A corner is an arc: `["arc", u, v, radius, from, to]`, 0 toward the reader (up on paper), 90 to the right.
+
+```json
+{"cut": {"layers": {"case": [-80, 50]}},
+ "parts": [{"id": "case", "name": "Case", "shapes": [
+  {"type": "plate", "plane": "cross", "name": "floor", "s": 0.2, "thickness": 0.4, "material": "plastic-black",
+   "outline": [["arc", -3.5, 1.5, 1, 270, 360], ["arc", 3.5, 1.5, 1, 0, 90], ["arc", 3.5, -1.5, 1, 90, 180], ["arc", -3.5, -1.5, 1, 180, 270]]},
+  {"type": "plate", "plane": "cross", "name": "wall", "s": 5.9, "thickness": 11, "material": "plastic-red", "clip": "case",
+   "outline": [["arc", -3.5, 1.5, 1, 270, 360], ["arc", 3.5, 1.5, 1, 0, 90], ["arc", 3.5, -1.5, 1, 90, 180], ["arc", -3.5, -1.5, 1, 180, 270]],
+   "holes": [[["arc", -3.5, 1.5, 0.7, 270, 360], ["arc", 3.5, 1.5, 0.7, 0, 90], ["arc", 3.5, -1.5, 0.7, 90, 180], ["arc", -3.5, -1.5, 0.7, 180, 270]]]},
+  {"type": "plate", "plane": "cross", "name": "lid", "s": 11.6, "thickness": 0.4, "material": "plastic-red",
+   "outline": [["arc", -3.5, 1.5, 1, 270, 360], ["arc", 3.5, 1.5, 1, 0, 90], ["arc", 3.5, -1.5, 1, 90, 180], ["arc", -3.5, -1.5, 1, 180, 270]]}]}]}
+```
+
+- **A slot in the wall** (for a lever, a card) is a gap in the plan: trace the wall as a C, out along the outside and back along the inside. A slot in the lid is a hole.
+- **Upright things inside** (a circuit board, a partition) are thin plans with a large `thickness`, or a `plate` in the side plane, whose outline is `[s, r]`.
+- **To find `[r, s, phi]`** of a point that you know as x to the right and z toward the reader: r = sqrt(x*x + z*z), phi = atan2(x, z) in degrees. A row of things along a flat wall has a different r and phi for each of them.
+- **One thing moves straight**: `move` with `shift` ([outward along the pivot's phi, along s]) or `turn` about a `pivot`. That needs no `axes`.
+- **Turned pieces** (a knob, a roll, a spring's rod) stand where you put them as `cylinder` with `"axis": "axial"`, `"radial"` or `"round"`; a `revolve` or `lathe` is always on the main axis.
+
 ## What this skill can and cannot draw today
 
 Kept current each round.
 
 - Draws well: machines built round one axis that something flows through or turns round, lying down (jet and rocket engines, turbines, fans, pumps, motors, hair dryers, drills, heaters) or standing up (blenders, kettles, mixers, coffee grinders, juicers, water heaters); see-through jars and tanks with liquid and loose pieces inside; round hulls with rooms, opened by windows (a submarine).
-- Draws with `axes` and `links` (see Machines with more than one axis): one crank, rod and piston in one upright cylinder; cams with valves that slide along the cylinder; pairs of plain gears on parallel shafts; a belt or chain only when it is hidden behind a cover. So: a petrol, diesel or gas engine with one cylinder.
-- Draws roughly: parts off the axis (handles, feet, knobs, spouts, brackets) as plates, paths and small shapes; flattened nozzles; boxes and housings that are not round (only as plates and boxes).
+- Draws with `axes` and `links` (see Machines with more than one axis): one crank, rod and piston in one upright cylinder; cams with valves that slide along the cylinder; pairs of plain gears on parallel shafts; a belt or chain only when it is hidden behind a cover. So: a petrol, diesel or gas engine with one cylinder, a steam engine with one upright cylinder and a slide valve, a piston pump.
+- Draws boxy machines (see Machines that are not round) from plates: a toaster, a radio, a door chime. Their edges are plain; there is no automatic detail for them beyond screws and grips.
+- Draws roughly: parts off the axis (handles, feet, knobs, spouts, brackets) as plates, paths and small shapes; flattened nozzles; a lever or a latch as one piece that shifts or tips between two positions (`move`), not as a linkage that passes motion on.
 - Not supported yet, and refused by the build: several cylinders; engines with a swinging rotor; belts and chains in view; bevel, worm, planetary and shifting gears; clockwork (escapements, pendulums, balance wheels); the bodies of cars and other vehicles.
-- Cannot draw: linkages, levers and rocker arms, shafts at a slant, locks, printers, washing machines (a drum on a horizontal axis with water at the bottom), anything soft or living, and motion other than turning round an axis, what the links above drive, liquids moving and pieces carried by them.
+- Cannot draw: linkages (rods and levers that move one another, other than crank, rod and piston), rocker arms, an eccentric, a spring that shortens other than a valve's, shafts at a slant, locks, printers, washing machines (a drum on a horizontal axis with water at the bottom), anything soft or living, and motion other than turning round an axis, what the links above drive, liquids moving and pieces carried by them.
 - At the edge: say so to the user in one sentence, offer the closest subject it does well (one cylinder instead of a V8, a ceiling fan instead of a clock), and never fake a shape. The validator refuses a title or a part that names something from the "not supported yet" list, an engine with a piston but no links, and warns about the rest.
 
 ## Machines with more than one axis
@@ -167,7 +210,34 @@ An engine is not built round one line: its crank lies across the cylinder and it
 - **Quantities**: `cycle` follows the crank, for a flow that runs only while its valve is open, a spark, or a pressure gauge. Multiply it by one that is 1 while the machine runs.
 - **Steps**: `crank` is the stretch of the turn a step tells, `moment` the angle its thumbnail and close-up are checked at. Marks take `by`, so that an arrow shows only in its own stroke.
 - **The hand**: `motion.hand` on the crank's spool lets the reader turn the engine slowly while it is off.
+- **`"kind": "turn"`** in `cycle` is for a machine whose every turn is alike (a steam engine, a pump, a press): all angles then run from 0 to 360, and a cam sits on the crank's own shaft or on one that turns as fast.
+- **Along a shaft**: a shape on a shaft's axis is placed by its s along that axis, measured from the axis's `at` point, growing the way `toward` points. The webs stand at s = 0.7 and -0.7, the flywheel at s = -4.2, the cam at 4.2: that is how things get beside one another. `phi` 0 of a shape on a `spool` is where it stands at crank angle 0; the crank's pin is at `[throw, 0, 0]`.
+- **What a follower can do**: rest, rise by `lift` between `opens` and `closes`, rest again, once in a cycle. It is open for at least 20 degrees and at most three quarters of the cycle (270 degrees of a `turn`). It slides along the cylinder only, above its cam (it is pushed up) or below it (pushed down). It cannot be pulled, swing evenly to and fro like an eccentric, or stop halfway. A slide valve driven by an eccentric is drawn truthfully enough as a cam that holds it up for the stroke in which the steam goes in below.
+- **Labels on moving parts**: a line rides with its part. The build looks for points from which it stays clear through the whole turn, and moves a label to another place when it may (leave `slot` out); it names the two labels when nothing helps.
+- **The magnifier's line** goes to the spot of the close-up or to a visible point of one of the parts in the step's `zone`, never to a part that moves away. Put one part that stands still into the zone (the frame, the cylinder), else the line can be left out.
 - **What the build refuses**, each with the numbers to change: a rod too short for its crank or leaning more than 30 degrees; a piston wider than its cylinder, or leaving it at the top or the bottom of its travel; gears whose shafts are not a tooth's mesh apart; a cam that is not over its valve, or whose roller cannot follow it; a camshaft that does not turn once in a cycle; valves that open or a spark that fires at the wrong time of a four-stroke engine; any two parts that meet anywhere in the cycle.
+
+### A second example: an upright steam engine
+
+One cylinder on top, the crank below it, a crosshead between them (a block that slides between two posts, so that the piston's own rod only goes straight up and down), and a slide valve beside the cylinder that a cam lifts. Nothing burns; steam pushes from above, then from below. These are the parts of the file that differ from a petrol engine:
+
+```json
+{"orientation": "upright",
+ "cut": {"layers": {"block": [-90, 90]}},
+ "axes": {"crank": {"at": [0, 4.7, 0], "toward": 90}, "middle": {"at": [0, 0, 0], "toward": 180}, "valve-line": {"at": [4.2, 0, 90], "toward": "along"}},
+ "spools": {"crank": {"speed": "spin", "max": 0.8, "dir": 1, "axis": "crank"}},
+ "links": {"piston": {"type": "slider", "crank": "crank", "throw": 1.7, "rod": 6.0, "bore": "barrel"},
+           "valve": {"type": "follower", "cam": "crank", "axis": "valve-line", "opens": 110, "closes": 380, "lift": 1.2, "base": 0.9, "roller": 0.3}},
+ "cycle": {"crank": "crank", "kind": "turn", "start": 70}}
+```
+
+- **The crank's axis points to the right** (`"toward": 90`), so the shaft is seen from its side: the cam stands to the right of the crank at s = 4.2, exactly under the valve's line (`"at": [4.2, 0, 90]`), and the flywheel to the left at s = -4.2.
+- **`middle`** is an axis that nothing turns on. Upright plates that stand still are drawn about it: with `"plane": "cross", "about": "middle"` their outline is [to the right, up], as on a sheet of paper that faces the reader.
+- **Crosshead**: a part of its own whose block and pin have `"rides": "piston"`, s = 0 being the pin. The piston's body and its long rod ride the same link, higher up (the body at s = 5.3 to 6.2, its rod from 0.8 to 5.35). The connecting rod rides `"piston.rod"` as always.
+- **Slide valve**: a block with a hollow in its face, its rod and a `roller`, all with `"rides": "valve"`; a `cam` with `"link": "valve"` on the crank's shaft.
+- **Steam** runs as flows whose `rate` is a `cycle` quantity (1 while that passage is open) times one that is 1 while the control is on. What fills the cylinder above the piston is a `charge` with the state `"steam"`: `"states": [[0, "steam", 1], [165, "steam", 0.7], [345, "steam", 1]]`.
+
+A piston pump is the same without the cam: the same `slider`, driven by a motor's shaft, and the liquid as flows.
 
 ## Pictures
 
@@ -1131,7 +1201,7 @@ Before the book style the side pictures were small lit scenes: props in a settin
 | `top` | s | required | the underside of the head |
 | `by` | quantity name | always | shown while this is above 0 |
 | `clip` | cut layer | none | the cylinder's |
-| `states` | [[crank degrees, what, 0..1], ...], rising | required | what: none, air, mixture, squeezed, fire, burnt; then how dense. Colour and density change smoothly from one to the next |
+| `states` | [[crank degrees, what, 0..1], ...], rising | required | what: none, air, mixture, squeezed, fire, burnt, steam; then how dense. Colour and density change smoothly from one to the next |
 
 ```json
 {"type": "charge", "link": "piston", "r": 2.48, "crown": 1.46, "top": 17, "clip": "block", "states": [[0, "mixture", 0.25], [335, "squeezed", 0.95], [360, "fire", 1], [520, "burnt", 0.5]]}
@@ -1802,7 +1872,7 @@ Before the book style the side pictures were small lit scenes: props in a settin
 | `title` | up to 4 words, one line | required |  |
 | `kind` | related object, another use, kinds, strip, row | required | strip and row have keys of their own, see below |
 | `part` | part id | none | draws a leader to it |
-| `anchors` | points | none | where the leader meets the part |
+| `anchors` | points | required with part | where the leader meets the part |
 | `captions` | 1 or 2 texts of up to 14 words (kinds: up to 3, each may open with **Name:**) | required |  |
 | `bookPicture` | book picture | required | the thing the box is about |
 | `picture` | scene | none | older: the same subject as a scene; required with "sidePictures": "scene" |
@@ -1823,7 +1893,7 @@ Before the book style the side pictures were small lit scenes: props in a settin
 | `numbered` | true or false | false | strip: a number before each caption, when the order is the point |
 | `toScale` | true or false | true | row: false fits each thing to its own frame, and the page says "not to scale" |
 | `part` | part id | none | draws a leader to it |
-| `anchors` | points | none | where the leader meets the part |
+| `anchors` | points | required with part | where the leader meets the part |
 | `sources` | 1 to 3 | required |  |
 
 ```json
@@ -2038,7 +2108,9 @@ Only a browser can show: whether an anchor point is hidden behind another part (
 |---|---|
 | `view: even drawn small, the drawing does not fit the page: ...` | The named part sticks out too far (a long cord, a tall handle) or a step's camera turns it into a block. Shorten it or turn the step less. |
 | `WARNING view: the drawing fills only 31% of the stage` | Same causes; the NOTE line says what was chosen. |
-| `labels: no clean layout of the labels exists ...` | Shorten that label, drop one, or move its anchors toward the side of the part facing a free slot. |
+| `labels: no clean layout of the labels exists ...` | Shorten that label, drop one that the message names, or move its anchors toward the side of the part facing a free slot. |
+| `view: the machine is too wide for an upright page: ... still 466 px wide ... room for 312 px` | Make the named parts narrower by that share, or let the machine lie down. |
+| `labels: on step 3, as the crank passes 140 degrees, the line of the label 'Crank' touches the line of the label 'Cam'` | Do what the message says it has tried: another `slot` for the named label, or leave one of the two out. |
 | `layout: in step 3, the caption and the play controls are 9 px apart` | Shorten that caption (or title, intro, box caption: the message names it). |
 | `steps/1/lens: the close-up of step 2 hardly shows motor: part 'body' is in front of it` | Use `look`, add `hide`, or move the eye. |
 | `steps/0/lens: the lens of step 1 shows nothing of the parts the step is about` | Look at one of the step's `zone` parts. |
@@ -2070,7 +2142,7 @@ Only a browser can show: whether an anchor point is hidden behind another part (
 
 ## Limitations of this version
 
-- Only machines built round one main axis are described well (turbines, fans, pumps, motors, jet and rocket engines, drills, dryers, heaters, blenders). See Shapes for what is out of scope.
+- Machines built round one main axis come out best. See What this skill can and cannot draw today for the rest.
 - A loft's section is a superellipse between round and slot; other sections cannot be expressed.
 - The camera's base angle and turning limits are fixed (a three-quarter view from the front left); the lens has one fixed place on the page.
 - One look only (the technical one).

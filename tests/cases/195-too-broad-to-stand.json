@@ -1,0 +1,28 @@
+{
+ "about": "a machine six times as broad as it is tall, standing up",
+ "base": "../tests/fixtures/door-chime",
+ "patch": [
+  {
+   "set": "parts/0/shapes/0/outline",
+   "value": [
+    [
+     -36,
+     -2.5
+    ],
+    [
+     36,
+     -2.5
+    ],
+    [
+     36,
+     2.5
+    ],
+    [
+     -36,
+     2.5
+    ]
+   ]
+  }
+ ],
+ "warn": "is drawn small to pass between the two columns of labels"
+}

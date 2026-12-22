@@ -1301,7 +1301,7 @@ def frame_subject(R, C, d, ext):
         slots = layout_labels(R, C, d, ext, center, v["distance"], sc, off)
         if not slots:
             if not R.errors:
-                explain_labels(R, d, sc, {i: l["slot"] for i, l in enumerate(d["labels"]) if l.get("slot")})
+                explain_labels(R, d, sc, {i: l["slot"] for i, l in enumerate(d["labels"]) if l.get("slot")}, C, ext)
             return None
         return center, v["distance"], off, sc, slots
     L = ext[1] - ext[0]
@@ -1413,7 +1413,14 @@ def frame_subject(R, C, d, ext):
             return got
     if sc is None:
         sc = Scene(d, ext, c0, base * f0 * 1.5, fine=True, off=o0)
-    explain_labels(R, d, sc, {i: l["slot"] for i, l in enumerate(d["labels"]) if l.get("slot")})
+    wide = too_wide(d, sc)
+    if wide and wide[2] <= 2:       # a low, broad machine that stands up: small enough to pass between the labels, if that still shows it (else it is refused)
+        got = grow(c0, sc.dist * wide[2] / base / 1.04, [(0.0, 0.0), (0.0, 60.0), (0.0, -60.0)], 6, 1.04)
+        if got is False:
+            return None
+        if got:
+            return got
+    explain_labels(R, d, sc, {i: l["slot"] for i, l in enumerate(d["labels"]) if l.get("slot")}, C, ext)
     return None
 
 
@@ -1788,17 +1795,17 @@ def round_of(m, stretch):
     return [a + (b - a) * i / n for i in range(n + 1)]
 
 
-def swing(d, F, cam, tied, world, thetas, lens=None):
-    """lines that go with a moving part: [(path, its point or None)], tried at every crank angle of a view. The first thing
-    that is wrong anywhere on the way, or None"""
+def swing(d, F, cam, tied, world, thetas, lens=None, titles=None):
+    """lines that go with a moving part: [(path or None, its point or None)], one for each label, tried at every crank angle
+    of a view. The first thing that is wrong anywhere on the way: (angle, words, who is in it), or None"""
     for th in thetas:
         MX.use(d, th)
-        now = [P[:-1] + [cam.project([OL.spot(F, a)])[0]] if a and len(a) > 3 else P for P, a in tied]
-        if any(P[-1] is None for P in now):
+        now = [P[:-1] + [cam.project([OL.spot(F, a)])[0]] if P and a and len(a) > 3 else P for P, a in tied]
+        if any(P and P[-1] is None for P in now):
             continue
-        bad = line_problems({"labels": now, "lens": lens, "boxes": []}, world)
+        bad = clashes({"labels": now, "lens": lens, "boxes": []}, world, (), titles)
         if bad:
-            return th, bad[0]
+            return (th,) + bad[0]
     return None
 
 
@@ -2160,10 +2167,12 @@ def line_states(d):
     return out
 
 
-def route_lines(R, d, ext, center, dist, off, slots):
+def route_lines(R, d, ext, center, dist, off, slots, scene=None, free=()):
     """Route every leader line, the magnifier's hairline and the side boxes' lines in every plain view, with the page's own
     router (scripts/route.py), and refuse a page on which one cannot reach its part without touching a text or another line.
-    The routes go into the page, which draws them as they are when what it sees agrees."""
+    The routes go into the page, which draws them as they are when what it sees agrees. free: the labels whose place the
+    build chose. When a turning part would carry a line into another and only another place helps, one of those is
+    moved: the result is then {label: slot} and the caller asks again."""
     F = OL.Frame(d)
     T = LAYOUT["text"]
     steps, labels = d["steps"], d["labels"]
@@ -2184,7 +2193,8 @@ def route_lines(R, d, ext, center, dist, off, slots):
     for p in d["parts"]:
         sh = [x for x in p["shapes"] if not x.get("auto")]
         turned[p["id"]] = [x["layer"] for x in sh] if sh and all(x.get("type") == "revolve" and x.get("layer") in cuts0 for x in sh) else []
-    routes, states = {}, {}
+    routes, states, bans = {}, {}, frozenset()
+    titles = [names.get(l["part"], l["part"]) for l in labels]
     RO.MEMO.clear()
     sight, base = Sight(d, ext), OL.Camera(center, dist, off=off)
     more, known, lost = {}, {}, []
@@ -2245,6 +2255,9 @@ def route_lines(R, d, ext, center, dist, off, slots):
         cw = text_width(text, 13) / 2 + 1
         rects.append([1140 - cw, 420, 1140 + cw, 437])
         world = {"rects": rects, "circle": LENS_CIRCLE if L else None}
+        n_ = len(rects) - 1 - len(own)
+        world["names"] = {n_ + i: "the text of the label '%s'" % titles[i] for i in range(len(own))}
+        world["names"][n_ + len(own)] = "the magnifier's caption"
         near = lambda e: sorted(e, key=lambda x: x["k"])
         jobs = [{"ends": near(ends(l["part"], l.get("anchors"), 0, l["more"])), "starts": own[i][1]} for i, l in enumerate(labels)]
         lens = None
@@ -2265,14 +2278,21 @@ def route_lines(R, d, ext, center, dist, off, slots):
         mine = [blocks["the side box %d" % (d["boxes"].index(b) + 1)] for b in linked]
         bx = [{"ends": near(ends(b["part"], b.get("anchors"), 0, more.get(b["part"]) or [])), "own": r, "starts": RO.box_starts(r)} for b, r in zip(linked, mine)]
         got = RO.page(jobs, lens, bx, world)
+        if d.get("_mech"):
+            ask = dict(d=d, F=F, cam=cam, world=world, bx=bx, titles=titles, thetas=round_of(d["_mech"], st.get("crank") if key[0] == "s" else None))
+            got, bans, r = turning(got, jobs, lens, bans, ask)
+            if r:
+                MX.use(d, th)
+                swap, say, help_ = way_out(d, labels, slots, free, scene, own, r, jobs, lens, ask)
+                MX.use(d, None)
+                if swap:
+                    return swap
+                R.err("labels", "on %s, as the crank passes %d degrees, %s. The build tried other points of %s that the reader sees" % (where, round(r[0]), r[1], say), help_)
+                return states, sight
         rnd = lambda P: [[round(x, 2), round(y, 2)] for x, y in P] if P else None
         routes[key] = {"labels": [rnd(P) for P in got["labels"]], "lens": rnd(got["lens"]), "boxes": [rnd(P) for P in got["boxes"]]}
         if d.get("_mech"):
-            thetas = round_of(d["_mech"], st.get("crank") if key[0] == "s" else None)
             tied = [(P, next((e.get("a") for e in J["ends"] if e["p"] == P[-1]), None)) for P, J in zip(got["labels"] + [got["lens"]] + got["boxes"], jobs + [{"ends": []}] + bx) if P]
-            r = swing(d, F, cam, tied[:len([P for P in got["labels"] if P])], {"rects": rects, "circle": world["circle"]}, thetas, got["lens"])
-            if r:
-                R.err("labels", "on %s, as the crank passes %d degrees, %s" % (where, round(r[0]), r[1]), "The line goes with a moving part. Give that label an anchor nearer its side of the machine, or on a part that moves less.")
             MX.use(d, th)
         states[key] = {"cam": cam, "cuts": cuts, "step": vi, "theta": th, "world": world, "lines": [P for P in got["labels"] + [got["lens"]] + got["boxes"] if P]}
         if d.get("_mech"):
@@ -2299,28 +2319,143 @@ def route_lines(R, d, ext, center, dist, off, slots):
     return states, sight
 
 
-def line_problems(got, world, own=()):
+def turning(got, jobs, lens, bans, ask, most=36):
+    """the routes of one view that stay clean through the whole turn of the crank. A line that a moving part would carry into
+    something goes to another point instead: the points that failed are left out, one by one, the fewest first.
+    (routes, the points left out, None), or (routes, .., the first trouble (angle, words, who)) when nothing helps"""
+    d, F, cam, world = ask["d"], ask["F"], ask["cam"], ask["world"]
+    who = lambda i: lens if i == "lens" else jobs[i]
+
+    def look(got):
+        ends = [next((e.get("a") for e in J["ends"] if e["p"] == P[-1]), None) if P else None for P, J in zip(got["labels"], jobs)]
+        return swing(d, F, cam, list(zip(got["labels"], ends)), world, ask["thetas"], got["lens"], ask["titles"])
+    first = r = look(got)
+    if not r:
+        return got, bans, None
+    whole = [bool(P) for P in got["labels"]]
+    tried, queue, n = {frozenset()}, [], 0
+
+    def branch(ban, got, r):
+        for i in r[2]:
+            P = got["lens"] if i == "lens" else got["labels"][i] if i != "box" else None
+            if P:
+                nxt = ban | {(i, P[-1])}
+                if nxt not in tried:
+                    tried.add(nxt)
+                    queue.append(nxt)
+    branch(frozenset(), got, r)
+    if bans and bans not in tried:          # what helped in the view before usually helps here
+        tried.add(bans)
+        queue.insert(0, bans)
+    while queue and n < most:
+        ban = queue.pop(0)
+        n += 1
+        left = lambda J, i: dict(J, ends=[e for e in J["ends"] if (i, e["p"]) not in ban])
+        now = RO.page([left(J, i) for i, J in enumerate(jobs)], left(lens, "lens") if lens else None, ask["bx"], world)
+        if any(w and not P for w, P in zip(whole, now["labels"])) or got["lens"] and not now["lens"]:
+            continue
+        r = look(now)
+        if not r:
+            return now, ban, None
+        branch(ban, now, r)
+    return got, bans, first
+
+
+def way_out(d, labels, slots, free, scene, own, r, jobs, lens, ask):
+    """no point of these labels gives a clean line through the whole turn: would another place, or one label less?
+    ({label: slot} when the build may move it, who was tried, what to do)"""
+    ids = [i for i in r[2] if isinstance(i, int)]
+    titles, world, all_ = ask["titles"], ask["world"], slots_of(d)
+    taken = {slots.get(i, l.get("slot")) for i, l in enumerate(labels)}
+    n0 = len(world["rects"]) - 1 - len(own)
+    say, good = " and ".join("'%s'" % titles[i] for i in ids) or "the labels", []
+
+    def clean(jobs_, rects):
+        a = dict(ask, world=dict(world, rects=rects))
+        got = RO.page(jobs_, lens, a["bx"], a["world"])
+        return all(P or not J["ends"] for P, J in zip(got["labels"], jobs_)) and turning(got, jobs_, lens, frozenset(), a, most=10)[2] is None
+    blocks = [q for k in [None] + list(range(len(d["steps"]))) for b, q in page_blocks(d, k).items() if b != "the caption"]
+    for i in sorted(ids, key=lambda i: i not in free):
+        side = all_[slots.get(i, labels[i].get("slot"))]
+        for s_ in sorted((s for s in all_ if s not in taken), key=lambda s: math.dist((all_[s]["x"], all_[s]["y"]), (side["x"], side["y"]))):
+            S, (rect, h) = all_[s_], label_rect(d, labels[i], s_)
+            if rect[3] > limits_of(d)[s_]["maxBottom"] + 0.5 or any(gap(rect, q) < 16 for q in blocks + [r_ for k, (r_, _) in enumerate(own) if k != i]) or scene and any(touching(v["occ"], rect) is not None for v in scene.views):
+                continue
+            n = round(h / LAYOUT["text"]["labelLine"])
+            w = min(S["w"], rect[2] - rect[0])
+            x0 = S["x"] + S["w"] - w if S["side"] == "L" else S["x"]
+            box = (x0, S["y"], x0 + w, S["y"] + h)
+            rects = list(world["rects"])
+            rects[n0 + i] = box
+            if clean([dict(J, starts=RO.text_starts(S["side"], box, S["x"] + S["w"] * S.get("lx", 0.3), n)) if k == i else J for k, J in enumerate(jobs)], rects):
+                if i in free:
+                    return {i: s_}, say, ""
+                good.append("give '%s' \"slot\": \"%s\" (tried: clean there)" % (titles[i], s_))
+                break
+    if not good:
+        for i in ids:
+            if clean([dict(J, ends=[]) if k == i else J for k, J in enumerate(jobs)], [q for k, q in enumerate(world["rects"]) if k != n0 + i]):
+                good.append("leave out the label of '%s', or make it a small name under names (tried: clean without it)" % titles[i])
+    hand = [titles[i] for i in range(len(labels)) if i not in free]
+    if hand and not any("slot" in g for g in good):
+        good.insert(0, "take \"slot\" out of the labels that have one (%s), so that the build may place them" % ", ".join("'%s'" % t for t in hand))
+    if not good:
+        good = ["point one of them at a part that stands still or moves less, or leave one of them out"]
+    return None, say, "One way: " + "; or ".join(good) + "."
+
+
+def line_problems(got, world, own=(), titles=None):
     """the rule itself, measured on the finished lines: the margin to every text, the magnifier, and each other"""
+    return [text for text, _ in clashes(got, world, own, titles)]
+
+
+def clashes(got, world, own=(), titles=None):
+    """the same with who is in it: [(words, (numbers of the labels, "lens"))]. titles: what the labels are called"""
     bad = []
-    lines = [("a label's line", P, False, None) for P in got["labels"]] + [("the magnifier's line", got["lens"], True, None)] + [("a box's line", P, False, r) for P, r in zip(got["boxes"], own)]
+    lines = [("the line of the label '%s'" % titles[i] if titles else "a label's line", P, False, None, i) for i, P in enumerate(got["labels"])] + [("the magnifier's line", got["lens"], True, None, "lens")] \
+        + [("a box's line", P, False, r, "box") for P, r in zip(got["boxes"], own)]
     lines = [x for x in lines if x[1]]
-    for n, P, lens, mine in lines:
-        for r in world["rects"]:
+    called = world.get("names") or {}
+    for n, P, lens, mine, who in lines:
+        for k_, r in enumerate(world["rects"]):
             if r is mine:
                 continue
             if any(RO.hits(a, b, r, 6) for a, b in zip(P, P[1:])):
-                bad.append("%s runs within 6 px of a text at %s" % (n, [round(v) for v in r]))
+                bad.append(("%s runs within 6 px of %s" % (n, called.get(k_) or "a text at %s" % [round(v) for v in r]), (who,)))
         o = world["circle"]
         if o and any(RO.point_seg(o, a, b) < o[2] + (-1 if lens and not k else 5) for k, (a, b) in enumerate(zip(P, P[1:]))):
-            bad.append("%s runs through the magnifier" % n)
+            bad.append(("%s runs through the magnifier" % n, (who,)))
     for i in range(len(lines)):
         for j in range(i + 1, len(lines)):
             if RO.line_gap(lines[i][1], lines[j][1]) < 4:
-                bad.append("%s touches %s" % (lines[i][0], lines[j][0]))
+                bad.append(("%s touches %s" % (lines[i][0], lines[j][0]), (lines[i][4], lines[j][4])))
     return bad
 
 
-def explain_labels(R, d, scene, fixed):
+def too_wide(d, scene):
+    """is a standing machine simply too wide for the room between the two columns of labels? (words, fix, how many times), or None"""
+    if not OL.ORIENT["up"]:
+        return None
+    S = slots_of(d).values()
+    room = min(q["x"] for q in S if q["side"] == "R") - max(q["x"] + q["w"] for q in S if q["side"] == "L") - 2 * MARGIN
+    worst = None
+    for v in scene.views:
+        q = [c for cell in v["occ"].values() for c in cell if not str(c[2]).startswith("flow ")]
+        if q:
+            lo, hi = min(q, key=lambda c: c[0]), max(q, key=lambda c: c[0])
+            if worst is None or hi[0] - lo[0] > worst[0]:
+                worst = (hi[0] - lo[0], lo[2], hi[2], v["label"])
+    if not worst or worst[0] <= room:
+        return None
+    names = {p["id"]: p.get("name", p["id"]) for p in d["parts"]}
+    a, b = names.get(worst[1], worst[1]), names.get(worst[2], worst[2])
+    return ("the machine is too wide for an upright page: drawn as small as the build goes it is still %d px wide (%s, in %s), and between the two columns of labels there is room for %d px" % (
+                round(worst[0]), "from '%s' to '%s'" % (a, b) if a != b else "'%s'" % a, worst[3], room),
+            "Bring that down to about %d%%: make those parts narrower, or leave out what is not needed to understand the machine. A machine wider than it is tall lies down better: leave \"orientation\" out, then its axis runs from left to right and the labels stand above and below it." % max(1, int(100 * room / worst[0])),
+            worst[0] / room)
+
+
+def explain_labels(R, d, scene, fixed, C=None, ext=None):
     why = []
     for i, s_ in fixed.items():
         rect, h = label_rect(d, d["labels"][i], s_)
@@ -2332,8 +2467,20 @@ def explain_labels(R, d, scene, fixed):
                 if pid is not None:
                     why.append("in %s the drawing (%s) reaches the label for '%s' in %s" % (v["label"], pid, d["labels"][i]["part"], s_))
                     break
+    if ext and not why:     # which label is it? ask again without each of them
+        names = {p["id"]: p.get("name", p["id"]) for p in d["parts"]}
+        for i, l in enumerate(d["labels"]):
+            if len(d["labels"]) > 3 and layout_labels(Report(), C, dict(d, labels=[q for q in d["labels"] if q is not l]), ext, scene.center, scene.dist, scene, scene.off):
+                why.append("'%s'" % names.get(l["part"], l["part"]))
+        wide = too_wide(d, scene)
+        if wide and not why:
+            R.err("view", *wide[:2])
+            return
+        if why:
+            why = ["leaving out one of these labels gives one: %s" % ", ".join(why)] + ([wide[0].replace("too wide", "wide")] if wide else [])
     R.err("labels", "no clean layout of the labels exists (leaders would cross, run through text, or the drawing would touch a label)%s" % (": " + "; ".join(why[:3]) if why else ""),
-          "Shorten long labels, drop a label, move anchors to the side of the part that faces its slot, or leave slot out so the build may choose.")
+          "Shorten long labels, drop a label, move anchors to the side of the part that faces its slot, or leave slot out so the build may choose%s." % (
+              " (set by hand here: %s)" % ", ".join("'%s'" % next((p.get("name", p["id"]) for p in d["parts"] if p["id"] == d["labels"][i]["part"]), i) for i in fixed) if fixed else ""))
 
 
 # ---------------- lens views: shorthand and inheritance ----------------
@@ -2845,11 +2992,16 @@ def _validate(d):
                     if a.get(k) not in C.walls:
                         R.err(pp + "/air/" + k, "unknown wall %r" % a.get(k), "Name the walls of the passage.")
     MX.check_axes(R, C, d, num, check_keys, is_num)
-    if not ext:
-        R.err("parts", "no turned shape (revolve, lathe, blades) defines the machine's size", "Describe at least the main body with a revolve.")
-        ext_t = (0, 10, 3)
-    else:
-        ext_t = (min(e[0] for e in ext), max(e[0] for e in ext), max(e[1] for e in ext))
+    ext_t = (min(e[0] for e in ext), max(e[0] for e in ext), max(e[1] for e in ext)) if ext else (0, 10, 3)
+    boxy = False
+    if not R.errors and "axes" not in d:        # a machine of boxes: nothing in it is turned, or only a small thing (a knob, a spindle)
+        for fine in (2.0, 0.5):         # (a coarse look first: most machines have a turned body)
+            q = OL.sample_parts(d, fine, 24)
+            all_t = (min(p[1] for p in q), max(p[1] for p in q), max(math.hypot(p[0], p[2]) for p in q)) if q else ext_t
+            if ext and not (6 * ext_t[2] < all_t[2] <= 250 or 6 * (ext_t[1] - ext_t[0]) < all_t[1] - all_t[0] <= 500):
+                break
+        else:
+            ext_t, boxy = all_t, True
     if ext_t[1] - ext_t[0] > 500 or ext_t[2] > 250:
         R.err("parts", "the machine reaches from s = %.0f to %.0f and out to r = %.0f: too large to draw" % (ext_t[0], ext_t[1], ext_t[2]),
               "Keep it within about 10 to 40 units long (spec: Frame and units); look for one number typed far too large.")
@@ -3251,6 +3403,8 @@ def _validate(d):
     EX.plan_cuts(R, d)
     out = copy.deepcopy(d)
     mech = MX.attach(out) if "axes" in d else None
+    if boxy and not mech:
+        out["_ext"], out["_boxy"] = ext_t, True
     if mech:        # its size is taken from everything that is drawn, everywhere it goes
         q = OL.sample_parts(out, 0.5, 24, sweep=True)
         ext_t = out["_ext"] = (min(p[1] for p in q), max(p[1] for p in q), max(math.hypot(p[0], p[2]) for p in q))
@@ -3284,7 +3438,18 @@ def _validate(d):
     check_blocks(R, out, slots)
     lens_gate(R, out)
     MX.use(out, None)
-    states, sight = route_lines(R, out, ext_t, center, dist, off, slots)
+    free = {i for i, l in enumerate(d["labels"]) if not l.get("slot")}
+    for _ in range(5):
+        got = route_lines(R, out, ext_t, center, dist, off, slots, scene, free)
+        if isinstance(got, tuple):
+            break
+        for i, s_ in got.items():
+            R.notes.append("the label of '%s' was moved from %s to %s: a moving part would have carried its line into another" % (out["labels"][i]["part"], slots.get(i), s_))
+            slots[i] = out["labels"][i]["slot"] = s_
+    else:
+        R.err("labels", "the lines of the labels cross as the crank turns, wherever the build puts them", "Leave out one of the labels of the parts that move, or make it a small name under names.")
+        return R, None
+    states, sight = got
     if not R.errors:
         NM.place(sys.modules[__name__], R, out, center, dist, off, scene, states, sight)      # last: nothing moves for them
     check_words(R, d)
@@ -3295,8 +3460,10 @@ def _validate(d):
     if off != (0, 0) and off != (0.0, 0.0):
         out["view"]["offset"] = [off[0], off[1]]
     n_thumbs = TH.make(out, center, dist, off)
-    if mech:
+    out.pop("_boxy", None)
+    if "_ext" in out:
         out["extent"] = [round(v, 3) for v in out.pop("_ext")]
+    if mech:
         MX.detach(out)
     fill = fill_of(scene)
     if "distance" not in (d.get("view") or {}):
@@ -3305,7 +3472,8 @@ def _validate(d):
                                                            ", raised %d px" % -off[1] if off[1] < 0 else ", lowered %d px" % off[1] if off[1] > 0 else ""]), fill * 100))
     if fill < FILL_WARN:
         R.warn("view", "the drawing fills only %.0f%% of the stage, so it looks small" % (fill * 100),
-               "Find what keeps it small in the NOTE above; usually a long thin part (a cord, a pipe) or a step camera turned far. Shorten or turn it less.")
+               "Find what keeps it small in the NOTE above; usually a long thin part (a cord, a pipe) or a step camera turned far. Shorten or turn it less.%s" % (
+                   " A standing machine that is broader than it is tall is drawn small to pass between the two columns of labels: if it can be drawn lying down, leave \"orientation\" out." if OL.ORIENT["up"] and 2 * ext_t[2] > 0.9 * (ext_t[1] - ext_t[0]) else ""))
     if n_detail:
         pass
     summ = out.pop("_detail_summary", None)

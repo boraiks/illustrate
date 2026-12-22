@@ -65,6 +65,8 @@ An engine with one cylinder is built from the crank outward. Read `reference/spe
 9. **Steps** are the strokes, in a child's words: suck, squeeze, bang, blow. Give each its `crank` stretch and a `moment` in which its valve is well open or its flame is burning.
 10. **Say what is left out**: the intro or a box tells that most cars have several cylinders.
 
+**Other machines with a crank** (a steam engine, a piston pump) follow the same order without strokes and spark: `"kind": "turn"`, one `slider`, at most a cam for a slide valve. `reference/spec.md`, A second example, has the numbers.
+
 ## 5d. A body with rooms
 
 A submarine, a rocket or an airship is a skin with rooms in it. `reference/spec.md`, Windows, has the keys and sizes; this is the order that works.
@@ -75,6 +77,16 @@ A submarine, a rocket or an airship is a skin with rooms in it. `reference/spec.
 4. **Upright things beside the axis** are cross `plate`s at `"phi": -90`: their outline is then [depth toward the reader, height], their thickness the length along the body. Pipes, rails, ladders and wheels are `tube`s through points.
 5. **Colour**: the body dark, rooms in their own light paint, and one colour for each system wherever it runs: water blue, squeezed air pale blue, power yellow and copper.
 6. **The story is what the spaces do**, not the furniture: fill and empty the tanks where the reader can see it.
+
+## 5e. Boxy machines
+
+Think in plans, as an architect does: the case is one floor plan pulled up, the lid and the floor are the same plan, thin. `reference/spec.md`, Machines that are not round, has the recipe with a tested example.
+
+1. **Measure the case** in plan (width to the right, depth toward the reader) and in height, and make it 8 to 14 units high.
+2. **Wall, floor, lid**, then the cut: a layer that only the wall names in `clip`, opened toward the reader.
+3. **What holds what inside**: posts, cards and boards run from floor to lid or stand on the floor; nothing floats.
+4. **What moves** is one part with `move`; draw its rack, its handle and its guide in that part.
+5. **Turn the interesting side to the front left**, where the wedge opens. A thing at the far right or behind a card will not be seen, and a label for it is refused.
 
 ## 6. Motion
 
@@ -98,7 +110,7 @@ Leave `view` out: the build finds the largest drawing that fits every step and r
 
 The name must be right and plain: what a mechanic calls it, in words a child can read ("Copper windings", not "Stator" beside "Stator vanes", not "Thingy", not a code). No two names on the page alike. Name the `shape` when the piece is a named one: the build then finds a point where that very piece shows, with nothing before it, not even another piece of the same part. For like pieces, fork: `"shape": "compStators", "fork": 2` draws two lines to neighbouring rows from one point.
 
-List three to six, most wanted first. They are placed last, close to their part, in room that everything else left free: the drawing, the labels, the magnifier and the boxes never move or shrink for them. One that finds no free place is left out, the last in the list first, and the build names it in a NOTE; that is no fault, so leave it or drop it from the list. An upright drawing with seven labels has room for few. In a step or a turned view a small label steps aside when the drawing or another line needs its place.
+List three to six, most wanted first. They are placed last, close to their part, in room that everything else left free: the drawing, the labels, the magnifier and the boxes never move or shrink for them. One that finds no free **place** is left out, the last in the list first, and the build names it in a NOTE; that is no fault, so leave it or drop it from the list. One whose part cannot be **seen** in the opening view is an error: nothing on the page could be pointed at, so name another piece or drop it. An upright drawing with seven labels has room for few. In a step or a turned view a small label steps aside when the drawing or another line needs its place.
 
 ## 9. Writing like the book
 

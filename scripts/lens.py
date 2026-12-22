@@ -14,6 +14,7 @@ import re
 import expand as EX
 import mech as MX
 import outline as OL
+import solids as SO
 
 HALF = (-100.0, 80.0)           # the lens's half section removes this wedge round the axis (LOOK.lens.half)
 CLEAR = {"glass", "plastic-clear"}
@@ -163,6 +164,14 @@ def _dense(d, pid, sh, size):
             if w1 + w2 > 1:
                 w1, w2 = 1 - w1, 1 - w2
             pts.append(tuple(a[k] * w1 + b[k] * w2 + c[k] * (1 - w1 - w2) for k in range(3)) + (pid,))
+    elif t == "plate" and d.get("_boxy"):       # the faces too: a box's floor, lid and walls hide what is behind them
+        a, th = math.radians(sh.get("phi", 0)), sh["thickness"] / 2
+        sn, cs = math.sin(a), math.cos(a)
+        for u, v in _cap_points(sh["outline"], size / 18):
+            if any(SO.poly_in(h, u, v) for h in sh.get("holes") or []):
+                continue
+            for w in (-th, th):
+                pts.append((v * sn + w * cs, u, v * cs - w * sn, pid) if sh.get("plane", "side") == "side" else (cs * u + sn * v, sh.get("s", 0) - w, -sn * u + cs * v, pid))
     elif t == "toothed":
         for y in (sh["s"] - sh["thickness"] / 2, sh["s"] + sh["thickness"] / 2):
             for j in range(6):

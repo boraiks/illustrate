@@ -48,7 +48,7 @@ python tests/run_tests.py
 
 ## What it can draw today
 
-Machines built round one main axis, lying down or standing up: jet engines, fans, pumps, small appliances, vessels with liquid inside. Also an upright engine with one cylinder: crank, rod, piston, cams, valves and plain gears; and a submarine, its hull opened by several windows. Several cylinders, belts, bevel gears, clockwork and vehicle bodies are not supported yet, and the build says so. `reference/spec.md` has the current scope.
+Machines built round one main axis, lying down or standing up: jet engines, fans, pumps, small appliances, vessels with liquid inside. Also upright machines with one cylinder and a crank (petrol, diesel or steam engine, piston pump) with cams, valves and plain gears; and a submarine, its hull opened by several windows. Boxy machines (a toaster, a radio) work too, drawn more plainly from flat plates. Several cylinders, belts, bevel gears, clockwork and vehicle bodies are not supported yet, and the build says so. `reference/spec.md` has the current scope.
 
 ## Third-party
 

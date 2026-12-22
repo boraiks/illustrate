@@ -75,7 +75,7 @@ def scope(R, d):
             R.warn("meta/intro", "most car engines have several cylinders, and the page shows one", "Say so in the intro: 'here is one of its four cylinders'.")
 
 
-STATES = ("none", "air", "mixture", "squeezed", "fire", "burnt")
+STATES = ("none", "air", "mixture", "squeezed", "fire", "burnt", "steam")
 SWEEP = 24          # poses that stand for a whole cycle when the room it takes is measured
 
 
@@ -454,7 +454,9 @@ def check_axes(R, C, d, num, check_keys, is_num):
     if len(sliders) > 1:
         R.err("links/" + sliders[1], "engines with several cylinders are not supported yet: this file has %d pistons" % len(sliders), "Draw one cylinder and say in the text that the real engine has more, or tell the reader that this machine cannot be drawn yet.")
     cy = d.get("cycle")
-    if cy is None:
+    if cy is None and not ln:
+        R.err("axes", "axes are for a machine driven by a crank, and this file has neither links nor a cycle", "If no crank drives anything here, leave axes out: boxes, cylinders (\"axis\": \"axial\", \"radial\" or \"round\"), plates and tubes stand anywhere without them. Else add links and a cycle.")
+    elif cy is None:
         R.err("cycle", "links need a cycle: the crank everything is timed by", "Write \"cycle\": {\"crank\": \"crank\", \"kind\": \"four-stroke\"} (or \"turn\" for a machine that repeats every turn).")
     elif check_keys(R, "cycle", cy, {"crank", "kind", "spark", "start"}, {"crank", "kind"}):
         if not isinstance(cy.get("crank"), str) or cy["crank"] not in on_axis:
@@ -592,7 +594,7 @@ def follower(R, m, k, x, p):
         R.err(p + "/axis", "the cam's shaft does not pass over the valve: it misses it by %.2f" % side, "Put both axes at the same r and phi.")
     w = x["closes"] - x["opens"]
     if not 20 <= w <= 0.75 * m.cyc:
-        R.err(p + "/closes", "the valve is open for %g degrees of the crank's turn" % w, "It closes after it opens: write both in degrees from the start of the cycle, for example \"opens\": -12, \"closes\": 228.")
+        R.err(p + "/closes", "the valve is open for %g degrees of the crank's turn, and a cam can hold it open for 20 to %g here" % (w, 0.75 * m.cyc), "It closes after it opens: write both in degrees from the start of the cycle, for example \"opens\": -12, \"closes\": 228.")
         return
     turn = abs(m.rate[x["cam"]]) * m.cyc / 360.0
     if abs(turn - 1) > 1e-6:
@@ -644,6 +646,8 @@ def strokes(R, d, m):
 def charge_times(R, path, sh, m, jobs, spark):
     """what fills the cylinder has to agree with the valves and the spark"""
     st = sh["states"]
+    if any(q[1] == "steam" for q in st):        # nothing burns in a steam engine's cylinder
+        return
     fire = [q[0] for q in st if q[1] == "fire"]
     if spark is None:
         if not fire or not 345 <= min(fire) <= 385:

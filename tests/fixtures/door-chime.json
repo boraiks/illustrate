@@ -1,0 +1,609 @@
+{
+ "format": "illustrate/1",
+ "orientation": "upright",
+ "meta": {
+  "title": "Door chime",
+  "language": "en",
+  "intro": "A door chime turns a push of a button into two notes. Electricity makes a coil of wire magnetic, and the coil throws an iron plunger at two metal bars.",
+  "offCaption": "Nobody is at the door. Press the button.",
+  "drawingLabel": "Cutaway drawing of a door chime: a box with a coil of wire, an iron plunger in it, and a metal bar above and below"
+ },
+ "cut": {
+  "layers": {
+   "case": [
+    -80,
+    50
+   ]
+  }
+ },
+ "motion": {
+  "drive": {
+   "name": "Door button",
+   "kind": "switch",
+   "idle": 0.5,
+   "start": 1,
+   "labels": [
+    "Free",
+    "Pressed"
+   ]
+  },
+  "quantities": {
+   "power": {
+    "type": "table",
+    "of": "drive",
+    "points": [
+     [
+      0,
+      0
+     ],
+     [
+      0.4,
+      0
+     ],
+     [
+      0.5,
+      1
+     ],
+     [
+      1,
+      1
+     ]
+    ]
+   },
+   "lift": {
+    "type": "lag",
+    "target": "power",
+    "up": 0.12,
+    "down": 0.12
+   }
+  },
+  "running": "power",
+  "gauges": [
+   {
+    "name": "Electricity",
+    "of": "power"
+   }
+  ]
+ },
+ "parts": [
+  {
+   "id": "case",
+   "name": "Case",
+   "shapes": [
+    {
+     "type": "plate",
+     "plane": "cross",
+     "name": "floor",
+     "s": 0.2,
+     "thickness": 0.4,
+     "material": "plastic-black",
+     "outline": [
+      [
+       "arc",
+       -3.5,
+       1.5,
+       1,
+       270,
+       360
+      ],
+      [
+       "arc",
+       3.5,
+       1.5,
+       1,
+       0,
+       90
+      ],
+      [
+       "arc",
+       3.5,
+       -1.5,
+       1,
+       90,
+       180
+      ],
+      [
+       "arc",
+       -3.5,
+       -1.5,
+       1,
+       180,
+       270
+      ]
+     ]
+    },
+    {
+     "type": "plate",
+     "plane": "cross",
+     "name": "wall",
+     "s": 5.9,
+     "thickness": 11,
+     "material": "plastic-red",
+     "clip": "case",
+     "outline": [
+      [
+       "arc",
+       -3.5,
+       1.5,
+       1,
+       270,
+       360
+      ],
+      [
+       "arc",
+       3.5,
+       1.5,
+       1,
+       0,
+       90
+      ],
+      [
+       "arc",
+       3.5,
+       -1.5,
+       1,
+       90,
+       180
+      ],
+      [
+       "arc",
+       -3.5,
+       -1.5,
+       1,
+       180,
+       270
+      ]
+     ],
+     "holes": [
+      [
+       [
+        "arc",
+        -3.5,
+        1.5,
+        0.7,
+        270,
+        360
+       ],
+       [
+        "arc",
+        3.5,
+        1.5,
+        0.7,
+        0,
+        90
+       ],
+       [
+        "arc",
+        3.5,
+        -1.5,
+        0.7,
+        90,
+        180
+       ],
+       [
+        "arc",
+        -3.5,
+        -1.5,
+        0.7,
+        180,
+        270
+       ]
+      ]
+     ]
+    },
+    {
+     "type": "plate",
+     "plane": "cross",
+     "name": "lid",
+     "s": 11.6,
+     "thickness": 0.4,
+     "material": "plastic-red",
+     "outline": [
+      [
+       "arc",
+       -3.5,
+       1.5,
+       1,
+       270,
+       360
+      ],
+      [
+       "arc",
+       3.5,
+       1.5,
+       1,
+       0,
+       90
+      ],
+      [
+       "arc",
+       3.5,
+       -1.5,
+       1,
+       90,
+       180
+      ],
+      [
+       "arc",
+       -3.5,
+       -1.5,
+       1,
+       180,
+       270
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "coil",
+   "name": "Coil",
+   "shapes": [
+    {
+     "type": "cylinder",
+     "name": "winding",
+     "at": [
+      0,
+      5.6,
+      0
+     ],
+     "radius": 1.15,
+     "length": 3.2,
+     "axis": "axial",
+     "material": "copper"
+    },
+    {
+     "type": "cylinder",
+     "name": "spoolTop",
+     "at": [
+      0,
+      7.3,
+      0
+     ],
+     "radius": 1.35,
+     "length": 0.25,
+     "axis": "axial",
+     "material": "plastic-white"
+    },
+    {
+     "type": "cylinder",
+     "name": "spoolLow",
+     "at": [
+      0,
+      3.9,
+      0
+     ],
+     "radius": 1.35,
+     "length": 0.25,
+     "axis": "axial",
+     "material": "plastic-white"
+    },
+    {
+     "type": "box",
+     "name": "bracket",
+     "at": [
+      1.65,
+      5.6,
+      180
+     ],
+     "size": [
+      1.2,
+      1.6,
+      1.5
+     ],
+     "material": "bracket"
+    }
+   ]
+  },
+  {
+   "id": "plunger",
+   "name": "Plunger",
+   "move": {
+    "by": "lift",
+    "shift": [
+     0,
+     1.4
+    ]
+   },
+   "shapes": [
+    {
+     "type": "cylinder",
+     "name": "iron",
+     "at": [
+      0,
+      5.02,
+      0
+     ],
+     "radius": 0.36,
+     "length": 6.6,
+     "axis": "axial",
+     "material": "shaft-dark"
+    }
+   ]
+  },
+  {
+   "id": "upper",
+   "name": "Upper bar",
+   "shapes": [
+    {
+     "type": "plate",
+     "plane": "cross",
+     "name": "barUp",
+     "s": 9.86,
+     "thickness": 0.24,
+     "bevel": 0.05,
+     "material": "metal-brushed",
+     "outline": [
+      [
+       -3.5,
+       -0.6
+      ],
+      [
+       3.5,
+       -0.6
+      ],
+      [
+       3.5,
+       0.6
+      ],
+      [
+       -3.5,
+       0.6
+      ]
+     ]
+    },
+    {
+     "type": "tube",
+     "name": "postUp0",
+     "path": [
+      [
+       2.631,
+       9.86,
+       -98.75
+      ],
+      [
+       3.471,
+       9.86,
+       -131.5
+      ]
+     ],
+     "radius": 0.22,
+     "material": "rubber"
+    },
+    {
+     "type": "tube",
+     "name": "postUp1",
+     "path": [
+      [
+       2.631,
+       9.86,
+       98.75
+      ],
+      [
+       3.471,
+       9.86,
+       131.5
+      ]
+     ],
+     "radius": 0.22,
+     "material": "rubber"
+    }
+   ]
+  },
+  {
+   "id": "lower",
+   "name": "Lower bar",
+   "shapes": [
+    {
+     "type": "plate",
+     "plane": "cross",
+     "name": "barLow",
+     "s": 1.6,
+     "thickness": 0.24,
+     "bevel": 0.05,
+     "material": "metal-brushed",
+     "outline": [
+      [
+       -3.5,
+       -0.6
+      ],
+      [
+       3.5,
+       -0.6
+      ],
+      [
+       3.5,
+       0.6
+      ],
+      [
+       -3.5,
+       0.6
+      ]
+     ]
+    },
+    {
+     "type": "tube",
+     "name": "postLow0",
+     "path": [
+      [
+       2.631,
+       1.6,
+       -98.75
+      ],
+      [
+       3.471,
+       1.6,
+       -131.5
+      ]
+     ],
+     "radius": 0.22,
+     "material": "rubber"
+    },
+    {
+     "type": "tube",
+     "name": "postLow1",
+     "path": [
+      [
+       2.631,
+       1.6,
+       98.75
+      ],
+      [
+       3.471,
+       1.6,
+       131.5
+      ]
+     ],
+     "radius": 0.22,
+     "material": "rubber"
+    }
+   ]
+  }
+ ],
+ "flows": [
+  {
+   "id": "current",
+   "kind": "electric",
+   "rate": "power",
+   "path": [
+    [
+     4.215,
+     1.0,
+     -112.31
+    ],
+    [
+     2.417,
+     3.6,
+     -114.44
+    ],
+    [
+     1.389,
+     4.4,
+     -59.74
+    ],
+    [
+     1.389,
+     5.2,
+     59.74
+    ],
+    [
+     1.389,
+     6.0,
+     -59.74
+    ],
+    [
+     1.389,
+     6.8,
+     59.74
+    ],
+    [
+     2.608,
+     7.2,
+     122.47
+    ]
+   ]
+  }
+ ],
+ "labels": [
+  {
+   "part": "coil",
+   "text": "Turns into a magnet while electricity runs through it."
+  },
+  {
+   "part": "plunger",
+   "text": "An iron rod that the coil pulls up."
+  },
+  {
+   "part": "upper",
+   "text": "Rings ding when the plunger hits it from below."
+  },
+  {
+   "part": "lower",
+   "text": "Rings dong when the plunger drops back."
+  }
+ ],
+ "steps": [
+  {
+   "name": "Press",
+   "caption": "Pressing the button at the door sends electricity through the coil.",
+   "zone": [
+    "coil"
+   ],
+   "hold": {
+    "drive": 1,
+    "lift": 0
+   },
+   "flows": [
+    {
+     "flow": "current"
+    }
+   ],
+   "lens": {
+    "caption": "The coil of copper wire"
+   }
+  },
+  {
+   "name": "Ding",
+   "caption": "The coil becomes a magnet and throws the plunger up against the upper bar.",
+   "zone": [
+    "plunger",
+    "upper"
+   ],
+   "hold": {
+    "drive": 1
+   },
+   "sweep": {
+    "of": "lift",
+    "from": 0,
+    "to": 1,
+    "seconds": 1
+   },
+   "lens": {
+    "caption": "The upper bar",
+    "look": [
+     "upper"
+    ]
+   }
+  },
+  {
+   "name": "Let go",
+   "caption": "Letting go of the button stops the electricity, and the magnet is gone.",
+   "zone": [
+    "coil",
+    "plunger"
+   ],
+   "hold": {
+    "drive": 0,
+    "lift": 0.5
+   },
+   "lens": {
+    "caption": "The coil, switched off"
+   }
+  },
+  {
+   "name": "Dong",
+   "caption": "The plunger drops and strikes the lower bar.",
+   "zone": [
+    "plunger",
+    "lower"
+   ],
+   "hold": {
+    "drive": 0
+   },
+   "sweep": {
+    "of": "lift",
+    "from": 1,
+    "to": 0,
+    "seconds": 1
+   },
+   "lens": {
+    "caption": "The lower bar",
+    "look": [
+     "lower"
+    ]
+   }
+  }
+ ],
+ "facts": "offline",
+ "boxes": []
+}

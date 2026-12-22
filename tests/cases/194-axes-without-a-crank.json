@@ -1,0 +1,20 @@
+{
+ "about": "axes in a machine that no crank drives",
+ "base": "../tests/fixtures/door-chime",
+ "expect": "axes are for a machine driven by a crank",
+ "patch": [
+  {
+   "set": "axes",
+   "value": {
+    "pin": {
+     "at": [
+      3,
+      3,
+      0
+     ],
+     "toward": 90
+    }
+   }
+  }
+ ]
+}

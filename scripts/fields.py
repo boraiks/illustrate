@@ -323,7 +323,7 @@ SECTIONS = [
  ("shape:charge", "shape: charge (the gas in the cylinder)", [
   ("type", "\"charge\"", "required", ""), ("name", "text", "partid-N", ""), ("link", "slider link", "required", "it fills the room above the piston"), ("r", N, "required", "just inside the bore"),
   ("crown", N, "required", "the piston's top above its pin"), ("top", "s", "required", "the underside of the head"), ("by", Q, "always", "shown while this is above 0"), ("clip", "cut layer", "none", "the cylinder's"),
-  ("states", "[[crank degrees, what, 0..1], ...], rising", "required", "what: none, air, mixture, squeezed, fire, burnt; then how dense. Colour and density change smoothly from one to the next"),
+  ("states", "[[crank degrees, what, 0..1], ...], rising", "required", "what: none, air, mixture, squeezed, fire, burnt, steam; then how dense. Colour and density change smoothly from one to the next"),
  ], '{"type": "charge", "link": "piston", "r": 2.48, "crown": 1.46, "top": 17, "clip": "block", "states": [[0, "mixture", 0.25], [335, "squeezed", 0.95], [360, "fire", 1], [520, "burnt", 0.5]]}'),
  ("shape:pool", "shape: pool (water in a tank of a machine that lies down)", [
   ("type", "\"pool\"", "required", ""), ("name", "text", "partid-N", ""), ("outer", "wall name or radius", "required", "the tank's outside"), ("inner", "wall name or radius", "0", "what stands in its middle: the hull, a tube"),
@@ -498,7 +498,7 @@ SECTIONS = [
  ("lens-pick", "lens.opening and lens.off", [("step", "step number from 1", "1", ""), ("caption", "up to 6 words", "that step's", "")], '{"step": 2, "caption": "The motor, close up"}'),
  ("box", "boxes[]", [
   ("title", "up to 4 words, one line", "required", ""), ("kind", "related object, another use, kinds, strip, row", "required", "strip and row have keys of their own, see below"),
-  ("part", "part id", "none", "draws a leader to it"), ("anchors", "points", "none", "where the leader meets the part"),
+  ("part", "part id", "none", "draws a leader to it"), ("anchors", "points", "required with part", "where the leader meets the part"),
   ("captions", "1 or 2 texts of up to 14 words (kinds: up to 3, each may open with **Name:**)", "required", ""),
   ("bookPicture", "book picture", "required", "the thing the box is about"), ("picture", "scene", "none", "older: the same subject as a scene; required with \"sidePictures\": \"scene\""), ("sources", "1 to 3", "required", ""),
  ], '{"title": "Hotter cousin", "kind": "related object", "captions": ["A heat gun works the same way, but it can soften old paint."], "bookPicture": {...}, "sources": [{...}]}'),
@@ -506,7 +506,7 @@ SECTIONS = [
   ("title", "up to 6 words, one line", "required", ""), ("kind", "strip or row", "required", "only the second box can be one"),
   ("bookPicture", "book picture", "strip", "strip: the one thing its frames share, as it is in the first frame; props that change have an \"id\". row: only the view (turn, tilt, fov, height, ground)"),
   ("frames", "2 to 4 frames", "required", "left to right"), ("numbered", "true or false", "false", "strip: a number before each caption, when the order is the point"), ("toScale", "true or false", "true", "row: false fits each thing to its own frame, and the page says \"not to scale\""),
-  ("part", "part id", "none", "draws a leader to it"), ("anchors", "points", "none", "where the leader meets the part"), ("sources", "1 to 3", "required", ""),
+  ("part", "part id", "none", "draws a leader to it"), ("anchors", "points", "required with part", "where the leader meets the part"), ("sources", "1 to 3", "required", ""),
  ], '{"title": "Why the disc clicks", "kind": "strip", "bookPicture": {"items": [{"id": "disc", "prop": "snapDisc", "bend": -1}]}, "frames": [{"caption": "**Cold:** two metals in one shallow dome."}, {"caption": "**Snap!** Heat flips it over.", "change": {"disc": {"bend": 1, "hot": 1}}}], "sources": [{...}]}'),
  ("frame-strip", "boxes[].frames[] of a strip", [
   ("caption", "up to 12 words, 3 lines", "required", "may open with **Lead:**"), ("change", "{id: {key: value}}", "none", "what differs from the shared drawing: any key of that prop, or at, turn, tip, scale"),

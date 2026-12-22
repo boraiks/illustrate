@@ -3502,7 +3502,9 @@ function buildShape(part, sh){
     // phi, and the plate stands out of that plane both ways (a handle, a fin, a bracket); cross: the outline is drawn
     // across the axis at s, u to the right of phi's radial line and v out along it (a flange, a guard)
     const shp = new T.Shape(sh.outline.map(p => new T.Vector2(p[0], p[1])));
-    (sh.holes || []).forEach(h => shp.holes.push(new T.Path(h.map(p => new T.Vector2(p[0], p[1])))));
+    // (a hole has to run the other way round than the edge, or its walls would show their back: the author need not know)
+    const way = P => P.reduce((a, p, i) => { const q = P[(i + 1) % P.length]; return a + p[0]*q[1] - q[0]*p[1]; }, 0) > 0;
+    (sh.holes || []).forEach(h => shp.holes.push(new T.Path((!MECH && way(h) === way(sh.outline) ? h.slice().reverse() : h).map(p => new T.Vector2(p[0], p[1])))));
     const bev = sh.bevel || 0, th = sh.thickness;
     const g = new T.ExtrudeGeometry(shp, {depth:Math.max(1e-4, th - 2*bev), bevelEnabled:bev > 0, bevelThickness:bev, bevelSize:bev, bevelSegments:3, curveSegments:24});
     g.translate(0, 0, -(th - 2*bev)/2);
@@ -3581,7 +3583,7 @@ function boredTube(curve, segs, ro, ri, sides){
 }
 /* what fills the cylinder: a see-through body between the piston's crown and the head, whose colour tells what it is.
    states: [crank angle, what, how dense]; between two of them colour and density change smoothly */
-const GAS = {none:'#ffffff', air:'#a9d3f5', mixture:'#7fc4d8', squeezed:'#3f9fb4', fire:'#ff9a1f', burnt:'#7d7480'}, CHARGES = [];
+const GAS = {none:'#ffffff', air:'#a9d3f5', mixture:'#7fc4d8', squeezed:'#3f9fb4', fire:'#ff9a1f', burnt:'#7d7480', steam:'#f4f9fd'}, CHARGES = [];
 function makeCharge(part, sh, N, C){
   const m = clearMat(part.id, {c:GAS.mixture, body:0.4, rim:0.15}); m.userData.gas = true; const g = new T.CylinderGeometry(sh.r, sh.r, 1, 72, 1, false); g.translate(0, 0.5, 0); m.side = T.BackSide;
   if (C){ m.clippingPlanes = C.planes; m.clipIntersection = true; }
@@ -4219,8 +4221,9 @@ function lineWorld(){
 }
 // the points a line may go to: the part's own anchors, then (only when those do not do) other points of the part. Whether
 // the reader can see a point costs a ray through the whole machine, so it is asked late and remembered
-// is this hit in the part of a solid that the cut has taken away? (rays know nothing of clipping planes)
-function cutAway(h){ const m = Array.isArray(h.object.material) ? h.object.material[0] : h.object.material; if (m && m.userData.windows){ const p = h.object.worldToLocal(h.point.clone()); return inWindow(m.userData.windows, p.y, Math.atan2(p.x, p.z)); } if (!MECH) return false; const C = m && m.clippingPlanes, v = m && m.userData.voids; if (v){ const p = h.object.worldToLocal(h.point.clone()); return v.A.some((a, i) => { const b = v.B[i], d = new T.Vector3(b.x - a.x, b.y - a.y, b.z - a.z), t = p.clone().sub(a).dot(d)/d.dot(d); return !(b.w > 0.5 && (t < 0 || t > 1)) && p.distanceTo(d.multiplyScalar(clamp(t, 0, 1)).add(a)) < a.w; }); } return !!(C && C.length && C.every(q => q.distanceToPoint(h.point) < 1e-4)); }
+// is this hit in the part of a solid that the cut has taken away? (rays know nothing of clipping planes). Asked where whole
+// walls are clipped plates: in machines with a crank and in boxy ones, whose size the build gives (DATA.extent)
+function cutAway(h){ const m = Array.isArray(h.object.material) ? h.object.material[0] : h.object.material; if (m && m.userData.windows){ const p = h.object.worldToLocal(h.point.clone()); return inWindow(m.userData.windows, p.y, Math.atan2(p.x, p.z)); } if (!MECH && !DATA.extent) return false; const C = m && m.clippingPlanes, v = m && m.userData.voids; if (v){ const p = h.object.worldToLocal(h.point.clone()); return v.A.some((a, i) => { const b = v.B[i], d = new T.Vector3(b.x - a.x, b.y - a.y, b.z - a.z), t = p.clone().sub(a).dot(d)/d.dot(d); return !(b.w > 0.5 && (t < 0 || t > 1)) && p.distanceTo(d.multiplyScalar(clamp(t, 0, 1)).add(a)) < a.w; }); } return !!(C && C.length && C.every(q => q.distanceToPoint(h.point) < 1e-4)); }
 // where a point on a moving part is now, and where it is at the crank angle this view was planned for
 const mechPoint = (a, th) => { const q = pointOf(a); return MECH.carry(a[3], eLocal(q[0], q[1], q[2]*D2R), th).applyMatrix4(engine.matrixWorld); };
 const planned = () => MECH.ref(opening || overview || stepIdx < 0 ? null : STEPS[stepIdx]);
