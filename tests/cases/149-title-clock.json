@@ -1,0 +1,11 @@
+{
+ "about": "a page about a clock",
+ "base": "jet-engine",
+ "expect": "clockwork",
+ "patch": [
+  {
+   "set": "meta/title",
+   "value": "Grandfather clock"
+  }
+ ]
+}

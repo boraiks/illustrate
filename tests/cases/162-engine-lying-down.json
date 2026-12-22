@@ -1,0 +1,11 @@
+{
+ "about": "a crank machine drawn lying down",
+ "base": "petrol-engine",
+ "expect": "stands upright",
+ "patch": [
+  {
+   "set": "orientation",
+   "value": "horizontal"
+  }
+ ]
+}

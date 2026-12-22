@@ -4,6 +4,7 @@ Standard library only.
 """
 import math
 
+import mech as MX
 import outline as OL
 
 GW, GH = 204, 104          # grid cells (half view units) for a 102 by 52 view
@@ -27,23 +28,24 @@ def splat(points, to_cell, rad=1.6):
 
 
 def fill_holes(cells):
-    out = set()
-    stack = [(x, y) for x in range(GW) for y in (0, GH - 1)] + [(x, y) for y in range(GH) for x in (0, GW - 1)]
-    seen = set()
+    w = GW + 2          # the grid with a rim one cell wide round it, as one row of bytes: 0 free, 1 taken or seen from outside
+    seen = bytearray(w * (GH + 2))
+    for k in range(w):
+        seen[k] = seen[-1 - k] = 1
+    for y in range(GH + 2):
+        seen[y * w] = seen[y * w + w - 1] = 1
+    wall = bytearray(seen)
+    for x, y in cells:
+        if 0 <= x < GW and 0 <= y < GH:
+            seen[(y + 1) * w + x + 1] = 1
+    stack = [w + 1 + x + y * w for x in range(GW) for y in (0, GH - 1)] + [w + 1 + x + y * w for y in range(GH) for x in (0, GW - 1)]
     while stack:
         c = stack.pop()
-        if c in seen or c in cells:
+        if seen[c]:
             continue
-        x, y = c
-        if not (0 <= x < GW and 0 <= y < GH):
-            continue
-        seen.add(c)
-        stack.extend(((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)))
-    for x in range(GW):
-        for y in range(GH):
-            if (x, y) not in seen:
-                out.add((x, y))
-    return out
+        seen[c] = wall[c] = 1
+        stack.extend((c + 1, c - 1, c + w, c - w))
+    return {(x, y) for x in range(GW) for y in range(GH) if not wall[(y + 1) * w + x + 1]}
 
 
 def contours(cells):
@@ -168,9 +170,25 @@ def make(d, center, dist, off):
     a_in = to_view(*ends[0]) if ends[0] else (PAD, VIEW[3] / 2)
     a_out = to_view(*ends[1]) if ends[1] else (VIEW[2] - PAD, VIEW[3] / 2)
     made = 0
+    flows = {f["id"]: f for f in d.get("flows") or []}
     for i, s in enumerate(steps):
         if "thumb" in s:
             continue
+        if d.get("_mech"):      # each stroke with its own crank angle; arrows where its flow comes in or goes out
+            MX.use(d, MX.ref(d, s))
+            pts = OL.sample_parts(d, 5.0 / px, 72)
+            by_part = {}
+            for p, q in zip(pts, cam.project(pts)):
+                if q:
+                    by_part.setdefault(p[3], []).append((q[0], q[1], p[3]))
+            masks = {pid: splat(v, to_cell) for pid, v in by_part.items()}
+            whole = set().union(*masks.values())
+            body_d = path_of(fill_holes(whole))
+            inner_d = {pid: path_of(fill_holes(m)) for pid, m in sorted(masks.items(), key=lambda kv: -len(kv[1])) if 40 < len(m) < 0.8 * len(whole)}
+            f = next((flows[z["flow"]] for z in s.get("flows") or [] if z.get("flow") in flows and "path" in flows[z["flow"]]), None)
+            if f:
+                e = cam.project([OL.loc(*F.point(f["path"][0])), OL.loc(*F.point(f["path"][-1]))])
+                a_in, a_out = to_view(*e[0]), to_view(*e[1])
         zone = [z for z in (s.get("zone") or []) if z in masks]
         zcells = set().union(*[masks[z] for z in zone]) if zone else set()
         items = [{"piece": "path", "d": body_d, "fill": "url(#b7greyV)", "line": "#4a5160", "w": 0.9}]
@@ -202,4 +220,5 @@ def make(d, center, dist, off):
                               "w0": 3.6, "w1": 4.4, "head": [5, 8], "kind": "red", "line": 0.9})
         s["thumb"] = {"view": list(VIEW), "items": items}
         made += 1
+    MX.use(d, None)
     return made

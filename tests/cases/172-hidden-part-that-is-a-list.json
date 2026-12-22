@@ -1,0 +1,16 @@
+{
+ "about": "a list where the name of a hidden part belongs",
+ "base": "petrol-engine",
+ "expect": "is not a part of this machine",
+ "patch": [
+  {
+   "set": "boxes/0/bookPicture/items/0/hide/2",
+   "value": [
+    [
+     0,
+     0
+    ]
+   ]
+  }
+ ]
+}

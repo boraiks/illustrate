@@ -20,6 +20,9 @@ SECTIONS = [
   ("cut", "object", "none", "cut layers"),
   ("materials", "object", "none", "named materials (a role plus decorations)"),
   ("spools", "object", "none", "turning groups"),
+  ("axes", "object of 1 to 12", "none", "further axes beside the main one, for a machine with a crank (see Machines with more than one axis)"),
+  ("links", "object", "none", "how one thing moves another: slider, follower, gears, timing"),
+  ("cycle", "object", "required with links", "the crank everything is timed by"),
   ("motion", "object", "required", "the control and the quantities it drives"),
   ("parts", "list of 1 to 16", "required", "the machine's parts"),
   ("flows", "list", "none", "streaks of air, gas, liquid or current"),
@@ -55,8 +58,39 @@ SECTIONS = [
  ("spool", "spools.NAME", [
   ("speed", Q, "required", "how fast it turns (0..1 of max)"),
   ("max", "number 0.01..5", "required", "turns per second at speed 1"),
-  ("dir", "1 or -1", "1", "turning direction"),
+  ("dir", "1 or -1", "required", "turning direction"),
+  ("axis", "axis name", "the main axis", "it turns on this axis; a spool that a gears or timing link drives has only this key"),
  ], '{"fan": {"speed": "spin", "max": 1.2, "dir": 1}}'),
+ ("spool-driven", "spools.NAME that a gears or timing link drives", [
+  ("axis", "axis name", "required", "its shaft; how fast and which way it turns follows from the link"),
+ ], '{"cam-in": {"axis": "cam-in"}}'),
+ ("axis", "axes.NAME", [
+  ("at", "[r, s, phi], plain numbers", "required", "a point on the axis: where its own s is 0"),
+  ("toward", "degrees, or \"along\"", "required", "the way it points: across the machine, out at that angle round it (180: straight away from the reader), or up along the main axis (a valve's line)"),
+ ], '{"crank": {"at": [0, 5.6, 0], "toward": 180}, "inlet-line": {"at": [1.55, 0, -90], "toward": "along"}}'),
+ ("link-slider", "links.NAME slider (crank, rod and piston)", [
+  ("type", "\"slider\"", "required", ""), ("crank", "spool name", "required", "the crank; its axis crosses the main axis at a right angle, below the cylinder"),
+  ("throw", N, "required", "from the crank's axis to the crankpin; the piston travels twice this"), ("rod", N, "required", "from the crankpin to the piston's pin: at least twice the throw, three to four times is usual"),
+  ("bore", "shape name", "required", "the turned shape on the main axis that is the cylinder"),
+ ], '{"type": "slider", "crank": "crank", "throw": 2.1, "rod": 7.4, "bore": "cylinderWall"}'),
+ ("link-follower", "links.NAME follower (a cam and its valve)", [
+  ("type", "\"follower\"", "required", ""), ("cam", "spool name", "required", "the camshaft; it turns once in a cycle"), ("axis", "axis name", "required", "the line the valve slides along, \"toward\": \"along\", right under the cam"),
+  ("opens", "crank degrees", "required", "may be below 0: -12 is 12 before the cycle starts"), ("closes", "crank degrees", "required", "may run past the end of the cycle"),
+  ("lift", N, "required", "how far it opens"), ("base", N, "required", "radius of the cam's round back"), ("roller", N, "required", "radius of the roller the cam runs on; smaller than the base"),
+  ("job", "\"intake\" or \"exhaust\"", "none", "its timing is then checked"), ("pushes", "\"down\" or \"up\"", "down for a cam above the crank", "which way the cam pushes the valve"),
+ ], '{"type": "follower", "cam": "cam-in", "axis": "inlet-line", "job": "intake", "opens": -12, "closes": 222, "lift": 0.6, "base": 0.78, "roller": 0.36}'),
+ ("link-gears", "links.NAME gears (two plain gears that mesh)", [
+  ("type", "\"gears\"", "required", ""), ("from", "spool name", "required", "the driving gear's shaft"), ("to", "spool name", "required", "the driven gear's; it turns the other way"),
+  ("teeth", "[8..160, 8..160]", "required", "their numbers of teeth set the speeds"), ("module", N, "required", "the size of a tooth: distance between the shafts = module x (sum of the teeth) / 2"),
+ ], '{"type": "gears", "from": "cam-in", "to": "cam-out", "teeth": [22, 22], "module": 0.14091}'),
+ ("link-timing", "links.NAME timing (a drive hidden behind a cover)", [
+  ("type", "\"timing\"", "required", ""), ("from", "spool name", "required", ""), ("to", "spool name", "required", ""), ("ratio", "0.05..20", "required", "turns of `to` for one turn of `from`; 0.5 for a four-stroke camshaft"),
+  ("dir", "1 or -1", "1", "the way it turns"), ("behind", "part id", "required", "the drawn case the belt or chain runs in: it is never drawn itself"),
+ ], '{"type": "timing", "from": "crank", "to": "cam-in", "ratio": 0.5, "behind": "timing-case"}'),
+ ("cycle", "cycle", [
+  ("crank", "spool name", "required", "0 degrees is the piston at the top, at the start of the cycle"), ("kind", "\"four-stroke\" or \"turn\"", "required", "four-stroke: everything repeats after 720 degrees; turn: after 360"),
+  ("spark", "crank degrees", "none", "when the plug fires: 315 to 372 for a four-stroke; a diesel has none"), ("start", "crank degrees", "0", "where the crank stands when the page opens, and in pictures"),
+ ], '{"crank": "crank", "kind": "four-stroke", "spark": 345, "start": 75}'),
  ("motion", "motion", [
   ("drive", "object", "required", "the one control"),
   ("quantities", "object, in order", "required", "named quantities read from drive or earlier ones"),
@@ -104,6 +138,9 @@ SECTIONS = [
  ("q-mul", "quantity: mul", [
   ("type", "\"mul\"", "required", ""), ("of", "list of quantity names", "required", "their product"),
  ], '{"type": "mul", "of": ["a", "b"]}'),
+ ("q-cycle", "quantity: cycle", [
+  ("type", "\"cycle\"", "required", ""), ("points", "[[crank degrees, value], ...], rising, 0 to the end of the cycle", "required", "a value that follows the crank; the end joins the beginning"),
+ ], '{"type": "cycle", "points": [[0, 0], [20, 1], [165, 1], [200, 0], [720, 0]]}'),
  ("glow", "motion.glow", [
   ("by", Q, "required", "how hot (0..1)"),
   ("s", "[rise from, full at, full until, gone at], rising", "required", "where along the axis hot metal glows"),
@@ -266,6 +303,26 @@ SECTIONS = [
  ("clamps", "tube.clamps", [
   ("every", "0.05..", "required", "spacing"), ("material", "material or role", "clamp-red", ""), ("fittings", "material, or false", "fitting-brass", "end fittings"),
  ], '{"every": 1.2}'),
+ ("shape:cam", "shape: cam", [
+  ("type", "\"cam\"", "required", ""), ("name", "text", "partid-N", ""), ("link", "follower link", "required", "its outline is computed from the link, so that the valve moves as the link says"),
+  ("s", N, "required", "its middle, along the camshaft's axis"), ("thickness", N, "required", ""), ("material", "material or role", "required", ""), ("loose", "a reason in words", "none", "see revolve"),
+ ], '{"type": "cam", "link": "inlet", "s": 0, "thickness": 0.75, "material": "shaft-light"}'),
+ ("shape:roller", "shape: roller", [
+  ("type", "\"roller\"", "required", ""), ("name", "text", "partid-N", ""), ("link", "follower link", "required", "it rides the valve and touches the cam all the way round"),
+  ("length", N, "required", "across the cam"), ("material", "material or role", "required", ""), ("loose", "a reason in words", "none", "see revolve"),
+ ], '{"type": "roller", "link": "inlet", "length": 0.62, "material": "polished"}'),
+ ("shape:gear", "shape: gear", [
+  ("type", "\"gear\"", "required", ""), ("name", "text", "partid-N", ""), ("link", "gears link", "required", "teeth, size and mesh come from the link"), ("end", "\"from\" or \"to\"", "required", "which gear of the pair"),
+  ("s", N, "required", "its middle, along its own axis; the same for both when their axes start side by side"), ("thickness", N, "required", ""), ("inner", N, "0", "radius of the hole"), ("material", "material or role", "required", ""), ("loose", "a reason in words", "none", "see revolve"),
+ ], '{"type": "gear", "link": "camgears", "end": "from", "s": 1.75, "thickness": 0.5, "material": "drum-dark"}'),
+ ("shape:charge", "shape: charge (the gas in the cylinder)", [
+  ("type", "\"charge\"", "required", ""), ("name", "text", "partid-N", ""), ("link", "slider link", "required", "it fills the room above the piston"), ("r", N, "required", "just inside the bore"),
+  ("crown", N, "required", "the piston's top above its pin"), ("top", "s", "required", "the underside of the head"), ("by", Q, "always", "shown while this is above 0"), ("clip", "cut layer", "none", "the cylinder's"),
+  ("states", "[[crank degrees, what, 0..1], ...], rising", "required", "what: none, air, mixture, squeezed, fire, burnt; then how dense. Colour and density change smoothly from one to the next"),
+ ], '{"type": "charge", "link": "piston", "r": 2.48, "crown": 1.46, "top": 17, "clip": "block", "states": [[0, "mixture", 0.25], [335, "squeezed", 0.95], [360, "fire", 1], [520, "burnt", 0.5]]}'),
+ ("shape:spark", "shape: spark", [
+  ("type", "\"spark\"", "required", ""), ("name", "text", "partid-N", ""), ("at", P3, "required", "between the plug's points"), ("size", N, "required", "radius of the star"), ("by", Q, "required", "a cycle quantity that is 1 while it fires"),
+ ], '{"type": "spark", "at": [0, 16.8, 0], "size": 0.95, "by": "spark"}'),
  ("shape:ring", "shape: ring", [
   ("type", "\"ring\"", "required", ""), ("name", "text", "partid-N", ""), ("r", R_, "required", ""), ("s", N, "required", ""),
   ("thickness", N, "required", ""), ("material", "material or role", "required", ""), ("clip", "cut layer", "none", ""),
@@ -356,15 +413,15 @@ SECTIONS = [
  ("radius-wall", "radius as {wall, add}", [("wall", "wall name", "required", ""), ("add", N, "0", "added to the wall's radius at that s")], '{"wall": "hub", "add": -0.02}'),
  ("radius-between", "radius as {between, f, add}", [("between", "[wall, wall]", "required", ""), ("f", "0..1", "required", "fraction of the way across"), ("add", N, "0", "")], '{"between": ["hub", "tip"], "f": 0.5}'),
  ("flow-band", "flows[] through a passage", [
-  ("id", "text", "required", ""), ("kind", "cold, gas, hot, liquid, electric, oil", "required", ""), ("rate", Q, "required", "how many and how fast"),
+  ("id", "text", "required", ""), ("kind", "cold, gas, hot, liquid, electric, oil, smoke", "required", ""), ("rate", Q, "required", "how many and how fast"),
   ("from", "s", "required", ""), ("to", "s", "required", ""), ("count", "16..400", "120", "streaks"), ("entry", "0..1", "1", "share that enters from outside"),
   ("speed", "table [[s, v], ...] or one number 0.05..10", "1", "bunching where slow"), ("inner", "table", "required", "inner radius"), ("outer", "table", "required", "outer radius"),
   ("heat", "object", "none", "a gas warming along the way"), ("parts", "list", "none", "parts that own or strengthen it"),
  ], '{"id": "air", "kind": "gas", "rate": "flow", "from": -2.5, "to": 25.5, "inner": [[-4, 0.2], [28, 0.25]], "outer": [[-4, 4.3], [26, 1.6]]}'),
  ("flow-path", "flows[] along a line", [
-  ("id", "text", "required", ""), ("kind", "cold, gas, hot, liquid, electric, oil", "required", "electric for a circuit"), ("rate", Q, "required", ""),
+  ("id", "text", "required", ""), ("kind", "cold, gas, hot, liquid, electric, oil, smoke", "required", "electric for a circuit, smoke for burnt gas (grey)"), ("rate", Q, "required", ""),
   ("path", "list of 2 or more points [r, s, phi]", "required", "the wire or pipe"), ("count", "4..400", "40", "streaks"),
-  ("speed", "number 0.05..10", "1", "how fast along the line"), ("parts", "list", "none", ""),
+  ("speed", "number 0.05..10", "1", "how fast along the line"), ("parts", "list", "none", ""), ("spread", "number, 0 or more", "0", "streaks side by side this far to either side of the line: for a wide pipe"),
  ], '{"id": "power", "kind": "electric", "rate": "power", "path": [[16, 2.5, 88], [8.6, 6.2, 80], [1.4, 4.2, 40]]}'),
  ("heat", "flows[].heat", [("by", Q, "required", ""), ("along", "table [[s, 0..1], ...]", "required", "how hot along the way")], '{"by": "heat", "along": [[-4, 0], [16, 1]]}'),
  ("flow-part", "flows[].parts[]", [("part", "part id", "required", ""), ("from", "s", "whole flow", "strengthen only this stretch"), ("to", "s", "whole flow", "")], '{"part": "fan"}'),
@@ -388,10 +445,11 @@ SECTIONS = [
   ("mark", "in, squeeze, heat, turn, out", "inferred", "the key mark of the automatic thumbnail"),
   ("lens", "object or \"previous\"", "the build's own close-up of the zone", "usually only a caption: the build chooses the view"), ("thumb", "flat picture (view about 102 by 52)", "drawn by the build", "your own thumbnail"),
   ("hold", "{quantity or drive: value}", "none", "the step's moment: these quantities are held while it shows (until the reader moves the control); events are looked at afresh"),
+  ("crank", "[from, to] crank degrees", "none", "the stretch of the turn this step tells: the crank goes through it slowly, rests, and comes round again quickly"), ("moment", "crank degrees inside crank", "the middle", "the angle the thumbnail, the close-up check and the still page (reduced motion) show"),
  ], '{"name": "Heat", "caption": "The air rushes over a coil of wire that electricity makes glowing hot.", "zone": ["heater"], "flows": [{"flow": "air", "from": 7, "to": 17}], "lens": {"look": ["heater"], "recipe": "whole", "caption": "Glowing coil warming the air"}}'),
  ("step-flow", "steps[].flows[]", [("flow", "flow id", "required", ""), ("from", "s", "whole flow", ""), ("to", "s", "whole flow", "")], '{"flow": "air", "from": 1, "to": 7}'),
- ("mark-turn", "steps[].marks[] turn", [("type", "\"turn\"", "required", ""), ("r", N, "required", ""), ("s", N, "required", ""), ("from", "degrees", "required", ""), ("to", "degrees", "required", "")], '{"type": "turn", "r": 4, "s": 1.8, "from": -40, "to": -150}'),
- ("mark-push", "steps[].marks[] push", [("type", "\"push\"", "required", ""), ("from", "point", "required", ""), ("to", "point", "required", "")], '{"type": "push", "from": [0, 30, 0], "to": [0, 24, 0]}'),
+ ("mark-turn", "steps[].marks[] turn", [("type", "\"turn\"", "required", ""), ("r", N, "required", ""), ("s", N, "required", ""), ("from", "degrees", "required", ""), ("to", "degrees", "required", ""), ("by", Q, "always", "shown while this is above 0"), ("about", "axis name", "the main axis", "turns round this axis: r, s and the degrees are its own")], '{"type": "turn", "r": 4, "s": 1.8, "from": -40, "to": -150}'),
+ ("mark-push", "steps[].marks[] push", [("type", "\"push\"", "required", ""), ("from", "point", "required", ""), ("to", "point", "required", ""), ("by", Q, "always", "shown while this is above 0")], '{"type": "push", "from": [0, 30, 0], "to": [0, 24, 0]}'),
  ("lens-look", "steps[].lens in words (use this)", [
   ("look", "list of part ids or shape names", "the step's zone", "what the close-up is about; name a small shape (a plug) to look at it alone"), ("caption", "up to 6 words", "\"The <part>, close up\"", "the first word names what the circle shows"),
   ("recipe", "section, rotor, inside, whole", "section", "rotor: a rotor from the front quarter; inside: the housing cut open, the element whole; whole: from outside"),
@@ -418,7 +476,7 @@ SECTIONS = [
  ], '{"use": "motor", "section": true}'),
  ("lens-turn", "lens marks: turn", [("type", "\"turn\"", "required", ""), ("r", N, "required", ""), ("s", N, "required", ""), ("from", "degrees", "required", ""), ("to", "degrees", "required", ""), ("spool", "spool name", "none", "turns with it")], '{"type": "turn", "r": 3.9, "s": 1.8, "from": 0, "to": -360, "spool": "fan"}'),
  ("lens-flow", "lens marks: flow", [
-  ("type", "\"flow\"", "required", ""), ("kind", "cold, hot, liquid or move", "required", "move: a red track of a part changing position"), ("points", "list of points", "required", ""), ("dots", "number", "3", ""),
+  ("type", "\"flow\"", "required", ""), ("kind", "cold, hot, liquid, smoke or move", "required", "move: a red track of a part changing position"), ("points", "list of points", "required", ""), ("dots", "number", "3", ""),
   ("pack", N, "1", ""), ("arrow", "true", "false", ""), ("rate", Q, "running", ""), ("delay", N, "0", ""), ("grade", N, "0", ""),
  ], '{"type": "flow", "kind": "hot", "points": [[3, 9, -60], [3, 15, -60]], "dots": 4, "arrow": true, "rate": "flow"}'),
  ("lens-top", "lens (top level)", [
@@ -470,6 +528,16 @@ SECTIONS = [
   ("bookPicture", "book picture", "required", "shows what the sentence tells"), ("picture", "scene", "none", "older: the same subject as a scene; required with \"sidePictures\": \"scene\""), ("source", "source", "required", "its name fits on one line")],
   '{"part": "fan", "text": "Some owners of early vacuum cleaners dried their hair with the air blowing out of the back.", "bookPicture": {...}, "source": {...}}'),
 ]
+
+# the shapes that may stand on another axis or ride a link's moving end
+FRAMED = ("revolve", "lathe", "plate", "box", "cylinder", "sphere", "ring", "tube", "coil", "array", "toothed")
+for sid_, title_, rows_, snip_ in SECTIONS:
+    if sid_.startswith("shape:") and sid_[6:] in FRAMED:
+        rows_ += [("about", "axis name", "the main axis", "stands on this axis: every r, s and phi is then measured about it"),
+                  ("rides", "slider link, its \".rod\", or follower link", "none", "moves with the piston (s = 0 is its pin), the rod (its axis is the crank's, r and phi from the crankpin, phi 0 toward the piston) or the valve (as it stands when shut)")]
+        rows_ += {"revolve": [("clip", "cut layer", "none", "with whole: cut flat through, for a shape about another axis or a piston")], "tube": [("bore", "number below radius", "solid", "a pipe with a wall, open inside, so that a flow and a valve can be seen in it")],
+                  "plate": [("holes", "list of outlines", "none", "openings, each traced once round; an outline or a hole may hold [\"arc\", u, v, radius, from, to] (degrees, 0 up, 90 right)")],
+                  "coil": [("squeeze", "follower link", "none", "a valve's spring: it shortens as the valve opens")]}.get(sid_[6:], [])
 
 
 def tables():

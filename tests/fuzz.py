@@ -21,7 +21,7 @@ ROOT = HERE.parent
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(ROOT / "scripts"))
 
-EXAMPLES = ["ducted-fan", "hair-dryer", "water-pump", "blender", "jet-engine", "kettle"]
+EXAMPLES = ["ducted-fan", "hair-dryer", "water-pump", "blender", "jet-engine", "kettle", "petrol-engine"]
 OTHER = [None, True, False, 0, -1, 1e6, 0.5, -3.7, "", "x", "word " * 60, [], {}, [1, 2], [[0, 0]], [[0, 0, 0]], {"a": 1}, "\u2603\U0001F600", "<b>x</b>"]
 
 
@@ -85,7 +85,7 @@ def scene_variant(d, rnd):
     import scenes
     part = lambda: rnd.choice([p.get("id") for p in d.get("parts", [])] + ["nope"])
     val = {"unit": lambda: rnd.choice([0, 0.4, 1, 1, 2]), "swing": lambda: rnd.choice([-1, 0, 0.5, 1, "x"]), "parts": lambda: [part()], "partPaints": lambda: {part(): rnd.choice(["yellow", "nope"])}, "partMoves": lambda: {part(): rnd.choice([0, 1, 4])},
-           "fills": lambda: [{"from": 0, "to": rnd.choice([2, -1]), "outer": rnd.choice([1, "x"])}], "machineArrows": lambda: [{"points": [[1, 0, 0], [1, 4, 0]]}],
+           "fills": lambda: [{"from": 0, "to": rnd.choice([2, -1]), "outer": rnd.choice([1, "x"])}], "angle": lambda: rnd.choice([0, 90, 400, 900, "x"]), "machineArrows": lambda: [{"points": [[1, 0, 0], [1, 4, 0]]}],
            "num": lambda: rnd.choice([0, 0.01, 0.5, 1, 3, -1, 150, "x"]), "int": lambda: rnd.choice([0, 1, 3, 8, 200, -1, 1.5]), "bool": lambda: rnd.choice([True, False, 1]),
            "color": lambda: rnd.choice(scenes.LIB["paints"] + ["#12ab9f", "nope", True]), "color|bool": lambda: rnd.choice(["red", False, True, 3]),
            "point3": lambda: rnd.choice([[0.2, 1.1, 0.4], [0, 0, 0], [5, 9, -7], [1, 2]]), "points3": lambda: [[rnd.uniform(-1, 1), rnd.uniform(0, 2), rnd.uniform(-1, 1)] for _ in range(rnd.choice([1, 2, 3, 9]))],
@@ -233,8 +233,47 @@ def event_variant(d, rnd, ids):
     return "no contents"
 
 
+def link_variant(d, rnd):
+    """an engine whose crank, rod, valves, gears or timing are changed a little or a lot, or whose links are something else"""
+    ln = d.get("links") or {}
+    near = lambda v: v * rnd.choice([0.98, 1.02, 0.9, 1.1, 0.7, 1.5, 0, -1])
+    c = rnd.random()
+    if c < 0.4:
+        k = rnd.choice(sorted(ln))
+        nums = [q for q, v in ln[k].items() if isinstance(v, (int, float)) and not isinstance(v, bool)]
+        q = rnd.choice(nums) if nums else "teeth"
+        ln[k][q] = near(ln[k][q]) if nums else [rnd.choice([12, 22, 44]), rnd.choice([12, 22, 44])]
+        return "links/%s/%s -> %r" % (k, q, ln[k][q])
+    if c < 0.55:
+        k = rnd.choice(sorted(d["axes"]))
+        if rnd.random() < 0.7:
+            i = rnd.choice([0, 1, 2])
+            d["axes"][k]["at"][i] = "x" if rnd.random() < 0.05 else d["axes"][k]["at"][i] + rnd.choice([0.05, -0.05, 0.5, 90])
+        else:
+            d["axes"][k]["toward"] = rnd.choice([0, 90, 180, "along", "up", None])
+        return "axes/%s -> %s" % (k, json.dumps(d["axes"][k]))
+    if c < 0.7:
+        k = rnd.choice(["belt", "bevel", "escapement", "slider", "gears", "follower", "timing", 3])
+        ln[rnd.choice(["more", rnd.choice(sorted(ln))])] = rnd.choice([{"type": k}, {"type": k, "from": "crank", "to": "cam-in"}, dict(rnd.choice(list(ln.values()))), []])
+        return "a link of type %r" % (k,)
+    if c < 0.8:
+        d["cycle"][rnd.choice(["spark", "start", "kind", "crank"])] = rnd.choice([0, 100, 330, 350, 700, 900, "turn", "four-stroke", "cam-in", None])
+        return "cycle -> %s" % json.dumps(d["cycle"])
+    if c < 0.9 and d.get("steps"):
+        st = rnd.choice(d["steps"])
+        st[rnd.choice(["crank", "crank", "moment"])] = rnd.choice([[0, 180], [180, 0], [100, 110], [0, 720], [-20, 90], 300, "x", None])
+        return "a step's crank -> %r %r" % (st.get("crank"), st.get("moment"))
+    p = rnd.choice(d["parts"])
+    sh = rnd.choice(p["shapes"])
+    k = rnd.choice(["about", "rides", "spool", "clip", "bore", "holes", "squeeze", "link", "s", "thickness"])
+    sh[k] = rnd.choice(["crank", "piston", "piston.rod", "inlet", "cam-in", "block", "nope", 0.3, 2, [[[0, 0], [1, 0], [0, 1]]]])
+    return "%s %s -> %r" % (sh.get("name"), k, sh[k])
+
+
 def mutate(base, rnd):
     d = copy.deepcopy(base)
+    if "links" in d and rnd.random() < 0.6:
+        return d, link_variant(d, rnd)
     if rnd.random() < 0.15:
         return d, event_variant(d, rnd, ids_of(d))
     if rnd.random() < 0.18:
@@ -306,7 +345,7 @@ def main(argv):
     tasks = []
     for name in EXAMPLES:
         base = json.loads((ROOT / "examples" / (name + ".json")).read_text(encoding="utf-8"))
-        n = per // 2 if name == "jet-engine" else per
+        n = per // 2 if name in ("jet-engine", "petrol-engine") else per
         for i in range(n):
             m, desc = mutate(base, rnd)
             tasks.append((name, i, m, desc))

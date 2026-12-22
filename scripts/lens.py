@@ -12,6 +12,7 @@ import pathlib
 import re
 
 import expand as EX
+import mech as MX
 import outline as OL
 
 HALF = (-100.0, 80.0)           # the lens's half section removes this wedge round the axis (LOOK.lens.half)
@@ -52,7 +53,7 @@ def reader_dir():
 
 def half_of(d, sh):
     """the half section of one shape: brought to the pipe that grows out of a wall, as the page does it"""
-    w = list(HALF)
+    w = list(d.get("_half") or HALF)      # a machine with links is opened along its own flat cut
     for _, q in EX.ports(d):
         if q is sh or (sh.get("type") == "revolve" and q.get("on") == sh.get("name")):
             p = q["phi"]
@@ -87,6 +88,7 @@ class Pts:
                         self.pts.append((r * math.sin(a), s, r * math.cos(a), sh["name"] + "-pieces", kind, size / 40))
                 continue
             HW = half_of(d, sh) if half else HALF
+            flat = d.get("_half") if sh.get("clip") else None      # cut by the flat of the layer, here as in the drawing
             if half and sh.get("type") == "revolve" and isinstance(sh.get("profile"), list):
                 for q in _cap_points(sh["profile"], size / 22):
                     for pe in HW:
@@ -94,6 +96,8 @@ class Pts:
                         self.pts.append((q[0] * math.sin(a), q[1], q[0] * math.cos(a), sh["name"] + "#cap", kind if kind != "clear" else "clear", size / 22))
             for p in dense(d, pid, sh, size):
                 if half and HW[0] <= math.degrees(math.atan2(p[0], p[2])) <= HW[1]:
+                    continue
+                if flat and flat[0] < math.degrees(math.atan2(p[0], p[2])) < flat[1]:
                     continue
                 k = "clear" if role in CLEAR and kind != "target" else ("soft" if role in CLEAR else kind)
                 self.pts.append((p[0], p[1], p[2], sh["name"], k, max(size / 30, 2 * math.pi * math.hypot(p[0], p[2]) / 36)))
@@ -139,7 +143,7 @@ _DENSE = {}
 
 def dense(d, pid, sh, size):
     """points filling a shape's volume (small solids) or covering its surface (the rest), kept for reuse"""
-    key = (id(d), id(sh), round(size, 3))
+    key = (id(d), id(sh), round(size, 3), MX.token(sh))
     if key not in _DENSE:
         _DENSE[key] = _dense(d, pid, sh, size)
     return _DENSE[key]
@@ -353,7 +357,7 @@ _CACHE = {}
 
 
 def _cached(d, pid, sh, step, solid):
-    key = (id(d), sh.get("name"), round(step, 4), solid)
+    key = (id(d), sh.get("name"), round(step, 4), solid, MX.token(sh))
     if key not in _CACHE:
         sub = {"walls": d.get("walls"), "parts": [{"id": pid, "shapes": [sh]}]}
         _CACHE[key] = OL.sample_parts(sub, step, 24, solid=solid) if sh.get("type") != "contents" else OL.sample_parts(sub, step, 24)
@@ -562,7 +566,7 @@ def solve(d, target_ids, hints=None, prev=None, ext=None):
         if mode == "section" and not off_axis:
             rs = sorted(math.hypot(q[0], q[2]) for q in tp)
             rm = rs[len(rs) // 2]
-            for pe in HALF:
+            for pe in d.get("_half") or HALF:
                 a = math.radians(pe)
                 ex = (rm * math.sin(a), T[1], rm * math.cos(a))
                 near_cut = [q for q in tp if abs(((math.degrees(math.atan2(q[0], q[2])) - pe + 180) % 360) - 180) < 35]
@@ -570,7 +574,7 @@ def solve(d, target_ids, hints=None, prev=None, ext=None):
                     aims.append((ex, near_cut))
         for v in dirs:
             ph = math.degrees(math.atan2(v[0], v[2]))
-            if mode == "section" and not (HALF[0] + 20 <= ph <= HALF[1] - 20):
+            if mode == "section" and not ((d.get("_half") or HALF)[0] + 20 <= ph <= (d.get("_half") or HALF)[1] - 20):
                 continue
             for Ta, pts_a in aims:
                 # how far: the subject (or its cut end) spans most of the circle
@@ -647,7 +651,7 @@ def auto_marks(d, view, target_ids, step):
         if p["id"] not in target_ids:
             continue
         for sh in p["shapes"]:
-            if sh.get("spool") and sh.get("type") in ("blades", "knife", "toothed", "lathe") and not marks:
+            if sh.get("spool") and not sh.get("_mech") and sh.get("type") in ("blades", "knife", "toothed", "lathe") and not marks:
                 pts = OL.sample_parts({"walls": d.get("walls"), "parts": [{"id": p["id"], "shapes": [sh]}]}, 0.2, 24, solid=True)
                 if pts:
                     rmax = max(math.hypot(q[0], q[2]) for q in pts)
@@ -686,7 +690,7 @@ def auto_marks(d, view, target_ids, step):
                 if len(best_run) >= 3 and len(pts) >= 2 and pts[-1] != best_run[-1]:
                     pts.append(best_run[-1])
                 if len(pts) >= 2:
-                    marks.append({"type": "flow", "kind": "liquid" if f.get("kind") == "liquid" else ("hot" if f.get("kind") in ("hot", "electric") else "cold"),
+                    marks.append({"type": "flow", "kind": f["kind"] if f.get("kind") in ("liquid", "smoke") else ("hot" if f.get("kind") in ("hot", "electric") else "cold"),
                                   "points": pts, "dots": 4, "arrow": True, "rate": f["rate"]})
                     break
                 continue
@@ -1229,7 +1233,7 @@ def more_checks(src, sst, look, cap, view, m, built):
     acts = {w for w in words if _stem(w) in ACTION or w.rstrip("s") in ACTION}
     if acts:
         parts = {pid for pid, _ in shapes} | set(look)
-        moves = any(p.get("move") for p in src.get("parts", []) if p["id"] in parts)
+        moves = any(p.get("move") or any(sh.get("rides") or sh.get("link") for sh in p.get("shapes", [])) for p in src.get("parts", []) if p["id"] in parts)
         if not moves and not any(mk.get("kind") == "move" or mk.get("type") == "turn" for mk in view.get("marks") or []):
             out.append(("action", "the caption says it %s, but nothing in the circle moves" % sorted(acts)[0]))
     return out

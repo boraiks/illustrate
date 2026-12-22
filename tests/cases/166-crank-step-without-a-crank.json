@@ -1,0 +1,14 @@
+{
+ "about": "a step that follows a crank on a jet engine",
+ "base": "jet-engine",
+ "expect": "no crank to follow",
+ "patch": [
+  {
+   "set": "steps/0/crank",
+   "value": [
+    0,
+    180
+   ]
+  }
+ ]
+}

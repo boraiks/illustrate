@@ -152,12 +152,12 @@ function placeNames(world, others){
   const fixed = others.filter(P => P), hit = (P, r) => { for (let i=0;i<P.length-1;i++) if (ROUTE.hits(P[i], P[i+1], r, LINE.margin)) return true; return false; };
   NAMES.forEach((N, i) => { N.paths = null; if (!nameClear(N) || fixed.some(P => hit(P, N.r))) return;
     const rects = world.rects.concat(NAMES.filter(o => o !== N).map(o => o.r)), W2 = {rects, circle:world.circle}, own = N.r, all = N.to.map(g => g.map((a, k) => { const e = endPoint(a, [N.id], k*2); return {p:e.p, k:e.k, e}; }).filter(x => x.e.on)), at = P => all.flat().find(x => Math.hypot(x.p[0] - P[P.length-1][0], x.p[1] - P[P.length-1][1]) < 1.5);
-    const B = built && built.names && built.names[i]; let got = null;
+    const B0 = built && built.names && built.names[i], B = B0 && MECH ? B0.map(P => atPlan(P, all.flat().map(x => x.e))) : B0; let got = null;
     if (built && built.names && !B) return;   // the build left it out here: rows of blades stand before its part, or there is no way
     // the build has looked, more strictly than the page does, whether the points can be seen in this very view: no rays here
     if (B && B.every(P => at(P) && ROUTE.legal(P, {own}, W2) && fixed.every(F => ROUTE.lineGap(P, F) >= LINE.apart - 0.5))) got = B;
     for (let n=0;!got && n<12;n++){ const targets = all.map(g => g.filter(x => x.e.known() !== false)); if (targets.some(g => !g.length)) break; const r = ROUTE.name({starts:nameStarts(own), targets, own}, W2, fixed); if (!r) break; if (r.paths.every(P => { const x = at(P); return x && x.e.seen(); })) got = r.paths; }
-    if (got){ N.paths = got; fixed.push(...got); } });
+    if (got){ N.paths = got; N.rides = got.map(P => rideOf(P, all.flat().map(x => x.e))); fixed.push(...got); } });
   NAMES.forEach(N => N.lines.forEach((l, k) => { const P = N.paths && N.paths[k]; l.setAttribute('d', P ? pathOf(P) : ''); }));
 }
 function showNames(){ NAMES.forEach(N => { const on = !!N.paths && nameClear(N); if (on === N.shown) return; N.shown = on; N.el.classList.toggle('gone', !on); N.el.tabIndex = on ? 0 : -1; N.lines.forEach(l => { l.style.display = on ? '' : 'none'; }); }); }
@@ -275,6 +275,7 @@ function anchorVisible(id, wpt){
     if (S.id !== id && seeThrough) continue; if (S.id === id && S.outer && !shellPick && !glass) continue; const t = wallHit(S, o, d, dist + 1); if (S.id === id) mine = Math.min(mine, t); else other = Math.min(other, t); if (other < dist - 0.5 && mine > other && S.id !== id && !turnedWalls.some(Q => Q.id === id)) return false; }
   ray.set(camera.position, dir); ray.near = 0; ray.far = dist + 1;
   for (const h of ray.intersectObjects(stillThings, false)){
+    if (cutAway(h)) continue;
     const m0 = Array.isArray(h.object.material) ? h.object.material[0] : h.object.material, glass = !!(m0 && m0.userData && m0.userData.clear);
     if (h.object.userData.part === id && (glass || blocks(h.object))){ mine = Math.min(mine, h.distance); break; }
     if (glass || !blocks(h.object)) continue;   // what stands behind glass can be seen
@@ -298,14 +299,24 @@ function lineWorld(){
 }
 // the points a line may go to: the part's own anchors, then (only when those do not do) other points of the part. Whether
 // the reader can see a point costs a ray through the whole machine, so it is asked late and remembered
-function endPoint(a, ids, k){ const q = pointOf(a), wp = eWorld(q[0], q[1], q[2]*D2R), s = projW(wp); let v; return {p:s, k, on:s[0] > 4 && s[0] < W - 4 && s[1] > 4 && s[1] < H - 4, known:() => v, seen(){ if (v === undefined) v = this.on && ids.some(id => anchorVisible(id, wp)); return v; }}; }
+// is this hit in the part of a solid that the cut has taken away? (rays know nothing of clipping planes)
+function cutAway(h){ if (!MECH) return false; const m = Array.isArray(h.object.material) ? h.object.material[0] : h.object.material, C = m && m.clippingPlanes, v = m && m.userData.voids; if (v){ const p = h.object.worldToLocal(h.point.clone()); return v.A.some((a, i) => { const b = v.B[i], d = new T.Vector3(b.x - a.x, b.y - a.y, b.z - a.z), t = p.clone().sub(a).dot(d)/d.dot(d); return !(b.w > 0.5 && (t < 0 || t > 1)) && p.distanceTo(d.multiplyScalar(clamp(t, 0, 1)).add(a)) < a.w; }); } return !!(C && C.length && C.every(q => q.distanceToPoint(h.point) < 1e-4)); }
+// where a point on a moving part is now, and where it is at the crank angle this view was planned for
+const mechPoint = (a, th) => { const q = pointOf(a); return MECH.carry(a[3], eLocal(q[0], q[1], q[2]*D2R), th).applyMatrix4(engine.matrixWorld); };
+const planned = () => MECH.ref(opening || overview || stepIdx < 0 ? null : STEPS[stepIdx]);
+const atPlan = (P, ends) => { if (!MECH || !P) return P; const e = P[P.length-1], E = ends.find(x => x.p0 && Math.hypot(x.p0[0] - e[0], x.p0[1] - e[1]) < 1.5); return E ? P.slice(0, -1).concat([E.p]) : P; };
+const rideOf = (P, ends) => { if (!MECH || !P) return null; const e = P[P.length-1], E = ends.find(x => x.p0 && Math.hypot(x.p[0] - e[0], x.p[1] - e[1]) < 1.5); return E ? E.a : null; };
+// the line of a moving part's label goes with it: only its far end moves
+function rideLines(){ if (!MECH || !linesReady) return; const go = (P, a, l) => { P[P.length-1] = projW(mechPoint(a)); l.setAttribute('d', pathOf(P)); };
+  LABELS.forEach(L => { if (L.ride && L.path) go(L.path, L.ride, L.line); }); NAMES.forEach(N => { if (N.paths) N.paths.forEach((P, k) => { if (N.rides && N.rides[k]) go(P, N.rides[k], N.lines[k]); }); }); }
+function endPoint(a, ids, k){ const q = pointOf(a), wp = a[3] ? mechPoint(a) : eWorld(q[0], q[1], q[2]*D2R), s = projW(wp); let v; return {p:s, k, a, p0:a[3] ? projW(mechPoint(a, planned())) : null, on:s[0] > 4 && s[0] < W - 4 && s[1] > 4 && s[1] < H - 4, known:() => v, seen(){ if (v === undefined) v = this.on && ids.some(id => anchorVisible(id, wp)); return v; }}; }
 const farther = (e, p) => ({p:e.p, k:e.k + LINE.cost.moreFar*Math.hypot(e.p[0] - p[0], e.p[1] - p[1]), e});
 function endSet(id, anchors, more){
   const own = anchors.map((a, i) => endPoint(a, [id], i*LINE.cost.otherAnchor)), rest = more.map(a => endPoint(a, [id], LINE.cost.morePoint));
   return {own, rest, list:deep => own.map(e => ({p:e.p, k:e.k, e})).concat(deep ? rest.map(e => own.length ? farther(e, own[0].p) : {p:e.p, k:e.k, e}) : [])};
 }
-function lensSet(sets){
-  const t = LENS.target(), spot = endPoint(t.spot, t.zone, 0), near = LABELS.map((L, i) => t.zone.includes(L.id) ? sets[i].own : []).flat(), rest = t.points.map(a => endPoint(a, t.zone, LINE.cost.morePoint)); spot.always = true;
+function lensSet(sets){      // (never a point of a part that moves away: this line stands still)
+  const t = LENS.target(), spot = endPoint(t.spot, t.zone, 0), near = LABELS.map((L, i) => t.zone.includes(L.id) ? sets[i].own.filter(e => !e.a[3]) : []).flat(), rest = t.points.filter(a => !a[3]).map(a => endPoint(a, t.zone, LINE.cost.morePoint)); spot.always = true;
   return {own:[spot].concat(near), rest, list:deep => [{p:spot.p, k:spot.known() === false ? LINE.cost.hiddenAnchor : 0, e:spot}].concat(near.map(e => ({p:e.p, k:e.k + LINE.cost.otherAnchor, e})), deep ? rest.map(e => farther(e, spot.p)) : [])};
 }
 // which of the states the build has routed is on the page now, if any (the plain views, not turned, cut fully open)
@@ -316,8 +327,10 @@ function stateKey(){
 }
 // the build's own routes for this state, when the page (its real text sizes, what can really be seen) agrees with them
 function builtRoutes(jobs, world){
-  const R = DATA.routes && DATA.routes[stateKey()]; if (!R) return null;
-  const fits = (P, J) => P === null || (J && ROUTE.legal(P, J, world) && (J.set.own.concat(J.set.rest)).some((E, i) => Math.hypot(E.p[0] - P[P.length-1][0], E.p[1] - P[P.length-1][1]) < 1.5 && (E.seen() || (J.lens && i === 0))));
+  let R = DATA.routes && DATA.routes[stateKey()]; if (!R) return null;
+  if (MECH) R = Object.assign({}, R, {labels:R.labels.map((P, i) => jobs.labels[i] ? atPlan(P, jobs.labels[i].set.own.concat(jobs.labels[i].set.rest)) : P)});
+  // (whether a point can be seen changes as a crank turns: the build has judged it at this view's own crank angle)
+  const fits = (P, J) => P === null || (J && ROUTE.legal(P, J, world) && (J.set.own.concat(J.set.rest)).some((E, i) => Math.hypot(E.p[0] - P[P.length-1][0], E.p[1] - P[P.length-1][1]) < 1.5 && (MECH || E.seen() || (J.lens && i === 0))));
   if (R.labels.length !== jobs.labels.length || !R.labels.every((P, i) => P && fits(P, jobs.labels[i])) || (jobs.lens ? !fits(R.lens, jobs.lens) : R.lens !== null) || R.boxes.length !== jobs.boxes.length || !R.boxes.every((P, i) => fits(P, jobs.boxes[i]))) return null;
   const all = R.labels.concat([R.lens], R.boxes).filter(P => P); for (let i=0;i<all.length;i++) for (let j=i+1;j<all.length;j++) if (ROUTE.lineGap(all[i], all[j]) < LINE.apart - 0.5) return null;
   return R;
@@ -350,7 +363,7 @@ function placeLines(){
   const t0 = performance.now();
   camera.updateMatrixWorld(); engine.updateMatrixWorld(true);
   const world = lineWorld(), jobs = lineJobs(world), got = builtRoutes(jobs, world), R = got || pageRoutes(jobs, world); linesFrom = got ? 'build' : 'page';
-  LABELS.forEach((L, i) => { L.path = R.labels[i]; L.vis = !!L.path; L.seen = L.vis || (jobs.labels[i].ends || []).length > 0; L.line.setAttribute('d', L.path ? pathOf(L.path) : ''); L.line.style.display = L.vis ? '' : 'none'; L.el.classList.toggle('hid', !L.vis); });
+  LABELS.forEach((L, i) => { L.path = R.labels[i]; L.ride = rideOf(L.path, jobs.labels[i].set.own.concat(jobs.labels[i].set.rest)); L.vis = !!L.path; L.seen = L.vis || (jobs.labels[i].ends || []).length > 0; L.line.setAttribute('d', L.path ? pathOf(L.path) : ''); L.line.style.display = L.vis ? '' : 'none'; L.el.classList.toggle('hid', !L.vis); });
   if (LENS) LENS.route(R.lens);
   BOXES.forEach(B => { B.path = null; B.vis = false; }); jobs.boxes.forEach((J, i) => { const B = J.B; B.path = R.boxes[i]; B.vis = !!B.path; B.seen = B.vis || (J.ends || []).length > 0; B.line.setAttribute('d', B.path ? pathOf(B.path) : ''); });
   if (NAMES.length){ placeNames(world, LABELS.map(L => L.path).concat(LENS ? [LENS.path()] : [], BOXES.map(B => B.path))); showNames(); }
@@ -428,7 +441,7 @@ const STREAKS = FLOWS.length ? (function(){
   let seed = 7; const rnd = () => { seed = (seed*16807) % 2147483647; return (seed - 1)/2147483646; };
   FLOWS.forEach(fl => {
     const L = lanes[fl.id], n = fl.count || 192;
-    if (L.at){ for (let k=0;k<n;k++) P.push({ln:fl.id, ph:0, f:0, s:(k + 0.5)/n*(L.s1 - L.s0)}); return; }
+    if (L.at){ for (let k=0;k<n;k++) P.push({ln:fl.id, ph:0, f:fl.spread ? rnd()*2 - 1 : 0, s:(k + 0.5)/n*(L.s1 - L.s0)}); return; }
     const nf = F.across, per = F.per, nph = Math.round(n/(nf*per));
     for (let a=0;a<nph;a++) for (let b=0;b<nf;b++){
       const ph = (a + 0.5*(b % 2))*TAU/nph, f = (b + 0.5)/nf, s0 = rnd()*(L.s1 - L.s0);
@@ -468,7 +481,8 @@ void main(){
     draw(){
       P.forEach((p, i) => {
         const L = lanes[p.ln], fl = L.fl, v = interp(L.v, p.s), s1 = p.s, s0 = p.s - F.len*v, rate = Q[fl.rate] || 0;
-        const pt = L.at ? L.at : s => { const b = L.band(s), r = b[0] + (b[1] - b[0])*p.f, w = LOFT_WARP(s, r/Math.max(b[1], 1e-6), p.ph);
+        // spread: streaks side by side across a wide pipe, in the plane that faces the reader
+        const pt = L.at && fl.spread ? s => { const q = L.at(s), e = L.at(Math.min(s + 0.1, L.s1)), b = L.at(Math.max(s - 0.1, L.s0)), x = e[0] - b[0], y = e[1] - b[1], l = Math.hypot(x, y) || 1, w = fl.spread*p.f; return [q[0] - y/l*w, q[1] + x/l*w, q[2]]; } : L.at ? L.at : s => { const b = L.band(s), r = b[0] + (b[1] - b[0])*p.f, w = LOFT_WARP(s, r/Math.max(b[1], 1e-6), p.ph);
           return w || [r*Math.sin(p.ph), s, r*Math.cos(p.ph)]; };
         const h = pt(s1), t = pt(s0);
         const z = flowZone(fl, s1), ends = smooth((s1 - L.s0)/2)*smooth((L.s1 - s1)/2.5)*(fl.entry !== undefined && s1 < fl.entry ? F.open : 1);
@@ -503,11 +517,12 @@ function drawArrows(){
   const TU = LOOK.turn, run = smooth(runningQ()*10);
   STEPS.forEach((S, k) => {
     if (!S.marks || !S.marks.length) return;
-    const w = (stepIdx === k ? stepBlend : (prevStep === k ? 1 - stepBlend : 0))*run;
-    if (w <= 0.02) return;
+    const w0 = (stepIdx === k ? stepBlend : (prevStep === k ? 1 - stepBlend : 0))*run;
+    if (w0 <= 0.02) return;
     S.marks.forEach(mk => {
+      const w = mk.by ? w0*clamp(Q[mk.by] || 0, 0, 1) : w0; if (w <= 0.02) return;
       if (mk.type === 'push'){ const a = pointOf(mk.from), b = pointOf(mk.to); html += fineArrow([projE(a[0], a[1], a[2]*D2R), projE(b[0], b[1], b[2]*D2R)], TU.col, w, TU.push[0], TU.push[1], TU.push[2]); }
-      else { const pts = []; for (let i=0;i<=24;i++){ const ph = (mk.from + (mk.to - mk.from)*i/24)*D2R; pts.push(projE(radius(mk.r, mk.s), mk.s, ph)); } html += fineArrow(pts, TU.col, w, TU.w, TU.hl, TU.hw); }
+      else { const pts = []; for (let i=0;i<=24;i++){ const ph = (mk.from + (mk.to - mk.from)*i/24)*D2R; pts.push(mk.about ? projW(eLocal(radius(mk.r, mk.s), mk.s, ph).applyMatrix4(MECH.frame(mk.about)).applyMatrix4(engine.matrixWorld)) : projE(radius(mk.r, mk.s), mk.s, ph)); } html += fineArrow(pts, TU.col, w, TU.w, TU.hl, TU.hw); }
     });
   });
   $('arrows').innerHTML = html;
@@ -758,7 +773,7 @@ function pick(px, py){
   for (const h of hits){
     const o = h.object, id = o.userData.part;
     if (o.userData.air){ inAir = inAir || id; continue; }
-    if (o.userData.outer && !shellPick) continue;
+    if (o.userData.outer && !shellPick || cutAway(h)) continue;
     if (clearOf(o)){ if (!seeThrough) seeThrough = {id, spool:o.userData.spool || null}; continue; }   // glass and liquids: look behind first
     // pointing through an open passage at its far wall means the passage itself
     if (inAir && AIR[inAir].has(id)) return {id:inAir, spool:null};
@@ -773,7 +788,7 @@ const canHandSpin = () => !!HS && !eng.fuelOn && Object.values(SPOOLS).every(S =
 const invE = new T.Matrix4();
 function handAngle(px, py){   // where the pointer meets the plane of the hand-turned rotor, as an angle round the axis
   ndc.set(px/W*2-1, -(py/H*2-1)); ray.setFromCamera(ndc, camera);
-  invE.copy(engine.matrixWorld).invert();
+  invE.copy(MECH && HS.linked ? new T.Matrix4().multiplyMatrices(engine.matrixWorld, MECH.frame(HS.axis)) : engine.matrixWorld).invert();
   const o = ray.ray.origin.clone().applyMatrix4(invE), d = ray.ray.direction.clone().transformDirection(invE);
   if (Math.abs(d.y) < 1e-4) return null;
   const t = (HAND.plane - o.y)/d.y; if (t < 0) return null;
@@ -884,7 +899,8 @@ canvas.addEventListener('pointercancel', endPan, true);
 /* ---------------- per-frame model update ---------------- */
 let tSec = 0;
 function updateModel(dt){
-  Object.values(SPOOLS).forEach(S => { S.group.rotation.y = S.angle; });
+  Object.values(SPOOLS).forEach(S => { if (!S.linked) S.group.rotation.y = S.angle; });
+  if (MECH){ MECH.place(); CHARGES.forEach(G => { const b = G.dense*(G.sh.by ? clamp(Q[G.sh.by] || 0, 0, 1) : 1); G.g.visible = b > 0.02; G.m.uniforms.body.value = 0.72*b + 0.2*Math.max(0, b - 0.7)/0.3; }); }
   const flick = RM ? 1 : 1 + 0.06*Math.sin(tSec*23.0)*Math.sin(tSec*7.3) + 0.03*Math.sin(tSec*41.0);
   glows.forEach(G => {
     const b = clamp(Q[G.sh.by || GLOW.by] || 0, 0, 1);
@@ -892,6 +908,7 @@ function updateModel(dt){
       G.group.visible = b > 0.02;
       G.group.scale.set(1, (0.42 + 0.58*b)*flick, 1);
       G.matO.color.set(mixHex('#e0682a', '#f7a23c', b)); G.matI.color.set(mixHex('#ffc23a', '#fff2b8', b));
+    } else if (G.type === 'spark'){ G.g.visible = b > 0.02; G.g.scale.setScalar((0.55 + 0.45*b)*flick); G.g.quaternion.copy(camera.quaternion); G.ms.forEach(m => { m.opacity = clamp(b*1.4, 0, 1); });
     } else if (G.type === 'aura'){ G.mesh.visible = b > 0.02; G.m.uniforms.opacity.value = 0.6*b*flick; }
     else { G.mesh.visible = b > 0.02; G.m.uniforms.opacity.value = (0.55 + 0.4*b)*flick; }
   });

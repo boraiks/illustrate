@@ -1,0 +1,18 @@
+{
+ "about": "a side picture that turns a pump's crank",
+ "base": "water-pump",
+ "expect": "no crank to turn",
+ "patch": [
+  {
+   "set": "facts/0/bookPicture",
+   "value": {
+    "items": [
+     {
+      "prop": "machine",
+      "crank": 90
+     }
+    ]
+   }
+  }
+ ]
+}

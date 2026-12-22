@@ -1,0 +1,11 @@
+{
+ "about": "a page about a whole car",
+ "base": "jet-engine",
+ "expect": "the bodies of cars and other vehicles are not supported yet",
+ "patch": [
+  {
+   "set": "meta/title",
+   "value": "How a racing car works"
+  }
+ ]
+}

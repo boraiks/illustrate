@@ -5,9 +5,10 @@ by exact distance (a profile, a box, a pipe), sampled only on one side of each p
 import math
 
 import expand as EX
+import mech as MX
 import outline as OL
 
-SKIP = {"contents", "flame", "spray"}
+SKIP = {"contents", "flame", "spray", "charge", "spark"}
 TOUCH = 0.006      # solids must come this close, as a share of the machine's length (about 3 px on the page)
 RUN = 0.035        # a turning part may keep this much running clearance from what carries it
 
@@ -29,9 +30,14 @@ def seg_d(x, y, a, b):
     return math.hypot(x - a[0] - t * vx, y - a[1] - t * vy)
 
 
+ROUGH = [False]     # while true, "how far outside" is not worked out: 1 says that a point is outside at all
+
+
 def poly_d(P, x, y, holes=()):
     if poly_in(P, x, y) and not any(poly_in(h, x, y) for h in holes):
         return 0.0
+    if ROUGH[0]:
+        return 1.0
     return min(min(seg_d(x, y, L[i - 1], L[i]) for i in range(len(L))) for L in [P] + list(holes))
 
 
@@ -65,9 +71,23 @@ class Node:
         self.clip = sh.get("clip") or (sh.get("layer") if sh.get("type") == "loft" else None) or sh.get("cutWith")
         self.gone = sh.get("with")          # taken away whole when its layer's cut reaches it
         self.spool = sh.get("spool")
+        self.key = sh["_mech"][1] if sh.get("_mech") else None
+        if self.key and not self.key.startswith("about "):
+            self.spool = self.key           # carried like a turning part, wherever it goes
         self.loop = None                    # a turned solid's section, for exact comparison of two turned solids
 
+    def place(self):
+        """a solid off the main axis: its points and distances, worked out about its own axis, in the machine's frame"""
+        m, key = self.sh["_mech"]
+        self.own, self.raw, self.loop = self.dist, self.pts, None
+        self.dist = lambda p, f=self.dist: f(MX.back(m.pose(key), p))
+        self.pts = [MX.at(m.pose(key), q) for q in self.raw]
+
     def box(self):
+        if not hasattr(self, "own"):
+            self.own, self.raw = self.dist, self.pts
+            if self.key:
+                self.place()
         q = self.pts
         lo = [min(p[j] for p in q) for j in range(3)]
         hi = [max(p[j] for p in q) for j in range(3)]
@@ -148,6 +168,8 @@ def turned(loop, holes):
 
     def dist(p):
         k = (round(math.hypot(p[0], p[2]), 3), round(p[1], 3))
+        if ROUGH[0] and k not in seen:
+            return poly_d(loop, k[0], k[1], holes)
         if k not in seen:
             seen[k] = poly_d(loop, k[0], k[1], holes)
         return seen[k]
@@ -171,7 +193,12 @@ def polyline(node, P, rad, step):
 
     def dist(p):
         return min(rod(p, a, b, rad) for a, b in zip(P, P[1:]))
-    node.dist = dist
+    if node.sh.get("bore"):
+        axis = lambda p: min(rod(p, a, b, 0) for a, b in zip(P, P[1:]))      # to the pipe's middle line, round at its bends
+        node.void = lambda p: axis(p) < node.sh["bore"]
+        node.dist = lambda p: max(dist(p), node.sh["bore"] - axis(p))
+    else:
+        node.dist = dist
     node.pts = []
     for a, b in zip(P, P[1:]):
         L = math.dist(a, b)
@@ -249,6 +276,12 @@ def nodes_of(d, step):
                 n.dist = turned(loop, holes)
             elif t in ("box", "cylinder", "cone", "sphere"):
                 n.dist, n.pts = small(F, dict(sh, shape=t), 0)
+            elif t == "roller":
+                n.dist, n.pts = small(F, MX.roller_of(sh["_mech"][0], sh), 0)
+            elif t in ("gear", "cam"):
+                P, th, s0 = MX.rim_of(sh["_mech"][0], sh), sh["thickness"] / 2, sh["s"]
+                n.dist = lambda p, P=P, th=th, s0=s0: math.hypot(poly_d(P, p[0], p[2]), max(0.0, abs(p[1] - s0) - th))
+                n.pts = [(x * f, s0 + w, z * f) for x, z in P for f in (1, 0.6) for w in (-th, 0, th)]
             elif t in ("knob", "spout"):
                 n.dist, n.pts = small(F, dict(sh, shape="cylinder", radius=sh.get("radius", sh.get("width", 0) / 2), axis=sh.get("axis", "radial"),
                                               **({"length": sh["length"], "anchor": "base"} if t == "spout" else {})), 0)
@@ -272,7 +305,7 @@ def nodes_of(d, step):
                     polyline(n, [OL.loc(*F.point(x)) for x in sh["path"]], min(sh["width"], sh.get("depth", sh["width"])) / 2, step)
                 elif t == "coil":
                     # compared as the sleeve its turns sweep, with the former it is wound on
-                    a, b, w = sh["from"], sh["to"], sh["wire"]
+                    a, b, w = *(MX.frozen(sh) if sh.get("squeeze") else (sh["from"], sh["to"])), sh["wire"]
                     Ra, Rb = F.radius(sh["r"], a), F.radius(sh["r"], b)
                     if sh.get("former"):
                         mg = sh["former"].get("margin", w * 4)
@@ -294,18 +327,19 @@ def nodes_of(d, step):
                 ph = math.radians(sh.get("phi", 0))
                 sn, cs, th = math.sin(ph), math.cos(ph), sh["thickness"] / 2
                 P = [(q[0], q[1]) for q in sh["outline"]]
+                H = [[(q[0], q[1]) for q in h] for h in sh.get("holes") or []]
                 side = sh.get("plane", "side") == "side"
                 s0 = sh.get("s", 0)
 
-                def dist(p, P=P, sn=sn, cs=cs, th=th, side=side, s0=s0):
+                def dist(p, P=P, H=H, sn=sn, cs=cs, th=th, side=side, s0=s0):
                     v = p[0] * sn + p[2] * cs
                     w = p[0] * cs - p[2] * sn
                     u, k = (p[1], w) if side else (w, p[1] - s0)
-                    return math.hypot(poly_d(P, u, v), max(0.0, abs(k) - th))
+                    return math.hypot(poly_d(P, u, v, H), max(0.0, abs(k) - th))
                 n.dist = dist
                 xs, ys = [q[0] for q in P], [q[1] for q in P]
                 flat = line_pts(P + P[:1], step) + [(min(xs) + (max(xs) - min(xs)) * i / 10, min(ys) + (max(ys) - min(ys)) * j / 10) for i in range(11) for j in range(11)]
-                flat = [q for q in flat if poly_d(P, *q) < 1e-6]
+                flat = [q for q in flat if poly_d(P, *q, H) < 1e-6] + [q for h in H for q in line_pts(h + h[:1], step)]
                 n.pts = [((v * sn + w * cs, u, v * cs - w * sn) if side else (cs * u + sn * v, s0 - w, -sn * u + cs * v)) for u, v in flat for w in (-th, 0, th)]
             elif t == "loft":
                 q = OL.sample_parts({"walls": d.get("walls"), "parts": [{"id": pid, "shapes": [sh]}]}, step, 48)
@@ -537,7 +571,7 @@ def flicker(R, d, ext):
     segs = []
     for pi, p in enumerate(d["parts"]):
         for i, sh in enumerate(p["shapes"]):
-            if sh.get("type") != "revolve" or sh.get("auto"):
+            if sh.get("type") != "revolve" or sh.get("auto") or sh.get("_mech"):
                 continue
             q = sh["profile"]
             area = sum(q[k][0] * q[(k + 1) % len(q)][1] - q[(k + 1) % len(q)][0] * q[k][1] for k in range(len(q)))

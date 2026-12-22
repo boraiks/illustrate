@@ -1,0 +1,15 @@
+{
+ "about": "an inlet valve that opens during the squeeze",
+ "base": "petrol-engine",
+ "expect": "intake",
+ "patch": [
+  {
+   "set": "links/inlet/opens",
+   "value": 200
+  },
+  {
+   "set": "links/inlet/closes",
+   "value": 420
+  }
+ ]
+}

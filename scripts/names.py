@@ -7,6 +7,7 @@ import copy
 import math
 
 import lens as LN
+import mech as MX
 import outline as OL
 import route as RO
 
@@ -158,7 +159,7 @@ def targets(V, d, n, sight, base, cuts0):
     F = OL.Frame(d)
     pid = n["part"]
     part = next(p for p in d["parts"] if p["id"] == pid)
-    see = lambda a: sight.sees(OL.loc(*F.point(a)), pid, base, cuts0)
+    see = lambda a: sight.sees(OL.spot(F, a), pid, base, cuts0)
 
     def of(shapes):
         eye = sight.at(shapes[0]["name"]) if len(shapes) == 1 and shapes[0].get("name") else sight
@@ -172,12 +173,12 @@ def targets(V, d, n, sight, base, cuts0):
         out = [[a] if isinstance(a, list) else of(named(a)) for a in n["fork"]]
         return out, [bool(g) and (see(g[0]) if isinstance(a, list) else True) for g, a in zip(out, n["fork"])], [None if isinstance(a, list) else a for a in n["fork"]], []
     if n.get("fork"):           # so many like pieces of one shape: neighbouring rows, or neighbours round a ring
-        page = lambda a: base.project([OL.loc(*F.point(a))])[0]
+        page = lambda a: base.project([OL.spot(F, a)])[0]
         sh, k = named(n["shape"])[0], n["fork"]
         at = sh.get("at") if sh["type"] == "blades" and isinstance(sh.get("at"), list) else None
         groups = [g for g in ([of([dict(sh, at=[s])]) for s in at] if at else [[a] for a in of([sh])]) if g]
         if at and groups:       # where each row stands on the page, measured along one line of the machine
-            r, _, ph = groups[0][0]
+            r, _, ph = groups[0][0][:3]
             spot = {id(g): page([r, sum(a[1] for a in g) / len(g), ph]) for g in groups}
         else:
             spot = {id(g): page(g[0]) for g in groups}
@@ -197,6 +198,19 @@ def targets(V, d, n, sight, base, cuts0):
         return [ok], [bool(ok)], [None], []
     pts = of(named(n["shape"]) if n.get("shape") else part["shapes"])
     return [pts], [bool(pts)], [n.get("shape")], []
+
+
+def clear_round(d, F, st, tied, riding, box, world, thetas):
+    """does this name keep clear wherever the crank takes the lines? Its own ([(path, point)]) of texts, the magnifier and
+    every other line, and the others, which ride too, of its words"""
+    import validate as V
+    for th in thetas:
+        MX.use(d, th)
+        go = lambda P, a: P[:-1] + [st["cam"].project([OL.spot(F, a)])[0] or P[-1]] if a and len(a) > 3 else P
+        mine, rest = [go(P, a) for P, a in tied], [go(P, a) for P, a in riding] + ([st["lens"]] if st["lens"] else [])
+        if any(V.line_problems({"labels": [P], "lens": None, "boxes": []}, world) or any(RO.line_gap(P, Q) < 4 for Q in rest) for P in mine) or any(RO.hits(a, b, box, 6) for Q in rest for a, b in zip(Q, Q[1:])):
+            return False
+    return True
 
 
 def place(V, R, d, center, dist, off, scene, states, sight):
@@ -236,16 +250,17 @@ def place(V, R, d, center, dist, off, scene, states, sight):
 
     def ends(j, st, key):
         """the points of name j that show in this view, as page points"""
+        MX.use(d, st.get("theta"))
         out = []
         for group, piece in zip(goal[j], pieces[j]):
             g = []
             for k, a in enumerate(group):
-                q = st["cam"].project([OL.loc(*F.point(a))])[0]
+                q = st["cam"].project([OL.spot(F, a)])[0]
                 kk = (key[0] == "s" and key, j, str(a))
                 if kk not in seen_in:
-                    seen_in[kk] = (sight.at(piece) if piece else sight).sees(OL.loc(*F.point(a)), names[j]["part"], st["cam"], st["cuts"])
+                    seen_in[kk] = (sight.at(piece) if piece else sight).sees(OL.spot(F, a), names[j]["part"], st["cam"], st["cuts"])
                 if q and seen_in[kk]:
-                    g.append({"p": q, "k": k * 2.0})
+                    g.append({"p": q, "k": k * 2.0, "a": a})
             out.append(g)
         return out if all(out) else []
 
@@ -257,7 +272,7 @@ def place(V, R, d, center, dist, off, scene, states, sight):
         others.append(more)
         pieces.append(of)
         for a in [a for q in g for a in q] if all(ok) and (n.get("anchors") or isinstance(n.get("fork"), list)) else []:
-            x, y = base.project([OL.loc(*F.point(a))])[0]
+            x, y = base.project([OL.spot(F, a)])[0]
             if body.free([x - 5, y - 5, x + 5, y + 5]):
                 R.err("names/%d/%s" % (j, "fork" if n.get("fork") else "anchors"), "the point %s of '%s' lies beside the drawing, not on it" % (a, n.get("name") or title[n["part"]]),
                       "Give a point on the surface: r as the profile has it at that s; or name the shape and let the build find points.")
@@ -351,7 +366,7 @@ def place(V, R, d, center, dist, off, scene, states, sight):
         out.append((j, r, len(lines), o))
     routes, count = d["routes"], {}
     for key, st in states.items():
-        got, own = list(st["lines"]), []
+        got, own, riding = list(st["lines"]), [], list(st.get("tied") or [])
         for j, r, nl, o in out:
             i = int(key[1:]) if key[0] == "s" else None
             res = None
@@ -360,9 +375,17 @@ def place(V, R, d, center, dist, off, scene, states, sight):
                 world = dict(st["world"], rects=st["world"]["rects"] + [q for jj, q, _, _ in out if jj != j])
                 if E:
                     res = RO.name_lines({"starts": RO.name_starts(r, nl), "targets": E, "own": r}, world, got)
+                if res and d.get("_mech"):       # its part moves: is the way clear wherever it goes?
+                    tied = [(P, next((e["a"] for g in E for e in g if e["p"] == P[-1]), None)) for P in res[0]]
+                    if not clear_round(d, F, st, tied, riding, r, world, V.round_of(d["_mech"], steps[i].get("crank") if i is not None else None)):
+                        res = None
+                    else:
+                        riding += tied
+                    MX.use(d, st.get("theta"))
             own.append([[[round(x, 2), round(y, 2)] for x, y in P] for P in res[0]] if res else None)
             if res:
                 got += res[0]
+        MX.use(d, None)
         routes[key]["names"] = own
         count[key] = sum(q is not None for q in own)
     if out:

@@ -1546,6 +1546,7 @@
     "paint": "partPaints",
     "hide": "parts",
     "move": "partMoves",
+    "crank": "angle",
     "fill": "fills",
     "arrows": "machineArrows"
    },

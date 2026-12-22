@@ -1,0 +1,11 @@
+{
+ "about": "a part called a drive belt, which could only be a still picture of one",
+ "base": "blender",
+ "expect": "belts and chains are not supported yet",
+ "patch": [
+  {
+   "set": "parts/0/name",
+   "value": "Drive belt"
+  }
+ ]
+}

@@ -1,0 +1,11 @@
+{
+ "about": "a rod so short that it would lean far over",
+ "base": "petrol-engine",
+ "expect": "lean",
+ "patch": [
+  {
+   "set": "links/piston/rod",
+   "value": 3.6
+  }
+ ]
+}

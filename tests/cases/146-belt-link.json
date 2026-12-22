@@ -1,0 +1,15 @@
+{
+ "about": "a belt between two shafts",
+ "base": "petrol-engine",
+ "expect": "belts are not supported yet",
+ "patch": [
+  {
+   "set": "links/timing",
+   "value": {
+    "type": "belt",
+    "from": "crank",
+    "to": "cam-in"
+   }
+  }
+ ]
+}

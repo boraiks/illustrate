@@ -1,0 +1,11 @@
+{
+ "about": "an exhaust valve that opens while the gas still burns",
+ "base": "petrol-engine",
+ "expect": "exhaust",
+ "patch": [
+  {
+   "set": "links/exhaust/opens",
+   "value": 400
+  }
+ ]
+}

@@ -374,12 +374,17 @@ def check_item(R, ip, it, ids=False):
                 R.err(kp, "should be a list of part ids" if t == "parts" else "should be {part id: %s}" % ("colour" if t == "partPaints" else "0 to 1"), {"parts": "[\"motor\"]", "partPaints": "{\"impeller\": \"yellow\"}", "partMoves": "{\"lid\": 1}"}[t])
                 continue
             for q in v:
-                if q not in known:
+                if not isinstance(q, str) or q not in known:
                     R.err(kp + ("" if t == "parts" else "/" + str(q)), "%r is not %s of this machine" % (q, "a moving part" if t == "partMoves" else "a part"), "Its %sparts: %s." % ("moving " if t == "partMoves" else "", ", ".join(sorted(known)) or "none"))
                 elif t == "partPaints" and not color_ok(v[q]):
                     R.err(kp + "/" + q, "unknown colour %r" % (v[q],), "Use a named paint or #rrggbb.")
                 elif t == "partMoves" and not (is_num(v[q]) and 0 <= v[q] <= 1):
                     R.err(kp + "/" + q, "should be from 0 (one position) to 1 (the other)", "As in the part's own move.")
+        elif t == "angle":
+            if not SUBJECT.get("cycle"):
+                R.err(kp, "this machine has no crank to turn", "Only a machine with links and a cycle can be drawn at a crank angle; leave it out.")
+            elif not (is_num(v) and 0 <= v <= SUBJECT["cycle"]):
+                R.err(kp, "should be a crank angle from 0 to %d" % SUBJECT["cycle"], "0 is top dead centre at the start of the cycle, as in steps[].crank.")
         elif t == "fills":
             for j, f in enumerate(v if isinstance(v, list) else [None]):
                 fp = kp + "/%d" % j

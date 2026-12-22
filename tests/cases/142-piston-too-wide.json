@@ -1,0 +1,19 @@
+{
+ "about": "a piston wider than its cylinder",
+ "base": "petrol-engine",
+ "expect": "does not fit its cylinder",
+ "patch": [
+  {
+   "set": "links/piston/bore",
+   "value": "cylinderWall"
+  },
+  {
+   "set": "parts/5/shapes/0/profile/1/0",
+   "value": 2.7
+  },
+  {
+   "set": "parts/5/shapes/0/profile/2/0",
+   "value": 2.7
+  }
+ ]
+}

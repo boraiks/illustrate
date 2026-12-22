@@ -1,0 +1,11 @@
+{
+ "about": "two gears whose shafts stand too far apart for their teeth",
+ "base": "petrol-engine",
+ "expect": "mesh",
+ "patch": [
+  {
+   "set": "links/camgears/module",
+   "value": 0.1
+  }
+ ]
+}

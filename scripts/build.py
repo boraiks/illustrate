@@ -20,7 +20,7 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, str(HERE))
 import validate  # noqa: E402
 
-RUNTIME_FILES = ["base.js", "pictures-base.js", "pictures-more.js", "pictures.js", "book.js", "scenes.js", "props.js", "props-book.js", "props-states.js", "routes.js", "player-1.js", "strips.js", "player-2.js", "player-3.js"]
+RUNTIME_FILES = ["base.js", "pictures-base.js", "pictures-more.js", "pictures.js", "book.js", "scenes.js", "props.js", "props-book.js", "props-states.js", "routes.js", "mech.js", "player-1.js", "strips.js", "player-2.js", "player-3.js"]
 
 
 def classic_three(src):

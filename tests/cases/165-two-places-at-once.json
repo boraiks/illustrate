@@ -1,0 +1,11 @@
+{
+ "about": "a shape that both rides the piston and turns with the crank",
+ "base": "petrol-engine",
+ "expect": "one",
+ "patch": [
+  {
+   "set": "parts/7/shapes/1/rides",
+   "value": "piston"
+  }
+ ]
+}

@@ -1,0 +1,11 @@
+{
+ "about": "a page called V8 engine",
+ "base": "petrol-engine",
+ "expect": "engines with several cylinders are not supported yet",
+ "patch": [
+  {
+   "set": "meta/title",
+   "value": "V8 engine"
+  }
+ ]
+}

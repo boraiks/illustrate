@@ -1,0 +1,11 @@
+{
+ "about": "a hidden chain with nothing to hide it",
+ "base": "petrol-engine",
+ "expect": "hidden drive",
+ "patch": [
+  {
+   "set": "links/timing/behind",
+   "value": "nowhere"
+  }
+ ]
+}

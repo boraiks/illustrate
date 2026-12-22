@@ -1,0 +1,14 @@
+{
+ "about": "a step whose stretch runs past the end of the cycle",
+ "base": "petrol-engine",
+ "expect": "outside 0..720",
+ "patch": [
+  {
+   "set": "steps/3/crank",
+   "value": [
+    540,
+    900
+   ]
+  }
+ ]
+}

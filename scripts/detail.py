@@ -93,7 +93,7 @@ def apply(d, R_ext):
             continue
         new = []
         for k, sh in enumerate(part.get("shapes", [])):
-            if sh.get("auto"):
+            if sh.get("auto") or sh.get("_mech"):
                 continue
             t, mat = sh.get("type"), sh.get("material")
             role = role_of(d, mat) if isinstance(mat, str) else None

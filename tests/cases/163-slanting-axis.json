@@ -1,0 +1,15 @@
+{
+ "about": "a shaft at a slant",
+ "base": "petrol-engine",
+ "expect": "slant",
+ "patch": [
+  {
+   "set": "axes/crank/toward",
+   "value": [
+    0,
+    1,
+    1
+   ]
+  }
+ ]
+}

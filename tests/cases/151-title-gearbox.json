@@ -1,0 +1,11 @@
+{
+ "about": "a page about a gearbox",
+ "base": "jet-engine",
+ "expect": "bevel, worm, planetary and shifting gears are not supported yet",
+ "patch": [
+  {
+   "set": "meta/title",
+   "value": "Gearbox"
+  }
+ ]
+}

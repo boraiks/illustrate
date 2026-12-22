@@ -25,6 +25,7 @@ import lens as LN  # noqa: E402
 import scenes as SC  # noqa: E402
 import names as NM  # noqa: E402
 import expand as EX  # noqa: E402
+import mech as MX  # noqa: E402
 import solids as SO  # noqa: E402
 import route as RO  # noqa: E402
 
@@ -34,12 +35,12 @@ ROLES = ["paint", "paint-cowl", "paint-inner", "acoustic-panel", "casing", "fram
          "bolt", "bracket", "clamp-red", "fitting-brass", "copper", "rubber", "glass", "plastic-dark", "paint-red", "paint-blue", "paint-yellow",
          "paint-white", "paint-green", "plastic-light", "hot-wire", "mica", "wire",
          "plastic-red", "plastic-blue", "plastic-white", "plastic-grey", "plastic-black", "plastic-yellow", "plastic-green",
-         "metal-brushed", "brass", "ceramic", "wood", "plastic-clear"]
+         "metal-brushed", "brass", "ceramic", "wood", "plastic-clear", "forged"]
 SHAPE_TYPES = ["revolve", "lathe", "blades", "array", "tube", "coil", "ring", "box", "cylinder", "cone", "sphere", "plate", "loft", "flame", "spray",
-               "contents", "knife", "toothed", "knob", "spout", "handle", "housing", "stand", "port"]
-QTYPES = ["table", "lag", "sum", "pow", "abs", "pos", "mul", "latch", "state"]
+               "contents", "knife", "toothed", "knob", "spout", "handle", "housing", "stand", "port", "cam", "roller", "gear", "charge", "spark"]
+QTYPES = ["table", "lag", "sum", "pow", "abs", "pos", "mul", "latch", "state", "cycle"]
 MOVE_SHAPES = {"box", "cylinder", "cone", "sphere", "knob", "spout", "handle", "plate", "tube", "ring", "lathe", "array", "knife", "toothed"}
-FLOW_KINDS = ["cold", "gas", "hot", "liquid", "electric", "oil"]
+FLOW_KINDS = ["cold", "gas", "hot", "liquid", "electric", "oil", "smoke"]
 MARKS = ["in", "squeeze", "heat", "turn", "out"]
 LIMITS = {"intro": 35, "label": 16, "caption": 1, "lensCaption": 6, "boxCaption": 14, "frameCaption": 12, "fact": 18, "title": 6, "stepName": 2,
           "labels": 7, "names": 8, "name": 3, "steps": (4, 6), "facts": (1, 3), "boxes": 2, "quote": 80}
@@ -180,7 +181,7 @@ NUM_KEYS = {"entry", "turns", "wire", "bevel", "fov", "zoom", "idle", "start", "
 
 # the shape of the file: which members are objects and which are lists, checked before anything reads inside them
 STRUCT = {
-    "": {"meta": dict, "view": dict, "walls": dict, "cut": dict, "materials": dict, "spools": dict, "motion": dict, "parts": list,
+    "": {"axes": dict, "links": dict, "cycle": dict, "meta": dict, "view": dict, "walls": dict, "cut": dict, "materials": dict, "spools": dict, "motion": dict, "parts": list,
          "flows": list, "labels": list, "names": list, "steps": list, "lens": dict, "boxes": list, "facts": list},
     "cut": {"layers": dict}, "materials/*": {}, "spools/*": {},
     "motion": {"drive": dict, "quantities": dict, "gauges": list, "glow": dict, "hand": dict},
@@ -221,7 +222,7 @@ def structure(R, d):
         if isinstance(v, dict):
             for k, x in v.items():
                 here = "%s/%s" % (path, k) if path else str(k)
-                if path in ("motion/quantities", "materials", "spools", "walls", "cut/layers"):   # keys here are names the author chose
+                if path in ("motion/quantities", "materials", "spools", "walls", "cut/layers", "axes", "links"):   # keys here are names the author chose
                     kinds(x, here)
                 elif k in STR_KEYS and not isinstance(x, str) and not (k == "kind" and isinstance(x, bool)) and not (k == "quote" and isinstance(x, list) and all(isinstance(y, str) for y in x)):
                     R.err(here, "should be text in quotes", "See reference/spec.md for this member.")
@@ -366,8 +367,17 @@ SHAPE_KEYS = {
     "handle": ({"type", "name", "path", "width", "depth", "material", "clip", "with"}, {"type", "path", "width", "material"}),
 }
 SHAPE_KEYS["port"] = (EX.PORT, {"type", "on", "s", "phi", "radius", "reach", "material"})
+SHAPE_KEYS["cam"] = ({"type", "name", "link", "s", "thickness", "material"}, {"type", "link", "s", "thickness", "material"})
+SHAPE_KEYS["roller"] = ({"type", "name", "link", "length", "material"}, {"type", "link", "length", "material"})
+SHAPE_KEYS["gear"] = ({"type", "name", "link", "end", "s", "thickness", "inner", "material"}, {"type", "link", "end", "s", "thickness", "material"})
+SHAPE_KEYS["charge"] = ({"type", "name", "link", "r", "crown", "top", "states", "by", "clip"}, {"type", "link", "r", "crown", "top", "states"})
+SHAPE_KEYS["spark"] = ({"type", "name", "at", "size", "by"}, {"type", "at", "size", "by"})
+for k_ in MX.FRAMED[:12]:       # these may stand about another axis or ride a link
+    SHAPE_KEYS[k_] = (SHAPE_KEYS[k_][0] | {"about", "rides"}, SHAPE_KEYS[k_][1])
+for k_, more_ in (("revolve", {"clip"}), ("tube", {"bore"}), ("plate", {"holes"}), ("coil", {"squeeze"})):
+    SHAPE_KEYS[k_] = (SHAPE_KEYS[k_][0] | more_, SHAPE_KEYS[k_][1])
 for k_ in SHAPE_KEYS:
-    if k_ not in ("contents", "flame", "spray"):
+    if k_ not in ("contents", "flame", "spray", "charge", "spark"):
         SHAPE_KEYS[k_] = (SHAPE_KEYS[k_][0] | {"loose"}, SHAPE_KEYS[k_][1])
 LIQUID_LOOKS = ["water", "milk", "juice", "smoothie", "soup", "oil", "coffee", "none"]
 MOTIONS = ["still", "vortex", "circulate", "boil", "drain"]
@@ -381,6 +391,11 @@ def check_shape(R, C, path, sh, pid, extents):
     t = sh["type"]
     allowed, req = SHAPE_KEYS[t]
     check_keys(R, path, sh, allowed, req)
+    if any(k in sh for k in ("about", "rides")) or isinstance(sh.get("spool"), str) and isinstance(C.d.get("spools"), dict) and isinstance(C.d["spools"].get(sh["spool"]), dict) and "axis" in C.d["spools"][sh["spool"]]:
+        extents = []        # measured about its own axis: the machine's size is taken when everything stands in its place
+    if t in ("cam", "gear", "roller", "charge", "spark"):
+        off_axis(R, C, path, sh, t)
+        return
     if "name" in sh:
         if not isinstance(sh["name"], str) or not re.match(r"^[A-Za-z][A-Za-z0-9_-]*$", sh["name"]):
             R.err(path + "/name", "a shape name should be a short identifier", "Use letters, digits, - or _.")
@@ -532,6 +547,8 @@ def check_shape(R, C, path, sh, pid, extents):
         else:
             R.err(path + "/path", "should be a list of points or {along, from, to, step, phi}", "See 'tube' in reference/spec.md.")
         num(R, path + "/radius", sh.get("radius"), 0.001)
+        if "bore" in sh and num(R, path + "/bore", sh["bore"], 0.001) and is_num(sh.get("radius")) and sh["bore"] >= 0.97 * sh["radius"]:
+            R.err(path + "/bore", "the bore (radius %g) leaves no wall in a pipe of radius %g" % (sh["bore"], sh["radius"]), "Make it about %.2f." % (0.8 * sh["radius"]))
         if "clamps" in sh:
             check_keys(R, path + "/clamps", sh["clamps"], {"every", "material", "fittings"}, {"every"})
             num(R, path + "/clamps/every", sh["clamps"].get("every"), 0.05)
@@ -669,6 +686,13 @@ def check_shape(R, C, path, sh, pid, extents):
         num(R, path + "/thickness", sh.get("thickness"), 0.001)
         if sh.get("plane", "side") not in ("side", "cross"):
             R.err(path + "/plane", "plane is side or cross", "side: drawn in (s, r) through the axis; cross: drawn across the axis at s.")
+        for j, h in enumerate(sh["holes"] if isinstance(sh.get("holes"), list) else [None] if "holes" in sh else []):
+            if not (isinstance(h, list) and len(h) >= 3 and all(isinstance(q, list) and len(q) == 2 and all(is_num(x) for x in q) for q in h)):
+                R.err(path + "/holes/%d" % j, "a hole is an outline inside the plate's: at least three [u, v] points, or one arc of 360 degrees", "Write [[\"arc\", u, v, radius, 0, 360]].")
+                sh["holes"] = []
+                break
+            if isinstance(o, list) and len(o) >= 3 and all(isinstance(q, list) and len(q) == 2 for q in o) and not all(SO.poly_in(o, q[0], q[1]) for q in h):
+                R.err(path + "/holes/%d" % j, "the hole reaches past the plate's edge", "Keep every hole inside the outline; a gap in the edge belongs to the outline itself.")
         if "bevel" in sh and is_num(sh.get("thickness")):
             num(R, path + "/bevel", sh["bevel"], 0, sh["thickness"] / 2)
     elif t == "loft":
@@ -695,6 +719,34 @@ def check_shape(R, C, path, sh, pid, extents):
             num(R, path + "/" + k, sh[k], -180, 180)
     if t in ("flame", "spray") and "by" in sh and sh["by"] not in C.quantities:
         R.err(path + "/by", "unknown quantity '%s'" % sh["by"], "Name a quantity from motion.quantities.")
+
+
+def off_axis(R, C, path, sh, t):
+    """the shapes that exist only as part of a link"""
+    if "axes" not in C.d:
+        R.err(path + "/type", "a %s belongs to a machine with axes and links" % t, "See 'Machines with more than one axis' in reference/spec.md.")
+        return
+    if "material" in sh:
+        mat_ok(R, C, path + "/material", sh["material"])
+    for k, lo in (("thickness", 1e-3), ("length", 1e-3), ("size", 1e-3), ("r", 1e-3), ("inner", 0)):
+        if k in sh:
+            num(R, path + "/" + k, sh[k], lo)
+    for k in ("s", "crown", "top"):
+        if k in sh:
+            num(R, path + "/" + k, sh[k])
+    if t == "gear" and sh.get("end") not in ("from", "to"):
+        R.err(path + "/end", "a gear is one end of its pair: \"from\" or \"to\"", "from is the gear that drives.")
+    if "by" in sh and sh["by"] not in C.quantities:
+        R.err(path + "/by", "unknown quantity %r" % (sh["by"],), "Name a quantity from motion.quantities.")
+    if t == "spark":
+        point3(R, C, path + "/at", sh.get("at"))
+    if t == "charge":
+        st = sh.get("states")
+        if not (isinstance(st, list) and len(st) >= 2 and all(isinstance(q, list) and len(q) == 3 and is_num(q[0]) and 0 <= q[0] <= 720 and q[1] in MX.STATES and is_num(q[2]) and 0 <= q[2] <= 1 for q in st)
+                and all(a[0] < b[0] for a, b in zip(st, st[1:]))):
+            R.err(path + "/states", "should list [crank angle, what fills the cylinder, how dense 0..1], angles rising from 0 to 720", "What: %s. For example [[0, \"mixture\", 0.2], [350, \"fire\", 1], [500, \"burnt\", 0.6]]." % ", ".join(MX.STATES))
+        if "clip" in sh and sh["clip"] not in C.layers:
+            R.err(path + "/clip", "unknown cut layer %r" % (sh["clip"],), "Use a layer from cut.layers.")
 
 
 def small_shape(R, C, path, d):
@@ -1008,7 +1060,7 @@ def _sample(d, ext, dist, fine):
     gap = 8.0 if fine else 22.0
     step_len = gap / px
     n_round = int(min(240, max(24, 2 * math.pi * ext[2] * px / gap)))
-    parts = OL.sample_parts(d, step_len, n_round)
+    parts = OL.sample_parts(d, step_len, n_round, sweep=True)
     if not fine and len(parts) > 4000:   # the coarse search needs only one point per small cell of the outline
         cell = max(ext[1] - ext[0], 2 * ext[2]) / 85
         keep, seen_ = [], set()
@@ -1312,6 +1364,7 @@ def lens_gate(R, d):
     ext = OL.extent(d)
     words = d.get("_lens_words") or {}
     for i, st in enumerate(d["steps"]):
+        MX.use(d, MX.ref(d, st))
         look = list((words.get(i) or {}).get("look") or st.get("zone") or [])
         cap = (st.get("lens") or {}).get("caption", "")
         bad = LN.caption_check(d, st, look, cap)
@@ -1338,6 +1391,7 @@ def lens_gate(R, d):
         if i in done or (R.errors and any(e.startswith("steps/%d/lens" % i) for e in R.errors)):
             continue
         zone = set(st.get("zone") or [])
+        MX.use(d, MX.ref(d, st))
         m = LN.measure_view(d, st["lens"], zone)
         fails = LN.gate_fails(m)
         if not fails:
@@ -1353,7 +1407,9 @@ def lens_view_check(R, d):
     fill where nothing else covers them."""
     F = OL.Frame(d)
     G = 48
+    hw = d.get("_half") or [-100, 80]
     for i, st in enumerate(d["steps"]):
+        MX.use(d, MX.ref(d, st))
         L = st["lens"]
         E = OL.loc(*F.point(L["eye"]))
         T = OL.loc(*F.point(L["at"]))
@@ -1377,11 +1433,13 @@ def lens_view_check(R, d):
             role = ((d.get("materials") or {}).get(mat) or {}).get("role", mat) if isinstance(mat, str) else None
             clear = role in ("glass", "plastic-clear")   # see-through: it hides nothing behind it
             sub = {"walls": d.get("walls"), "parts": [{"id": pid, "shapes": [sh]}]}
+            flat = d.get("_half") and sh.get("clip")
             pts = OL.sample_parts(sub, step_len, 64, solid=True)
             if len(pts) > 60000:
                 pts = pts[:: len(pts) // 60000 + 1]
             for p in pts:
-                if half and -100 <= math.degrees(math.atan2(p[0], p[2])) <= 80:   # the lens's half section removes this wedge
+                ph = math.degrees(math.atan2(p[0], p[2]))
+                if half and hw[0] <= ph <= hw[1] or flat and hw[0] < ph < hw[1]:   # the lens's half section removes this wedge
                     continue
                 v = (p[0] - E[0], p[1] - E[1], p[2] - E[2])
                 z = v[0] * f[0] + v[1] * f[1] + v[2] * f[2]
@@ -1449,8 +1507,7 @@ MAGNITUDE_RE = re.compile(r"\b(hundreds|thousands|millions|billions|dozens|tens 
 
 UPRIGHT_WORDS = ("blender", "kettle", "mixer", "coffee maker", "coffee machine", "grinder", "juicer", "food processor", "water heater", "boiler",
                  "lamp", "lighthouse", "water tower", "toothbrush", "drill press", "cocktail shaker")
-OUT_OF_SCOPE = ("piston", "crank", "gearbox", "gear box", "clock", "watch", "lock", "printer", "car engine", "sewing machine", "bicycle",
-                "washing machine", "typewriter", "camera", "phone", "computer", "robot")
+OUT_OF_SCOPE = ("lock", "padlock", "printer", "sewing machine", "washing machine", "typewriter", "camera", "phone", "computer", "robot")
 
 
 def check_open(R, d, ext):
@@ -1561,9 +1618,10 @@ def check_scope(R, d):
     if d.get("orientation", "horizontal") != "upright" and any(w in t for w in UPRIGHT_WORDS):
         R.warn("orientation", "a %s stands up, but the file draws it lying on its side" % t,
                "Add \"orientation\": \"upright\" (s is then the height, from the base up).")
-    hit = [w for w in OUT_OF_SCOPE if w in t]
+    MX.scope(R, d)
+    hit = [w for w in OUT_OF_SCOPE if re.search(r"\b%ss?$" % w, MX.heads(t))]
     if hit:
-        R.warn("meta/title", "a %s is mostly %s, which this skill cannot draw today" % (t, "cranks, gears or linkages" if hit[0] in ("piston", "crank", "gearbox", "gear box", "clock", "watch", "lock", "sewing machine", "bicycle", "typewriter") else "parts not built round one axis"),
+        R.warn("meta/title", "a %s is mostly %s, which this skill cannot draw today" % (t, "levers and linkages" if hit[0] in ("lock", "padlock", "sewing machine", "typewriter") else "parts that do not stand round an axis"),
                "Tell the user in one sentence and offer the closest subject it does well (see SKILL.md, What it can draw).")
 
 
@@ -1592,6 +1650,49 @@ def check_words(R, d):
         first = re.split(r"(?<=[.!?])\s", meta["intro"])[0].lower()
         if key and key not in first:
             R.warn("meta/intro", "the intro's first sentence does not say what a %s is" % meta["title"].lower(), "Start with what the thing is: 'A hair dryer is ...'.")
+
+
+def tie_of(sh):
+    """the moving body a shape belongs to, as the fourth member of a point on it: (body,), or () when it stands still"""
+    q = sh.get("_mech")
+    if not q or not q[0].moves(q[1]) or q[1].startswith("spool ") and sh["type"] in ("revolve", "lathe", "gear"):
+        return ()           # a wheel looks the same as it turns: a line to its rim may stand still
+    return (q[1],)
+
+
+def round_of(m, stretch):
+    """the crank angles at which riding lines are looked at: every 5 degrees of a step's own stretch, every 10 of a whole cycle, at least"""
+    a, b = stretch or (0, m.cyc)
+    n = max(36, math.ceil((b - a) / (5 if stretch else 10)))
+    return [a + (b - a) * i / n for i in range(n + 1)]
+
+
+def swing(d, F, cam, tied, world, thetas, lens=None):
+    """lines that go with a moving part: [(path, its point or None)], tried at every crank angle of a view. The first thing
+    that is wrong anywhere on the way, or None"""
+    for th in thetas:
+        MX.use(d, th)
+        now = [P[:-1] + [cam.project([OL.spot(F, a)])[0]] if a and len(a) > 3 else P for P, a in tied]
+        if any(P[-1] is None for P in now):
+            continue
+        bad = line_problems({"labels": now, "lens": lens, "boxes": []}, world)
+        if bad:
+            return th, bad[0]
+    return None
+
+
+def tie_anchors(d, nodes):
+    """a point given on a moving part goes with it: it is tied to the solid it lies on or next to"""
+    F = OL.Frame(d)
+    m = d["_mech"]
+    lists = [(l["part"], l.get("anchors") or []) for l in d["labels"]] + [(n["part"], n.get("anchors") or [a for a in n.get("fork") or [] if isinstance(a, list)] if isinstance(n.get("fork"), (list, type(None))) else []) for n in d.get("names") or []]
+    for pid, pts in lists + [(b.get("part"), b.get("anchors") or []) for b in d.get("boxes") or []]:
+        own = [n for n in nodes if n.pid == pid]
+        for a in pts:
+            if own and len(a) == 3:
+                p = OL.loc(*F.point(a))
+                n = min(own, key=lambda n: n.dist(p))
+                a += list(tie_of(n.sh))
 
 
 def visible_anchor(d, pid, cam):
@@ -1632,7 +1733,7 @@ def visible_anchor(d, pid, cam):
             if not pr or not (40 < pr[0] < 1240 and 40 < pr[1] < 600):
                 continue
             if best is None or face > best[0]:
-                best = (face, [round(r, 3), round(q[1], 3), round(ph, 1)])
+                best = (face, [round(r, 3), round(q[1], 3), round(ph, 1)] + list(tie_of(sh)))
     return best[1] if best else None
 
 
@@ -1660,7 +1761,7 @@ def layout_labels(R, C, d, ext, center, dist, scene, off=(0.0, 0.0)):
             ph = a[2] if len(a) > 2 else 0
             if wedges and all(w[0] <= ph <= w[1] for w in wedges):
                 continue   # that side of the part is cut away on the page
-            q = cam.project([OL.loc(*F.point(a))])[0]
+            q = cam.project([OL.spot(F, a)])[0]
             if q and 0 < q[0] < 1280 and 0 < q[1] < 800:
                 anchors.append(q)
         if not anchors:   # none given, or none outside the cut: the build finds a point of the part the reader sees
@@ -1772,7 +1873,13 @@ class Sight:
     """what the reader can see from a view: a point is hidden when another part's solid stands between it and the eye"""
     def __init__(self, d, ext):
         self.L = max(ext[1] - ext[0], 2 * ext[2])
+        m = d.get("_mech")
         self.nodes = [n for n in SO.nodes_of(d, self.L / 30) if n.sh["type"] not in ("blades", "ring", "coil") and DT.role_of(d, (n.sh.get("materials") or [n.sh.get("material")])[0]) not in ("glass", "plastic-clear")]
+
+        for n in self.nodes if m else []:       # a moving solid may be anywhere it goes: its box is that room
+            if m.moves(n.key):
+                q = [MX.at(P, x) for P in m.poses(n.key, True) for x in n.raw[:: max(1, len(n.raw) // 60)]]
+                n.lo, n.hi = [min(x[k] for x in q) for k in range(3)], [max(x[k] for x in q) for k in range(3)]
 
     def sees(self, p, pid, cam, cuts):
         back = cam.z if cam.up else (-cam.z[1], cam.z[0], cam.z[2])      # toward the eye, in the machine's own frame
@@ -1854,7 +1961,7 @@ def more_points(d, pid, cam, sight, cuts, want=8):
                 continue
             pr = cam.project([q])[0]
             if pr and 30 < pr[0] < 1250 and 30 < pr[1] < 606:
-                cand.append((pr, q))
+                cand.append((pr, q[:3] + tie_of(sh)))
     spread = {}         # one candidate for every 14 px of the page, then only those the reader sees
     for pr, q in cand:
         spread.setdefault((int(pr[0] // 14), int(pr[1] // 14)), []).append((pr, q))
@@ -1877,7 +1984,7 @@ def more_points(d, pid, cam, sight, cuts, want=8):
             if all(math.dist(pr, o[0]) > 12 for o in out):
                 out.append((pr, q))
                 break
-    return [[round(math.hypot(q[0], q[2]), 3), round(q[1], 3), round(SO.deg(q), 1)] for _, q in out]
+    return [[round(math.hypot(q[0], q[2]), 3), round(q[1], 3), round(SO.deg(q), 1)] + [k for k in q[3:] if d.get("_mech")] for _, q in out]
 
 
 def line_states(d):
@@ -1933,10 +2040,13 @@ def route_lines(R, d, ext, center, dist, off, slots):
         cuts = dict(cuts0, **(st.get("cut") or {}))
         view = (tuple(st.get("camera") or [0, 0]), st.get("pan", 0), json.dumps(cuts, sort_keys=True))
 
-        def sees(part, a):
-            k = (view, part, json.dumps(a))
+        th = MX.ref(d, st if key[0] == "s" else None)
+        MX.use(d, th)
+
+        def sees(part, a, th=th):
+            k = (view, part, json.dumps(a), th)
             if k not in known:
-                known[k] = sight.sees(OL.loc(*F.point(a)), part, cam, cuts)
+                known[k] = sight.sees(OL.spot(F, a), part, cam, cuts)
             return known[k]
 
         def ends(part, anchors, base=0, extra=()):
@@ -1945,17 +2055,17 @@ def route_lines(R, d, ext, center, dist, off, slots):
                 ph = a[2] if len(a) > 2 else 0
                 if turned.get(part) and all(cuts[w][0] <= ph <= cuts[w][1] for w in turned[part]):
                     continue        # that side of the part is cut away
-                q = cam.project([OL.loc(*F.point(a))])[0]
+                q = cam.project([OL.spot(F, a)])[0]
                 if q and 4 < q[0] < 1276 and 4 < q[1] < 796 and sees(part, a):
-                    res.append({"p": q, "k": base + j * k_["otherAnchor"]})
+                    res.append({"p": q, "k": base + j * k_["otherAnchor"], "a": a})
             return res + points(part, extra, res[0]["p"] if res else None)
 
         def points(part, pts, first):
             res = []
             for a in pts or []:
-                q = cam.project([OL.loc(*F.point(a))])[0]
+                q = cam.project([OL.spot(F, a)])[0]
                 if q and 4 < q[0] < 1276 and 4 < q[1] < 796 and sees(part, a):
-                    res.append({"p": q, "k": k_["morePoint"] + (k_["moreFar"] * math.dist(q, first) if first else 0)})
+                    res.append({"p": q, "k": k_["morePoint"] + (k_["moreFar"] * math.dist(q, first) if first else 0), "a": a})
             return res
         if key == "open":
             pick = lens_top.get("opening") or {}
@@ -1982,6 +2092,8 @@ def route_lines(R, d, ext, center, dist, off, slots):
                     e += ends(l["part"], l.get("anchors"), k_["otherAnchor"])
             for z in zone:
                 e += points(z, more[z], e[0]["p"])
+            if d.get("_mech"):      # the magnifier's line stands still: it never leads to a part that moves away
+                e = [x for x in e if len(x.get("a") or ()) < 4]
             lens = {"lens": LENS_CIRCLE, "ends": near([x for x in e if x["p"]]), "starts": RO.rim_starts(LENS_CIRCLE)}
         linked = [b for b in d.get("boxes") or [] if b.get("part")]
         mine = [blocks["the side box %d" % (d["boxes"].index(b) + 1)] for b in linked]
@@ -1989,7 +2101,16 @@ def route_lines(R, d, ext, center, dist, off, slots):
         got = RO.page(jobs, lens, bx, world)
         rnd = lambda P: [[round(x, 2), round(y, 2)] for x, y in P] if P else None
         routes[key] = {"labels": [rnd(P) for P in got["labels"]], "lens": rnd(got["lens"]), "boxes": [rnd(P) for P in got["boxes"]]}
-        states[key] = {"cam": cam, "cuts": cuts, "step": vi, "world": world, "lines": [P for P in got["labels"] + [got["lens"]] + got["boxes"] if P]}
+        if d.get("_mech"):
+            thetas = round_of(d["_mech"], st.get("crank") if key[0] == "s" else None)
+            tied = [(P, next((e.get("a") for e in J["ends"] if e["p"] == P[-1]), None)) for P, J in zip(got["labels"] + [got["lens"]] + got["boxes"], jobs + [{"ends": []}] + bx) if P]
+            r = swing(d, F, cam, tied[:len([P for P in got["labels"] if P])], {"rects": rects, "circle": world["circle"]}, thetas, got["lens"])
+            if r:
+                R.err("labels", "on %s, as the crank passes %d degrees, %s" % (where, round(r[0]), r[1]), "The line goes with a moving part. Give that label an anchor nearer its side of the machine, or on a part that moves less.")
+            MX.use(d, th)
+        states[key] = {"cam": cam, "cuts": cuts, "step": vi, "theta": th, "world": world, "lines": [P for P in got["labels"] + [got["lens"]] + got["boxes"] if P]}
+        if d.get("_mech"):
+            states[key].update(tied=[q for q in tied if q[0] is not got["lens"]], lens=got["lens"])
         for i, P in enumerate(got["labels"]):
             if P is None and jobs[i]["ends"] and (key == "open" or labels[i]["part"] in (st.get("zone") or [])):
                 R.err("labels/%d" % i, "on %s, no line can lead from the label of '%s' to its part without touching a text or another line" % (where, labels[i]["part"]),
@@ -2003,6 +2124,7 @@ def route_lines(R, d, ext, center, dist, off, slots):
                 R.warn("boxes/%d/anchors" % d["boxes"].index(b), "no clean line leads from the box to '%s'" % b["part"], "Give an anchor nearer the box, or leave part out.")
         for p in line_problems(got, world, mine):
             R.err("layout", "on %s, %s" % (where, p), "This should not happen: report it as a fault of the build.")
+    MX.use(d, None)
     d["routes"] = routes
     every = [P for r in routes.values() for P in r["labels"] + [r["lens"]] if P]
     R.notes.append("lines routed in %d views: %d straight, %d with one bend, %d with two" % (len(routes), *[sum(len(P) == n for P in every) for n in (2, 3, 4)]))
@@ -2235,6 +2357,7 @@ def resolve(R, d, ext):
     for i, s_ in enumerate(steps):
         if i in borrowed:
             continue
+        MX.use(d, MX.ref(d, s_))
         L = s_.get("lens")
         if R.errors and not (isinstance(L, dict) and "eye" in L):
             # the file has errors already: do not sample shapes that may be malformed; the build stops after this pass
@@ -2266,6 +2389,7 @@ def resolve(R, d, ext):
             s_["lens"] = L = view
         if isinstance(L, dict) and "show" in L:
             L["show"] = expand_show(d, L["show"])
+    MX.use(d, None)
     for i, (j, cap) in borrowed.items():
         L = dict(steps[j]["lens"])
         if cap:
@@ -2308,7 +2432,7 @@ def _validate(d):
     if not isinstance(d, dict):
         R.err("", "the file should hold one JSON object", "See the example in reference/spec.md.")
         return R, None
-    top = {"format", "orientation", "detail", "sidePictures", "meta", "view", "walls", "cut", "materials", "spools", "motion", "parts", "flows", "labels", "names", "steps", "lens", "boxes", "facts"}
+    top = {"format", "orientation", "detail", "sidePictures", "meta", "view", "walls", "cut", "materials", "spools", "motion", "parts", "flows", "labels", "names", "steps", "lens", "boxes", "facts", "axes", "links", "cycle"}
     check_keys(R, "", d, top, {"format", "meta", "parts", "motion", "labels", "steps"})
     if d.get("orientation", "horizontal") not in ("horizontal", "upright"):
         R.err("orientation", "orientation is \"horizontal\" (the default: the axis lies left to right) or \"upright\" (the axis stands up, on a base)",
@@ -2411,7 +2535,13 @@ def _validate(d):
             t = q["type"]
             keys = {"latch": ({"type", "of"}, {"of"}), "table": ({"type", "of", "points"}, {"of", "points"}), "lag": ({"type", "target", "up", "down", "off", "coast", "snap"}, {"target", "up", "down"}),
                     "sum": ({"type", "terms"}, {"terms"}), "pow": ({"type", "of", "exp", "scale"}, {"of", "exp"}), "abs": ({"type", "of", "scale"}, {"of"}),
-                    "pos": ({"type", "of", "scale"}, {"of"}), "mul": ({"type", "of"}, {"of"}), "state": ({"type", "start"}, set())}[t]
+                    "pos": ({"type", "of", "scale"}, {"of"}), "mul": ({"type", "of"}, {"of"}), "state": ({"type", "start"}, set()), "cycle": ({"type", "points"}, {"points"})}[t]
+            if t == "cycle":
+                if "cycle" not in d:
+                    R.err(qp + "/type", "a cycle quantity follows a crank, and this machine has none", "Use a table over the drive, or add axes, links and a cycle.")
+                pt = q.get("points")
+                if table(R, qp + "/points", pt, "cycle") and not (pt[0][0] >= 0 and pt[-1][0] <= 720):
+                    R.err(qp + "/points", "crank angles run from 0 to 720 degrees (two turns)", "0: the top, as the cycle starts.")
             if t == "state" and "start" in q:
                 num(R, qp + "/start", q["start"], -10, 10)
             check_keys(R, qp, q, keys[0], keys[1] | {"type"})
@@ -2486,7 +2616,10 @@ def _validate(d):
                     if x.get("of") not in C.quantities:
                         R.err("motion/gauges/%d/of" % i, "unknown quantity %r" % x.get("of"), "Name a quantity (0..1, shown as a percentage).")
     for k, sp in (d.get("spools") or {}).items():
-        if check_keys(R, "spools/" + k, sp, {"speed", "max", "dir"}, {"speed", "max", "dir"}):
+        if isinstance(sp, dict) and "axis" in sp and "speed" not in sp:     # timed by a link: it has no speed of its own
+            check_keys(R, "spools/" + k, sp, {"axis"}, {"axis"})
+            continue
+        if check_keys(R, "spools/" + k, sp, {"speed", "max", "dir", "axis"}, {"speed", "max", "dir"}):
             if sp.get("speed") not in C.quantities:
                 R.err("spools/%s/speed" % k, "unknown quantity %r" % sp.get("speed"), "Name the quantity this group turns with.")
             num(R, "spools/%s/max" % k, sp.get("max"), 0.01, 5)
@@ -2543,6 +2676,7 @@ def _validate(d):
                 for k in ("inner", "outer"):
                     if a.get(k) not in C.walls:
                         R.err(pp + "/air/" + k, "unknown wall %r" % a.get(k), "Name the walls of the passage.")
+    MX.check_axes(R, C, d, num, check_keys, is_num)
     if not ext:
         R.err("parts", "no turned shape (revolve, lathe, blades) defines the machine's size", "Describe at least the main body with a revolve.")
         ext_t = (0, 10, 3)
@@ -2583,7 +2717,7 @@ def _validate(d):
     for i, f in enumerate(d.get("flows") or []):
         fp = "flows/%d" % i
         if isinstance(f, dict) and "path" in f:   # a flow along a line: current in a wire, water in a pipe
-            if check_keys(R, fp, f, {"id", "kind", "rate", "path", "count", "speed", "parts"}, {"id", "kind", "rate", "path"}):
+            if check_keys(R, fp, f, {"id", "kind", "rate", "path", "count", "speed", "parts", "spread"}, {"id", "kind", "rate", "path"}):
                 if f.get("kind") not in FLOW_KINDS:
                     R.err(fp + "/kind", "unknown flow kind %r" % f.get("kind"), "Use one of: %s." % ", ".join(FLOW_KINDS))
                 if f.get("rate") not in C.quantities:
@@ -2595,6 +2729,8 @@ def _validate(d):
                         point3(R, C, fp + "/path/%d" % j, q)
                 if "count" in f:
                     num(R, fp + "/count", f["count"], 4, 400, True)
+                if "spread" in f:
+                    num(R, fp + "/spread", f["spread"], 0, 0.5 * max(ext_t[2], 1e-3))
                 if "speed" in f and is_num(f["speed"]):
                     num(R, fp + "/speed", f["speed"], 0.05, 10)
                 elif "speed" in f:   # a table over the length along the line, as older files wrote it
@@ -2682,8 +2818,17 @@ def _validate(d):
     names_known = set(C.names)
     for i, s in enumerate(steps):
         sp = "steps/%d" % i
-        if not check_keys(R, sp, s, {"name", "caption", "zone", "camera", "pan", "cut", "flows", "marks", "mark", "lens", "thumb", "hold"}, {"name", "caption", "zone"}):
+        if not check_keys(R, sp, s, {"name", "caption", "zone", "camera", "pan", "cut", "flows", "marks", "mark", "lens", "thumb", "hold", "crank", "moment"}, {"name", "caption", "zone"}):
             continue
+        if "crank" in s:
+            if "cycle" not in d:
+                R.err(sp + "/crank", "this machine has no crank to follow", "Add axes, links and a cycle, or remove crank.")
+            elif numlist(R, sp + "/crank", s["crank"], 2, 0, 720) and not 20 <= s["crank"][1] - s["crank"][0] <= 360:
+                R.err(sp + "/crank", "a step follows the crank through one stretch of its turn, 20 to 360 degrees long", "Write [from, to], for example [0, 180] for the first stroke.")
+            elif "moment" in s and num(R, sp + "/moment", s["moment"], 0, 720) and isinstance(s["crank"], list) and len(s["crank"]) == 2 and not s["crank"][0] <= s["moment"] <= s["crank"][1]:
+                R.err(sp + "/moment", "the moment %g lies outside the step's stretch %r" % (s["moment"], s["crank"]), "Pick an angle inside it: the one that shows the step best.")
+        elif "moment" in s:
+            R.err(sp + "/moment", "a moment belongs to a stretch of the crank's turn", "Write \"crank\": [from, to] too.")
         check_text(R, sp + "/name", s.get("name"), LIMITS["stepName"], name="step name")
         check_text(R, sp + "/caption", s.get("caption"), 20, sentences=1, name="caption")
         if len(steps) > 5 and SC.is_wide(((d.get("boxes") if isinstance(d.get("boxes"), list) else None) or [0])[-1]) and text_width("%d  %s" % (i + 1, s.get("name")), 12) > 66:
@@ -2719,12 +2864,16 @@ def _validate(d):
             if not isinstance(m, dict) or m.get("type") not in ("turn", "push"):
                 R.err(mp + "/type", "a mark is a turn or a push", "See 'steps' in reference/spec.md.")
             elif m["type"] == "turn":
-                check_keys(R, mp, m, {"type", "r", "s", "from", "to"}, {"type", "r", "s", "from", "to"})
+                check_keys(R, mp, m, {"type", "r", "s", "from", "to", "by", "about"}, {"type", "r", "s", "from", "to"})
+                if "about" in m and (not isinstance(m["about"], str) or m["about"] not in (d.get("axes") or {})):
+                    R.err(mp + "/about", "unknown axis %r" % (m["about"],), "Name one of axes, or leave it out for the main axis.")
                 if num(R, mp + "/s", m.get("s")) & num(R, mp + "/from", m.get("from")) & num(R, mp + "/to", m.get("to")):
                     radius_spec(R, C, mp + "/r", m.get("r"))
             else:
-                check_keys(R, mp, m, {"type", "from", "to"}, {"type", "from", "to"})
+                check_keys(R, mp, m, {"type", "from", "to", "by"}, {"type", "from", "to"})
                 point3(R, C, mp + "/from", m.get("from")); point3(R, C, mp + "/to", m.get("to"))
+            if "by" in m and m["by"] not in C.quantities:
+                R.err(mp + "/by", "unknown quantity %r" % (m["by"],), "Name the quantity that shows the mark (0 hidden, 1 shown): a cycle quantity shows it in its own stroke only.")
         if "mark" in s and s["mark"] not in MARKS:
             R.err(sp + "/mark", "unknown thumbnail mark %r" % s["mark"], "Use one of: %s." % ", ".join(MARKS))
         if "thumb" in s:
@@ -2801,8 +2950,8 @@ def _validate(d):
                         R.err(mp + "/spool", "unknown spool", "Name the spool this arrow turns with.")
                 else:
                     check_keys(R, mp, m, {"type", "kind", "points", "dots", "pack", "arrow", "rate", "delay", "grade"}, {"type", "kind", "points", "rate"})
-                    if m.get("kind") not in ("cold", "hot", "liquid", "move"):
-                        R.err(mp + "/kind", "a lens flow is cold, hot, liquid or move", "Pick cold (blue), hot (orange), liquid (teal) or move (red, a part changing position).")
+                    if m.get("kind") not in ("cold", "hot", "liquid", "move", "smoke"):
+                        R.err(mp + "/kind", "a lens flow is cold, hot, liquid, smoke or move", "Pick cold (blue), hot (orange), liquid (teal), smoke (grey) or move (red, a part changing position).")
                     if m.get("rate") not in C.quantities:
                         R.err(mp + "/rate", "unknown quantity %r" % m.get("rate"), "Name the quantity that drives it.")
                     if not isinstance(m.get("points"), list) or len(m["points"]) < 2:
@@ -2829,7 +2978,7 @@ def _validate(d):
     side = [wide_, long_, wide_] if d.get("orientation") == "upright" else [long_, wide_, wide_]
     SC.SUBJECT.clear()
     SC.SUBJECT.update(parts=set(C.parts), moves={p["id"] for p in d["parts"] if isinstance(p, dict) and p.get("move") and "id" in p}, walls=set(d.get("walls") or {}),
-                      layers=set((d.get("cut") or {}).get("layers") or {}), size=[v / max(max(side), 1e-6) for v in side])
+                      layers=set((d.get("cut") or {}).get("layers") or {}), cycle=MX.cycle_of(d), size=[v / max(max(side), 1e-6) for v in side])
     if not isinstance(boxes, list) or len(boxes) not in (0, 2):
         R.err("boxes", "there are exactly two side boxes (or none at all)", "Give two neighbouring topics, or leave boxes out if you cannot source them.")
         boxes = boxes[:2] if isinstance(boxes, list) else []
@@ -2912,15 +3061,32 @@ def _validate(d):
         if isinstance(f["source"], dict) and isinstance(f["source"].get("name"), str) and text_width("Source: " + f["source"]["name"], 11.5) > 204:
             R.err(fp + "/source/name", "the source's name does not fit on one line of the card", "Name the site and the page in a few words: \"Wikipedia, Kettle\".")
     # then what the build decides: lens shorthand, the framing, the label slots
+    check_scope(R, d)
     if R.errors:
         return R, None
+    if "axes" in d:
+        MX.check_links(R, d)
+        if R.errors:
+            return R, None
     EX.plan_cuts(R, d)
     out = copy.deepcopy(d)
+    mech = MX.attach(out) if "axes" in d else None
+    if mech:        # its size is taken from everything that is drawn, everywhere it goes
+        q = OL.sample_parts(out, 0.5, 24, sweep=True)
+        ext_t = out["_ext"] = (min(p[1] for p in q), max(p[1] for p in q), max(math.hypot(p[0], p[2]) for p in q))
     if not isinstance(out.get("facts"), list):
         out["facts"] = []
     for q in SO.check(R, out, ext_t):       # one body first: a close-up of a loose part is no use
         if q["node"].sh.get("loose"):
             R.notes.append("left apart on purpose: %s (%s)" % (SO.label(q["node"]), q["node"].sh["loose"]))
+    if mech and not R.errors:
+        size = max(ext_t[1] - ext_t[0], 2 * ext_t[2])
+        nodes = SO.nodes_of(out, size / 60)
+        MX.collisions(R, out, mech, nodes, size)
+        MX.use(out, None)
+        tie_anchors(out, nodes)
+        if not R.errors:
+            R.notes.append("the crank was turned through a whole cycle: nothing runs through anything else")
     check_open(R, out, ext_t)
     SO.flicker(R, out, ext_t)
     resolve(R, out, ext_t)
@@ -2937,11 +3103,11 @@ def _validate(d):
         out["labels"][i]["slot"] = s_
     check_blocks(R, out, slots)
     lens_gate(R, out)
+    MX.use(out, None)
     states, sight = route_lines(R, out, ext_t, center, dist, off, slots)
     if not R.errors:
         NM.place(sys.modules[__name__], R, out, center, dist, off, scene, states, sight)      # last: nothing moves for them
     check_words(R, d)
-    check_scope(R, d)
     if R.errors:
         return R, None
     out.pop("_lens_words", None); out.pop("_lens_metrics", None)
@@ -2949,6 +3115,9 @@ def _validate(d):
     if off != (0, 0) and off != (0.0, 0.0):
         out["view"]["offset"] = [off[0], off[1]]
     n_thumbs = TH.make(out, center, dist, off)
+    if mech:
+        out["extent"] = [round(v, 3) for v in out.pop("_ext")]
+        MX.detach(out)
     fill = fill_of(scene)
     if "distance" not in (d.get("view") or {}):
         R.notes.append("framing chosen: distance %.1f (the default would be %.1f), centre at s = %.2f%s; the drawing fills %.0f%% of the stage" % (

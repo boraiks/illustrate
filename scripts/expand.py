@@ -194,9 +194,36 @@ def ports(d):
     return [(p, sh) for p in d.get("parts") or [] if isinstance(p, dict) for sh in p.get("shapes") or [] if isinstance(sh, dict) and sh.get("type") == "port"]
 
 
+def arcs(R, path, o):
+    """an outline with round stretches written short: ["arc", u, v, radius, from, to] stands for the points along it
+    (degrees as on a clock face: 0 up, 90 to the right)"""
+    out = []
+    for i, q in enumerate(o):
+        if not (isinstance(q, list) and q and q[0] == "arc"):
+            out.append(q)
+            continue
+        if len(q) != 6 or not all(is_num(x) for x in q[1:]) or q[3] <= 0 or abs(q[5] - q[4]) > 360:
+            R.err("%s/%d" % (path, i), "an arc is [\"arc\", u, v, radius, from, to]", "u, v: its middle; from and to in degrees, 0 up and 90 to the right.")
+            return None
+        _, u, v, r, a, b = q
+        n = max(2, int(math.ceil(abs(b - a) / 6.0)))
+        out += [[rr(u + r * math.sin(math.radians(a + (b - a) * j / n))), rr(v + r * math.cos(math.radians(a + (b - a) * j / n)))] for j in range(n + 1)]
+    return [q for i, q in enumerate(out) if q != out[i - 1] or len(out) < 2]
+
+
 def expand(R, d, check_keys):
     """housings and stands into plain shapes; ports find the wall they grow from. False when something was wrong."""
     n0 = len(R.errors)
+    for pi, p in enumerate(d.get("parts") or []):
+        for i, sh in enumerate(p.get("shapes") or [] if isinstance(p, dict) and isinstance(p.get("shapes"), list) else []):
+            if isinstance(sh, dict) and sh.get("type") == "plate":
+                path = "parts/%d/shapes/%d" % (pi, i)
+                for path_, get, put in [(path + "/outline", sh.get("outline"), lambda v, sh=sh: sh.__setitem__("outline", v))] + \
+                        [("%s/holes/%d" % (path, j), h, lambda v, sh=sh, j=j: sh["holes"].__setitem__(j, v)) for j, h in enumerate(sh["holes"] if isinstance(sh.get("holes"), list) else [])]:
+                    if isinstance(get, list) and any(isinstance(q, list) and q and q[0] == "arc" for q in get):
+                        v = arcs(R, path_, get)
+                        if v:
+                            put(v)
     for pi, p in enumerate(d.get("parts") or []):
         if not isinstance(p, dict) or not isinstance(p.get("shapes"), list):
             continue

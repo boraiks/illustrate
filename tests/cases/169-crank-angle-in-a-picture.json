@@ -1,0 +1,11 @@
+{
+ "about": "a picture of the engine at another crank angle",
+ "base": "petrol-engine",
+ "expect": "pass",
+ "patch": [
+  {
+   "set": "facts/1/bookPicture/items/0/crank",
+   "value": 360
+  }
+ ]
+}

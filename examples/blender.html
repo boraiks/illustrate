@@ -2233,6 +2233,81 @@ function nameStarts(r){
 function rimStarts(c){ const out = []; for (let i=0;i<24;i++){ const a = i*Math.PI/12, n = [Math.cos(a), Math.sin(a)]; out.push({p:[c[0] + n[0]*c[2], c[1] + n[1]*c[2]], n, k:0}); } return out; }
 function boxStarts(r){ const g = 0.6, out = []; for (let i=1;i<6;i++){ const x = r[0] + (r[2]-r[0])*i/6, y = r[1] + (r[3]-r[1])*i/6; out.push({p:[r[2] + g, y], n:[1, 0], k:0}, {p:[r[0] - g, y], n:[-1, 0], k:0}, {p:[x, r[1] - g], n:[0, -1], k:0}, {p:[x, r[3] + g], n:[0, 1], k:0}); } return out; }
 
+/* ================= machines with more than one axis =================
+   A crank that drives a piston through a rod, cams that push valves, a pair of gears. Every motion follows from the
+   crank's angle alone (degrees; 0 is top dead centre at the start of the cycle), by the same laws as scripts/mech.py:
+   keep the two alike. A machine without `axes` never comes here (MECH is null). */
+const MECH = DATA.axes ? (function(){
+  const RAD = Math.PI/180, V = (x, y, z) => new T.Vector3(x, y, z), loc = (r, s, ph) => V(r*Math.sin(ph*RAD), s, r*Math.cos(ph*RAD));
+  const AX = {}, links = DATA.links || {}, spools = DATA.spools || {}, CY = DATA.cycle, cyc = CY.kind === 'four-stroke' ? 720 : 360, start = CY.start || 0;
+  Object.keys(DATA.axes).forEach(k => { const a = DATA.axes[k], y = a.toward === 'along' ? V(0, 1, 0) : loc(1, 0, a.toward), z = a.toward === 'along' ? V(0, 0, 1) : V(0, 1, 0);
+    AX[k] = new T.Matrix4().makeBasis(new T.Vector3().crossVectors(y, z), y, z).setPosition(loc(...a.at)); });
+  const col = (m, i) => new T.Vector3().setFromMatrixColumn(m, i), org = m => new T.Vector3().setFromMatrixPosition(m), axisOf = s => AX[spools[s].axis];
+  const alike = (a, b) => { const q = col(axisOf(a), 1).dot(col(axisOf(b), 1)); return q > 0.9999 ? 1 : q < -0.9999 ? -1 : 0; };
+  // how fast each shaft turns for one turn of the crank
+  const rate = {}; rate[CY.crank] = spools[CY.crank].dir || 1;
+  for (let n=0;n<=Object.keys(links).length;n++) Object.values(links).forEach(k => { if (k.type !== 'gears' && k.type !== 'timing' || !(k.from in rate) || k.to in rate) return;
+    rate[k.to] = k.type === 'gears' ? -(alike(k.from, k.to) > 0 ? 1 : -1)*rate[k.from]*k.teeth[0]/k.teeth[1] : (k.dir || 1)*Math.abs(rate[k.from])*k.ratio; });
+  const mod = (a, n) => ((a % n) + n) % n, angle = (s, th) => (rate[s] || 0)*th;
+  const slide = (R, L, th) => { const a = th*RAD; return R*Math.cos(a) + Math.sqrt(Math.max(0, L*L - Math.pow(R*Math.sin(a), 2))); };
+  const lift = (k, th) => { const u = mod(th - k.opens, cyc)/(k.closes - k.opens); return u < 1 ? k.lift*Math.pow(Math.sin(Math.PI*u), 2) : 0; };
+  const way = k => k.pushes ? (k.pushes === 'down' ? -1 : 1) : org(axisOf(k.cam)).y > org(axisOf(CY.crank)).y ? -1 : 1;
+  function pose(key, th){
+    if (key.startsWith('about ')) return AX[key.slice(6)].clone();
+    if (key.startsWith('spool ')){ const s = key.slice(6); return axisOf(s).clone().multiply(new T.Matrix4().makeRotationY(angle(s, th)*RAD)); }
+    const [name, end] = key.split('.'), k = links[name];
+    if (k.type === 'follower'){ const m = AX[k.axis].clone(); return m.setPosition(org(m).addScaledVector(col(m, 1), lift(k, th)*way(k))); }
+    const F = axisOf(k.crank), a = angle(k.crank, th)*RAD, pin = V(k.throw*Math.sin(a), 0, k.throw*Math.cos(a)).applyMatrix4(F), top = V(0, org(F).y + slide(k.throw, k.rod, th), 0);
+    if (end !== 'rod') return new T.Matrix4().makeTranslation(top.x, top.y, top.z);
+    const y = col(F, 1), z = top.clone().sub(pin).divideScalar(k.rod);
+    return new T.Matrix4().makeBasis(new T.Vector3().crossVectors(y, z), y, z).setPosition(pin);
+  }
+  // ---- outlines, [x, z] about a shaft: the cam that gives its valve this lift through the roller, and a gear's teeth
+  function camOutline(name, n){
+    const k = links[name], w = 360*(k.closes - k.opens)/cyc, c0 = k.base + k.roller, P = [], turn = nose(name)*RAD, ct = Math.cos(turn), st = Math.sin(turn);
+    for (let i=0;i<n;i++){ const a = -180 + 360*i/n, u = (a + w/2)/w, on = u > 0 && u < 1, h = on ? k.lift*Math.pow(Math.sin(Math.PI*u), 2) : 0, dh = on ? k.lift*Math.PI/(w*RAD)*Math.sin(2*Math.PI*u) : 0;
+      const s = Math.sin(a*RAD), c = Math.cos(a*RAD), r = c0 + h, tx = dh*s + r*c, tz = dh*c - r*s, L = Math.hypot(tx, tz), x = r*s + k.roller*tz/L, z = r*c - k.roller*tx/L;
+      P.push([x*ct + z*st, z*ct - x*st]); }
+    return P;
+  }
+  function nose(name){ const k = links[name], up = col(AX[k.axis], 1).multiplyScalar(way(k)), R = axisOf(k.cam).clone().setPosition(0, 0, 0).invert(), q = up.applyMatrix4(R); return Math.atan2(q.x, q.z)/RAD - angle(k.cam, (k.opens + k.closes)/2); }
+  function mesh(k){
+    const A = axisOf(k.from), B = axisOf(k.to), dir = (F, p) => { const q = p.applyMatrix4(F.clone().invert()); return Math.atan2(q.x, q.z)/RAD; }, pa = dir(A, org(B))*k.teeth[0]/360;
+    return dir(B, org(A)) - (alike(k.from, k.to) > 0 ? 0.5 - pa : pa - 0.5)*360/k.teeth[1];
+  }
+  function gearOutline(name, end){
+    const k = links[name], z = k.teeth[end === 'to' ? 1 : 0], m = k.module, rp = z*m/2, ra = rp + 0.92*m, rf = rp - 1.15*m, ph = end === 'to' ? mesh(k) : 0, P = [];
+    for (let i=0;i<z;i++) [[-0.36, rf], [-0.245, rp], [-0.12, ra], [0.12, ra], [0.245, rp], [0.36, rf]].forEach(([f, r]) => { const a = (360*(i + f)/z + ph)*RAD; P.push([r*Math.sin(a), r*Math.cos(a)]); });
+    return P;
+  }
+  // where a follower's roller stands on its own axis while the valve is shut, and the way it lies
+  function roller(name){ const k = links[name], F = axisOf(k.cam), I = AX[k.axis].clone().invert(), y = col(F, 1).applyMatrix4(I.clone().setPosition(0, 0, 0)); return {s:org(F).applyMatrix4(I).y + way(k)*(k.base + k.roller), phi:Math.atan2(y.x, y.z)/RAD, radius:k.roller}; }
+  const keyOf = sh => { const k = links[sh.link]; return sh.type === 'cam' ? 'spool ' + k.cam : sh.type === 'gear' ? 'spool ' + k[sh.end] : sh.type === 'roller' ? sh.link : sh.rides || (sh.spool && spools[sh.spool].axis ? 'spool ' + sh.spool : sh.about ? 'about ' + sh.about : null); };
+  // one group for everything fixed to the same body; the machine's group holds them all
+  const groups = {}; let host = null, theta = start, moved = -1;
+  function group(key){ if (!groups[key]){ const g = new T.Group(); g.userData.body = key; g.matrixAutoUpdate = false; g.matrix.copy(pose(key, theta)); host.add(g); groups[key] = g; } return groups[key]; }
+  const each = [];        // springs and the gas in the cylinder: what changes its shape as the crank turns
+  function place(){ if (moved === theta) return; moved = theta; Object.keys(groups).forEach(k => { if (!k.startsWith('about ')){ groups[k].matrix.copy(pose(k, theta)); groups[k].matrixWorldNeedsUpdate = true; } }); each.forEach(f => f(theta)); }
+  const lay = Object.values((DATA.cut || {}).layers || {}), half = lay.length ? lay.reduce((a, b) => b[1] - b[0] > a[1] - a[0] ? b : a) : [-90, 90];
+  return {cyc, start, links, half, pose, lift, slide, way, camOutline, gearOutline, roller, keyOf, group, place, each, driver:CY.crank, frame:k => AX[k],
+    mount(g){ host = g; }, theta:() => theta, set(th){ theta = mod(th, cyc); },
+    moves:key => !!key && !key.startsWith('about '),
+    // does this mesh look the same at every crank angle?
+    still(o){ if (o.userData.flex || o.material.userData && o.material.userData.gas) return false; for (let q = o; q && q !== host; q = q.parent) if (q.userData.body && !q.userData.body.startsWith('about ')) return false; return true; },
+    // a point of a moving body, given where it is on the opening page: where it is now (or at th)
+    carry(key, p, th){ return p.applyMatrix4(pose(key, start).invert()).applyMatrix4(pose(key, th === undefined ? theta : th)); },
+    ref(S){ return !S || !S.crank ? start : S.moment !== undefined ? S.moment : (S.crank[0] + S.crank[1])/2; },
+    table(P){ const t = mod(theta, cyc); let i = 0; while (i < P.length && P[i][0] <= t) i++; const n = P.length, a = i ? P[i-1] : [P[n-1][0] - cyc, P[n-1][1]], b = i < n ? P[i] : [P[0][0] + cyc, P[0][1]]; return a[1] + (b[1] - a[1])*(t - a[0])/((b[0] - a[0]) || 1); },
+    // a step goes through its own stretch of the turn slowly, rests a moment at its end and comes round again quickly
+    dwell:0,
+    advance(st, dt, w, pace){
+      if (!st){ this.dwell = 0; this.set(theta + w*360*dt); return; }
+      const p = mod(theta - st[0], cyc), span = st[1] - st[0];
+      if (p < span){ const q = p + span/3.0*pace*dt; if (q < span){ theta = mod(st[0] + q, cyc); this.dwell = 0; } else theta = mod(st[1] - 1e-3, cyc); if (q >= span && (this.dwell += dt) > 0.8) theta = mod(st[1], cyc); }
+      else { const q = p + (cyc - span)/1.1*dt; theta = q >= cyc ? mod(st[0], cyc) : mod(st[0] + q, cyc); this.dwell = 0; }
+    }};
+})() : null;
+
 /* ================= the look (product, not per subject) ================= */
 const LOOK = {
   // one palette for all metal: violet-black, violet, violet-grey, cool light, white
@@ -2244,7 +2319,7 @@ const LOOK = {
   tone:{lift:0.10, gamma:0.8, inner:0.7},
   flame:{o:'#e2702a', i:'#ffd08a'},
   flow:{across:2, per:4, len:1.3, rest:0.05, on:0.72, open:0.6, base:0.28,
-        col:{cold:'#3f7fc6', hot:'#d8742c', gas:'#3f7fc6', liquid:'#2b8fa3', electric:'#d9a514', oil:'#8a5a1c'}, w:{cold:1.1}},
+        col:{cold:'#3f7fc6', hot:'#d8742c', gas:'#3f7fc6', liquid:'#2b8fa3', electric:'#d9a514', oil:'#8a5a1c', smoke:'#5f5a66'}, w:{cold:1.1}},
   turn:{w:1.5, hl:7, hw:7, push:[1.8, 9, 9], col:'#b3261e'},
   ghost:0.5,
   lens:{cx:1140, cy:312, r:100, half:[-100, 80]},
@@ -2321,6 +2396,7 @@ const ROLES = {
   'plastic-light':{c:'#eceaf2', val:0.95, off:0.06, env:0.45, gloss:0.5, spec:0.35},
   // a heating element: it glows red hot as a whole while motion.glow's quantity is up
   'hot-wire':{c:'#e2d6d0', val:0.9, off:0.02, env:0.7, gloss:0.6, spec:0.5, emit:1},
+  'forged':{c:'#c4957a', val:0.86, off:0.16, env:0.5, gloss:0.5, spec:0.4},
   'mica':{c:'#f2e8cf', val:0.98, off:0.08, env:0.35, gloss:0.4, spec:0.25},
   'wire':{c:'#f0b48a', val:0.85, off:0.0, env:0.8, gloss:0.7, spec:0.6}
 };
@@ -2338,7 +2414,7 @@ function radius(spec, s){
 }
 const pointOf = p => [radius(p[0], p[1]), p[1], p[2] ?? 0];
 // the subject's extent, from its turned shapes: it sizes the default view and the depth shading
-const EXTENT = (function(){
+const EXTENT = DATA.extent ? {s0:DATA.extent[0], s1:DATA.extent[1], R:DATA.extent[2]} : (function(){
   let s0 = Infinity, s1 = -Infinity, R = 0;
   DATA.parts.forEach(pt => (pt.shapes || []).forEach(sh => {
     if (sh.type !== 'revolve' && sh.type !== 'lathe') return;
@@ -2394,7 +2470,7 @@ function applyZoomView(){
   if (z === 1) camera.setViewOffset(W, H, VOFF_X, VOFF_Y, W, H);
   else camera.setViewOffset(W, H, VOFF_X + ZM.fx*k, VOFF_Y + ZM.fy*k, W/z, H/z);
 }
-const engine = new T.Group(); scene.add(engine);
+const engine = new T.Group(); scene.add(engine); if (MECH) MECH.mount(engine);
 if (UP) engine.position.y = -S_MID;   // the axis stands up: s is height
 else { engine.rotation.z = -Math.PI/2; engine.position.x = -S_MID; }
 // an upright subject stands on the page: a soft contact shadow under its base (faint enough that the layout check ignores it)
@@ -2447,6 +2523,10 @@ void main(){
   gl_Position = projectionMatrix * mvPosition;
   #include <clipping_planes_vertex>
 }`;
+// is a point in one of the openings of a section face? each from voidA.xyz to voidB.xyz, voidA.w wide, voidB.w: flat ends
+const VOID_GLSL = `
+bool inVoid(vec3 p){ for (int i=0; i<VOIDS; i++){ vec3 a = voidA[i].xyz, d = voidB[i].xyz - a; float t = dot(p - a, d)/dot(d, d); if (voidB[i].w > 0.5 && (t < 0.0 || t > 1.0)) continue; if (distance(p, a + d*clamp(t, 0.0, 1.0)) < voidA[i].w) return true; } return false; }
+`;
 const METAL_FS = `
 #include <common>
 #include <clipping_planes_pars_fragment>
@@ -2769,7 +2849,7 @@ function shell(id, loops, mats, matOf, o){
   const S = {id, loops, mats, matOf, ports:o.name && PORTS[o.name] || [], cut:-1, outer:!!o.outer, spool:o.spool, layer:o.layer || 'casing', segs:o.segs || 120, name:o.name};
   S.mesh = new T.Mesh(new T.BufferGeometry(), mats); S.mesh.userData.part = id; if (o.spool) S.mesh.userData.spool = o.spool;
   S.mesh.userData.outer = S.outer; engine.add(S.mesh); pickables.push(S.mesh);
-  if (S.outer){ S.rim = new T.Mesh(S.mesh.geometry, rimMat); S.mesh.add(S.rim); }
+  if (S.outer && !MECH){ S.rim = new T.Mesh(S.mesh.geometry, rimMat); S.mesh.add(S.rim); }   // (a finned cylinder's rims, one behind another, would turn black)
   S.cap = new T.Mesh(new T.BufferGeometry(), P(id).capMat); S.cap.userData.part = id; S.cap.userData.outer = S.outer; if (o.spool) S.cap.userData.spool = o.spool;
   S.mesh.add(S.cap); pickables.push(S.cap);
   S.build = function(cf){
@@ -2858,7 +2938,7 @@ function eLocal(r, s, ph){ return new T.Vector3(r*Math.sin(ph), s, r*Math.cos(ph
    two walls), array (small shapes repeated round the axis), tube, ring, box, cylinder, sphere, cone (single
    pieces), flame and spray (glowing effects). Rotating groups (spools) turn with a quantity of the motion model. */
 const SPOOLS = {};
-Object.keys(DATA.spools || {}).forEach(k => { const g = new T.Group(); engine.add(g); SPOOLS[k] = Object.assign({group:g, angle:0}, DATA.spools[k]); });
+Object.keys(DATA.spools || {}).forEach(k => { const linked = MECH && DATA.spools[k].axis, g = linked ? MECH.group('spool ' + k) : new T.Group(); if (!linked) engine.add(g); SPOOLS[k] = Object.assign({group:g, angle:0, linked}, DATA.spools[k]); });
 const NAMED = {};   // named shapes, for the lens: {shells, meshes, rows, arrays, glows}
 const named = (n) => n ? (NAMED[n] || (NAMED[n] = {shells:[], meshes:[], rows:[], glows:[], arrays:[]})) : {shells:[], meshes:[], rows:[], glows:[], arrays:[]};
 const vaneSets = [], glows = [], clipLayers = {};
@@ -3105,10 +3185,65 @@ function capped(g, curve, sides){
   const p = g.attributes.position, row = sides + 1, last = p.count - row, pos = [], idx = []; const disc = (o, c, flip) => { const b = pos.length/3; pos.push(c.x, c.y, c.z); for (let i=0;i<row;i++) pos.push(p.getX(o + i), p.getY(o + i), p.getZ(o + i)); for (let i=0;i<sides;i++) idx.push(b, ...(flip ? [b + 2 + i, b + 1 + i] : [b + 1 + i, b + 2 + i])); };
   disc(0, curve.getPoint(0), true); disc(last, curve.getPoint(1), false); const e = new T.BufferGeometry(); e.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); e.setIndex(idx); e.computeVertexNormals(); return mergeGeos([g, e]);
 }
+/* ---------------- section faces of a machine cut flat ----------------
+   A machine with links is cut open by one plane through its main axis. Every solid the plane passes through gets its true
+   section face, lying in the cut: a plate shows its own outline, a turned piece its profile, a bored pipe its two walls.
+   A block is open where a pipe, a seat or a bush is let into it (its `voids`: [from, to, radius, flat ends] in its frame). */
+const SECT = MECH && Math.abs(MECH.half[1] - MECH.half[0] - 180) < 0.01 ? (function(){
+  const n = eLocal(1, 0, (MECH.half[0] + 90)*D2R), lift = 0.012, faces = [];
+  const inlays = [];      // what is let into blocks: rings first, then pipes
+  DATA.parts.forEach(p => (p.shapes || []).forEach(sh => { if (!sh.clip) return; const key = MECH.keyOf(sh); if (MECH.moves(key)) return; const M = key ? MECH.pose(key, 0) : new T.Matrix4();
+    if (sh.type === 'revolve' && sh.whole && Math.min(...sh.profile.map(q => q[0])) > 1e-6){ const s = sh.profile.map(q => q[1]); inlays.push({sh, rank:1, seg:[[V3(0, Math.min(...s), 0).applyMatrix4(M), V3(0, Math.max(...s), 0).applyMatrix4(M), Math.max(...sh.profile.map(q => q[0])), 1]]}); }
+    if (sh.type === 'tube' && sh.bore){ const c = pathCurve(sh), k = 14, P = []; for (let i=0;i<=k;i++) P.push(c.getPointAt(i/k).applyMatrix4(M)); inlays.push({sh, rank:2, seg:P.slice(1).map((q, i) => [P[i], q, sh.radius, 0])}); } }));
+  const VS = 'varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix*modelViewMatrix*vec4(position, 1.0); }';
+  const FS = 'uniform vec3 color; uniform float opacity; varying vec3 vP; uniform vec4 voidA[VOIDS]; uniform vec4 voidB[VOIDS];' + VOID_GLSL + 'void main(){ if (inVoid(vP)) discard; gl_FragColor = vec4(color, opacity);\n#include <colorspace_fragment>\n}';
+  function material(id, voids){
+    const m0 = P(id).capMat; if (!voids.length) return m0;
+    const A = voids.map(v => new T.Vector4(v[0].x, v[0].y, v[0].z, v[2])), B = voids.map(v => new T.Vector4(v[1].x, v[1].y, v[1].z, v[3])), u = {color:{value:m0.color}, opacity:{value:1}, voidA:{value:A}, voidB:{value:B}};
+    const m = new T.ShaderMaterial({uniforms:u, defines:{VOIDS:voids.length}, vertexShader:VS, fragmentShader:FS, transparent:true, side:T.DoubleSide, polygonOffset:true, polygonOffsetFactor:1, polygonOffsetUnits:1});
+    Object.defineProperty(m, 'opacity', {get:() => m0.opacity, set(v){}, configurable:true}); m.onBeforeRender = () => { u.opacity.value = m0.opacity; }; m.userData.voids = {A, B}; return m;
+  }
+  // the section face(s) of one shape, in the frame of the body it is fixed to
+  function geometry(sh, M){
+    const I = M.clone().invert(), nL = n.clone().applyMatrix4(I.clone().setPosition(0, 0, 0)), p0 = V3(0, 0, 0).applyMatrix4(I), up = nL.clone().multiplyScalar(lift), list = [];
+    if (sh.type === 'plate' && sh.plane === 'cross' && Math.abs(nL.y) > 0.999 && Math.abs(p0.y - sh.s) < sh.thickness/2){
+      const shp = new T.Shape(sh.outline.map(p => new T.Vector2(p[0], p[1]))); (sh.holes || []).forEach(h => shp.holes.push(new T.Path(h.map(p => new T.Vector2(p[0], p[1])))));
+      const g = new T.ShapeGeometry(shp), ph = (sh.phi || 0)*D2R, c = Math.cos(ph), s = Math.sin(ph); g.applyMatrix4(new T.Matrix4().set(c, s, 0, 0,  0, 0, 1, p0.y,  -s, c, 0, 0,  0, 0, 0, 1)); list.push(g);
+    } else if (sh.type === 'revolve' && Math.abs(nL.y) < 1e-3 && Math.abs(nL.dot(p0)) < 1e-3){
+      const u = V3(0, 1, 0).cross(nL), a = Math.atan2(u.x, u.z), L = orient(sh.profile, true); [[a, 1], [a + Math.PI, -1]].forEach(([q, sg]) => list.push(faceGeo(L, q, sg)));
+    } else if (sh.type === 'cylinder' && sh.axis === 'radial' && !sh.tilt && Math.abs(eLocal(1, 0, (sh.at[2] || 0)*D2R).dot(nL)) > 0.999){
+      const c = eLocal(radius(sh.at[0], sh.at[1]), sh.at[1], (sh.at[2] || 0)*D2R), d = nL.dot(p0.clone().sub(c)); if (Math.abs(d) < sh.length/2){ const g = new T.CircleGeometry(sh.radius, 40); g.applyMatrix4(new T.Matrix4().makeRotationFromQuaternion(new T.Quaternion().setFromUnitVectors(V3(0, 0, 1), nL)).setPosition(c.addScaledVector(nL, d))); list.push(g); }
+    } else if (sh.type === 'tube' && sh.bore){
+      const c = pathCurve(sh), k = sh.segments || 60, pos = [], idx = []; for (let i=0;i<=k;i++){ const q = c.getPointAt(i/k), t = c.getTangentAt(i/k), b = t.clone().cross(nL).normalize(); if (Math.abs(nL.dot(q.clone().sub(p0))) > 1e-3) return []; [-sh.radius, -sh.bore, sh.bore, sh.radius].forEach(r => pos.push(q.x + b.x*r, q.y + b.y*r, q.z + b.z*r)); }
+      for (let i=0;i<k;i++) [0, 2].forEach(o => { const a = 4*i + o; idx.push(a, a+1, a+4, a+1, a+5, a+4); });
+      const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); list.push(g);
+    }
+    list.forEach(g => g.translate(up.x, up.y, up.z)); return list;
+  }
+  return {
+    faces,
+    add(id, sh, parent, N){
+      const key = MECH.keyOf(sh), M = key ? MECH.pose(key, MECH.start) : new T.Matrix4(), I = M.clone().invert(), rank = (inlays.find(q => q.sh === sh) || {rank:3}).rank;
+      const voids = MECH.moves(key) ? [] : [].concat(...inlays.filter(q => q.rank < rank).map(q => q.seg.map(v => [v[0].clone().applyMatrix4(I), v[1].clone().applyMatrix4(I), v[2], v[3]])));
+      geometry(sh, M).forEach(g => { const o = new T.Mesh(g, material(id, voids)); if (!voids.length) o.userData.both = true; o.userData.part = id; o.userData.outer = !MECH.moves(key); parent.add(o); pickables.push(o); N.meshes.push(o); faces.push(o); });
+    },
+    show(cf){ faces.forEach(o => { o.visible = cf > 0.995; }); }
+  };
+})() : null;
+// the middle line of a pipe, from its points
+function pathCurve(sh){ const p = sh.path.map(pointOf); for (let i=1;i<p.length;i++){ while (p[i][2] - p[i-1][2] > 180) p[i][2] -= 360; while (p[i][2] - p[i-1][2] < -180) p[i][2] += 360; } return new T.CatmullRomCurve3(p.map(q => eLocal(q[0], q[1], q[2]*D2R)), false, 'centripetal'); }
+function V3(x, y, z){ return new T.Vector3(x, y, z); }
+// round walls of a plate look round: neighbouring faces that meet at a slight angle share their shading
+function smoothed(g, deg){
+  const p = g.attributes.position, n = p.count, F = [], at = new Map(), key = i => Math.round(p.getX(i)*2e3) + ',' + Math.round(p.getY(i)*2e3) + ',' + Math.round(p.getZ(i)*2e3), a = V3(), b = V3(), c = V3(), out = new Float32Array(n*3), lim = Math.cos(deg*D2R);
+  for (let i=0;i<n;i+=3){ a.fromBufferAttribute(p, i); b.fromBufferAttribute(p, i+1); c.fromBufferAttribute(p, i+2); const N = b.clone().sub(a).cross(c.clone().sub(a)); F.push([N, N.clone().normalize()]); for (let k=0;k<3;k++){ const q = key(i+k); if (!at.has(q)) at.set(q, []); at.get(q).push(i/3); } }
+  for (let i=0;i<n;i++){ const f = F[(i - i % 3)/3], s = V3(); at.get(key(i)).forEach(j => { if (F[j][1].dot(f[1]) > lim) s.add(F[j][0]); }); s.normalize(); out[3*i] = s.x; out[3*i+1] = s.y; out[3*i+2] = s.z; }
+  g.setAttribute('normal', new T.BufferAttribute(out, 3)); return g;
+}
 function buildShape(part, sh){
-  const id = part.id, N = named(sh.name), parent = sh.spool && SPOOLS[sh.spool] && sh.type !== 'revolve' ? SPOOLS[sh.spool].group : (MOVERS[id] ? MOVERS[id].g : engine);
+  const id = part.id, N = named(sh.name), body = MECH ? MECH.keyOf(sh) : null, parent = body ? MECH.group(body) : sh.spool && SPOOLS[sh.spool] && sh.type !== 'revolve' ? SPOOLS[sh.spool].group : (MOVERS[id] ? MOVERS[id].g : engine);
   const matList = () => (sh.materials || [sh.material]).map(m => M(id, m, sh.clip ? {clip:true} : undefined));
-  if (sh.type === 'revolve'){
+  if (sh.type === 'revolve' && !(sh.whole && sh.clip)){
     const authored = [sh.profile].concat(sh.holes || []);
     const loops = authored.map((l, i) => orient(l, i === 0));
     const bores = sh.name && PORTS[sh.name] ? PORTS[sh.name].filter(o => o.bore !== false).map(o => [o.phi*D2R, o.s, portBore(o), portMouth(o, loops[0])]) : null;
@@ -3187,20 +3322,21 @@ function buildShape(part, sh){
     glows.push(G); N.glows.push(G); return;
   }
   // pieces that are not turned shapes; with clip they are cut by a layer's wedge and fade with the outer skins
-  const C = sh.clip || sh.with ? clipFor(sh.clip || sh.with) : null;
+  const C = sh.clip || sh.with ? clipFor(sh.clip || sh.with) : null, fades = !!C && !(MECH && MECH.moves(body));   // a piston is cut with its cylinder, but stays solid when the case turns to glass
   // "with": taken away whole when its layer's cut reaches it (it sits on that wall)
   const goes = sh.with ? (phis, half, show) => { const V = {build(cf){ const [a0, a1] = cutRange(sh.with, cf), open = a1 - a0 > 0.002, m = (a0 + a1)/2, h = (a1 - a0)/2;
     if (V.ra !== undefined && Math.abs(a0 - V.ra) < 1e-4 && Math.abs(a1 - V.rb) < 1e-4) return; V.ra = a0; V.rb = a1; show(phis.map(p => !open || Math.abs(angDiff(p, m)) > h + half)); }}; vaneSets.push(V); } : null;
   const phiSpan = g => { g.computeBoundingBox(); const p = g.attributes.position, A = []; for (let i=0;i<p.count;i++) if (Math.hypot(p.getX(i), p.getZ(i)) > 1e-4) A.push(Math.atan2(p.getX(i), p.getZ(i))); if (!A.length) return [0, 0]; const m = Math.atan2(A.reduce((s, a) => s + Math.sin(a), 0), A.reduce((s, a) => s + Math.cos(a), 0)); return [m, Math.max(...A.map(a => Math.abs(angDiff(a, m))))]; };
   const mats = {};
   function mat(name){
-    if (!mats[name]){ const m = M(id, name, sh.clip ? {clip:true} : undefined); if (sh.clip){ m.clippingPlanes = C.planes; m.clipIntersection = true; } if (C) C.mats.push(m); mats[name] = m; }
+    if (!mats[name]){ const m = M(id, name, sh.clip ? {clip:true} : undefined); if (sh.clip){ m.clippingPlanes = C.planes; m.clipIntersection = true; } if (fades) C.mats.push(m); mats[name] = m; }
     return mats[name];
   }
   const ePt = p => { const q = pointOf(p); return eLocal(q[0], q[1], q[2]*D2R); };
   function put(geo, name){
-    const m = new T.Mesh(geo, mat(name)); m.userData.part = id; m.userData.outer = !!C; parent.add(m); pickables.push(m); N.meshes.push(m);
-    if (C) outerParts.add(id);
+    const m = new T.Mesh(geo, mat(name)); m.userData.part = id; m.userData.outer = fades; parent.add(m); pickables.push(m); N.meshes.push(m);
+    if (fades) outerParts.add(id);
+    if (SECT && sh.clip && !m.userData.section) SECT.add(id, sh, parent, N);
     if (goes && sh.type !== 'array'){ const q = phiSpan(geo); goes([q[0]], q[1], v => { m.visible = v[0]; }); }
     return m;
   }
@@ -3249,6 +3385,17 @@ function buildShape(part, sh){
     put(mergeGeos(geos), sh.material); return;
   }
   if (sh.type === 'toothed'){ put(toothedGeo(sh), sh.material); return; }
+  if (sh.type === 'revolve'){ put(revolveGeo([sh.profile].concat(sh.holes || []).map((l, i) => orient(l, i === 0)), 0, TAU, sh.segments || 64, null), (sh.materials || [sh.material])[0]); return; }   // whole, and cut by the flat of a layer
+  if (sh.type === 'cam' || sh.type === 'gear'){
+    // drawn across the shaft at s: the outline lies in x and z about it
+    const P0 = sh.type === 'cam' ? MECH.camOutline(sh.link, 180) : MECH.gearOutline(sh.link, sh.end), shp = new T.Shape(P0.map(p => new T.Vector2(p[0], p[1])));
+    if (sh.inner){ const h = new T.Path(); h.absarc(0, 0, sh.inner, 0, TAU, true); shp.holes.push(h); }
+    const bev = sh.type === 'cam' ? 0.05*sh.thickness : 0, g = new T.ExtrudeGeometry(shp, {depth:sh.thickness - 2*bev, bevelEnabled:bev > 0, bevelThickness:bev, bevelSize:bev, bevelOffset:-bev, bevelSegments:2, curveSegments:24});
+    g.translate(0, 0, -(sh.thickness - 2*bev)/2); g.applyMatrix4(new T.Matrix4().set(1, 0, 0, 0,  0, 0, -1, sh.s,  0, 1, 0, 0,  0, 0, 0, 1)); g.computeVertexNormals(); put(g, sh.material); return;
+  }
+  if (sh.type === 'roller'){ const q = MECH.roller(sh.link); put(shapeGeo({shape:'cylinder', at:[0, q.s, q.phi], radius:q.radius, length:sh.length, axis:'radial', sides:36}), sh.material); return; }
+  if (sh.type === 'charge'){ makeCharge(part, sh, N, C); return; }
+  if (sh.type === 'spark'){ makeSpark(part, sh, N); return; }
   if (sh.type === 'knob'){ put(shapeGeo(Object.assign({}, sh, {shape:'custom', geo:knobGeo(sh), axis:sh.axis || 'radial'})), sh.material); return; }
   if (sh.type === 'spout'){ put(shapeGeo(Object.assign({}, sh, {shape:'custom', geo:spoutGeo(sh), axis:'radial'})), sh.material); return; }
   if (sh.type === 'handle'){ put(handleGeo(sh), sh.material); return; }
@@ -3256,7 +3403,12 @@ function buildShape(part, sh){
     // a helix of wire round the axis, optionally wound on a former (a cross of two flat plates, or a thin tube)
     const n = Math.max(24, Math.round(sh.turns*28)), pts = [];
     for (let i=0;i<=n;i++){ const t = i/n; pts.push(eLocal(radius(sh.r, sh.from + (sh.to - sh.from)*t), sh.from + (sh.to - sh.from)*t, ((sh.phase || 0) + 360*sh.turns*t)*D2R)); }
-    put(new T.TubeGeometry(new T.CatmullRomCurve3(pts, false, 'centripetal'), n*2, sh.wire, sh.sides || 8, false), sh.material);
+    const wound = put(new T.TubeGeometry(new T.CatmullRomCurve3(pts, false, 'centripetal'), n*2, sh.wire, sh.sides || 8, false), sh.material);
+    if (sh.squeeze){   // a valve's spring: the end that the valve holds comes nearer as the valve opens
+      const k = MECH.links[sh.squeeze], L0 = sh.to - sh.from, down = MECH.way(k) < 0, still = down ? sh.from : sh.to, q0 = wound.geometry.attributes.position.array.slice(), set = th => { const f = 1 - MECH.lift(k, th)/L0, q = wound.geometry.attributes.position;
+        for (let i=1;i<q0.length;i+=3) q.array[i] = still + (q0[i] - still)*f; q.needsUpdate = true; };
+      set(MECH.theta()); MECH.each.push(set); wound.userData.flex = true;
+    }
     // a heating coil (a material that glows) gets a soft red-hot haze that follows the glow quantity
     const role = ((DATA.materials || {})[sh.material] || {}).role || sh.material;
     if (ROLES[role] && ROLES[role].emit){
@@ -3279,13 +3431,14 @@ function buildShape(part, sh){
     // phi, and the plate stands out of that plane both ways (a handle, a fin, a bracket); cross: the outline is drawn
     // across the axis at s, u to the right of phi's radial line and v out along it (a flange, a guard)
     const shp = new T.Shape(sh.outline.map(p => new T.Vector2(p[0], p[1])));
+    (sh.holes || []).forEach(h => shp.holes.push(new T.Path(h.map(p => new T.Vector2(p[0], p[1])))));
     const bev = sh.bevel || 0, th = sh.thickness;
     const g = new T.ExtrudeGeometry(shp, {depth:Math.max(1e-4, th - 2*bev), bevelEnabled:bev > 0, bevelThickness:bev, bevelSize:bev, bevelSegments:3, curveSegments:24});
     g.translate(0, 0, -(th - 2*bev)/2);
     const ph = (sh.phi || 0)*D2R, sn = Math.sin(ph), cs = Math.cos(ph), m4 = new T.Matrix4();
     if ((sh.plane || 'side') === 'side') m4.set(0, sn, cs, 0,  1, 0, 0, 0,  0, cs, -sn, 0,  0, 0, 0, 1);
     else m4.set(cs, sn, 0, 0,  0, 0, -1, sh.s || 0,  -sn, cs, 0, 0,  0, 0, 0, 1);
-    g.applyMatrix4(m4); g.computeVertexNormals();
+    g.applyMatrix4(m4); g.computeVertexNormals(); if (body) smoothed(g, 24);
     put(g, sh.material); return;
   }
   if (sh.type === 'loft'){
@@ -3332,6 +3485,7 @@ function buildShape(part, sh){
     for (let i=1;i<pts.length;i++){ while (pts[i][2] - pts[i-1][2] > 180) pts[i][2] -= 360; while (pts[i][2] - pts[i-1][2] < -180) pts[i][2] += 360; }
     const curve = new T.CatmullRomCurve3(pts.map(p => eLocal(p[0], p[1], p[2]*D2R)), false, 'centripetal');
     const segs = sh.segments || (sh.clamps ? Math.max(24, pts.length*8) : Math.max(28, pts.length*6)), sides = sh.sides || (sh.clamps ? 7 : 8);
+    if (sh.bore){ put(boredTube(curve, segs, sh.radius, sh.bore, sh.sides || 20), sh.material); return; }
     put(DATA.detail === 'off' ? new T.TubeGeometry(curve, segs, sh.radius, sides, false) : capped(new T.TubeGeometry(curve, segs, sh.radius, sides, false), curve, sides), sh.material);
     if (sh.clamps){
       const up = new T.Vector3(0, 0, 1), q = new T.Quaternion(), m4 = new T.Matrix4(), one = new T.Vector3(1, 1, 1), rad = sh.radius;
@@ -3344,6 +3498,37 @@ function buildShape(part, sh){
     }
     return;
   }
+}
+// a pipe with a wall: outside, inside and the two ring-shaped ends
+function boredTube(curve, segs, ro, ri, sides){
+  const A = new T.TubeGeometry(curve, segs, ro, sides, false), B = new T.TubeGeometry(curve, segs, ri, sides, false), ix = B.index.array, n = B.attributes.normal.array;
+  for (let i=0;i<ix.length;i+=3){ const t = ix[i+1]; ix[i+1] = ix[i+2]; ix[i+2] = t; } for (let i=0;i<n.length;i++) n[i] = -n[i];
+  const a = A.attributes.position, b = B.attributes.position, row = sides + 1, pos = [], idx = [];
+  [[0, 1], [a.count - row, 0]].forEach(([o, first]) => { const k0 = pos.length/3; for (let i=0;i<row;i++) pos.push(a.getX(o+i), a.getY(o+i), a.getZ(o+i), b.getX(o+i), b.getY(o+i), b.getZ(o+i));
+    for (let i=0;i<sides;i++){ const p = k0 + 2*i; if (first) idx.push(p, p+1, p+2, p+1, p+3, p+2); else idx.push(p, p+2, p+1, p+1, p+2, p+3); } });
+  const e = new T.BufferGeometry(); e.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); e.setIndex(idx); e.computeVertexNormals(); return mergeGeos([A, B, e]);
+}
+/* what fills the cylinder: a see-through body between the piston's crown and the head, whose colour tells what it is.
+   states: [crank angle, what, how dense]; between two of them colour and density change smoothly */
+const GAS = {none:'#ffffff', air:'#a9d3f5', mixture:'#7fc4d8', squeezed:'#3f9fb4', fire:'#ff9a1f', burnt:'#7d7480'}, CHARGES = [];
+function makeCharge(part, sh, N, C){
+  const m = clearMat(part.id, {c:GAS.mixture, body:0.4, rim:0.15}); m.userData.gas = true; const g = new T.CylinderGeometry(sh.r, sh.r, 1, 72, 1, false); g.translate(0, 0.5, 0); m.side = T.BackSide;
+  if (C){ m.clippingPlanes = C.planes; m.clipIntersection = true; }
+  const o = new T.Mesh(g, m); o.userData.part = part.id; o.userData.noInk = true; o.renderOrder = 1; pickables.push(o); N.meshes.push(o);
+  const room = new T.Group(); room.add(o); engine.add(room);      // what moves is the group, so that the close-up's copy goes with it
+  const k = MECH.links[sh.link], axis = new T.Vector3().setFromMatrixPosition(MECH.frame(DATA.spools[k.crank].axis)).y, a = new T.Color(), b = new T.Color(), S = sh.states;
+  const set = th => { const low = axis + MECH.slide(k.throw, k.rod, th) + sh.crown; room.position.y = low; room.scale.y = Math.max(1e-3, sh.top - low);
+    const t = ((th % MECH.cyc) + MECH.cyc) % MECH.cyc; let i = 0; while (i < S.length && S[i][0] <= t) i++; const p = i ? S[i-1] : [S[S.length-1][0] - MECH.cyc].concat(S[S.length-1].slice(1)), q = i < S.length ? S[i] : [S[0][0] + MECH.cyc].concat(S[0].slice(1)), f = (t - p[0])/((q[0] - p[0]) || 1);
+    m.color.copy(a.set(GAS[p[1]])).lerp(b.set(GAS[q[1]]), f); G.dense = p[2] + (q[2] - p[2])*f; };
+  const G = {g:room, m, sh, dense:0}; set(MECH.theta()); MECH.each.push(set); CHARGES.push(G);
+}
+// the spark: a small star of light that turns to face the reader
+function makeSpark(part, sh, N){
+  const q = pointOf(sh.at), R = sh.size, pts = []; for (let i=0;i<20;i++){ const r = i % 2 ? 0.2 : i % 4 ? 0.62 : 1; pts.push(new T.Vector2(R*r*Math.cos(i*Math.PI/10), R*r*Math.sin(i*Math.PI/10))); }
+  const m = new T.MeshBasicMaterial({color:'#fff3b0', transparent:true, depthTest:false, depthWrite:false}), e = new T.MeshBasicMaterial({color:'#ff9d1c', transparent:true, depthTest:false, depthWrite:false});
+  const at = eLocal(q[0], q[1], q[2]*D2R), G = {type:'spark', sh, g:new T.Group(), ms:[m, e]}; G.g.position.copy(at); engine.add(G.g);
+  [[e, 1.0, 3], [m, 0.62, 4]].forEach(([mt, k, z]) => { const o = new T.Mesh(new T.ShapeGeometry(new T.Shape(pts)), mt); o.scale.setScalar(k); o.renderOrder = z; o.userData.part = part.id; o.userData.noInk = true; G.g.add(o); N.meshes.push(o); o.userData.face = true; });
+  glows.push(G);
 }
 // flame tongues and spray: soft glowing shapes
 const FLAME_VS = `varying vec3 vN; varying vec3 vV;
@@ -3399,7 +3584,7 @@ function applyCut(s){
   const cf = s <= 0.5 ? 0 : smooth((s-0.5)/0.38);
   shells.forEach(S => S.build(cf));
   vaneSets.forEach(V => V.build(cf));
-  setClips(cf);
+  setClips(cf); if (SECT) SECT.show(cf);
   shellOp = op; cutFrac = cf; shellPick = op > 0.6;
   shells.filter(S => S.outer).forEach(S => {
     const mats = Array.isArray(S.mesh.material) ? S.mesh.material : [S.mesh.material];
@@ -3459,6 +3644,7 @@ function qTarget(d){
     case 'mul': return d.of.reduce((a, n) => a*qInput(n), 1);
     case 'latch': return Math.max(qInput(d.of), Q[d.__name] || 0);   // only ever rises: chopped food stays chopped
     case 'lag': return qInput(d.target);
+    case 'cycle': return MECH.table(d.points);
     case 'state': return Q[d.__name] ?? (d.start || 0);   // only events (and a step's hold) change it
   }
   return 0;
@@ -3489,12 +3675,22 @@ function motionStep(dt){
     ev.on = on;
   });
   updateMovers(dt);
+  if (MECH) crankOn(dt);
   Object.values(SPOOLS).forEach(S => {
+    if (S.linked) return;
     const w = (Q[S.speed] || 0)*S.max*S.dir;
     const isHand = HAND && SPOOLS[HAND.spool] === S;
     if (isHand){ if (!RM || hand) S.angle += w*TAU*dt*(hand ? 0 : 1); }
     else if (!RM) S.angle += w*TAU*dt;
   });
+}
+// the crank: at its own speed on the open page, by hand while the machine is off, and stroke by stroke in a step
+function crankOn(dt){
+  const S = SPOOLS[MECH.driver], w = (Q[S.speed] || 0)*S.max, st = stepIdx >= 0 && !overview && !opening && eng.fuelOn ? STEPS[stepIdx] : null;
+  if (hand && HAND && SPOOLS[HAND.spool] === S) MECH.set(S.angle/D2R/S.dir);
+  else if (RM) MECH.set(MECH.ref(st));
+  else MECH.advance(st && st.crank ? st.crank : null, dt, w, 0.75 + 0.9*Math.abs(Q[S.speed] || 0));
+  S.angle = MECH.theta()*D2R*S.dir;
 }
 function settleQuantities(){ QORDER.forEach(k => { Q[k] = HOLD && HOLD[k] !== undefined ? HOLD[k] : qTarget(QDEF[k]); }); }
 settleQuantities();
@@ -3533,7 +3729,18 @@ const MACHINE = (function(){
   let made = null;
   const M4 = () => new T.Matrix4();
   // one triangle list per part and kind, in world directions, cut the way the hero's clip planes cut it
+  // the same for a piece that nothing cuts: every corner once, straight through the matrix (an engine is drawn at several angles)
+  function carry(m, toWorld, out){
+    const g = m.geometry, ix = g.index && g.index.array; if (!g.attributes.position || !g.attributes.position.count) return; if (!g.attributes.normal) g.computeVertexNormals();
+    const p = g.attributes.position.array, n = g.attributes.normal.array, e = toWorld.elements, c = new T.Matrix3().getNormalMatrix(toWorld).elements, N = g.attributes.position.count, P = new Float32Array(N*3), Q = new Float32Array(N*3), flip = toWorld.determinant() < 0;
+    for (let i=0;i<N*3;i+=3){ const x = p[i], y = p[i+1], z = p[i+2], u = n[i], v = n[i+1], w = n[i+2], a = c[0]*u + c[3]*v + c[6]*w, b = c[1]*u + c[4]*v + c[7]*w, d = c[2]*u + c[5]*v + c[8]*w, l = Math.hypot(a, b, d) || 1;
+      P[i] = e[0]*x + e[4]*y + e[8]*z + e[12]; P[i+1] = e[1]*x + e[5]*y + e[9]*z + e[13]; P[i+2] = e[2]*x + e[6]*y + e[10]*z + e[14]; Q[i] = a/l; Q[i+1] = b/l; Q[i+2] = d/l; }
+    const count = ix ? ix.length : N, A = new Float32Array(count*3), B = new Float32Array(count*3);
+    for (let i=0;i+2<count;i+=3) for (let k=0;k<3;k++){ const j = i + (flip && k ? 3 - k : k), q = 3*(ix ? ix[j] : j), t = 3*(i + k); A[t] = P[q]; A[t+1] = P[q+1]; A[t+2] = P[q+2]; B[t] = Q[q]; B[t+1] = Q[q+1]; B[t+2] = Q[q+2]; }
+    out.pos = A; out.nor = B;
+  }
   function bake(m, toWorld, planes, out){
+    if (MECH && (!planes || planes.length < 2)){ carry(m, toWorld, out); return; }
     const src = m.geometry, g = src.index ? src.toNonIndexed() : src; if (!g.attributes.position || !g.attributes.position.count) return; if (!g.attributes.normal) g.computeVertexNormals();
     const p = g.attributes.position, n = g.attributes.normal, nm = new T.Matrix3().getNormalMatrix(toWorld), a = new T.Vector3(), b = new T.Vector3(), flip = toWorld.determinant() < 0;
     const vert = i => { a.fromBufferAttribute(p, i).applyMatrix4(toWorld); b.fromBufferAttribute(n, i).applyMatrix3(nm).normalize(); return [a.x, a.y, a.z, b.x, b.y, b.z]; };
@@ -3542,15 +3749,26 @@ const MACHINE = (function(){
     for (let i=0;i+2<p.count;i+=3){ const P = [vert(i), vert(i+1), vert(i+2)]; if (!planes || planes.length < 2){ put(P); continue; }
       const keep = side(P, planes[0], 1); if (keep.length > 2) put(keep); const rest = side(P, planes[0], -1); if (rest.length > 2){ const r2 = side(rest, planes[1], 1); if (r2.length > 2) put(r2); } }   // what lies behind both planes is the open wedge
   }
-  function get(){
+  // a machine with a crank is taken at the crank angle the picture asks for (its opening angle unless told), one drawing for each
+  const kept = new Map(), done = new Map();      // done: what stands still, cut once and for all
+  function get(th, hide){
+    if (!MECH) return take(); const t = th === undefined ? MECH.start : th, key = t + '|' + [...hide].sort().join();
+    if (!kept.has(key)){ const now = MECH.theta(); MECH.set(t); MECH.place(); made = null; kept.set(key, take(hide)); MECH.set(now); MECH.place(); engine.updateMatrixWorld(true); }
+    return kept.get(key);
+  }
+  function take(hide){
     if (made) return made; engine.updateMatrixWorld(true); const sets = new Map(), tmp = M4(), world = engine.matrixWorld;
     const seen = o => { for (let q = o; q && q !== engine; q = q.parent) if (!q.visible) return false; return true; };
-    engine.traverse(o => { if (!o.isMesh || !o.geometry || !o.geometry.attributes.position || !seen(o)) return; const id = o.userData.part, mt = Array.isArray(o.material) ? o.material[0] : o.material;
-      if (!id || !mt || mt === rimMat || mt.visible === false || o.userData.air || (mt.uniforms && mt.uniforms.core)) return; if (o.isInstancedMesh && o.userData.noInk) return;
-      const kind = mt === P(id).capMat ? 'cut' : mt.userData.glass ? 'glass' : mt.userData.clear ? 'liquid' : 'body', mv = MOVERS[id], key = id + '|' + kind, S = sets.get(key) || sets.set(key, {id, kind, pos:[], nor:[]}).get(key), planes = mt.clippingPlanes;
+    engine.traverse(o => { if (!o.isMesh || !o.geometry || !o.geometry.attributes.position || !seen(o) && !(MECH && o.material.userData && o.material.userData.gas)) return; const id = o.userData.part, mt = Array.isArray(o.material) ? o.material[0] : o.material;
+      if (hide && hide.has(id)) return;
+      if (!id || !mt || mt === rimMat || mt.visible === false || o.userData.air || (mt.uniforms && mt.uniforms.core) || o.userData.face) return; if (o.isInstancedMesh && o.userData.noInk) return;
+      const kind = mt === P(id).capMat || mt.userData.voids ? 'cut' : mt.userData.gas ? 'gas' : mt.userData.glass ? 'glass' : mt.userData.clear ? 'liquid' : 'body', mv = MOVERS[id], key = id + '|' + kind, S = sets.get(key) || sets.set(key, {id, kind, pos:[], nor:[]}).get(key), planes = mt.clippingPlanes;
       // a part that moves is taken in the pose it has at rest, and put into place when it is drawn
       const base = mv ? world.clone().multiply(mv.g.matrixWorld.clone().invert()).multiply(o.matrixWorld) : o.matrixWorld;
+      if (MECH){ let Q = MECH.still(o) && done.get(o); if (!Q){ Q = []; for (let i=0;i<(o.isInstancedMesh ? o.count : 1);i++){ if (o.isInstancedMesh) o.getMatrixAt(i, tmp); else tmp.identity(); const q = {pos:[], nor:[]}; bake(o, base.clone().multiply(tmp), planes, q); Q.push(q); } if (MECH.still(o)) done.set(o, Q); }
+        (S.bits || (S.bits = [])).push(...Q); return; }
       if (o.isInstancedMesh) for (let i=0;i<o.count;i++){ o.getMatrixAt(i, tmp); bake(o, base.clone().multiply(tmp), planes, S); } else bake(o, base, planes, S); });
+    if (MECH) sets.forEach(S => { let n = 0; S.bits.forEach(q => { n += q.pos.length; }); S.pos = new Float32Array(n); S.nor = new Float32Array(n); n = 0; S.bits.forEach(q => { S.pos.set(q.pos, n); S.nor.set(q.nor, n); n += q.pos.length; }); });
     const box = new T.Box3(), v = new T.Vector3(), L = [...sets.values()].filter(S => S.pos.length);
     L.forEach(S => { for (let i=0;i<S.pos.length;i+=3) box.expandByPoint(v.set(S.pos[i], S.pos[i+1], S.pos[i+2])); });
     const sz = box.getSize(new T.Vector3()); return made = {sets:L, box, long:Math.max(sz.x, sz.y, sz.z, 1e-6)};
@@ -3564,15 +3782,16 @@ const MACHINE = (function(){
     const loop = orient(i.concat(o.reverse()), true), r = f.layer && LAYER[f.layer] ? cutRange(f.layer, 1) : [0, 0], cut = r[1] - r[0], open = cut > 0.002, a0 = open ? r[1] : 0, da = open ? TAU - cut : TAU, L = [revolveGeo(loop, a0, da, 64)];
     if (open) L.push(capGeo(loop, a0, a0 + da)); return L.map(g => { g.applyMatrix4(engine.matrixWorld); return g; });
   }
-  return {get, geoOf, filling, reset:() => { made = null; }};
+  return {get, geoOf, filling, reset:() => { made = null; kept.clear(); done.clear(); }};
 })();
 Object.assign(PROPS, {
   machine(P, o){
-    const M = MACHINE.get(), k = (o.size || 1)/M.long, c = M.box.getCenter(new T.Vector3()), paint = o.paint || {}, hide = new Set(o.hide || []), W = engine.matrixWorld, moved = o.move || {};
+    const hide = new Set(o.hide || []), M = MACHINE.get(o.crank, hide), k = (o.size || 1)/M.long, c = M.box.getCenter(new T.Vector3()), paint = o.paint || {}, W = engine.matrixWorld, moved = o.move || {};
     P.in({at:[-c.x*k, -M.box.min.y*k, -c.z*k], sc:k}, P => {
-      M.sets.forEach(S => { if (hide.has(S.id)) return; const col = paint[S.id], g = MACHINE.geoOf(S.pos, S.nor), mv = MOVERS[S.id];
+      M.sets.forEach(S => { if (hide.has(S.id) || S.kind === 'gas' && !paint[S.id]) return; const col = paint[S.id], g = MACHINE.geoOf(S.pos, S.nor), mv = MOVERS[S.id];
         if (mv){ const m = moverPose(mv.mv, clamp(moved[S.id] ?? 0, 0, 1)); g.applyMatrix4(W.clone().multiply(m).multiply(W.clone().invert())); }
-        if (S.kind === 'glass') P.add(g, col || 'glass', {s:'glass', id:'m' + S.id});
+        if (S.kind === 'gas'){ g.index = null; const n = g.attributes.normal.array; for (let i=0;i<n.length;i++) n[i] = -n[i]; P.add(g, col, {s:'matte', id:'g' + S.id, line:0.1}); }
+        else if (S.kind === 'glass') P.add(g, col || 'glass', {s:'glass', id:'m' + S.id});
         else if (S.kind === 'liquid') P.add(g, col || 'water', {s:'glass', id:'l' + S.id});
         else P.add(g, S.kind === 'cut' && !col ? 'cream' : col || 'white', {s:S.kind === 'cut' ? 'matte' : 'satin', id:(S.kind === 'cut' ? 'c' : 'm') + S.id, line:S.kind === 'cut' ? 0.2 : 0.5}); });
       (o.fill || []).forEach((f, i) => MACHINE.filling(f).forEach(g => P.add(g, f.color || 'water', {s:'matte', id:'fill' + i, line:0.1})));
@@ -3747,12 +3966,12 @@ function placeNames(world, others){
   const fixed = others.filter(P => P), hit = (P, r) => { for (let i=0;i<P.length-1;i++) if (ROUTE.hits(P[i], P[i+1], r, LINE.margin)) return true; return false; };
   NAMES.forEach((N, i) => { N.paths = null; if (!nameClear(N) || fixed.some(P => hit(P, N.r))) return;
     const rects = world.rects.concat(NAMES.filter(o => o !== N).map(o => o.r)), W2 = {rects, circle:world.circle}, own = N.r, all = N.to.map(g => g.map((a, k) => { const e = endPoint(a, [N.id], k*2); return {p:e.p, k:e.k, e}; }).filter(x => x.e.on)), at = P => all.flat().find(x => Math.hypot(x.p[0] - P[P.length-1][0], x.p[1] - P[P.length-1][1]) < 1.5);
-    const B = built && built.names && built.names[i]; let got = null;
+    const B0 = built && built.names && built.names[i], B = B0 && MECH ? B0.map(P => atPlan(P, all.flat().map(x => x.e))) : B0; let got = null;
     if (built && built.names && !B) return;   // the build left it out here: rows of blades stand before its part, or there is no way
     // the build has looked, more strictly than the page does, whether the points can be seen in this very view: no rays here
     if (B && B.every(P => at(P) && ROUTE.legal(P, {own}, W2) && fixed.every(F => ROUTE.lineGap(P, F) >= LINE.apart - 0.5))) got = B;
     for (let n=0;!got && n<12;n++){ const targets = all.map(g => g.filter(x => x.e.known() !== false)); if (targets.some(g => !g.length)) break; const r = ROUTE.name({starts:nameStarts(own), targets, own}, W2, fixed); if (!r) break; if (r.paths.every(P => { const x = at(P); return x && x.e.seen(); })) got = r.paths; }
-    if (got){ N.paths = got; fixed.push(...got); } });
+    if (got){ N.paths = got; N.rides = got.map(P => rideOf(P, all.flat().map(x => x.e))); fixed.push(...got); } });
   NAMES.forEach(N => N.lines.forEach((l, k) => { const P = N.paths && N.paths[k]; l.setAttribute('d', P ? pathOf(P) : ''); }));
 }
 function showNames(){ NAMES.forEach(N => { const on = !!N.paths && nameClear(N); if (on === N.shown) return; N.shown = on; N.el.classList.toggle('gone', !on); N.el.tabIndex = on ? 0 : -1; N.lines.forEach(l => { l.style.display = on ? '' : 'none'; }); }); }
@@ -3870,6 +4089,7 @@ function anchorVisible(id, wpt){
     if (S.id !== id && seeThrough) continue; if (S.id === id && S.outer && !shellPick && !glass) continue; const t = wallHit(S, o, d, dist + 1); if (S.id === id) mine = Math.min(mine, t); else other = Math.min(other, t); if (other < dist - 0.5 && mine > other && S.id !== id && !turnedWalls.some(Q => Q.id === id)) return false; }
   ray.set(camera.position, dir); ray.near = 0; ray.far = dist + 1;
   for (const h of ray.intersectObjects(stillThings, false)){
+    if (cutAway(h)) continue;
     const m0 = Array.isArray(h.object.material) ? h.object.material[0] : h.object.material, glass = !!(m0 && m0.userData && m0.userData.clear);
     if (h.object.userData.part === id && (glass || blocks(h.object))){ mine = Math.min(mine, h.distance); break; }
     if (glass || !blocks(h.object)) continue;   // what stands behind glass can be seen
@@ -3893,14 +4113,24 @@ function lineWorld(){
 }
 // the points a line may go to: the part's own anchors, then (only when those do not do) other points of the part. Whether
 // the reader can see a point costs a ray through the whole machine, so it is asked late and remembered
-function endPoint(a, ids, k){ const q = pointOf(a), wp = eWorld(q[0], q[1], q[2]*D2R), s = projW(wp); let v; return {p:s, k, on:s[0] > 4 && s[0] < W - 4 && s[1] > 4 && s[1] < H - 4, known:() => v, seen(){ if (v === undefined) v = this.on && ids.some(id => anchorVisible(id, wp)); return v; }}; }
+// is this hit in the part of a solid that the cut has taken away? (rays know nothing of clipping planes)
+function cutAway(h){ if (!MECH) return false; const m = Array.isArray(h.object.material) ? h.object.material[0] : h.object.material, C = m && m.clippingPlanes, v = m && m.userData.voids; if (v){ const p = h.object.worldToLocal(h.point.clone()); return v.A.some((a, i) => { const b = v.B[i], d = new T.Vector3(b.x - a.x, b.y - a.y, b.z - a.z), t = p.clone().sub(a).dot(d)/d.dot(d); return !(b.w > 0.5 && (t < 0 || t > 1)) && p.distanceTo(d.multiplyScalar(clamp(t, 0, 1)).add(a)) < a.w; }); } return !!(C && C.length && C.every(q => q.distanceToPoint(h.point) < 1e-4)); }
+// where a point on a moving part is now, and where it is at the crank angle this view was planned for
+const mechPoint = (a, th) => { const q = pointOf(a); return MECH.carry(a[3], eLocal(q[0], q[1], q[2]*D2R), th).applyMatrix4(engine.matrixWorld); };
+const planned = () => MECH.ref(opening || overview || stepIdx < 0 ? null : STEPS[stepIdx]);
+const atPlan = (P, ends) => { if (!MECH || !P) return P; const e = P[P.length-1], E = ends.find(x => x.p0 && Math.hypot(x.p0[0] - e[0], x.p0[1] - e[1]) < 1.5); return E ? P.slice(0, -1).concat([E.p]) : P; };
+const rideOf = (P, ends) => { if (!MECH || !P) return null; const e = P[P.length-1], E = ends.find(x => x.p0 && Math.hypot(x.p[0] - e[0], x.p[1] - e[1]) < 1.5); return E ? E.a : null; };
+// the line of a moving part's label goes with it: only its far end moves
+function rideLines(){ if (!MECH || !linesReady) return; const go = (P, a, l) => { P[P.length-1] = projW(mechPoint(a)); l.setAttribute('d', pathOf(P)); };
+  LABELS.forEach(L => { if (L.ride && L.path) go(L.path, L.ride, L.line); }); NAMES.forEach(N => { if (N.paths) N.paths.forEach((P, k) => { if (N.rides && N.rides[k]) go(P, N.rides[k], N.lines[k]); }); }); }
+function endPoint(a, ids, k){ const q = pointOf(a), wp = a[3] ? mechPoint(a) : eWorld(q[0], q[1], q[2]*D2R), s = projW(wp); let v; return {p:s, k, a, p0:a[3] ? projW(mechPoint(a, planned())) : null, on:s[0] > 4 && s[0] < W - 4 && s[1] > 4 && s[1] < H - 4, known:() => v, seen(){ if (v === undefined) v = this.on && ids.some(id => anchorVisible(id, wp)); return v; }}; }
 const farther = (e, p) => ({p:e.p, k:e.k + LINE.cost.moreFar*Math.hypot(e.p[0] - p[0], e.p[1] - p[1]), e});
 function endSet(id, anchors, more){
   const own = anchors.map((a, i) => endPoint(a, [id], i*LINE.cost.otherAnchor)), rest = more.map(a => endPoint(a, [id], LINE.cost.morePoint));
   return {own, rest, list:deep => own.map(e => ({p:e.p, k:e.k, e})).concat(deep ? rest.map(e => own.length ? farther(e, own[0].p) : {p:e.p, k:e.k, e}) : [])};
 }
-function lensSet(sets){
-  const t = LENS.target(), spot = endPoint(t.spot, t.zone, 0), near = LABELS.map((L, i) => t.zone.includes(L.id) ? sets[i].own : []).flat(), rest = t.points.map(a => endPoint(a, t.zone, LINE.cost.morePoint)); spot.always = true;
+function lensSet(sets){      // (never a point of a part that moves away: this line stands still)
+  const t = LENS.target(), spot = endPoint(t.spot, t.zone, 0), near = LABELS.map((L, i) => t.zone.includes(L.id) ? sets[i].own.filter(e => !e.a[3]) : []).flat(), rest = t.points.filter(a => !a[3]).map(a => endPoint(a, t.zone, LINE.cost.morePoint)); spot.always = true;
   return {own:[spot].concat(near), rest, list:deep => [{p:spot.p, k:spot.known() === false ? LINE.cost.hiddenAnchor : 0, e:spot}].concat(near.map(e => ({p:e.p, k:e.k + LINE.cost.otherAnchor, e})), deep ? rest.map(e => farther(e, spot.p)) : [])};
 }
 // which of the states the build has routed is on the page now, if any (the plain views, not turned, cut fully open)
@@ -3911,8 +4141,10 @@ function stateKey(){
 }
 // the build's own routes for this state, when the page (its real text sizes, what can really be seen) agrees with them
 function builtRoutes(jobs, world){
-  const R = DATA.routes && DATA.routes[stateKey()]; if (!R) return null;
-  const fits = (P, J) => P === null || (J && ROUTE.legal(P, J, world) && (J.set.own.concat(J.set.rest)).some((E, i) => Math.hypot(E.p[0] - P[P.length-1][0], E.p[1] - P[P.length-1][1]) < 1.5 && (E.seen() || (J.lens && i === 0))));
+  let R = DATA.routes && DATA.routes[stateKey()]; if (!R) return null;
+  if (MECH) R = Object.assign({}, R, {labels:R.labels.map((P, i) => jobs.labels[i] ? atPlan(P, jobs.labels[i].set.own.concat(jobs.labels[i].set.rest)) : P)});
+  // (whether a point can be seen changes as a crank turns: the build has judged it at this view's own crank angle)
+  const fits = (P, J) => P === null || (J && ROUTE.legal(P, J, world) && (J.set.own.concat(J.set.rest)).some((E, i) => Math.hypot(E.p[0] - P[P.length-1][0], E.p[1] - P[P.length-1][1]) < 1.5 && (MECH || E.seen() || (J.lens && i === 0))));
   if (R.labels.length !== jobs.labels.length || !R.labels.every((P, i) => P && fits(P, jobs.labels[i])) || (jobs.lens ? !fits(R.lens, jobs.lens) : R.lens !== null) || R.boxes.length !== jobs.boxes.length || !R.boxes.every((P, i) => fits(P, jobs.boxes[i]))) return null;
   const all = R.labels.concat([R.lens], R.boxes).filter(P => P); for (let i=0;i<all.length;i++) for (let j=i+1;j<all.length;j++) if (ROUTE.lineGap(all[i], all[j]) < LINE.apart - 0.5) return null;
   return R;
@@ -3945,7 +4177,7 @@ function placeLines(){
   const t0 = performance.now();
   camera.updateMatrixWorld(); engine.updateMatrixWorld(true);
   const world = lineWorld(), jobs = lineJobs(world), got = builtRoutes(jobs, world), R = got || pageRoutes(jobs, world); linesFrom = got ? 'build' : 'page';
-  LABELS.forEach((L, i) => { L.path = R.labels[i]; L.vis = !!L.path; L.seen = L.vis || (jobs.labels[i].ends || []).length > 0; L.line.setAttribute('d', L.path ? pathOf(L.path) : ''); L.line.style.display = L.vis ? '' : 'none'; L.el.classList.toggle('hid', !L.vis); });
+  LABELS.forEach((L, i) => { L.path = R.labels[i]; L.ride = rideOf(L.path, jobs.labels[i].set.own.concat(jobs.labels[i].set.rest)); L.vis = !!L.path; L.seen = L.vis || (jobs.labels[i].ends || []).length > 0; L.line.setAttribute('d', L.path ? pathOf(L.path) : ''); L.line.style.display = L.vis ? '' : 'none'; L.el.classList.toggle('hid', !L.vis); });
   if (LENS) LENS.route(R.lens);
   BOXES.forEach(B => { B.path = null; B.vis = false; }); jobs.boxes.forEach((J, i) => { const B = J.B; B.path = R.boxes[i]; B.vis = !!B.path; B.seen = B.vis || (J.ends || []).length > 0; B.line.setAttribute('d', B.path ? pathOf(B.path) : ''); });
   if (NAMES.length){ placeNames(world, LABELS.map(L => L.path).concat(LENS ? [LENS.path()] : [], BOXES.map(B => B.path))); showNames(); }
@@ -4023,7 +4255,7 @@ const STREAKS = FLOWS.length ? (function(){
   let seed = 7; const rnd = () => { seed = (seed*16807) % 2147483647; return (seed - 1)/2147483646; };
   FLOWS.forEach(fl => {
     const L = lanes[fl.id], n = fl.count || 192;
-    if (L.at){ for (let k=0;k<n;k++) P.push({ln:fl.id, ph:0, f:0, s:(k + 0.5)/n*(L.s1 - L.s0)}); return; }
+    if (L.at){ for (let k=0;k<n;k++) P.push({ln:fl.id, ph:0, f:fl.spread ? rnd()*2 - 1 : 0, s:(k + 0.5)/n*(L.s1 - L.s0)}); return; }
     const nf = F.across, per = F.per, nph = Math.round(n/(nf*per));
     for (let a=0;a<nph;a++) for (let b=0;b<nf;b++){
       const ph = (a + 0.5*(b % 2))*TAU/nph, f = (b + 0.5)/nf, s0 = rnd()*(L.s1 - L.s0);
@@ -4063,7 +4295,8 @@ void main(){
     draw(){
       P.forEach((p, i) => {
         const L = lanes[p.ln], fl = L.fl, v = interp(L.v, p.s), s1 = p.s, s0 = p.s - F.len*v, rate = Q[fl.rate] || 0;
-        const pt = L.at ? L.at : s => { const b = L.band(s), r = b[0] + (b[1] - b[0])*p.f, w = LOFT_WARP(s, r/Math.max(b[1], 1e-6), p.ph);
+        // spread: streaks side by side across a wide pipe, in the plane that faces the reader
+        const pt = L.at && fl.spread ? s => { const q = L.at(s), e = L.at(Math.min(s + 0.1, L.s1)), b = L.at(Math.max(s - 0.1, L.s0)), x = e[0] - b[0], y = e[1] - b[1], l = Math.hypot(x, y) || 1, w = fl.spread*p.f; return [q[0] - y/l*w, q[1] + x/l*w, q[2]]; } : L.at ? L.at : s => { const b = L.band(s), r = b[0] + (b[1] - b[0])*p.f, w = LOFT_WARP(s, r/Math.max(b[1], 1e-6), p.ph);
           return w || [r*Math.sin(p.ph), s, r*Math.cos(p.ph)]; };
         const h = pt(s1), t = pt(s0);
         const z = flowZone(fl, s1), ends = smooth((s1 - L.s0)/2)*smooth((L.s1 - s1)/2.5)*(fl.entry !== undefined && s1 < fl.entry ? F.open : 1);
@@ -4098,11 +4331,12 @@ function drawArrows(){
   const TU = LOOK.turn, run = smooth(runningQ()*10);
   STEPS.forEach((S, k) => {
     if (!S.marks || !S.marks.length) return;
-    const w = (stepIdx === k ? stepBlend : (prevStep === k ? 1 - stepBlend : 0))*run;
-    if (w <= 0.02) return;
+    const w0 = (stepIdx === k ? stepBlend : (prevStep === k ? 1 - stepBlend : 0))*run;
+    if (w0 <= 0.02) return;
     S.marks.forEach(mk => {
+      const w = mk.by ? w0*clamp(Q[mk.by] || 0, 0, 1) : w0; if (w <= 0.02) return;
       if (mk.type === 'push'){ const a = pointOf(mk.from), b = pointOf(mk.to); html += fineArrow([projE(a[0], a[1], a[2]*D2R), projE(b[0], b[1], b[2]*D2R)], TU.col, w, TU.push[0], TU.push[1], TU.push[2]); }
-      else { const pts = []; for (let i=0;i<=24;i++){ const ph = (mk.from + (mk.to - mk.from)*i/24)*D2R; pts.push(projE(radius(mk.r, mk.s), mk.s, ph)); } html += fineArrow(pts, TU.col, w, TU.w, TU.hl, TU.hw); }
+      else { const pts = []; for (let i=0;i<=24;i++){ const ph = (mk.from + (mk.to - mk.from)*i/24)*D2R; pts.push(mk.about ? projW(eLocal(radius(mk.r, mk.s), mk.s, ph).applyMatrix4(MECH.frame(mk.about)).applyMatrix4(engine.matrixWorld)) : projE(radius(mk.r, mk.s), mk.s, ph)); } html += fineArrow(pts, TU.col, w, TU.w, TU.hl, TU.hw); }
     });
   });
   $('arrows').innerHTML = html;
@@ -4353,7 +4587,7 @@ function pick(px, py){
   for (const h of hits){
     const o = h.object, id = o.userData.part;
     if (o.userData.air){ inAir = inAir || id; continue; }
-    if (o.userData.outer && !shellPick) continue;
+    if (o.userData.outer && !shellPick || cutAway(h)) continue;
     if (clearOf(o)){ if (!seeThrough) seeThrough = {id, spool:o.userData.spool || null}; continue; }   // glass and liquids: look behind first
     // pointing through an open passage at its far wall means the passage itself
     if (inAir && AIR[inAir].has(id)) return {id:inAir, spool:null};
@@ -4368,7 +4602,7 @@ const canHandSpin = () => !!HS && !eng.fuelOn && Object.values(SPOOLS).every(S =
 const invE = new T.Matrix4();
 function handAngle(px, py){   // where the pointer meets the plane of the hand-turned rotor, as an angle round the axis
   ndc.set(px/W*2-1, -(py/H*2-1)); ray.setFromCamera(ndc, camera);
-  invE.copy(engine.matrixWorld).invert();
+  invE.copy(MECH && HS.linked ? new T.Matrix4().multiplyMatrices(engine.matrixWorld, MECH.frame(HS.axis)) : engine.matrixWorld).invert();
   const o = ray.ray.origin.clone().applyMatrix4(invE), d = ray.ray.direction.clone().transformDirection(invE);
   if (Math.abs(d.y) < 1e-4) return null;
   const t = (HAND.plane - o.y)/d.y; if (t < 0) return null;
@@ -4479,7 +4713,8 @@ canvas.addEventListener('pointercancel', endPan, true);
 /* ---------------- per-frame model update ---------------- */
 let tSec = 0;
 function updateModel(dt){
-  Object.values(SPOOLS).forEach(S => { S.group.rotation.y = S.angle; });
+  Object.values(SPOOLS).forEach(S => { if (!S.linked) S.group.rotation.y = S.angle; });
+  if (MECH){ MECH.place(); CHARGES.forEach(G => { const b = G.dense*(G.sh.by ? clamp(Q[G.sh.by] || 0, 0, 1) : 1); G.g.visible = b > 0.02; G.m.uniforms.body.value = 0.72*b + 0.2*Math.max(0, b - 0.7)/0.3; }); }
   const flick = RM ? 1 : 1 + 0.06*Math.sin(tSec*23.0)*Math.sin(tSec*7.3) + 0.03*Math.sin(tSec*41.0);
   glows.forEach(G => {
     const b = clamp(Q[G.sh.by || GLOW.by] || 0, 0, 1);
@@ -4487,6 +4722,7 @@ function updateModel(dt){
       G.group.visible = b > 0.02;
       G.group.scale.set(1, (0.42 + 0.58*b)*flick, 1);
       G.matO.color.set(mixHex('#e0682a', '#f7a23c', b)); G.matI.color.set(mixHex('#ffc23a', '#fff2b8', b));
+    } else if (G.type === 'spark'){ G.g.visible = b > 0.02; G.g.scale.setScalar((0.55 + 0.45*b)*flick); G.g.quaternion.copy(camera.quaternion); G.ms.forEach(m => { m.opacity = clamp(b*1.4, 0, 1); });
     } else if (G.type === 'aura'){ G.mesh.visible = b > 0.02; G.m.uniforms.opacity.value = 0.6*b*flick; }
     else { G.mesh.visible = b > 0.02; G.m.uniforms.opacity.value = (0.55 + 0.4*b)*flick; }
   });
@@ -4520,8 +4756,14 @@ varying vec3 vN; varying float vId; varying vec3 vP;
 #ifdef BORE
 uniform vec4 bore[BORE];
 #endif
+#ifdef VOIDS
+uniform vec4 voidA[VOIDS]; uniform vec4 voidB[VOIDS];${VOID_GLSL}
+#endif
 void main(){
   #include <clipping_planes_fragment>
+  #ifdef VOIDS
+  if (inVoid(vP)) discard;
+  #endif
   #ifdef BORE
   for (int i=0; i<BORE; i++){ float sb = sin(bore[i].x), cb = cos(bore[i].x), tb = vP.x*cb - vP.z*sb; if (vP.x*sb + vP.z*cb > bore[i].w && tb*tb + (vP.y - bore[i].y)*(vP.y - bore[i].y) < bore[i].z*bore[i].z) discard; }
   #endif
@@ -4590,6 +4832,7 @@ void main(){
       const m = new T.ShaderMaterial({uniforms:{oid:{value:(++oid*0.1372549) % 1}}, vertexShader:NVS, fragmentShader:NFS, clipping:clip, side:m0 ? m0.side : T.FrontSide});
       if (clip){ m.clippingPlanes = m0.clippingPlanes; m.clipIntersection = m0.clipIntersection; }
       if (m0 && m0.userData.bores){ m.defines = {BORE:m0.userData.bores.length}; m.uniforms.bore = m0.uniforms.bore; } if (m0 && m0.userData.filled) m.defines = Object.assign({FILLED:''}, m.defines);
+      if (m0 && m0.userData.voids){ m.defines = {VOIDS:m0.userData.voids.A.length}; m.uniforms.voidA = {value:m0.userData.voids.A}; m.uniforms.voidB = {value:m0.userData.voids.B}; m.side = T.DoubleSide; }
       o.userData.nmat = m;
     }
     return o.userData.nmat;
@@ -4674,7 +4917,7 @@ const LENS = STEPS.every(S => S.lens) ? (function(){
   const kids = VIEWS.map(() => []);
   function own(o, parent, vi, follow){ o.visible = false; o.userData.lens = true; if (follow) o.userData.follow = follow; o.frustumCulled = false; parent.add(o); kids[vi].push(o); return o; }
   // the half section: through the axis, along the lens's half wedge; blades in front of it are cut by it
-  const HALF = L.half, mid = (HALF[0] + HALF[1])/2;
+  const HALF = MECH ? MECH.half : L.half, mid = (HALF[0] + HALF[1])/2;
   const axisP = W3([0, 0, 0]), facing = W3([1, 0, mid]).sub(axisP).normalize();
   const HALF_PLANE = new T.Plane().setFromNormalAndCoplanarPoint(facing.clone().negate(), axisP);
   const clipMats = new Map();
@@ -4690,7 +4933,11 @@ const LENS = STEPS.every(S => S.lens) ? (function(){
     const m = new T.InstancedMesh(src.geometry, clip ? clipMat(src.material) : src.material, src.userData.angles.length); setAngles(m, src.userData.angles); m.userData.part = src.userData.part;
     return own(m, src.parent, vi);
   }
-  function copyOf(src, vi){ const m = new T.Mesh(src.geometry, src.material); m.position.copy(src.position); m.quaternion.copy(src.quaternion); m.scale.copy(src.scale); m.userData.part = src.userData.part; return own(m, src.parent, vi); }
+  // solids cut by the flat of a layer stay cut open in the close-up, whatever the cutaway control does to the big drawing
+  const openMats = new Map(), FLAT = MECH ? [new T.Plane(), new T.Plane()] : null;
+  if (FLAT){ const a0 = HALF[0]*D2R, a1 = HALF[1]*D2R; FLAT[0].set(new T.Vector3(-Math.cos(a0), 0, Math.sin(a0)), 0).applyMatrix4(engine.matrixWorld); FLAT[1].set(new T.Vector3(Math.cos(a1), 0, -Math.sin(a1)), 0).applyMatrix4(engine.matrixWorld); }
+  function openMat(m){ if (!FLAT || Array.isArray(m) || !(m.clippingPlanes && m.clippingPlanes.length)) return m; if (!openMats.has(m)){ if (m.userData.clear){ m.userData.lensPlanes = FLAT; openMats.set(m, m); } else { const c = m.clone(); c.uniforms.pxr = PXR; c.uniforms.opacity = {value:1}; c.uniforms.quiet = {value:0}; c.clippingPlanes = FLAT; c.clipIntersection = true; c.userData = Object.assign({}, m.userData); c.color = c.uniforms.color.value; openMats.set(m, c); } } return openMats.get(m); }
+  function copyOf(src, vi){ const m = new T.Mesh(src.geometry, openMat(src.material)); m.position.copy(src.position); m.quaternion.copy(src.quaternion); m.scale.copy(src.scale); m.userData.part = src.userData.part; return own(m, src.parent, vi); }
   const capM = capMaterial();
   // the half section, brought to the pipe that grows out of this wall (as the big drawing's cut is)
   function wedgeFor(ports){ let w = HALF.slice(); ports.forEach(o => { const p = o.phi; if (p > w[0] + 1 && p < w[1] - 1){ if (p - w[0] < w[1] - p) w = [p, w[1]]; else w = [w[0], p]; } }); return w; }
@@ -4733,7 +4980,7 @@ const LENS = STEPS.every(S => S.lens) ? (function(){
   VIEWS.forEach((v, vi) => (v.show || []).forEach(item => show(item, vi)));
 
   // marks drawn over the close-up: cold air blue, hot gas orange, turning red
-  const COLD = ['#9cc3ec', '#2f6fbf'], HOT = ['#f0a35a', '#d2581f'], LIQ = ['#8fd3dd', '#1f8a9a'], TURN = '#b3261e';
+  const SMOKE = ['#b9b5bf', '#5f5a66'], COLD = ['#9cc3ec', '#2f6fbf'], HOT = ['#f0a35a', '#d2581f'], LIQ = ['#8fd3dd', '#1f8a9a'], TURN = '#b3261e';
   const lp = (vi, a) => { const p = W3(a).project(cams[vi]); return [(p.x*0.5 + 0.5)*box.w, (-p.y*0.5 + 0.5)*box.h]; };
   function flowPath(vi, pts, o){
     pts = pts.map(pointOf);
@@ -4752,7 +4999,7 @@ const LENS = STEPS.every(S => S.lens) ? (function(){
     MK.forEach(m => { m.flows = []; m.turns = []; });
     VIEWS.forEach((v, vi) => (v.marks || []).forEach(mk => {
       if (mk.type === 'turn') MK[vi].turns.push(arcPath(vi, radius(mk.r, mk.s), mk.s, mk.from, mk.to, mk.spool));
-      else MK[vi].flows.push(flowPath(vi, mk.points, {k:mk.kind === 'hot' ? 'hot' : mk.kind === 'liquid' ? 'liquid' : mk.kind === 'move' ? 'move' : 'cold', n:mk.dots || 3, arrow:!!mk.arrow, rate:mk.rate, dt:mk.delay || 0, pack:mk.pack, grade:!!mk.grade}));
+      else MK[vi].flows.push(flowPath(vi, mk.points, {k:mk.kind === 'hot' ? 'hot' : mk.kind === 'liquid' ? 'liquid' : mk.kind === 'move' ? 'move' : mk.kind === 'smoke' ? 'smoke' : 'cold', n:mk.dots || 3, arrow:!!mk.arrow, rate:mk.rate, dt:mk.delay || 0, pack:mk.pack, grade:!!mk.grade}));
     }));
   }
   buildMarks();
@@ -4763,7 +5010,7 @@ const LENS = STEPS.every(S => S.lens) ? (function(){
   function buildDom(vi){
     marks.textContent = ''; els = {flows:[], turns:[]};
     MK[vi].flows.forEach(F => {
-      const C = F.k === 'hot' ? HOT : F.k === 'liquid' ? LIQ : F.k === 'move' ? ['#e9a19b', TURN] : COLD, g = svgEl('g');
+      const C = F.k === 'hot' ? HOT : F.k === 'liquid' ? LIQ : F.k === 'move' ? ['#e9a19b', TURN] : F.k === 'smoke' ? SMOKE : COLD, g = svgEl('g');
       if (F.arrow){ const ag = svgEl('g', {opacity:'0.9'}); ag.innerHTML = fineArrow(F.P, '#ffffff', 1, 4.2, 10, 11) + fineArrow(F.P, C[1], 1, 2, 9, 9); g.appendChild(ag); }
       const cs = []; for (let i=0;i<F.n;i++){ const c = svgEl('circle', {r:'2.6', fill:C[1], stroke:'#ffffff', 'stroke-width':'1'}); g.appendChild(c); cs.push(c); }
       marks.appendChild(g); els.flows.push({F, C, g, cs, a:-1});
@@ -4855,7 +5102,7 @@ const LENS = STEPS.every(S => S.lens) ? (function(){
       flameGroups.forEach((g, G) => { g.scale.copy(G.group.scale); });
       const q = allMats.map(m => [m.uniforms.quiet.value, m.uniforms.ink.value.w, m.uniforms.opacity.value, m.depthWrite]);
       allMats.forEach(m => { m.uniforms.quiet.value = 0; m.uniforms.ink.value.w = LENS_INK; m.uniforms.opacity.value = 1; m.depthWrite = true; });   // a light ink at the enlarged scale
-      const liq = allMats.filter(m => m.userData.clear && !m.userData.glass), body = liq.map(m => m.uniforms.body.value);
+      const liq = allMats.filter(m => m.userData.clear && !m.userData.glass && !m.userData.gas), body = liq.map(m => m.uniforms.body.value);
       liq.forEach(m => { m.uniforms.body.value *= 0.45; });   // a liquid is clearer in the close-up, so what is in it shows
       lastDrawn = vi + ':' + ks.filter(o => o.visible).length;
       try {
@@ -4893,7 +5140,7 @@ function tick(now){
     bump(); if (k >= 1) viewAnim = null;
   }
   stepCut(now); stepZoom(dt);
-  updateCamera(); updateModel(dt); updateContents(dt); updateEmphasis(dt); updateGauges(); updateFact(now); updateFrames();
+  updateCamera(); updateModel(dt); rideLines(); updateContents(dt); updateEmphasis(dt); updateGauges(); updateFact(now); updateFrames();
   if (LENS) LENS.update(now, dt);
   if (eng.leverAnim) drawLever();
   const still = now - lastMotion > 220 && !(drag && drag.moved);
@@ -4960,7 +5207,10 @@ function sweepLines(turned){
   const saved = snapshot(), out = {states:0, straight:0, one:0, two:0, dropped:[], hidden:0, fromBuild:0, problems:[], plain:{straight:0, one:0, two:0, dropped:[]}}, pin0 = pinned;
   const look = name => { drawArrows(); placeLines(); out.states++; if (linesFrom === 'build') out.fromBuild++;
     LABELS.forEach(L => count(name, L.id, L.path, L.seen)); if (LENS) count(name, 'lens', LENS.path(), true); BOXES.forEach(B => { if (B.part && pinned === B.part) count(name, 'box ' + B.part, B.path, B.seen); });
-    lineProblems().forEach(p => out.problems.push(name + ': ' + p)); if (NAMES.length) (out.names || (out.names = {}))[name] = NAMES.filter(N => N.shown).length; };
+    lineProblems().forEach(p => out.problems.push(name + ': ' + p)); if (NAMES.length) (out.names || (out.names = {}))[name] = NAMES.filter(N => N.shown).length; if (MECH && !/turned|cutaway|picked/.test(name)) round(name); };
+  // the lines that go with moving parts, all the way through the turn that this state shows
+  const round = name => { const t0 = MECH.theta(), S = !opening && !overview && stepIdx >= 0 && eng.fuelOn ? STEPS[stepIdx] : null, R = S && S.crank || [0, MECH.cyc], to = th => { MECH.set(th); updateModel(0); engine.updateMatrixWorld(true); rideLines(); };
+    for (let i=0;i<36;i++){ to(R[0] + (R[1] - R[0])*i/36); out.crank = (out.crank || 0) + 1; lineProblems().forEach(p => out.problems.push(name + ', crank at ' + Math.round(MECH.theta()) + ': ' + p)); } to(t0); };
   // hidden: the part cannot be seen in that state, so there is nothing to point at; dropped: it can, but no clean way leads there
   const count = (name, id, P, seen) => { if (!seen){ out.hidden++; return; } const plain = !/turned|cutaway/.test(name); [out].concat(plain ? [out.plain] : []).forEach(o => { if (!P) o.dropped.push(name + ': ' + id); else o[['straight', 'one', 'two'][P.length - 2]]++; }); };
   const base = () => { az = CAM.az; el = CAM.el; pan = 0; };
@@ -4977,8 +5227,8 @@ function sweepLines(turned){
     overview = false; settle(0); setStepCut(-1, true); if (LENS) LENS.jump(-1); applyCut(c); go('off', stepView(-1)); });
   pinned = pin0; restore(saved); placeLines(); return out;
 }
-function snapshot(){ return {lever:eng.lever, fuelOn:eng.fuelOn, q:Object.assign({}, Q), step:stepIdx, cut:cutS, az, el, pan, opening, overview}; }
-function restore(s){ opening = s.opening; overview = s.overview; eng.lever = s.lever; eng.fuelOn = s.fuelOn; Object.assign(Q, s.q); az = s.az; el = s.el; pan = s.pan; cutS = s.cut; $('cut').value = s.cut*1000; setStepUI(s.step); setStepCut(s.overview ? -1 : s.step, true); if (LENS) LENS.jump(s.step); applyCut(s.cut); drawLever(); bump(); }
+function snapshot(){ return {lever:eng.lever, fuelOn:eng.fuelOn, q:Object.assign({}, Q), step:stepIdx, cut:cutS, az, el, pan, opening, overview, crank:MECH ? MECH.theta() : 0}; }
+function restore(s){ if (MECH){ MECH.set(s.crank); SPOOLS[MECH.driver].angle = s.crank*D2R*SPOOLS[MECH.driver].dir; } opening = s.opening; overview = s.overview; eng.lever = s.lever; eng.fuelOn = s.fuelOn; Object.assign(Q, s.q); az = s.az; el = s.el; pan = s.pan; cutS = s.cut; $('cut').value = s.cut*1000; setStepUI(s.step); setStepCut(s.overview ? -1 : s.step, true); if (LENS) LENS.jump(s.step); applyCut(s.cut); drawLever(); bump(); }
 function settle(lever){ eng.leverAnim = null; setLever(lever, true); settleQuantities(); }
 function checkAll(noLines){
   const saved = snapshot(), out = [];
@@ -5013,7 +5263,7 @@ function readPage(){
     lever:+$('lever').getAttribute('aria-valuenow'), leverText:$('lever').getAttribute('aria-valuetext'),
     gauges:GAUGES.map((g, i) => num('gauge'+i)),
     fact:layer ? {shown:+layer.dataset.idx, dot:[...document.querySelectorAll('#factDots button')].findIndex(b=>b.classList.contains('on'))} : null,
-    glowVisible:glows.map(G => G.type === 'flame' ? G.group.visible : G.mesh.visible)
+    glowVisible:glows.map(G => (G.type === 'flame' ? G.group : G.type === 'spark' ? G.g : G.mesh).visible)
   };
 }
 function model(){ const q = {}; Object.keys(Q).forEach(k => { q[k] = +(+Q[k]).toFixed(4); }); return {lever:+eng.lever.toFixed(3), on:eng.fuelOn, step:stepIdx, q}; }
@@ -5113,6 +5363,11 @@ window.__illustrate = {
   pe:(r,s,phDeg)=>projE(r, s, phDeg*D2R).map(Math.round),
   lines:()=>LABELS.map(L=>[L.id, L.path]).concat(LENS ? [['lens', LENS.path()]] : [], BOXES.filter(B=>B.part).map(B=>['box '+B.part, B.path])), linesFrom:()=>linesFrom, placeMs:()=>{ const q = placeMs.slice().sort((x, y) => x - y); return {n:q.length, median:Math.round(q[q.length >> 1]), worst:Math.round(q[q.length - 1])}; }, lineProblems, sweepLines, stateKey,
   info:()=>({calls:renderer.info.render.calls, triangles:renderer.info.render.triangles}),
+  // the crank: where it stands, set to an angle, and where the bodies it moves are (for the checks)
+  theta:() => MECH ? MECH.theta() : null,
+  setTheta:th => { if (!MECH) return; MECH.set(th); SPOOLS[MECH.driver].angle = MECH.theta()*D2R*SPOOLS[MECH.driver].dir; settleQuantities(); updateModel(0); engine.updateMatrixWorld(true); rideLines(); },
+  pose:(k, th) => MECH.pose(k, th).elements.slice(),
+  mech:() => MECH,
   names:()=>NAMES.map((N, i) => { const R = DATA.routes && DATA.routes[stateKey()]; return {name:N.name, part:N.id, shown:N.shown, planned:!!(R && R.names && R.names[i]), box:N.r, paths:N.paths, el:N.el}; }),
   frames:()=>FRAMES.map(F => ({el:F.el, step:F.f.step, drive:F.f.drive, on:F.on})), press:i=>pressFrame(FRAMES[i]),
   fact:()=>({shown:factShown, sel:cardSel(), ret:factReturn}), showFact,

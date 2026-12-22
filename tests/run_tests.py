@@ -84,7 +84,9 @@ def main():
     n_checks = len(names)
     failed += spec_coverage(seen)
     failed += runtime_checks()
-    failed += line_tests()
+    engine = validate.validate(json.loads((ROOT / "examples" / "petrol-engine.json").read_text(encoding="utf-8")))[1]
+    failed += line_tests(engine)
+    failed += mech_tests(engine)
     failed += name_tests()
     failed += lens_gate_tests()
     sys.path.insert(0, str(HERE))
@@ -136,7 +138,7 @@ def runtime_checks():
     return bad
 
 
-def line_tests():
+def line_tests(engine):
     """no line of the page touches a text: a reported case, a page where a straight leader would cross a label,
     and a table of small layouts; measured here point by point, not with the router's own arithmetic"""
     import math
@@ -195,8 +197,8 @@ def line_tests():
     crossing = [[(400, 580), (500, 600)], [(400, 600), (500, 580)]]
     bad += say(any("text" in p for p in validate.line_problems(dict(none, lens=old), gate)) and any("touches" in p for p in validate.line_problems(dict(none, labels=crossing), {"rects": [], "circle": None}))
                and not validate.line_problems(step, gate, ()), "the build's own check refuses that old line and two crossing lines, and passes the new ones")
-    for n in ("blender", "kettle", "jet-engine", "water-pump", "hair-dryer", "ducted-fan"):
-        o = out if n == "blender" else validate.validate(load(n))[1]
+    for n in ("blender", "kettle", "jet-engine", "water-pump", "hair-dryer", "ducted-fan", "petrol-engine"):
+        o = {"blender": out, "petrol-engine": engine}.get(n) or validate.validate(load(n))[1]
         w = check_page(o)
         bad += say(w >= 5.9, "%s: every line in every plain view is %.1f px or more from all text" % (n, w))
     # a made-up page with real texts in real places: a straight leader from the text on the right to a part at the lower
@@ -224,6 +226,93 @@ def line_tests():
     B = {"starts": [{"p": (100, 300), "n": (1, 0), "k": 0}], "ends": [{"p": (400, 100), "k": 0}]}
     two = RO.solve([A, B], {"rects": [], "circle": None})[0]
     bad += say(all(two) and RO.line_gap(*two) >= 5 or two.count(None) == 1, "two lines that would cross do not")
+    return bad
+
+
+def mech_tests(engine):
+    """the engine moves as a real one does: measured here from the poses, not with the formulas that make them"""
+    import math
+    import mech as MX
+    import solids as SO
+    bad = 0
+
+    def say(ok, what):
+        print(("PASS" if ok else "FAIL") + "  engine: " + what)
+        return not ok
+    d = json.loads((ROOT / "examples" / "petrol-engine.json").read_text(encoding="utf-8"))
+    m = MX.Mech(d)
+    k = m.links["piston"]
+    all_ = range(0, 720)
+    err, tops = 0.0, []
+    for th in all_:
+        rod, web, pis = m.pose("piston.rod", th), m.pose("spool crank", th), m.pose("piston", th)
+        pin = MX.at(web, (0, 0, k["throw"]))            # the crankpin, on the crank
+        gud = MX.at(pis, (0, 0, 0))                     # the gudgeon pin, in the piston
+        err = max(err, math.dist(pin, MX.at(rod, (0, 0, 0))), math.dist(gud, MX.at(rod, (0, 0, k["rod"]))), abs(math.dist(pin, gud) - k["rod"]), math.hypot(gud[0], gud[2]))
+        tops.append(gud[1])
+    bad += say(err < 1e-9, "the rod keeps its length and both its pins at every degree, and the piston stays in line (largest error %.1e)" % err)
+    hi, lo = [i for i in all_ if tops[i] > max(tops) - 1e-9], [i for i in all_ if tops[i] < min(tops) + 1e-9]
+    bad += say(hi == [0, 360] and lo == [180, 540] and abs(max(tops) - min(tops) - 2 * k["throw"]) < 1e-9, "the piston is at the top at 0 and 360, at the bottom at 180 and 540, two throws apart")
+    first = tops.index(next(v for v in tops if v < (max(tops) + min(tops)) / 2))
+    bad += say(first < 90, "it passes the middle before the crank is a quarter round (%d degrees), as a real rod makes it" % first)
+    # valves: how far each stands open, from where its body is
+    open_ = {v: [abs(MX.at(m.pose(v, th), (0, 0, 0))[1] - MX.at(m.pose(v, 300), (0, 0, 0))[1]) for th in all_] for v in ("inlet", "exhaust")}
+    lift = {v: max(o) for v, o in open_.items()}
+    wide = {v: [th for th in all_ if open_[v][th] > 0.5 * lift[v]] for v in open_}
+    shut = [th for th in all_ if open_["inlet"][th] < 1e-9 and open_["exhaust"][th] < 1e-9]
+    bad += say(all(0 <= t <= 180 for t in wide["inlet"]) and len(wide["inlet"]) > 90, "suck: the inlet valve is more than half open from %d to %d degrees" % (wide["inlet"][0], wide["inlet"][-1]))
+    bad += say(all(540 <= t <= 720 for t in wide["exhaust"]) and len(wide["exhaust"]) > 90, "blow: the exhaust valve is more than half open from %d to %d degrees" % (wide["exhaust"][0], wide["exhaust"][-1]))
+    bad += say(set(range(225, 496)) <= set(shut), "squeeze and bang: both valves are shut from %d to %d degrees" % (min(shut), max(shut)))
+    sp, fire = d["cycle"]["spark"], next(s for p in d["parts"] for s in p["shapes"] if s["type"] == "charge")["states"]
+    q = d["motion"]["quantities"]["sparks"]["points"]
+    flash = [th for th in all_ if MX.table(q, th, 720) > 0.5]
+    bad += say(330 <= sp < 360 and sp - 2 <= flash[0] <= sp + 5 and flash[-1] < 375 and sp <= min(s[0] for s in fire if s[1] == "fire") < 380, "the spark comes at %d degrees, just before the top, and the gas burns after it" % sp)
+    # the camshafts: half the crank's speed, against each other
+    ang = lambda key, th: math.degrees(math.atan2(*(lambda a, b: (a[0] - b[0], a[1] - b[1]))(MX.at(m.pose(key, th), (0, 0, 1)), MX.at(m.pose(key, th), (0, 0, 0)))))
+    turned = lambda key: sum((ang(key, th + 1) - ang(key, th) + 180) % 360 - 180 for th in all_) / 720
+    r = [turned("spool " + s) for s in ("crank", "cam-in", "cam-out")]
+    bad += say(abs(abs(r[1] / r[0]) - 0.5) < 1e-9 and abs(r[1] + r[2]) < 1e-9 and abs(abs(r[0]) - 1) < 1e-9, "the camshafts turn at half the crank's speed, one each way")
+    # cam and roller: never apart, never into each other
+    gap = []
+    for v in ("inlet", "exhaust"):
+        c = next(s for p in d["parts"] for s in p["shapes"] if s["type"] == "cam" and s["link"] == v)
+        cam, ro = "spool " + m.links[v]["cam"], m.links[v]["roller"]
+        ring = MX.rim_of(m, c, 720)
+        for th in range(0, 720, 4):
+            o = MX.back(m.pose(cam, th), MX.at(m.pose(v, th), (0, m.roller_s(v), 0)))
+            gap.append(min(SO.seg_d(o[0], o[2], a, b) for a, b in zip(ring, ring[1:] + ring[:1])) - ro)
+    bad += say(max(abs(g) for g in gap) < 0.004, "each cam touches its roller all the way round (off by at most %.4f)" % max(abs(g) for g in gap))
+    # gears: teeth between teeth
+    g = [next(s for p in d["parts"] for s in p["shapes"] if s["type"] == "gear" and s["end"] == e) for e in ("from", "to")]
+    x = m.links["camgears"]
+    rims = [MX.rim_of(m, s) for s in g]
+    worst, near = 0.0, 9.0
+    for th in range(0, 72, 1):
+        A, B = m.pose("spool " + x["from"], th), m.pose("spool " + x["to"], th)
+        P = [(lambda q: (q[0], q[2]))(MX.back(A, MX.at(B, (u, 0, w)))) for u, w in rims[1]]
+        for u in P:
+            ed = min(SO.seg_d(u[0], u[1], a, b) for a, b in zip(rims[0], rims[0][1:] + rims[0][:1])) if math.hypot(*u) < x["module"] * x["teeth"][0] / 2 * 1.2 else 9
+            near = min(near, ed)
+            if ed < 9 and SO.poly_in(rims[0], u[0], u[1]):
+                worst = max(worst, ed)
+    bad += say(worst < 0.2 * x["module"] and near < 0.3 * x["module"], "the cam gears mesh: teeth overlap by at most %.4f and come within %.4f" % (worst, near))
+    # the rules for subjects that would have to be faked, by title
+    no = ["V8 engine", "Four-cylinder petrol engine", "An engine with four cylinders", "Radial engine", "Conveyor belt", "Gearbox", "Differential", "Alarm clock", "Pocket watch", "Car", "How a racing car works", "City bus", "Steam locomotive", "Bicycle", "Chainsaw", "Wankel engine"]
+    yes = ["V-2 rocket engine", "Turbofan jet engine", "The cooling fan of a car", "Water pump", "Clock radio", "Car vacuum cleaner", "Reduction gearbox", "Block heater"]
+    refused = lambda t: (lambda R: (MX.scope(R, {"meta": {"title": t}}), bool(R.errors))[1])(validate.Report())
+    wrong = [t for t in no if not refused(t)] + [t for t in yes if refused(t)]
+    bad += say(not wrong, "scope: %d titles that cannot be drawn truthfully are refused, %d that only sound like them are not%s" % (len(no), len(yes), "" if not wrong else " (wrong: %s)" % ", ".join(wrong)))
+    # the page moves by its own copy of these laws: tests/parity-harness.html compares it with this file
+    keys = ["piston", "piston.rod", "inlet", "exhaust", "spool crank", "spool cam-in", "spool cam-out"]
+    want = {"example": "petrol-engine", "poses": {k_: {str(th): [round(v, 6) for M, t in [m.pose(k_, th)] for r_ in M for v in r_] + [round(v, 6) for v in m.pose(k_, th)[1]] for th in range(0, 720, 45)} for k_ in keys},
+            "rims": {"cam inlet": [[round(v, 5) for v in q_] for q_ in MX.rim_of(m, next(s for p in d["parts"] for s in p["shapes"] if s.get("name") == "inletCam"), 180)[::12]],
+                     "gear to": [[round(v, 5) for v in q_] for q_ in MX.rim_of(m, g[1])[::12]]}}
+    kept = HERE / "fixtures" / "engine-poses.json"
+    if "--fixtures" in sys.argv:
+        kept.write_text(json.dumps(want) + "\n", encoding="utf-8", newline="\n")
+    bad += say(kept.exists() and json.loads(kept.read_text(encoding="utf-8")) == want, "tests/fixtures/engine-poses.json, by which the page is checked, is what the build works out today (else: run with --fixtures)")
+    n = sum(1 for r in engine["routes"].values() for P in r["labels"] if P)
+    bad += say(n >= 6 * 7, "nearly every label keeps its line in every view (%d lines in %d views)" % (n, len(engine["routes"])))
     return bad
 
 

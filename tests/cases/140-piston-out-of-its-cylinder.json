@@ -1,0 +1,15 @@
+{
+ "about": "a throw so long that the piston leaves the cylinder at the bottom",
+ "base": "petrol-engine",
+ "expect": "at the bottom",
+ "patch": [
+  {
+   "set": "links/piston/throw",
+   "value": 3.1
+  },
+  {
+   "set": "links/piston/rod",
+   "value": 6.4
+  }
+ ]
+}

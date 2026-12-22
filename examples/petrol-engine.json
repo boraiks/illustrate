@@ -1,0 +1,3635 @@
+{
+ "format": "illustrate/1",
+ "orientation": "upright",
+ "meta": {
+  "title": "Petrol engine",
+  "language": "en",
+  "intro": "A petrol engine burns fuel in small bangs inside a closed cylinder. Each bang pushes a piston down, and a crank turns that push into spinning.",
+  "offCaption": "Off. Drag the crank round to go through the strokes slowly, or push the throttle up.",
+  "drawingLabel": "Cutaway drawing of a petrol engine with one cylinder: a piston on a rod, a crank below it, and two valves and two cams above it"
+ },
+ "cut": {
+  "layers": {
+   "block": [
+    -90,
+    90
+   ]
+  }
+ },
+ "axes": {
+  "crank": {
+   "at": [
+    0,
+    5.6,
+    0
+   ],
+   "toward": 180
+  },
+  "middle": {
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "toward": 180
+  },
+  "cam-in": {
+   "at": [
+    1.55,
+    23.24,
+    -90
+   ],
+   "toward": 180
+  },
+  "cam-out": {
+   "at": [
+    1.55,
+    23.24,
+    90
+   ],
+   "toward": 180
+  },
+  "inlet-line": {
+   "at": [
+    1.55,
+    0,
+    -90
+   ],
+   "toward": "along"
+  },
+  "exhaust-line": {
+   "at": [
+    1.55,
+    0,
+    90
+   ],
+   "toward": "along"
+  }
+ },
+ "spools": {
+  "crank": {
+   "speed": "spin",
+   "max": 1.5,
+   "dir": 1,
+   "axis": "crank"
+  },
+  "cam-in": {
+   "axis": "cam-in"
+  },
+  "cam-out": {
+   "axis": "cam-out"
+  }
+ },
+ "links": {
+  "piston": {
+   "type": "slider",
+   "crank": "crank",
+   "throw": 2.1,
+   "rod": 7.4,
+   "bore": "cylinderWall"
+  },
+  "timing": {
+   "type": "timing",
+   "from": "crank",
+   "to": "cam-in",
+   "ratio": 0.5,
+   "behind": "timing-case"
+  },
+  "camgears": {
+   "type": "gears",
+   "from": "cam-in",
+   "to": "cam-out",
+   "teeth": [
+    22,
+    22
+   ],
+   "module": 0.14091
+  },
+  "inlet": {
+   "type": "follower",
+   "cam": "cam-in",
+   "axis": "inlet-line",
+   "job": "intake",
+   "opens": -12,
+   "closes": 222,
+   "lift": 0.6,
+   "base": 0.78,
+   "roller": 0.36
+  },
+  "exhaust": {
+   "type": "follower",
+   "cam": "cam-out",
+   "axis": "exhaust-line",
+   "job": "exhaust",
+   "opens": 498,
+   "closes": 732,
+   "lift": 0.6,
+   "base": 0.78,
+   "roller": 0.36
+  }
+ },
+ "cycle": {
+  "crank": "crank",
+  "kind": "four-stroke",
+  "spark": 345,
+  "start": 75
+ },
+ "motion": {
+  "drive": {
+   "name": "Throttle",
+   "idle": 0.2,
+   "start": 0.4,
+   "labels": [
+    "Off",
+    "Slow",
+    "Fast"
+   ]
+  },
+  "quantities": {
+   "target": {
+    "type": "table",
+    "of": "drive",
+    "points": [
+     [
+      0,
+      0
+     ],
+     [
+      0.0999,
+      0
+     ],
+     [
+      0.1,
+      0.18
+     ],
+     [
+      0.2,
+      0.18
+     ],
+     [
+      1,
+      1
+     ]
+    ]
+   },
+   "spin": {
+    "type": "lag",
+    "target": "target",
+    "up": 0.7,
+    "down": 0.9,
+    "off": 1.0,
+    "coast": 1.6,
+    "snap": 0.004
+   },
+   "on": {
+    "type": "table",
+    "of": "drive",
+    "points": [
+     [
+      0,
+      0
+     ],
+     [
+      0.0999,
+      0
+     ],
+     [
+      0.1,
+      1
+     ],
+     [
+      1,
+      1
+     ]
+    ]
+   },
+   "sucks": {
+    "type": "cycle",
+    "points": [
+     [
+      0,
+      0
+     ],
+     [
+      20,
+      1
+     ],
+     [
+      165,
+      1
+     ],
+     [
+      200,
+      0
+     ],
+     [
+      720,
+      0
+     ]
+    ]
+   },
+   "presses": {
+    "type": "cycle",
+    "points": [
+     [
+      190,
+      0
+     ],
+     [
+      215,
+      1
+     ],
+     [
+      335,
+      1
+     ],
+     [
+      355,
+      0
+     ]
+    ]
+   },
+   "sparks": {
+    "type": "cycle",
+    "points": [
+     [
+      343,
+      0
+     ],
+     [
+      346,
+      1
+     ],
+     [
+      360,
+      1
+     ],
+     [
+      374,
+      0
+     ]
+    ]
+   },
+   "burns": {
+    "type": "cycle",
+    "points": [
+     [
+      350,
+      0
+     ],
+     [
+      364,
+      1
+     ],
+     [
+      430,
+      0.8
+     ],
+     [
+      500,
+      0.2
+     ],
+     [
+      530,
+      0
+     ]
+    ]
+   },
+   "blows": {
+    "type": "cycle",
+    "points": [
+     [
+      505,
+      0
+     ],
+     [
+      545,
+      1
+     ],
+     [
+      690,
+      1
+     ],
+     [
+      718,
+      0
+     ]
+    ]
+   },
+   "push": {
+    "type": "cycle",
+    "points": [
+     [
+      0,
+      0.06
+     ],
+     [
+      180,
+      0.05
+     ],
+     [
+      290,
+      0.22
+     ],
+     [
+      345,
+      0.6
+     ],
+     [
+      374,
+      1
+     ],
+     [
+      410,
+      0.62
+     ],
+     [
+      470,
+      0.3
+     ],
+     [
+      530,
+      0.12
+     ],
+     [
+      600,
+      0.08
+     ],
+     [
+      719,
+      0.06
+     ]
+    ]
+   },
+   "inflow": {
+    "type": "mul",
+    "of": [
+     "sucks",
+     "on"
+    ]
+   },
+   "squeeze": {
+    "type": "mul",
+    "of": [
+     "presses",
+     "on"
+    ]
+   },
+   "spark": {
+    "type": "mul",
+    "of": [
+     "sparks",
+     "on"
+    ]
+   },
+   "fire": {
+    "type": "mul",
+    "of": [
+     "burns",
+     "on"
+    ]
+   },
+   "outflow": {
+    "type": "mul",
+    "of": [
+     "blows",
+     "on"
+    ]
+   },
+   "pressure": {
+    "type": "mul",
+    "of": [
+     "push",
+     "on"
+    ]
+   }
+  },
+  "running": "spin",
+  "gauges": [
+   {
+    "name": "Engine speed",
+    "of": "spin"
+   },
+   {
+    "name": "Gas pressure",
+    "of": "pressure"
+   }
+  ],
+  "hand": {
+   "spool": "crank",
+   "parts": [
+    "crank",
+    "flywheel",
+    "rod"
+   ],
+   "plane": 0,
+   "max": 0.4
+  }
+ },
+ "parts": [
+  {
+   "id": "block",
+   "name": "Crankcase",
+   "shapes": [
+    {
+     "type": "plate",
+     "name": "caseWall",
+     "plane": "cross",
+     "about": "crank",
+     "s": 0,
+     "thickness": 5.8,
+     "clip": "block",
+     "material": "casing",
+     "outline": [
+      [
+       3.35,
+       4.3
+      ],
+      [
+       3.35,
+       2.75
+      ],
+      [
+       "arc",
+       0,
+       0,
+       4.3,
+       52,
+       128
+      ],
+      [
+       3.9,
+       -4.7
+      ],
+      [
+       4.4,
+       -4.9
+      ],
+      [
+       4.4,
+       -5.5
+      ],
+      [
+       -4.4,
+       -5.5
+      ],
+      [
+       -4.4,
+       -4.9
+      ],
+      [
+       -3.9,
+       -4.7
+      ],
+      [
+       "arc",
+       0,
+       0,
+       4.3,
+       232,
+       308
+      ],
+      [
+       -3.35,
+       2.75
+      ],
+      [
+       -3.35,
+       4.3
+      ],
+      [
+       -2.9,
+       4.3
+      ],
+      [
+       -2.9,
+       2.3
+      ],
+      [
+       "arc",
+       0,
+       0,
+       3.7,
+       308.4,
+       230
+      ],
+      [
+       -3.3,
+       -4.55
+      ],
+      [
+       -2.9,
+       -4.95
+      ],
+      [
+       2.9,
+       -4.95
+      ],
+      [
+       3.3,
+       -4.55
+      ],
+      [
+       "arc",
+       0,
+       0,
+       3.7,
+       130,
+       51.6
+      ],
+      [
+       2.9,
+       2.3
+      ],
+      [
+       2.9,
+       4.3
+      ]
+     ]
+    },
+    {
+     "type": "plate",
+     "name": "caseBack",
+     "plane": "cross",
+     "about": "crank",
+     "s": 3.1,
+     "thickness": 0.42,
+     "clip": "block",
+     "material": "casing",
+     "outline": [
+      [
+       3.35,
+       4.3
+      ],
+      [
+       3.35,
+       2.75
+      ],
+      [
+       "arc",
+       0,
+       0,
+       4.3,
+       52,
+       128
+      ],
+      [
+       3.9,
+       -4.7
+      ],
+      [
+       3.9,
+       -5.2
+      ],
+      [
+       -3.9,
+       -5.2
+      ],
+      [
+       -3.9,
+       -4.7
+      ],
+      [
+       "arc",
+       0,
+       0,
+       4.3,
+       232,
+       308
+      ],
+      [
+       -3.35,
+       2.75
+      ],
+      [
+       -3.35,
+       4.3
+      ]
+     ],
+     "holes": [
+      [
+       [
+        "arc",
+        0,
+        0,
+        0.8,
+        0,
+        360
+       ]
+      ]
+     ]
+    },
+    {
+     "type": "plate",
+     "name": "caseFront",
+     "plane": "cross",
+     "about": "crank",
+     "s": -3.1,
+     "thickness": 0.42,
+     "clip": "block",
+     "material": "casing",
+     "outline": [
+      [
+       3.35,
+       4.3
+      ],
+      [
+       3.35,
+       2.75
+      ],
+      [
+       "arc",
+       0,
+       0,
+       4.3,
+       52,
+       128
+      ],
+      [
+       3.9,
+       -4.7
+      ],
+      [
+       3.9,
+       -5.2
+      ],
+      [
+       -3.9,
+       -5.2
+      ],
+      [
+       -3.9,
+       -4.7
+      ],
+      [
+       "arc",
+       0,
+       0,
+       4.3,
+       232,
+       308
+      ],
+      [
+       -3.35,
+       2.75
+      ],
+      [
+       -3.35,
+       4.3
+      ]
+     ]
+    },
+    {
+     "type": "revolve",
+     "name": "bearing",
+     "whole": true,
+     "clip": "block",
+     "about": "crank",
+     "material": "brass",
+     "profile": [
+      [
+       0.72,
+       2.4
+      ],
+      [
+       1.25,
+       2.4
+      ],
+      [
+       1.25,
+       3.3
+      ],
+      [
+       0.72,
+       3.3
+      ]
+     ]
+    },
+    {
+     "type": "plate",
+     "name": "oil",
+     "plane": "cross",
+     "about": "crank",
+     "s": 1.46,
+     "thickness": 2.86,
+     "material": "paint-yellow",
+     "outline": [
+      [
+       -3.32,
+       -4.0
+      ],
+      [
+       3.32,
+       -4.0
+      ],
+      [
+       3.28,
+       -4.55
+      ],
+      [
+       2.9,
+       -4.93
+      ],
+      [
+       -2.9,
+       -4.93
+      ],
+      [
+       -3.28,
+       -4.55
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "cylinder",
+   "name": "Cylinder",
+   "detail": "off",
+   "shapes": [
+    {
+     "type": "revolve",
+     "name": "cylinderWall",
+     "outer": true,
+     "layer": "block",
+     "material": "casing",
+     "profile": [
+      [
+       2.5,
+       9.2
+      ],
+      [
+       2.5,
+       17.0
+      ],
+      [
+       4.2,
+       17.0
+      ],
+      [
+       4.2,
+       16.72
+      ],
+      [
+       2.95,
+       16.72
+      ],
+      [
+       2.95,
+       16.38
+      ],
+      [
+       4.2,
+       16.38
+      ],
+      [
+       4.2,
+       16.1
+      ],
+      [
+       2.95,
+       16.1
+      ],
+      [
+       2.95,
+       15.76
+      ],
+      [
+       4.2,
+       15.76
+      ],
+      [
+       4.2,
+       15.48
+      ],
+      [
+       2.95,
+       15.48
+      ],
+      [
+       2.95,
+       15.14
+      ],
+      [
+       4.2,
+       15.14
+      ],
+      [
+       4.2,
+       14.86
+      ],
+      [
+       2.95,
+       14.86
+      ],
+      [
+       2.95,
+       14.52
+      ],
+      [
+       4.2,
+       14.52
+      ],
+      [
+       4.2,
+       14.24
+      ],
+      [
+       2.95,
+       14.24
+      ],
+      [
+       2.95,
+       13.9
+      ],
+      [
+       4.2,
+       13.9
+      ],
+      [
+       4.2,
+       13.62
+      ],
+      [
+       2.95,
+       13.62
+      ],
+      [
+       2.95,
+       13.28
+      ],
+      [
+       4.2,
+       13.28
+      ],
+      [
+       4.2,
+       13.0
+      ],
+      [
+       2.95,
+       13.0
+      ],
+      [
+       2.95,
+       12.66
+      ],
+      [
+       4.2,
+       12.66
+      ],
+      [
+       4.2,
+       12.38
+      ],
+      [
+       2.95,
+       12.38
+      ],
+      [
+       2.95,
+       12.04
+      ],
+      [
+       4.2,
+       12.04
+      ],
+      [
+       4.2,
+       11.76
+      ],
+      [
+       2.95,
+       11.76
+      ],
+      [
+       2.95,
+       11.42
+      ],
+      [
+       4.2,
+       11.42
+      ],
+      [
+       4.2,
+       11.14
+      ],
+      [
+       2.95,
+       11.14
+      ],
+      [
+       2.95,
+       10.8
+      ],
+      [
+       4.2,
+       10.8
+      ],
+      [
+       4.2,
+       10.52
+      ],
+      [
+       3.0,
+       10.52
+      ],
+      [
+       3.0,
+       10.3
+      ],
+      [
+       3.55,
+       10.3
+      ],
+      [
+       3.55,
+       9.9
+      ],
+      [
+       2.88,
+       9.9
+      ],
+      [
+       2.88,
+       9.2
+      ]
+     ],
+     "segments": 100
+    }
+   ]
+  },
+  {
+   "id": "head",
+   "name": "Cylinder head",
+   "shapes": [
+    {
+     "type": "plate",
+     "name": "headBlock",
+     "plane": "cross",
+     "about": "middle",
+     "s": 0,
+     "thickness": 7.4,
+     "clip": "block",
+     "material": "casing",
+     "outline": [
+      [
+       -4.3,
+       17.02
+      ],
+      [
+       4.3,
+       17.02
+      ],
+      [
+       4.3,
+       17.4
+      ],
+      [
+       3.8,
+       17.4
+      ],
+      [
+       3.8,
+       17.7
+      ],
+      [
+       4.3,
+       17.7
+      ],
+      [
+       4.3,
+       19.95
+      ],
+      [
+       -4.3,
+       19.95
+      ],
+      [
+       -4.3,
+       17.7
+      ],
+      [
+       -3.8,
+       17.7
+      ],
+      [
+       -3.8,
+       17.4
+      ],
+      [
+       -4.3,
+       17.4
+      ]
+     ]
+    },
+    {
+     "type": "revolve",
+     "name": "inletSeat",
+     "whole": true,
+     "clip": "block",
+     "about": "inlet-line",
+     "material": "shaft-dark",
+     "segments": 40,
+     "profile": [
+      [
+       0.84,
+       17.0
+      ],
+      [
+       1.0,
+       17.0
+      ],
+      [
+       1.0,
+       17.5
+      ],
+      [
+       0.62,
+       17.5
+      ],
+      [
+       0.62,
+       17.25
+      ]
+     ]
+    },
+    {
+     "type": "revolve",
+     "name": "exhaustSeat",
+     "whole": true,
+     "clip": "block",
+     "about": "exhaust-line",
+     "material": "shaft-dark",
+     "segments": 40,
+     "profile": [
+      [
+       0.84,
+       17.0
+      ],
+      [
+       1.0,
+       17.0
+      ],
+      [
+       1.0,
+       17.5
+      ],
+      [
+       0.62,
+       17.5
+      ],
+      [
+       0.62,
+       17.25
+      ]
+     ]
+    },
+    {
+     "type": "revolve",
+     "name": "inletGuide",
+     "whole": true,
+     "clip": "block",
+     "about": "inlet-line",
+     "material": "brass",
+     "segments": 32,
+     "profile": [
+      [
+       0.19,
+       17.9
+      ],
+      [
+       0.4,
+       17.9
+      ],
+      [
+       0.4,
+       20.5
+      ],
+      [
+       0.19,
+       20.5
+      ]
+     ]
+    },
+    {
+     "type": "revolve",
+     "name": "exhaustGuide",
+     "whole": true,
+     "clip": "block",
+     "about": "exhaust-line",
+     "material": "brass",
+     "segments": 32,
+     "profile": [
+      [
+       0.19,
+       17.9
+      ],
+      [
+       0.4,
+       17.9
+      ],
+      [
+       0.4,
+       20.5
+      ],
+      [
+       0.19,
+       20.5
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "cover",
+   "name": "Cam cover",
+   "shapes": [
+    {
+     "type": "plate",
+     "name": "coverWall",
+     "plane": "cross",
+     "about": "middle",
+     "s": 0,
+     "thickness": 5.8,
+     "clip": "block",
+     "material": "paint-red",
+     "outline": [
+      [
+       -4.3,
+       19.95
+      ],
+      [
+       -4.3,
+       20.35
+      ],
+      [
+       -3.75,
+       20.35
+      ],
+      [
+       -3.75,
+       23.7
+      ],
+      [
+       "arc",
+       -1.95,
+       23.7,
+       1.8,
+       270,
+       360
+      ],
+      [
+       "arc",
+       1.95,
+       23.7,
+       1.8,
+       0,
+       90
+      ],
+      [
+       3.75,
+       20.35
+      ],
+      [
+       4.3,
+       20.35
+      ],
+      [
+       4.3,
+       19.95
+      ],
+      [
+       3.4,
+       19.95
+      ],
+      [
+       3.4,
+       23.7
+      ],
+      [
+       "arc",
+       1.95,
+       23.7,
+       1.45,
+       90,
+       0
+      ],
+      [
+       "arc",
+       -1.95,
+       23.7,
+       1.45,
+       360,
+       270
+      ],
+      [
+       -3.4,
+       19.95
+      ]
+     ]
+    },
+    {
+     "type": "plate",
+     "name": "coverBack",
+     "plane": "cross",
+     "about": "middle",
+     "s": 3.05,
+     "thickness": 0.34,
+     "clip": "block",
+     "material": "paint-red",
+     "outline": [
+      [
+       -3.75,
+       19.95
+      ],
+      [
+       -3.75,
+       23.7
+      ],
+      [
+       "arc",
+       -1.95,
+       23.7,
+       1.8,
+       270,
+       360
+      ],
+      [
+       "arc",
+       1.95,
+       23.7,
+       1.8,
+       0,
+       90
+      ],
+      [
+       3.75,
+       19.95
+      ]
+     ],
+     "holes": [
+      [
+       [
+        "arc",
+        -1.55,
+        23.24,
+        0.42,
+        0,
+        360
+       ]
+      ]
+     ]
+    },
+    {
+     "type": "plate",
+     "name": "coverFront",
+     "plane": "cross",
+     "about": "middle",
+     "s": -3.05,
+     "thickness": 0.34,
+     "clip": "block",
+     "material": "paint-red",
+     "outline": [
+      [
+       -3.75,
+       19.95
+      ],
+      [
+       -3.75,
+       23.7
+      ],
+      [
+       "arc",
+       -1.95,
+       23.7,
+       1.8,
+       270,
+       360
+      ],
+      [
+       "arc",
+       1.95,
+       23.7,
+       1.8,
+       0,
+       90
+      ],
+      [
+       3.75,
+       19.95
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "timing-case",
+   "name": "Timing case",
+   "shapes": [
+    {
+     "type": "plate",
+     "name": "caseCover",
+     "plane": "cross",
+     "about": "middle",
+     "s": 3.7,
+     "thickness": 0.7,
+     "material": "casing",
+     "outline": [
+      [
+       "arc",
+       -1.55,
+       23.24,
+       1.5,
+       270,
+       450
+      ],
+      [
+       1.5,
+       5.6
+      ],
+      [
+       "arc",
+       0,
+       5.6,
+       1.5,
+       90,
+       270
+      ]
+     ],
+     "holes": [
+      [
+       [
+        "arc",
+        0,
+        5.6,
+        0.8,
+        0,
+        360
+       ]
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "piston",
+   "name": "Piston",
+   "shapes": [
+    {
+     "type": "revolve",
+     "name": "pistonBody",
+     "whole": true,
+     "rides": "piston",
+     "clip": "block",
+     "material": "metal-brushed",
+     "segments": 80,
+     "profile": [
+      [
+       0,
+       1.45
+      ],
+      [
+       2.46,
+       1.45
+      ],
+      [
+       2.46,
+       1.18
+      ],
+      [
+       2.34,
+       1.18
+      ],
+      [
+       2.34,
+       0.98
+      ],
+      [
+       2.46,
+       0.98
+      ],
+      [
+       2.46,
+       0.76
+      ],
+      [
+       2.34,
+       0.76
+      ],
+      [
+       2.34,
+       0.56
+      ],
+      [
+       2.46,
+       0.56
+      ],
+      [
+       2.46,
+       0.34
+      ],
+      [
+       2.34,
+       0.34
+      ],
+      [
+       2.34,
+       0.14
+      ],
+      [
+       2.46,
+       0.14
+      ],
+      [
+       2.46,
+       -1.55
+      ],
+      [
+       2.1,
+       -1.55
+      ],
+      [
+       2.1,
+       0.5
+      ],
+      [
+       1.8,
+       0.82
+      ],
+      [
+       0,
+       0.82
+      ]
+     ]
+    },
+    {
+     "type": "revolve",
+     "name": "pistonRings",
+     "whole": true,
+     "rides": "piston",
+     "clip": "block",
+     "material": "shaft-dark",
+     "segments": 80,
+     "profile": [
+      [
+       2.35,
+       1.0
+      ],
+      [
+       2.49,
+       1.0
+      ],
+      [
+       2.49,
+       1.16
+      ],
+      [
+       2.35,
+       1.16
+      ]
+     ]
+    },
+    {
+     "type": "revolve",
+     "name": "pistonRings2",
+     "whole": true,
+     "rides": "piston",
+     "clip": "block",
+     "material": "shaft-dark",
+     "segments": 80,
+     "profile": [
+      [
+       2.35,
+       0.58
+      ],
+      [
+       2.49,
+       0.58
+      ],
+      [
+       2.49,
+       0.74
+      ],
+      [
+       2.35,
+       0.74
+      ]
+     ]
+    },
+    {
+     "type": "revolve",
+     "name": "pistonRings3",
+     "whole": true,
+     "rides": "piston",
+     "clip": "block",
+     "material": "shaft-dark",
+     "segments": 80,
+     "profile": [
+      [
+       2.35,
+       0.16
+      ],
+      [
+       2.49,
+       0.16
+      ],
+      [
+       2.49,
+       0.32
+      ],
+      [
+       2.35,
+       0.32
+      ]
+     ]
+    },
+    {
+     "type": "cylinder",
+     "name": "gudgeonPin",
+     "rides": "piston",
+     "clip": "block",
+     "at": [
+      0,
+      0,
+      0
+     ],
+     "axis": "radial",
+     "radius": 0.4,
+     "length": 4.3,
+     "sides": 32,
+     "material": "polished"
+    }
+   ]
+  },
+  {
+   "id": "rod",
+   "name": "Connecting rod",
+   "shapes": [
+    {
+     "type": "plate",
+     "name": "rodBody",
+     "plane": "cross",
+     "rides": "piston.rod",
+     "s": 0,
+     "thickness": 0.7,
+     "bevel": 0.08,
+     "material": "forged",
+     "outline": [
+      [
+       "arc",
+       0,
+       0,
+       1.0,
+       40,
+       320
+      ],
+      [
+       -0.42,
+       1.6
+      ],
+      [
+       -0.3,
+       6.5
+      ],
+      [
+       "arc",
+       0,
+       7.4,
+       0.62,
+       215,
+       505
+      ],
+      [
+       0.3,
+       6.5
+      ],
+      [
+       0.42,
+       1.6
+      ]
+     ],
+     "holes": [
+      [
+       [
+        "arc",
+        0,
+        0,
+        0.53,
+        0,
+        360
+       ]
+      ],
+      [
+       [
+        "arc",
+        0,
+        7.4,
+        0.41,
+        0,
+        360
+       ]
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "crank",
+   "name": "Crankshaft",
+   "shapes": [
+    {
+     "type": "plate",
+     "name": "crankWeb",
+     "plane": "cross",
+     "spool": "crank",
+     "s": 0.95,
+     "thickness": 0.7,
+     "bevel": 0.08,
+     "material": "forged",
+     "outline": [
+      [
+       "arc",
+       0,
+       2.1,
+       0.85,
+       270,
+       450
+      ],
+      [
+       1.0,
+       0.4
+      ],
+      [
+       1.5,
+       -0.7
+      ],
+      [
+       "arc",
+       0,
+       0,
+       3.2,
+       112,
+       248
+      ],
+      [
+       -1.5,
+       -0.7
+      ],
+      [
+       -1.0,
+       0.4
+      ]
+     ]
+    },
+    {
+     "type": "cylinder",
+     "name": "crankPin",
+     "spool": "crank",
+     "at": [
+      2.1,
+      0.12,
+      0
+     ],
+     "radius": 0.5,
+     "length": 1.2,
+     "sides": 36,
+     "material": "polished"
+    },
+    {
+     "type": "lathe",
+     "name": "crankShaft",
+     "spool": "crank",
+     "material": "shaft-light",
+     "profile": [
+      [
+       0,
+       0.5
+      ],
+      [
+       0.7,
+       0.5
+      ],
+      [
+       0.7,
+       4.3
+      ],
+      [
+       0.5,
+       4.3
+      ],
+      [
+       0.5,
+       6.0
+      ],
+      [
+       0,
+       6.0
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "flywheel",
+   "name": "Flywheel",
+   "shapes": [
+    {
+     "type": "revolve",
+     "name": "wheel",
+     "whole": true,
+     "spool": "crank",
+     "material": "drum-dark",
+     "segments": 120,
+     "profile": [
+      [
+       0.5,
+       4.4
+      ],
+      [
+       1.2,
+       4.4
+      ],
+      [
+       1.2,
+       4.8
+      ],
+      [
+       4.0,
+       4.8
+      ],
+      [
+       4.0,
+       4.4
+      ],
+      [
+       4.9,
+       4.4
+      ],
+      [
+       4.9,
+       5.6
+      ],
+      [
+       0.5,
+       5.6
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "inlet-valve",
+   "name": "Inlet valve",
+   "shapes": [
+    {
+     "type": "revolve",
+     "name": "inletValve",
+     "whole": true,
+     "rides": "inlet",
+     "material": "polished",
+     "segments": 40,
+     "profile": [
+      [
+       0,
+       16.93
+      ],
+      [
+       0.8,
+       16.93
+      ],
+      [
+       0.8,
+       17.04
+      ],
+      [
+       0.58,
+       17.27
+      ],
+      [
+       0.32,
+       17.5
+      ],
+      [
+       0.17,
+       17.9
+      ],
+      [
+       0.17,
+       21.3
+      ],
+      [
+       0,
+       21.3
+      ]
+     ]
+    },
+    {
+     "type": "revolve",
+     "name": "inletCap",
+     "whole": true,
+     "rides": "inlet",
+     "material": "fitting-metal",
+     "segments": 40,
+     "profile": [
+      [
+       0,
+       21.3
+      ],
+      [
+       0.78,
+       21.3
+      ],
+      [
+       0.78,
+       21.5
+      ],
+      [
+       0.46,
+       21.5
+      ],
+      [
+       0.46,
+       22.02
+      ],
+      [
+       0,
+       22.02
+      ]
+     ]
+    },
+    {
+     "type": "roller",
+     "name": "inletRoller",
+     "link": "inlet",
+     "length": 0.62,
+     "material": "polished"
+    },
+    {
+     "type": "coil",
+     "name": "inletSpring",
+     "about": "inlet-line",
+     "r": 0.56,
+     "from": 19.97,
+     "to": 21.28,
+     "turns": 4.5,
+     "wire": 0.085,
+     "squeeze": "inlet",
+     "material": "shaft-dark"
+    }
+   ]
+  },
+  {
+   "id": "exhaust-valve",
+   "name": "Exhaust valve",
+   "shapes": [
+    {
+     "type": "revolve",
+     "name": "exhaustValve",
+     "whole": true,
+     "rides": "exhaust",
+     "material": "polished",
+     "segments": 40,
+     "profile": [
+      [
+       0,
+       16.93
+      ],
+      [
+       0.8,
+       16.93
+      ],
+      [
+       0.8,
+       17.04
+      ],
+      [
+       0.58,
+       17.27
+      ],
+      [
+       0.32,
+       17.5
+      ],
+      [
+       0.17,
+       17.9
+      ],
+      [
+       0.17,
+       21.3
+      ],
+      [
+       0,
+       21.3
+      ]
+     ]
+    },
+    {
+     "type": "revolve",
+     "name": "exhaustCap",
+     "whole": true,
+     "rides": "exhaust",
+     "material": "fitting-metal",
+     "segments": 40,
+     "profile": [
+      [
+       0,
+       21.3
+      ],
+      [
+       0.78,
+       21.3
+      ],
+      [
+       0.78,
+       21.5
+      ],
+      [
+       0.46,
+       21.5
+      ],
+      [
+       0.46,
+       22.02
+      ],
+      [
+       0,
+       22.02
+      ]
+     ]
+    },
+    {
+     "type": "roller",
+     "name": "exhaustRoller",
+     "link": "exhaust",
+     "length": 0.62,
+     "material": "polished"
+    },
+    {
+     "type": "coil",
+     "name": "exhaustSpring",
+     "about": "exhaust-line",
+     "r": 0.56,
+     "from": 19.97,
+     "to": 21.28,
+     "turns": 4.5,
+     "wire": 0.085,
+     "squeeze": "exhaust",
+     "material": "shaft-dark"
+    }
+   ]
+  },
+  {
+   "id": "cams",
+   "name": "Cams",
+   "shapes": [
+    {
+     "type": "cam",
+     "name": "inletCam",
+     "link": "inlet",
+     "s": 0,
+     "thickness": 0.75,
+     "material": "shaft-light"
+    },
+    {
+     "type": "lathe",
+     "name": "inletShaft",
+     "spool": "cam-in",
+     "material": "shaft-dark",
+     "profile": [
+      [
+       0,
+       -0.75
+      ],
+      [
+       0.36,
+       -0.75
+      ],
+      [
+       0.36,
+       3.33
+      ],
+      [
+       0,
+       3.33
+      ]
+     ]
+    },
+    {
+     "type": "gear",
+     "name": "inletGear",
+     "link": "camgears",
+     "end": "from",
+     "s": 1.75,
+     "thickness": 0.5,
+     "material": "drum-dark"
+    },
+    {
+     "type": "cam",
+     "name": "exhaustCam",
+     "link": "exhaust",
+     "s": 0,
+     "thickness": 0.75,
+     "material": "shaft-light"
+    },
+    {
+     "type": "lathe",
+     "name": "exhaustShaft",
+     "spool": "cam-out",
+     "material": "shaft-dark",
+     "profile": [
+      [
+       0,
+       -0.75
+      ],
+      [
+       0.36,
+       -0.75
+      ],
+      [
+       0.36,
+       2.75
+      ],
+      [
+       0,
+       2.75
+      ]
+     ]
+    },
+    {
+     "type": "gear",
+     "name": "exhaustGear",
+     "link": "camgears",
+     "end": "to",
+     "s": 1.75,
+     "thickness": 0.5,
+     "material": "drum-dark"
+    }
+   ]
+  },
+  {
+   "id": "plug",
+   "name": "Spark plug",
+   "shapes": [
+    {
+     "type": "lathe",
+     "name": "plugBody",
+     "material": "fitting-metal",
+     "profile": [
+      [
+       0,
+       16.86
+      ],
+      [
+       0.12,
+       16.86
+      ],
+      [
+       0.12,
+       16.98
+      ],
+      [
+       0.42,
+       16.98
+      ],
+      [
+       0.42,
+       19.9
+      ],
+      [
+       0.62,
+       19.9
+      ],
+      [
+       0.62,
+       20.4
+      ],
+      [
+       0.36,
+       20.5
+      ],
+      [
+       0,
+       20.5
+      ]
+     ]
+    },
+    {
+     "type": "lathe",
+     "name": "plugTop",
+     "material": "ceramic",
+     "profile": [
+      [
+       0.3,
+       20.45
+      ],
+      [
+       0.3,
+       21.35
+      ],
+      [
+       0.16,
+       21.45
+      ],
+      [
+       0,
+       21.45
+      ]
+     ]
+    },
+    {
+     "type": "tube",
+     "name": "plugLead",
+     "material": "rubber",
+     "radius": 0.13,
+     "path": [
+      [
+       0,
+       21.4,
+       180
+      ],
+      [
+       0.9,
+       21.75,
+       180
+      ],
+      [
+       2.0,
+       21.6,
+       180
+      ],
+      [
+       2.9,
+       21.2,
+       180
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "intake",
+   "name": "Inlet pipe",
+   "shapes": [
+    {
+     "type": "tube",
+     "name": "inletPipe",
+     "radius": 0.86,
+     "bore": 0.62,
+     "clip": "block",
+     "material": "pipe",
+     "segments": 40,
+     "sides": 28,
+     "path": [
+      [
+       6.3,
+       19.1,
+       -90
+      ],
+      [
+       5.2,
+       19.05,
+       -90
+      ],
+      [
+       3.9,
+       18.85,
+       -90
+      ],
+      [
+       2.7,
+       18.5,
+       -90
+      ],
+      [
+       1.75,
+       17.95,
+       -90
+      ],
+      [
+       1.55,
+       17.55,
+       -90
+      ],
+      [
+       1.55,
+       17.22,
+       -90
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "outlet",
+   "name": "Exhaust pipe",
+   "shapes": [
+    {
+     "type": "tube",
+     "name": "exhaustPipe",
+     "radius": 0.86,
+     "bore": 0.62,
+     "clip": "block",
+     "material": "pipe-warm",
+     "segments": 56,
+     "sides": 28,
+     "path": [
+      [
+       1.55,
+       17.22,
+       90
+      ],
+      [
+       1.55,
+       17.55,
+       90
+      ],
+      [
+       1.75,
+       17.95,
+       90
+      ],
+      [
+       2.7,
+       18.5,
+       90
+      ],
+      [
+       3.9,
+       18.75,
+       90
+      ],
+      [
+       5.0,
+       18.5,
+       90
+      ],
+      [
+       5.75,
+       17.6,
+       90
+      ],
+      [
+       5.9,
+       16.2,
+       90
+      ],
+      [
+       5.9,
+       14.6,
+       90
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "gas",
+   "name": "Gas",
+   "shapes": [
+    {
+     "type": "charge",
+     "name": "charge",
+     "link": "piston",
+     "r": 2.48,
+     "crown": 1.46,
+     "top": 17.0,
+     "clip": "block",
+     "by": "on",
+     "states": [
+      [
+       0,
+       "mixture",
+       0.25
+      ],
+      [
+       180,
+       "mixture",
+       0.4
+      ],
+      [
+       335,
+       "squeezed",
+       0.95
+      ],
+      [
+       352,
+       "squeezed",
+       1
+      ],
+      [
+       360,
+       "fire",
+       1
+      ],
+      [
+       440,
+       "fire",
+       0.9
+      ],
+      [
+       520,
+       "burnt",
+       0.5
+      ],
+      [
+       715,
+       "burnt",
+       0.4
+      ]
+     ]
+    },
+    {
+     "type": "spark",
+     "name": "sparkFlash",
+     "at": [
+      0,
+      16.8,
+      0
+     ],
+     "size": 0.95,
+     "by": "spark"
+    }
+   ]
+  }
+ ],
+ "flows": [
+  {
+   "id": "mixture",
+   "kind": "cold",
+   "rate": "inflow",
+   "speed": 1.0,
+   "count": 90,
+   "spread": 0.42,
+   "path": [
+    [
+     6.9,
+     19.1,
+     -90
+    ],
+    [
+     5.2,
+     19.05,
+     -90
+    ],
+    [
+     3.9,
+     18.85,
+     -90
+    ],
+    [
+     2.7,
+     18.5,
+     -90
+    ],
+    [
+     1.95,
+     17.9,
+     -90
+    ],
+    [
+     2.05,
+     16.7,
+     -90
+    ],
+    [
+     1.7,
+     15.2,
+     -90
+    ],
+    [
+     1.0,
+     13.6,
+     -90
+    ]
+   ]
+  },
+  {
+   "id": "waste",
+   "kind": "smoke",
+   "rate": "outflow",
+   "speed": 1.1,
+   "count": 100,
+   "spread": 0.42,
+   "path": [
+    [
+     1.0,
+     13.6,
+     90
+    ],
+    [
+     1.7,
+     15.2,
+     90
+    ],
+    [
+     2.05,
+     16.7,
+     90
+    ],
+    [
+     1.95,
+     17.9,
+     90
+    ],
+    [
+     2.7,
+     18.5,
+     90
+    ],
+    [
+     3.9,
+     18.75,
+     90
+    ],
+    [
+     5.0,
+     18.5,
+     90
+    ],
+    [
+     5.75,
+     17.6,
+     90
+    ],
+    [
+     5.9,
+     16.2,
+     90
+    ],
+    [
+     5.9,
+     13.6,
+     90
+    ]
+   ]
+  }
+ ],
+ "labels": [
+  {
+   "part": "inlet-valve",
+   "text": "Opens to let fuel and air in.",
+   "anchors": [
+    [
+     1.722,
+     21.092,
+     -75.9
+    ],
+    [
+     1.559,
+     18.092,
+     -83.7
+    ],
+    [
+     1.722,
+     16.592,
+     -64.2
+    ]
+   ]
+  },
+  {
+   "part": "exhaust-valve",
+   "text": "Opens to let the burnt gas out.",
+   "anchors": [
+    [
+     1.722,
+     21.6,
+     75.9
+    ],
+    [
+     1.559,
+     18.6,
+     83.7
+    ],
+    [
+     1.812,
+     17.1,
+     65.6
+    ]
+   ]
+  },
+  {
+   "part": "piston",
+   "text": "Slides up and down in the cylinder, pushed by the burning gas.",
+   "anchors": [
+    [
+     2.28,
+     12.36,
+     -89.5
+    ],
+    [
+     2.28,
+     13.46,
+     -89.5
+    ],
+    [
+     2.28,
+     12.36,
+     89.5
+    ]
+   ]
+  },
+  {
+   "part": "rod",
+   "text": "Joins the piston to the crank.",
+   "anchors": [
+    [
+     1.345,
+     9.262,
+     74.5
+    ],
+    [
+     0.879,
+     10.993,
+     65.8
+    ],
+    [
+     2.821,
+     6.363,
+     82.7
+    ]
+   ]
+  },
+  {
+   "part": "crank",
+   "text": "Turns the piston's push into spinning.",
+   "anchors": [
+    [
+     0.5,
+     5.6,
+     180.0
+    ],
+    [
+     0.933,
+     4.788,
+     -130.0
+    ],
+    [
+     2.582,
+     4.927,
+     -103.4
+    ]
+   ]
+  },
+  {
+   "part": "plug",
+   "text": "Its spark sets fire to the fuel.",
+   "anchors": [
+    [
+     0.42,
+     18.8,
+     10
+    ],
+    [
+     0.3,
+     21.0,
+     10
+    ],
+    [
+     0.6,
+     20.1,
+     20
+    ]
+   ]
+  },
+  {
+   "part": "cams",
+   "text": "Turning at half the crank's speed, they push the valves open.",
+   "anchors": [
+    [
+     1.297,
+     23.637,
+     73.9
+    ],
+    [
+     1.722,
+     23.24,
+     64.2
+    ],
+    [
+     1.722,
+     23.24,
+     -64.2
+    ]
+   ]
+  }
+ ],
+ "steps": [
+  {
+   "name": "Suck",
+   "caption": "The piston moves down and sucks fuel and air in past the open inlet valve.",
+   "zone": [
+    "inlet-valve",
+    "piston"
+   ],
+   "crank": [
+    0,
+    180
+   ],
+   "moment": 95,
+   "mark": "in",
+   "flows": [
+    {
+     "flow": "mixture"
+    }
+   ],
+   "marks": [
+    {
+     "type": "push",
+     "from": [
+      1.55,
+      14.4,
+      0
+     ],
+     "to": [
+      1.55,
+      12.0,
+      0
+     ],
+     "by": "sucks"
+    },
+    {
+     "type": "turn",
+     "about": "crank",
+     "r": 3.15,
+     "s": 0,
+     "from": 25,
+     "to": 108,
+     "by": "on"
+    }
+   ],
+   "lens": {
+    "eye": [
+     16.495,
+     20.403,
+     -29.56
+    ],
+    "at": [
+     1.75,
+     17.35,
+     -90
+    ],
+    "fov": 20,
+    "spot": [
+     1.55,
+     17.3,
+     -90
+    ],
+    "caption": "The inlet valve, open",
+    "show": [
+     {
+      "use": "cylinderWall",
+      "section": true
+     },
+     {
+      "use": "headBlock"
+     },
+     {
+      "use": "inletSeat"
+     },
+     {
+      "use": "exhaustSeat"
+     },
+     {
+      "use": "inletGuide"
+     },
+     {
+      "use": "exhaustGuide"
+     },
+     {
+      "use": "inletPipe"
+     },
+     {
+      "use": "exhaustPipe"
+     },
+     {
+      "use": "inlet-valve"
+     },
+     {
+      "use": "exhaust-valve"
+     },
+     {
+      "use": "plug"
+     },
+     {
+      "use": "pistonBody"
+     },
+     {
+      "use": "pistonRings"
+     },
+     {
+      "use": "pistonRings2"
+     },
+     {
+      "use": "pistonRings3"
+     },
+     {
+      "use": "rod"
+     },
+     {
+      "use": "gudgeonPin"
+     },
+     {
+      "use": "gas"
+     }
+    ],
+    "marks": [
+     {
+      "type": "flow",
+      "kind": "cold",
+      "rate": "inflow",
+      "dots": 3,
+      "arrow": true,
+      "points": [
+       [
+        5.2,
+        19.05,
+        -90.0
+       ],
+       [
+        3.6,
+        18.78,
+        -90.0
+       ],
+       [
+        2.6,
+        18.4,
+        -90.0
+       ],
+       [
+        2.35,
+        17.6,
+        -90.0
+       ],
+       [
+        2.45,
+        16.4,
+        -90.0
+       ],
+       [
+        2.2,
+        15.4,
+        -90.0
+       ]
+      ]
+     },
+     {
+      "type": "flow",
+      "kind": "cold",
+      "rate": "inflow",
+      "dots": 3,
+      "arrow": true,
+      "delay": 0.5,
+      "points": [
+       [
+        3.0,
+        18.7,
+        -90.0
+       ],
+       [
+        2.0,
+        18.25,
+        -90.0
+       ],
+       [
+        1.1,
+        17.5,
+        -90.0
+       ],
+       [
+        0.7,
+        16.6,
+        -90.0
+       ],
+       [
+        0.7,
+        15.6,
+        -90.0
+       ]
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "Squeeze",
+   "caption": "Both valves shut, and the rising piston squeezes the mixture into a tiny space.",
+   "zone": [
+    "piston",
+    "gas"
+   ],
+   "crank": [
+    180,
+    335
+   ],
+   "moment": 300,
+   "mark": "squeeze",
+   "lens": {
+    "eye": [
+     19.633,
+     19.816,
+     -24.0
+    ],
+    "at": [
+     0,
+     16.0,
+     90
+    ],
+    "fov": 20,
+    "spot": [
+     0.2,
+     16.6,
+     0
+    ],
+    "caption": "The mixture, squeezed",
+    "show": [
+     {
+      "use": "cylinderWall",
+      "section": true
+     },
+     {
+      "use": "headBlock"
+     },
+     {
+      "use": "inletSeat"
+     },
+     {
+      "use": "exhaustSeat"
+     },
+     {
+      "use": "inletGuide"
+     },
+     {
+      "use": "exhaustGuide"
+     },
+     {
+      "use": "inletPipe"
+     },
+     {
+      "use": "exhaustPipe"
+     },
+     {
+      "use": "inlet-valve"
+     },
+     {
+      "use": "exhaust-valve"
+     },
+     {
+      "use": "plug"
+     },
+     {
+      "use": "pistonBody"
+     },
+     {
+      "use": "pistonRings"
+     },
+     {
+      "use": "pistonRings2"
+     },
+     {
+      "use": "pistonRings3"
+     },
+     {
+      "use": "rod"
+     },
+     {
+      "use": "gudgeonPin"
+     },
+     {
+      "use": "gas"
+     }
+    ],
+    "marks": [
+     {
+      "type": "flow",
+      "kind": "move",
+      "rate": "squeeze",
+      "dots": 1,
+      "arrow": true,
+      "points": [
+       [
+        1.603,
+        14.1,
+        -86.4
+       ],
+       [
+        1.603,
+        14.9,
+        -86.4
+       ],
+       [
+        1.603,
+        15.7,
+        -86.4
+       ]
+      ]
+     },
+     {
+      "type": "flow",
+      "kind": "move",
+      "rate": "squeeze",
+      "dots": 1,
+      "arrow": true,
+      "points": [
+       [
+        1.603,
+        14.1,
+        86.4
+       ],
+       [
+        1.603,
+        14.9,
+        86.4
+       ],
+       [
+        1.603,
+        15.7,
+        86.4
+       ]
+      ]
+     }
+    ]
+   },
+   "marks": [
+    {
+     "type": "push",
+     "from": [
+      1.55,
+      12.0,
+      0
+     ],
+     "to": [
+      1.55,
+      14.4,
+      0
+     ],
+     "by": "presses"
+    },
+    {
+     "type": "turn",
+     "about": "crank",
+     "r": 3.15,
+     "s": 0,
+     "from": 25,
+     "to": 108,
+     "by": "on"
+    }
+   ]
+  },
+  {
+   "name": "Bang",
+   "caption": "A spark sets fire to the mixture, and the hot gas pushes the piston down hard.",
+   "zone": [
+    "plug",
+    "gas",
+    "piston"
+   ],
+   "crank": [
+    335,
+    520
+   ],
+   "moment": 385,
+   "mark": "heat",
+   "lens": {
+    "eye": [
+     14.724,
+     19.612,
+     -24.0
+    ],
+    "at": [
+     0,
+     16.75,
+     90
+    ],
+    "fov": 19,
+    "spot": [
+     0.42,
+     17.6,
+     10
+    ],
+    "caption": "The spark plug, firing",
+    "show": [
+     {
+      "use": "cylinderWall",
+      "section": true
+     },
+     {
+      "use": "headBlock"
+     },
+     {
+      "use": "inletSeat"
+     },
+     {
+      "use": "exhaustSeat"
+     },
+     {
+      "use": "inletGuide"
+     },
+     {
+      "use": "exhaustGuide"
+     },
+     {
+      "use": "inletPipe"
+     },
+     {
+      "use": "exhaustPipe"
+     },
+     {
+      "use": "inlet-valve"
+     },
+     {
+      "use": "exhaust-valve"
+     },
+     {
+      "use": "plug"
+     },
+     {
+      "use": "pistonBody"
+     },
+     {
+      "use": "pistonRings"
+     },
+     {
+      "use": "pistonRings2"
+     },
+     {
+      "use": "pistonRings3"
+     },
+     {
+      "use": "rod"
+     },
+     {
+      "use": "gudgeonPin"
+     },
+     {
+      "use": "gas"
+     }
+    ]
+   },
+   "marks": [
+    {
+     "type": "push",
+     "from": [
+      1.55,
+      14.4,
+      0
+     ],
+     "to": [
+      1.55,
+      12.0,
+      0
+     ],
+     "by": "burns"
+    },
+    {
+     "type": "turn",
+     "about": "crank",
+     "r": 3.15,
+     "s": 0,
+     "from": 25,
+     "to": 108,
+     "by": "on"
+    }
+   ]
+  },
+  {
+   "name": "Blow",
+   "caption": "The exhaust valve opens, and the piston pushes the burnt gas out.",
+   "zone": [
+    "exhaust-valve",
+    "piston"
+   ],
+   "crank": [
+    540,
+    715
+   ],
+   "moment": 612,
+   "mark": "out",
+   "flows": [
+    {
+     "flow": "waste"
+    }
+   ],
+   "lens": {
+    "eye": [
+     15.019,
+     20.403,
+     -17.19
+    ],
+    "at": [
+     1.95,
+     17.35,
+     90
+    ],
+    "fov": 20,
+    "spot": [
+     1.55,
+     17.3,
+     90
+    ],
+    "caption": "The exhaust valve, open",
+    "show": [
+     {
+      "use": "cylinderWall",
+      "section": true
+     },
+     {
+      "use": "headBlock"
+     },
+     {
+      "use": "inletSeat"
+     },
+     {
+      "use": "exhaustSeat"
+     },
+     {
+      "use": "inletGuide"
+     },
+     {
+      "use": "exhaustGuide"
+     },
+     {
+      "use": "inletPipe"
+     },
+     {
+      "use": "exhaustPipe"
+     },
+     {
+      "use": "inlet-valve"
+     },
+     {
+      "use": "exhaust-valve"
+     },
+     {
+      "use": "plug"
+     },
+     {
+      "use": "pistonBody"
+     },
+     {
+      "use": "pistonRings"
+     },
+     {
+      "use": "pistonRings2"
+     },
+     {
+      "use": "pistonRings3"
+     },
+     {
+      "use": "rod"
+     },
+     {
+      "use": "gudgeonPin"
+     },
+     {
+      "use": "gas"
+     }
+    ],
+    "marks": [
+     {
+      "type": "flow",
+      "kind": "smoke",
+      "rate": "outflow",
+      "dots": 3,
+      "arrow": true,
+      "points": [
+       [
+        2.3,
+        15.5,
+        90.0
+       ],
+       [
+        2.45,
+        16.5,
+        90.0
+       ],
+       [
+        2.35,
+        17.6,
+        90.0
+       ],
+       [
+        2.7,
+        18.4,
+        90.0
+       ],
+       [
+        3.7,
+        18.72,
+        90.0
+       ],
+       [
+        4.8,
+        18.55,
+        90.0
+       ]
+      ]
+     },
+     {
+      "type": "flow",
+      "kind": "smoke",
+      "rate": "outflow",
+      "dots": 3,
+      "arrow": true,
+      "delay": 0.5,
+      "points": [
+       [
+        0.7,
+        15.6,
+        90.0
+       ],
+       [
+        0.7,
+        16.6,
+        90.0
+       ],
+       [
+        1.1,
+        17.5,
+        90.0
+       ],
+       [
+        2.0,
+        18.25,
+        90.0
+       ],
+       [
+        3.0,
+        18.65,
+        90.0
+       ]
+      ]
+     }
+    ]
+   },
+   "marks": [
+    {
+     "type": "push",
+     "from": [
+      1.55,
+      12.0,
+      0
+     ],
+     "to": [
+      1.55,
+      14.4,
+      0
+     ],
+     "by": "blows"
+    },
+    {
+     "type": "turn",
+     "about": "crank",
+     "r": 3.15,
+     "s": 0,
+     "from": 25,
+     "to": 108,
+     "by": "on"
+    }
+   ]
+  }
+ ],
+ "facts": [
+  {
+   "text": "On the first long car drive, in 1888, Bertha Benz bought her fuel at a pharmacy.",
+   "bookPicture": {
+    "height": 110,
+    "turn": 14,
+    "tilt": 9,
+    "items": [
+     {
+      "prop": "counter",
+      "at": [
+       0,
+       0.1
+      ],
+      "color": "brown",
+      "width": 1.3
+     },
+     {
+      "prop": "flask",
+      "at": [
+       0.42,
+       0.95,
+       0.12
+      ],
+      "scale": 2.0
+     },
+     {
+      "prop": "flask",
+      "at": [
+       0.18,
+       0.95,
+       0.16
+      ],
+      "scale": 1.5,
+      "drink": "tea"
+     },
+     {
+      "prop": "person",
+      "at": [
+       -0.12,
+       -0.42
+      ],
+      "coat": "white",
+      "shirt": "navy",
+      "hair": "hairGrey",
+      "moustache": true,
+      "glasses": true,
+      "right": [
+       -0.3,
+       1.24,
+       0.08
+      ]
+     },
+     {
+      "prop": "flask",
+      "at": [
+       -0.3,
+       1.16,
+       0.12
+      ],
+      "scale": 1.7,
+      "drink": "beer"
+     }
+    ]
+   },
+   "source": {
+    "name": "Wikipedia, Bertha Benz",
+    "url": "https://en.wikipedia.org/wiki/Bertha_Benz",
+    "quote": [
+     "stopped in Wiesloch at the city pharmacy",
+     "ligroin, the petroleum solvent needed for the car to run"
+    ]
+   }
+  },
+  {
+   "part": "flywheel",
+   "kind": "info",
+   "text": "Only one stroke in four pushes, so a heavy flywheel carries the engine through the rest.",
+   "bookPicture": {
+    "height": 110,
+    "items": [
+     {
+      "prop": "machine",
+      "paint": {
+       "flywheel": "red"
+      }
+     }
+    ]
+   },
+   "source": {
+    "name": "Wikipedia, Flywheel",
+    "url": "https://en.wikipedia.org/wiki/Flywheel",
+    "quote": "a flywheel is used to smooth the fast angular velocity fluctuations"
+   }
+  }
+ ],
+ "boxes": [
+  {
+   "title": "Taking turns",
+   "kind": "another use",
+   "captions": [
+    "Many cars have four cylinders, each with its own piston.",
+    "They fire in turn, so one is always pushing."
+   ],
+   "bookPicture": {
+    "height": 98,
+    "turn": 0,
+    "tilt": 6,
+    "ground": "none",
+    "items": [
+     {
+      "prop": "machine",
+      "at": [
+       -0.96,
+       0
+      ],
+      "crank": 420,
+      "hide": [
+       "flywheel",
+       "timing-case",
+       "intake",
+       "outlet",
+       "gas"
+      ],
+      "paint": {
+       "piston": "red",
+       "rod": "brown",
+       "crank": "brown"
+      }
+     },
+     {
+      "prop": "machine",
+      "at": [
+       -0.32,
+       0
+      ],
+      "crank": 240,
+      "hide": [
+       "flywheel",
+       "timing-case",
+       "intake",
+       "outlet",
+       "gas"
+      ],
+      "paint": {
+       "piston": "steel",
+       "rod": "brown",
+       "crank": "brown"
+      }
+     },
+     {
+      "prop": "machine",
+      "at": [
+       0.32,
+       0
+      ],
+      "crank": 600,
+      "hide": [
+       "flywheel",
+       "timing-case",
+       "intake",
+       "outlet",
+       "gas"
+      ],
+      "paint": {
+       "piston": "steel",
+       "rod": "brown",
+       "crank": "brown"
+      }
+     },
+     {
+      "prop": "machine",
+      "at": [
+       0.96,
+       0
+      ],
+      "crank": 60,
+      "hide": [
+       "flywheel",
+       "timing-case",
+       "intake",
+       "outlet",
+       "gas"
+      ],
+      "paint": {
+       "piston": "steel",
+       "rod": "brown",
+       "crank": "brown"
+      }
+     }
+    ]
+   },
+   "sources": [
+    {
+     "name": "Wikipedia, Straight-four engine",
+     "url": "https://en.wikipedia.org/wiki/Straight-four_engine",
+     "quote": [
+      "A four-stroke inline-four engine always has a cylinder on its power stroke",
+      "they were used in about 60% of new vehicles"
+     ]
+    }
+   ]
+  },
+  {
+   "title": "Fire without a spark",
+   "kind": "strip",
+   "numbered": true,
+   "bookPicture": {
+    "height": 98,
+    "turn": -16,
+    "tilt": 9,
+    "ground": "none",
+    "items": [
+     {
+      "id": "pump",
+      "prop": "syringe",
+      "at": [
+       0,
+       0
+      ],
+      "scale": 1.35,
+      "push": 0,
+      "drink": "water"
+     },
+     {
+      "id": "heat",
+      "prop": "thermometer",
+      "at": [
+       0.19,
+       0
+      ],
+      "scale": 0.85,
+      "level": 0.15
+     }
+    ]
+   },
+   "frames": [
+    {
+     "caption": "**Loose:** the air in a pump is cool."
+    },
+    {
+     "caption": "**Squeezed:** packed tight, it turns hot.",
+     "change": {
+      "pump": {
+       "push": 0.8
+      },
+      "heat": {
+       "level": 0.6
+      }
+     }
+    },
+    {
+     "caption": "**Diesel engine:** so hot that fuel lights by itself.",
+     "change": {
+      "pump": {
+       "push": 1
+      },
+      "heat": {
+       "level": 1
+      }
+     }
+    }
+   ],
+   "sources": [
+    {
+     "name": "Wikipedia, Fire piston",
+     "url": "https://en.wikipedia.org/wiki/Fire_piston",
+     "quote": [
+      "causes the interior temperature to rise sharply",
+      "which is used to kindle fire"
+     ]
+    },
+    {
+     "name": "Wikipedia, Diesel engine",
+     "url": "https://en.wikipedia.org/wiki/Diesel_engine",
+     "quote": "caused by the elevated temperature of the air in the cylinder due to mechanical compression"
+    }
+   ]
+  }
+ ],
+ "names": [
+  {
+   "part": "flywheel"
+  },
+  {
+   "part": "cylinder",
+   "name": "Cooling fins",
+   "anchors": [
+    [
+     4.2,
+     13.4,
+     -140
+    ],
+    [
+     4.2,
+     12.2,
+     -140
+    ],
+    [
+     4.2,
+     14.6,
+     -140
+    ]
+   ]
+  },
+  {
+   "part": "intake"
+  },
+  {
+   "part": "outlet"
+  },
+  {
+   "part": "piston",
+   "shape": "gudgeonPin",
+   "name": "Gudgeon pin"
+  },
+  {
+   "part": "block",
+   "shape": "oil",
+   "name": "Oil"
+  },
+  {
+   "part": "block",
+   "shape": "caseWall",
+   "name": "Crankcase"
+  },
+  {
+   "part": "cams",
+   "shape": "exhaustGear",
+   "name": "Cam gears"
+  }
+ ],
+ "lens": {
+  "opening": {
+   "step": 1,
+   "caption": "The inlet valve, close up"
+  },
+  "off": {
+   "step": 3,
+   "caption": "The spark plug, close up"
+  }
+ }
+}

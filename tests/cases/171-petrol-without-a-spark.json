@@ -1,0 +1,10 @@
+{
+ "about": "a petrol engine without its spark",
+ "base": "petrol-engine",
+ "expect": "a petrol engine needs its spark",
+ "patch": [
+  {
+   "delete": "cycle/spark"
+  }
+ ]
+}

@@ -1,0 +1,11 @@
+{
+ "about": "a spark after the piston has gone down again",
+ "base": "petrol-engine",
+ "expect": "spark",
+ "patch": [
+  {
+   "set": "cycle/spark",
+   "value": 420
+  }
+ ]
+}

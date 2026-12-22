@@ -13,7 +13,7 @@ the page was opened out of sight and shown later.
 <div id="log"></div><div id="frame"></div>
 <script>
 'use strict';
-const PAGES = ['jet-engine', 'ducted-fan', 'hair-dryer', 'water-pump', 'blender', 'kettle'].map(n => '../examples/' + n + '.html');
+const PAGES = ['jet-engine', 'ducted-fan', 'hair-dryer', 'water-pump', 'blender', 'kettle', 'petrol-engine'].map(n => '../examples/' + n + '.html');
 const SIZES = [[1024, 768], [1280, 800], [1920, 1080], [900, 620]];
 const PARITY = [];
 const fresh = (url, hash) => url + (url.includes('?') ? '&' : '?') + 't=' + Date.now() + (hash || '');
@@ -49,6 +49,12 @@ async function checkPage(url, snaps, w, h, noLines){
     const FR = A.frames(); FR.forEach((F, i) => { A.press(i); A.advance(1500); const M = A.model(); if (!A.frames()[i].on) out.bad.push('frame ' + (i + 1) + ' of the strip is not marked after a click'); if (F.step !== undefined && M.step !== F.step - 1) out.bad.push('the frame for step ' + F.step + ' shows step ' + (M.step + 1)); if (A.frames().filter(q => q.on).length !== 1) out.bad.push('more than one frame of the strip is marked');
       A.agree().bad.forEach(b => out.bad.push(b)); A.checkNow(16).forEach(b => out.problems.push('after a click on a frame: ' + b)); });
     if (FR.length){ const l = FR.length - 1; if (FR[l].step !== undefined){ A.press(l); A.advance(1500); if (!A.overview() || A.frames().some(q => q.on)) out.bad.push('a second click on a frame does not let go'); } } out.frames = FR.length;
+    if (A.mech()){ const F = await (await fetch('fixtures/engine-poses.json', {cache:'no-store'})).json(); let off = 0, cnt = 0;      // the crank: the page's motion is the build's
+      Object.keys(F.poses).forEach(k => Object.keys(F.poses[k]).forEach(th => { const p = F.poses[k][th], e = A.pose(k, +th), q = [e[0], e[4], e[8], e[1], e[5], e[9], e[2], e[6], e[10], e[12], e[13], e[14]]; cnt++; p.forEach((v, i) => { off = Math.max(off, Math.abs(v - q[i])); }); }));
+      const near = (P, Q) => Math.max(...P.map(p => Math.min(...Q.map(q => Math.hypot(p[0] - q[0], p[1] - q[1]))))); off = Math.max(off, near(F.rims['cam inlet'], A.mech().camOutline('inlet', 180)), near(F.rims['gear to'], A.mech().gearOutline('camgears', 'to')));
+      if (!(off < 1e-4) || cnt < 100) out.bad.push('the page moves the engine otherwise than the build: off by ' + off); out.poses = [cnt, off];
+      const step = (win.document.querySelectorAll('.thumb').length ? 2 : 0); A.setLever(1); A.goStep(step); let from = A.theta(), seen = 0, back = 0; for (let i=0;i<500;i++){ A.advance(16); const t = A.theta(), dd = ((t - from) % 720 + 720) % 720; if (dd > 360) back++; seen += dd > 360 ? 0 : dd; from = t; }
+      if (back) out.bad.push('the crank turned backward ' + back + ' times'); if (seen < 720) out.bad.push('in 8 seconds of a step the engine did not go once through its cycle'); }
     A.agree().bad.forEach(b => out.bad.push(b));
     if (A.selfCheck().seen.length || win.document.getElementById('checkBanner').classList.contains('show')) out.bad.push('a check ran or showed for a reader');
   } catch (e) { out.failed = 'harness: ' + (e && e.message); }

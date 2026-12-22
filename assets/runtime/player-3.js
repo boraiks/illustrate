@@ -24,8 +24,14 @@ varying vec3 vN; varying float vId; varying vec3 vP;
 #ifdef BORE
 uniform vec4 bore[BORE];
 #endif
+#ifdef VOIDS
+uniform vec4 voidA[VOIDS]; uniform vec4 voidB[VOIDS];${VOID_GLSL}
+#endif
 void main(){
   #include <clipping_planes_fragment>
+  #ifdef VOIDS
+  if (inVoid(vP)) discard;
+  #endif
   #ifdef BORE
   for (int i=0; i<BORE; i++){ float sb = sin(bore[i].x), cb = cos(bore[i].x), tb = vP.x*cb - vP.z*sb; if (vP.x*sb + vP.z*cb > bore[i].w && tb*tb + (vP.y - bore[i].y)*(vP.y - bore[i].y) < bore[i].z*bore[i].z) discard; }
   #endif
@@ -94,6 +100,7 @@ void main(){
       const m = new T.ShaderMaterial({uniforms:{oid:{value:(++oid*0.1372549) % 1}}, vertexShader:NVS, fragmentShader:NFS, clipping:clip, side:m0 ? m0.side : T.FrontSide});
       if (clip){ m.clippingPlanes = m0.clippingPlanes; m.clipIntersection = m0.clipIntersection; }
       if (m0 && m0.userData.bores){ m.defines = {BORE:m0.userData.bores.length}; m.uniforms.bore = m0.uniforms.bore; } if (m0 && m0.userData.filled) m.defines = Object.assign({FILLED:''}, m.defines);
+      if (m0 && m0.userData.voids){ m.defines = {VOIDS:m0.userData.voids.A.length}; m.uniforms.voidA = {value:m0.userData.voids.A}; m.uniforms.voidB = {value:m0.userData.voids.B}; m.side = T.DoubleSide; }
       o.userData.nmat = m;
     }
     return o.userData.nmat;
@@ -178,7 +185,7 @@ const LENS = STEPS.every(S => S.lens) ? (function(){
   const kids = VIEWS.map(() => []);
   function own(o, parent, vi, follow){ o.visible = false; o.userData.lens = true; if (follow) o.userData.follow = follow; o.frustumCulled = false; parent.add(o); kids[vi].push(o); return o; }
   // the half section: through the axis, along the lens's half wedge; blades in front of it are cut by it
-  const HALF = L.half, mid = (HALF[0] + HALF[1])/2;
+  const HALF = MECH ? MECH.half : L.half, mid = (HALF[0] + HALF[1])/2;
   const axisP = W3([0, 0, 0]), facing = W3([1, 0, mid]).sub(axisP).normalize();
   const HALF_PLANE = new T.Plane().setFromNormalAndCoplanarPoint(facing.clone().negate(), axisP);
   const clipMats = new Map();
@@ -194,7 +201,11 @@ const LENS = STEPS.every(S => S.lens) ? (function(){
     const m = new T.InstancedMesh(src.geometry, clip ? clipMat(src.material) : src.material, src.userData.angles.length); setAngles(m, src.userData.angles); m.userData.part = src.userData.part;
     return own(m, src.parent, vi);
   }
-  function copyOf(src, vi){ const m = new T.Mesh(src.geometry, src.material); m.position.copy(src.position); m.quaternion.copy(src.quaternion); m.scale.copy(src.scale); m.userData.part = src.userData.part; return own(m, src.parent, vi); }
+  // solids cut by the flat of a layer stay cut open in the close-up, whatever the cutaway control does to the big drawing
+  const openMats = new Map(), FLAT = MECH ? [new T.Plane(), new T.Plane()] : null;
+  if (FLAT){ const a0 = HALF[0]*D2R, a1 = HALF[1]*D2R; FLAT[0].set(new T.Vector3(-Math.cos(a0), 0, Math.sin(a0)), 0).applyMatrix4(engine.matrixWorld); FLAT[1].set(new T.Vector3(Math.cos(a1), 0, -Math.sin(a1)), 0).applyMatrix4(engine.matrixWorld); }
+  function openMat(m){ if (!FLAT || Array.isArray(m) || !(m.clippingPlanes && m.clippingPlanes.length)) return m; if (!openMats.has(m)){ if (m.userData.clear){ m.userData.lensPlanes = FLAT; openMats.set(m, m); } else { const c = m.clone(); c.uniforms.pxr = PXR; c.uniforms.opacity = {value:1}; c.uniforms.quiet = {value:0}; c.clippingPlanes = FLAT; c.clipIntersection = true; c.userData = Object.assign({}, m.userData); c.color = c.uniforms.color.value; openMats.set(m, c); } } return openMats.get(m); }
+  function copyOf(src, vi){ const m = new T.Mesh(src.geometry, openMat(src.material)); m.position.copy(src.position); m.quaternion.copy(src.quaternion); m.scale.copy(src.scale); m.userData.part = src.userData.part; return own(m, src.parent, vi); }
   const capM = capMaterial();
   // the half section, brought to the pipe that grows out of this wall (as the big drawing's cut is)
   function wedgeFor(ports){ let w = HALF.slice(); ports.forEach(o => { const p = o.phi; if (p > w[0] + 1 && p < w[1] - 1){ if (p - w[0] < w[1] - p) w = [p, w[1]]; else w = [w[0], p]; } }); return w; }
@@ -237,7 +248,7 @@ const LENS = STEPS.every(S => S.lens) ? (function(){
   VIEWS.forEach((v, vi) => (v.show || []).forEach(item => show(item, vi)));
 
   // marks drawn over the close-up: cold air blue, hot gas orange, turning red
-  const COLD = ['#9cc3ec', '#2f6fbf'], HOT = ['#f0a35a', '#d2581f'], LIQ = ['#8fd3dd', '#1f8a9a'], TURN = '#b3261e';
+  const SMOKE = ['#b9b5bf', '#5f5a66'], COLD = ['#9cc3ec', '#2f6fbf'], HOT = ['#f0a35a', '#d2581f'], LIQ = ['#8fd3dd', '#1f8a9a'], TURN = '#b3261e';
   const lp = (vi, a) => { const p = W3(a).project(cams[vi]); return [(p.x*0.5 + 0.5)*box.w, (-p.y*0.5 + 0.5)*box.h]; };
   function flowPath(vi, pts, o){
     pts = pts.map(pointOf);
@@ -256,7 +267,7 @@ const LENS = STEPS.every(S => S.lens) ? (function(){
     MK.forEach(m => { m.flows = []; m.turns = []; });
     VIEWS.forEach((v, vi) => (v.marks || []).forEach(mk => {
       if (mk.type === 'turn') MK[vi].turns.push(arcPath(vi, radius(mk.r, mk.s), mk.s, mk.from, mk.to, mk.spool));
-      else MK[vi].flows.push(flowPath(vi, mk.points, {k:mk.kind === 'hot' ? 'hot' : mk.kind === 'liquid' ? 'liquid' : mk.kind === 'move' ? 'move' : 'cold', n:mk.dots || 3, arrow:!!mk.arrow, rate:mk.rate, dt:mk.delay || 0, pack:mk.pack, grade:!!mk.grade}));
+      else MK[vi].flows.push(flowPath(vi, mk.points, {k:mk.kind === 'hot' ? 'hot' : mk.kind === 'liquid' ? 'liquid' : mk.kind === 'move' ? 'move' : mk.kind === 'smoke' ? 'smoke' : 'cold', n:mk.dots || 3, arrow:!!mk.arrow, rate:mk.rate, dt:mk.delay || 0, pack:mk.pack, grade:!!mk.grade}));
     }));
   }
   buildMarks();
@@ -267,7 +278,7 @@ const LENS = STEPS.every(S => S.lens) ? (function(){
   function buildDom(vi){
     marks.textContent = ''; els = {flows:[], turns:[]};
     MK[vi].flows.forEach(F => {
-      const C = F.k === 'hot' ? HOT : F.k === 'liquid' ? LIQ : F.k === 'move' ? ['#e9a19b', TURN] : COLD, g = svgEl('g');
+      const C = F.k === 'hot' ? HOT : F.k === 'liquid' ? LIQ : F.k === 'move' ? ['#e9a19b', TURN] : F.k === 'smoke' ? SMOKE : COLD, g = svgEl('g');
       if (F.arrow){ const ag = svgEl('g', {opacity:'0.9'}); ag.innerHTML = fineArrow(F.P, '#ffffff', 1, 4.2, 10, 11) + fineArrow(F.P, C[1], 1, 2, 9, 9); g.appendChild(ag); }
       const cs = []; for (let i=0;i<F.n;i++){ const c = svgEl('circle', {r:'2.6', fill:C[1], stroke:'#ffffff', 'stroke-width':'1'}); g.appendChild(c); cs.push(c); }
       marks.appendChild(g); els.flows.push({F, C, g, cs, a:-1});
@@ -359,7 +370,7 @@ const LENS = STEPS.every(S => S.lens) ? (function(){
       flameGroups.forEach((g, G) => { g.scale.copy(G.group.scale); });
       const q = allMats.map(m => [m.uniforms.quiet.value, m.uniforms.ink.value.w, m.uniforms.opacity.value, m.depthWrite]);
       allMats.forEach(m => { m.uniforms.quiet.value = 0; m.uniforms.ink.value.w = LENS_INK; m.uniforms.opacity.value = 1; m.depthWrite = true; });   // a light ink at the enlarged scale
-      const liq = allMats.filter(m => m.userData.clear && !m.userData.glass), body = liq.map(m => m.uniforms.body.value);
+      const liq = allMats.filter(m => m.userData.clear && !m.userData.glass && !m.userData.gas), body = liq.map(m => m.uniforms.body.value);
       liq.forEach(m => { m.uniforms.body.value *= 0.45; });   // a liquid is clearer in the close-up, so what is in it shows
       lastDrawn = vi + ':' + ks.filter(o => o.visible).length;
       try {
@@ -397,7 +408,7 @@ function tick(now){
     bump(); if (k >= 1) viewAnim = null;
   }
   stepCut(now); stepZoom(dt);
-  updateCamera(); updateModel(dt); updateContents(dt); updateEmphasis(dt); updateGauges(); updateFact(now); updateFrames();
+  updateCamera(); updateModel(dt); rideLines(); updateContents(dt); updateEmphasis(dt); updateGauges(); updateFact(now); updateFrames();
   if (LENS) LENS.update(now, dt);
   if (eng.leverAnim) drawLever();
   const still = now - lastMotion > 220 && !(drag && drag.moved);
@@ -464,7 +475,10 @@ function sweepLines(turned){
   const saved = snapshot(), out = {states:0, straight:0, one:0, two:0, dropped:[], hidden:0, fromBuild:0, problems:[], plain:{straight:0, one:0, two:0, dropped:[]}}, pin0 = pinned;
   const look = name => { drawArrows(); placeLines(); out.states++; if (linesFrom === 'build') out.fromBuild++;
     LABELS.forEach(L => count(name, L.id, L.path, L.seen)); if (LENS) count(name, 'lens', LENS.path(), true); BOXES.forEach(B => { if (B.part && pinned === B.part) count(name, 'box ' + B.part, B.path, B.seen); });
-    lineProblems().forEach(p => out.problems.push(name + ': ' + p)); if (NAMES.length) (out.names || (out.names = {}))[name] = NAMES.filter(N => N.shown).length; };
+    lineProblems().forEach(p => out.problems.push(name + ': ' + p)); if (NAMES.length) (out.names || (out.names = {}))[name] = NAMES.filter(N => N.shown).length; if (MECH && !/turned|cutaway|picked/.test(name)) round(name); };
+  // the lines that go with moving parts, all the way through the turn that this state shows
+  const round = name => { const t0 = MECH.theta(), S = !opening && !overview && stepIdx >= 0 && eng.fuelOn ? STEPS[stepIdx] : null, R = S && S.crank || [0, MECH.cyc], to = th => { MECH.set(th); updateModel(0); engine.updateMatrixWorld(true); rideLines(); };
+    for (let i=0;i<36;i++){ to(R[0] + (R[1] - R[0])*i/36); out.crank = (out.crank || 0) + 1; lineProblems().forEach(p => out.problems.push(name + ', crank at ' + Math.round(MECH.theta()) + ': ' + p)); } to(t0); };
   // hidden: the part cannot be seen in that state, so there is nothing to point at; dropped: it can, but no clean way leads there
   const count = (name, id, P, seen) => { if (!seen){ out.hidden++; return; } const plain = !/turned|cutaway/.test(name); [out].concat(plain ? [out.plain] : []).forEach(o => { if (!P) o.dropped.push(name + ': ' + id); else o[['straight', 'one', 'two'][P.length - 2]]++; }); };
   const base = () => { az = CAM.az; el = CAM.el; pan = 0; };
@@ -481,8 +495,8 @@ function sweepLines(turned){
     overview = false; settle(0); setStepCut(-1, true); if (LENS) LENS.jump(-1); applyCut(c); go('off', stepView(-1)); });
   pinned = pin0; restore(saved); placeLines(); return out;
 }
-function snapshot(){ return {lever:eng.lever, fuelOn:eng.fuelOn, q:Object.assign({}, Q), step:stepIdx, cut:cutS, az, el, pan, opening, overview}; }
-function restore(s){ opening = s.opening; overview = s.overview; eng.lever = s.lever; eng.fuelOn = s.fuelOn; Object.assign(Q, s.q); az = s.az; el = s.el; pan = s.pan; cutS = s.cut; $('cut').value = s.cut*1000; setStepUI(s.step); setStepCut(s.overview ? -1 : s.step, true); if (LENS) LENS.jump(s.step); applyCut(s.cut); drawLever(); bump(); }
+function snapshot(){ return {lever:eng.lever, fuelOn:eng.fuelOn, q:Object.assign({}, Q), step:stepIdx, cut:cutS, az, el, pan, opening, overview, crank:MECH ? MECH.theta() : 0}; }
+function restore(s){ if (MECH){ MECH.set(s.crank); SPOOLS[MECH.driver].angle = s.crank*D2R*SPOOLS[MECH.driver].dir; } opening = s.opening; overview = s.overview; eng.lever = s.lever; eng.fuelOn = s.fuelOn; Object.assign(Q, s.q); az = s.az; el = s.el; pan = s.pan; cutS = s.cut; $('cut').value = s.cut*1000; setStepUI(s.step); setStepCut(s.overview ? -1 : s.step, true); if (LENS) LENS.jump(s.step); applyCut(s.cut); drawLever(); bump(); }
 function settle(lever){ eng.leverAnim = null; setLever(lever, true); settleQuantities(); }
 function checkAll(noLines){
   const saved = snapshot(), out = [];
@@ -517,7 +531,7 @@ function readPage(){
     lever:+$('lever').getAttribute('aria-valuenow'), leverText:$('lever').getAttribute('aria-valuetext'),
     gauges:GAUGES.map((g, i) => num('gauge'+i)),
     fact:layer ? {shown:+layer.dataset.idx, dot:[...document.querySelectorAll('#factDots button')].findIndex(b=>b.classList.contains('on'))} : null,
-    glowVisible:glows.map(G => G.type === 'flame' ? G.group.visible : G.mesh.visible)
+    glowVisible:glows.map(G => (G.type === 'flame' ? G.group : G.type === 'spark' ? G.g : G.mesh).visible)
   };
 }
 function model(){ const q = {}; Object.keys(Q).forEach(k => { q[k] = +(+Q[k]).toFixed(4); }); return {lever:+eng.lever.toFixed(3), on:eng.fuelOn, step:stepIdx, q}; }
@@ -617,6 +631,11 @@ window.__illustrate = {
   pe:(r,s,phDeg)=>projE(r, s, phDeg*D2R).map(Math.round),
   lines:()=>LABELS.map(L=>[L.id, L.path]).concat(LENS ? [['lens', LENS.path()]] : [], BOXES.filter(B=>B.part).map(B=>['box '+B.part, B.path])), linesFrom:()=>linesFrom, placeMs:()=>{ const q = placeMs.slice().sort((x, y) => x - y); return {n:q.length, median:Math.round(q[q.length >> 1]), worst:Math.round(q[q.length - 1])}; }, lineProblems, sweepLines, stateKey,
   info:()=>({calls:renderer.info.render.calls, triangles:renderer.info.render.triangles}),
+  // the crank: where it stands, set to an angle, and where the bodies it moves are (for the checks)
+  theta:() => MECH ? MECH.theta() : null,
+  setTheta:th => { if (!MECH) return; MECH.set(th); SPOOLS[MECH.driver].angle = MECH.theta()*D2R*SPOOLS[MECH.driver].dir; settleQuantities(); updateModel(0); engine.updateMatrixWorld(true); rideLines(); },
+  pose:(k, th) => MECH.pose(k, th).elements.slice(),
+  mech:() => MECH,
   names:()=>NAMES.map((N, i) => { const R = DATA.routes && DATA.routes[stateKey()]; return {name:N.name, part:N.id, shown:N.shown, planned:!!(R && R.names && R.names[i]), box:N.r, paths:N.paths, el:N.el}; }),
   frames:()=>FRAMES.map(F => ({el:F.el, step:F.f.step, drive:F.f.drive, on:F.on})), press:i=>pressFrame(FRAMES[i]),
   fact:()=>({shown:factShown, sel:cardSel(), ret:factReturn}), showFact,

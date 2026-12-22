@@ -1,0 +1,27 @@
+{
+ "about": "gas that burns before the plug fires",
+ "base": "petrol-engine",
+ "expect": "the fire starts at 200",
+ "patch": [
+  {
+   "set": "parts/15/shapes/0/states",
+   "value": [
+    [
+     0,
+     "mixture",
+     0.3
+    ],
+    [
+     200,
+     "fire",
+     1
+    ],
+    [
+     520,
+     "burnt",
+     0.5
+    ]
+   ]
+  }
+ ]
+}

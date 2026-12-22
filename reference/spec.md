@@ -39,6 +39,7 @@ A material names a `role` and may add `seams`, `ribs`, `rivets`; a shape may als
 - Bodies: `housing` (give its outside, a thickness and a layer: it comes with a floor, and takes shelves, feet and vents) for every case, base or tank of a machine; `port` (a pipe or boss that grows out of a wall with a rounded joint, opens into it and is cut in half with it) for every inlet, outlet and stub; `stand` (feet shaped to the body, on a plate) under a machine that lies down. Use these before tracing your own.
 - Turned shapes: `revolve` (a closed profile turned round the axis, cut by its `layer`), `lathe` (an open profile turned whole), `blades` (rows), `loft` (a hollow shell whose section goes from round to a flat slot; whole unless it names a `layer`).
 - Placed pieces: `box`, `cylinder`, `cone`, `sphere` (each may lean with `tilt`, `turn`, `offset`, and turn with a `spool`), `plate` (a flat outline with a thickness: a bracket, a fin), `array` (copies round the axis), `tube`, `ring`, `coil`, `flame`, `spray`.
+- Parts of links (only in a machine with `axes`): `cam`, `roller`, `gear`, `charge`, `spark`.
 - Kitchen and household pieces: `knife` (flat blades from a hub, each bent up or down: a blender's blades), `toothed` (a toothed or lobed ring across the axis: a drive coupling), `knob` (with grip notches and a pointer), `spout` (a pouring lip on a rim), `handle` (an oval grip that follows a path: a jug handle). A lid is a `revolve` with a `plate` or small `revolve` on top.
 - Contents: `contents` fills a jar or tank up to a wall with a liquid (`water`, `milk`, `juice`, `smoothie`, `soup`, `oil`, `coffee`) and loose `pieces` (`ice`, `fruit`, `berries`, `beans`, `grains`, `nuts`). Its `motion` (`vortex`, `circulate`, `boil`, `drain`, `still`) follows a quantity; pieces get smaller as a `chop` quantity rises; the level can follow a quantity (filling, draining). It shows through glass and moves in the close-ups too.
 - Whole or cut: a turned shape is cut by its layer. Every other piece stays whole unless it names `clip` (cut through, with a filled face) or `with` (taken away whole when the cut reaches the wall it sits on: feet, screws, small fittings). Never clip thin pieces that wind round the axis (coils, wires): cut, they fall into short arcs; the validator warns.
@@ -129,9 +130,28 @@ A machine that has been cut open is still one body. The build checks that every 
 Kept current each round.
 
 - Draws well: machines built round one axis that something flows through or turns round, lying down (jet and rocket engines, turbines, fans, pumps, motors, hair dryers, drills, heaters) or standing up (blenders, kettles, mixers, coffee grinders, juicers, water heaters); see-through jars and tanks with liquid and loose pieces inside.
+- Draws with `axes` and `links` (see Machines with more than one axis): one crank, rod and piston in one upright cylinder; cams with valves that slide along the cylinder; pairs of plain gears on parallel shafts; a belt or chain only when it is hidden behind a cover. So: a petrol, diesel or gas engine with one cylinder.
 - Draws roughly: parts off the axis (handles, feet, knobs, spouts, brackets) as plates, paths and small shapes; flattened nozzles; boxes and housings that are not round (only as plates and boxes).
-- Cannot draw: cranks, pistons, gears meshing at an angle, linkages, cams, several parallel shafts, clocks, locks, bicycles, cars, printers, washing machines (a drum on a horizontal axis with water at the bottom), anything soft or living, and motion other than turning round the main axis, liquids moving and pieces carried by them.
-- At the edge: say so to the user in one sentence, offer the closest subject it does well (a jet engine instead of a car engine, a ceiling fan instead of a clock), and never fake a shape. The validator warns when a title names something upright drawn lying down, or something out of scope.
+- Not supported yet, and refused by the build: several cylinders; engines with a swinging rotor; belts and chains in view; bevel, worm, planetary and shifting gears; clockwork (escapements, pendulums, balance wheels); the bodies of cars and other vehicles.
+- Cannot draw: linkages, levers and rocker arms, shafts at a slant, locks, printers, washing machines (a drum on a horizontal axis with water at the bottom), anything soft or living, and motion other than turning round an axis, what the links above drive, liquids moving and pieces carried by them.
+- At the edge: say so to the user in one sentence, offer the closest subject it does well (one cylinder instead of a V8, a ceiling fan instead of a clock), and never fake a shape. The validator refuses a title or a part that names something from the "not supported yet" list, an engine with a piston but no links, and warns about the rest.
+
+## Machines with more than one axis
+
+An engine is not built round one line: its crank lies across the cylinder and its cams lie beside it. Such a machine names further `axes`, says with `links` how one thing moves another, and names in `cycle` the crank that everything is timed by. You give sizes and timing; the build works out every motion, the outline of every cam and tooth, and turns the crank through a whole cycle to see that nothing runs through anything else. `examples/petrol-engine.json` is the worked example.
+
+- The machine stands upright. The main axis is the cylinder's; the crank's axis crosses it lower down.
+- **Angles** are the crank's, in degrees: 0 is the piston at the top at the start of the cycle. A four-stroke engine sucks from 0 to 180, squeezes to 360, burns to 540 and blows out to 720. The page shows the crank from its end, turning clockwise with `"toward": 180` and `"dir": 1`.
+- **`axes`**: `{"at": [r, s, phi], "toward": 180}` is a shaft seen end on, its own s growing away from the reader; `"toward": "along"` is a line up the machine beside the main axis, for a valve. Seen end on, a shape's phi runs like a clock: 0 up, 90 right.
+- **Where a shape belongs**: `about` an axis (it stands still: a bearing, a valve seat), a `spool` whose own `axis` is that shaft (it turns: crank, cam, gear, flywheel), or `rides` a link (it goes with the piston, the rod, or the valve). A shape has only one of them; without any it stands on the main axis as always.
+  - `"rides": "piston"`: s = 0 is the piston's pin. `"rides": "piston.rod"`: a cross plate whose [0, 0] is the crankpin and [0, rod] the piston's pin. `"rides": "inlet"`: along the valve's own axis, as it stands when shut.
+- **`links`**: a `slider` (crank, throw, rod, the cylinder it runs in), a `follower` (a cam and its valve), `gears` (two plain gears on parallel shafts), and `timing` (a belt or chain hidden behind a drawn cover, which is never drawn itself).
+- **Shapes of links**: `cam`, `roller` and `gear` take their outline from their link; `charge` is the gas in the cylinder, `spark` the flash at the plug; a `coil` with `squeeze` is a valve's spring.
+- **The cut** is one flat plane through the cylinder and the shafts seen end on: one layer `[-90, 90]`. The cylinder is an ordinary turned shape with that `layer`; blocks, cases, pipes and the piston name it as `clip` and get a true section face. Leave the crank, the rod, the valves and the cams whole, as books do. What is let into a block (a `bore` pipe, a seat, a guide) opens the block by itself.
+- **Quantities**: `cycle` follows the crank, for a flow that runs only while its valve is open, a spark, or a pressure gauge. Multiply it by one that is 1 while the machine runs.
+- **Steps**: `crank` is the stretch of the turn a step tells, `moment` the angle its thumbnail and close-up are checked at. Marks take `by`, so that an arrow shows only in its own stroke.
+- **The hand**: `motion.hand` on the crank's spool lets the reader turn the engine slowly while it is off.
+- **What the build refuses**, each with the numbers to change: a rod too short for its crank or leaning more than 30 degrees; a piston wider than its cylinder, or leaving it at the top or the bottom of its travel; gears whose shafts are not a tooth's mesh apart; a cam that is not over its valve, or whose roller cannot follow it; a camshaft that does not turn once in a cycle; valves that open or a spark that fires at the wrong time of a four-stroke engine; any two parts that meet anywhere in the cycle.
 
 ## Pictures
 
@@ -221,6 +241,9 @@ Before the book style the side pictures were small lit scenes: props in a settin
 | `cut` | object | none | cut layers |
 | `materials` | object | none | named materials (a role plus decorations) |
 | `spools` | object | none | turning groups |
+| `axes` | object of 1 to 12 | none | further axes beside the main one, for a machine with a crank (see Machines with more than one axis) |
+| `links` | object | none | how one thing moves another: slider, follower, gears, timing |
+| `cycle` | object | required with links | the crank everything is timed by |
 | `motion` | object | required | the control and the quantities it drives |
 | `parts` | list of 1 to 16 | required | the machine's parts |
 | `flows` | list | none | streaks of air, gas, liquid or current |
@@ -291,10 +314,107 @@ Before the book style the side pictures were small lit scenes: props in a settin
 |---|---|---|---|
 | `speed` | quantity name | required | how fast it turns (0..1 of max) |
 | `max` | number 0.01..5 | required | turns per second at speed 1 |
-| `dir` | 1 or -1 | 1 | turning direction |
+| `dir` | 1 or -1 | required | turning direction |
+| `axis` | axis name | the main axis | it turns on this axis; a spool that a gears or timing link drives has only this key |
 
 ```json
 {"fan": {"speed": "spin", "max": 1.2, "dir": 1}}
+```
+
+### spools.NAME that a gears or timing link drives
+
+| key | type and range | default | meaning |
+|---|---|---|---|
+| `axis` | axis name | required | its shaft; how fast and which way it turns follows from the link |
+
+```json
+{"cam-in": {"axis": "cam-in"}}
+```
+
+### axes.NAME
+
+| key | type and range | default | meaning |
+|---|---|---|---|
+| `at` | [r, s, phi], plain numbers | required | a point on the axis: where its own s is 0 |
+| `toward` | degrees, or "along" | required | the way it points: across the machine, out at that angle round it (180: straight away from the reader), or up along the main axis (a valve's line) |
+
+```json
+{"crank": {"at": [0, 5.6, 0], "toward": 180}, "inlet-line": {"at": [1.55, 0, -90], "toward": "along"}}
+```
+
+### links.NAME slider (crank, rod and piston)
+
+| key | type and range | default | meaning |
+|---|---|---|---|
+| `type` | "slider" | required |  |
+| `crank` | spool name | required | the crank; its axis crosses the main axis at a right angle, below the cylinder |
+| `throw` | number | required | from the crank's axis to the crankpin; the piston travels twice this |
+| `rod` | number | required | from the crankpin to the piston's pin: at least twice the throw, three to four times is usual |
+| `bore` | shape name | required | the turned shape on the main axis that is the cylinder |
+
+```json
+{"type": "slider", "crank": "crank", "throw": 2.1, "rod": 7.4, "bore": "cylinderWall"}
+```
+
+### links.NAME follower (a cam and its valve)
+
+| key | type and range | default | meaning |
+|---|---|---|---|
+| `type` | "follower" | required |  |
+| `cam` | spool name | required | the camshaft; it turns once in a cycle |
+| `axis` | axis name | required | the line the valve slides along, "toward": "along", right under the cam |
+| `opens` | crank degrees | required | may be below 0: -12 is 12 before the cycle starts |
+| `closes` | crank degrees | required | may run past the end of the cycle |
+| `lift` | number | required | how far it opens |
+| `base` | number | required | radius of the cam's round back |
+| `roller` | number | required | radius of the roller the cam runs on; smaller than the base |
+| `job` | "intake" or "exhaust" | none | its timing is then checked |
+| `pushes` | "down" or "up" | down for a cam above the crank | which way the cam pushes the valve |
+
+```json
+{"type": "follower", "cam": "cam-in", "axis": "inlet-line", "job": "intake", "opens": -12, "closes": 222, "lift": 0.6, "base": 0.78, "roller": 0.36}
+```
+
+### links.NAME gears (two plain gears that mesh)
+
+| key | type and range | default | meaning |
+|---|---|---|---|
+| `type` | "gears" | required |  |
+| `from` | spool name | required | the driving gear's shaft |
+| `to` | spool name | required | the driven gear's; it turns the other way |
+| `teeth` | [8..160, 8..160] | required | their numbers of teeth set the speeds |
+| `module` | number | required | the size of a tooth: distance between the shafts = module x (sum of the teeth) / 2 |
+
+```json
+{"type": "gears", "from": "cam-in", "to": "cam-out", "teeth": [22, 22], "module": 0.14091}
+```
+
+### links.NAME timing (a drive hidden behind a cover)
+
+| key | type and range | default | meaning |
+|---|---|---|---|
+| `type` | "timing" | required |  |
+| `from` | spool name | required |  |
+| `to` | spool name | required |  |
+| `ratio` | 0.05..20 | required | turns of `to` for one turn of `from`; 0.5 for a four-stroke camshaft |
+| `dir` | 1 or -1 | 1 | the way it turns |
+| `behind` | part id | required | the drawn case the belt or chain runs in: it is never drawn itself |
+
+```json
+{"type": "timing", "from": "crank", "to": "cam-in", "ratio": 0.5, "behind": "timing-case"}
+```
+
+### cycle
+
+| key | type and range | default | meaning |
+|---|---|---|---|
+| `crank` | spool name | required | 0 degrees is the piston at the top, at the start of the cycle |
+| `kind` | "four-stroke" or "turn" | required | four-stroke: everything repeats after 720 degrees; turn: after 360 |
+| `spark` | crank degrees | none | when the plug fires: 315 to 372 for a four-stroke; a diesel has none |
+| `start` | crank degrees | 0 | where the crank stands when the page opens, and in pictures |
+
+```json
+{"crank": "crank", "kind": "four-stroke", "spark": 345, "start": 75}
 ```
 
 ### motion
@@ -427,6 +547,17 @@ Before the book style the side pictures were small lit scenes: props in a settin
 {"type": "mul", "of": ["a", "b"]}
 ```
 
+### quantity: cycle
+
+| key | type and range | default | meaning |
+|---|---|---|---|
+| `type` | "cycle" | required |  |
+| `points` | [[crank degrees, value], ...], rising, 0 to the end of the cycle | required | a value that follows the crank; the end joins the beginning |
+
+```json
+{"type": "cycle", "points": [[0, 0], [20, 1], [165, 1], [200, 0], [720, 0]]}
+```
+
 ### motion.glow
 
 | key | type and range | default | meaning |
@@ -526,6 +657,9 @@ Before the book style the side pictures were small lit scenes: props in a settin
 | `spool` | spool name | none | tags it as turning |
 | `vents` | object | none | slots pressed into the wall |
 | `loose` | a reason in words | none | only for a thing that really is apart (a lid shown lifted off); everything else must touch the machine |
+| `about` | axis name | the main axis | stands on this axis: every r, s and phi is then measured about it |
+| `rides` | slider link, its ".rod", or follower link | none | moves with the piston (s = 0 is its pin), the rod (its axis is the crank's, r and phi from the crankpin, phi 0 toward the piston) or the valve (as it stands when shut) |
+| `clip` | cut layer | none | with whole: cut flat through, for a shape about another axis or a piston |
 
 ```json
 {"type": "revolve", "profile": [[3.7, 0, 1], [4.2, 4, 1], [3.9, 16, 0], [3.5, 16, 0], [3.8, 4, 1], [3.4, 0.2, 1]], "material": "plastic-red", "outer": true, "layer": "shell"}
@@ -661,6 +795,8 @@ Before the book style the side pictures were small lit scenes: props in a settin
 | `paint` | object | stripes when it turns (auto) | a pattern in a second material |
 | `spool` | spool name | none | makes it turn |
 | `loose` | a reason in words | none | only for a thing that really is apart (a lid shown lifted off); everything else must touch the machine |
+| `about` | axis name | the main axis | stands on this axis: every r, s and phi is then measured about it |
+| `rides` | slider link, its ".rod", or follower link | none | moves with the piston (s = 0 is its pin), the rod (its axis is the crank's, r and phi from the crankpin, phi 0 toward the piston) or the valve (as it stands when shut) |
 
 ```json
 {"type": "lathe", "profile": [[0.15, 1], [0.15, 6.6]], "material": "shaft-light", "spool": "fan"}
@@ -764,6 +900,9 @@ Before the book style the side pictures were small lit scenes: props in a settin
 | `spool` | spool name | none |  |
 | `with` | layer | none | taken away whole when that layer's cut reaches it (it sits on that wall) |
 | `loose` | a reason in words | none | only for a thing that really is apart (a lid shown lifted off); everything else must touch the machine |
+| `about` | axis name | the main axis | stands on this axis: every r, s and phi is then measured about it |
+| `rides` | slider link, its ".rod", or follower link | none | moves with the piston (s = 0 is its pin), the rod (its axis is the crank's, r and phi from the crankpin, phi 0 toward the piston) or the valve (as it stands when shut) |
+| `squeeze` | follower link | none | a valve's spring: it shortens as the valve opens |
 
 ```json
 {"type": "coil", "r": 2.45, "from": 8, "to": 16, "turns": 24, "wire": 0.13, "material": "hot-wire", "former": {"kind": "cross"}}
@@ -799,6 +938,9 @@ Before the book style the side pictures were small lit scenes: props in a settin
 | `spool` | spool name | none |  |
 | `with` | layer | none | taken away whole when that layer's cut reaches it (it sits on that wall) |
 | `loose` | a reason in words | none | only for a thing that really is apart (a lid shown lifted off); everything else must touch the machine |
+| `about` | axis name | the main axis | stands on this axis: every r, s and phi is then measured about it |
+| `rides` | slider link, its ".rod", or follower link | none | moves with the piston (s = 0 is its pin), the rod (its axis is the crank's, r and phi from the crankpin, phi 0 toward the piston) or the valve (as it stands when shut) |
+| `holes` | list of outlines | none | openings, each traced once round; an outline or a hole may hold ["arc", u, v, radius, from, to] (degrees, 0 up, 90 right) |
 
 ```json
 {"type": "plate", "phi": 90, "outline": [[8.3, 3.95], [6.9, 11.6], [4.2, 12.7], [4.0, 3.95]], "thickness": 2.4, "bevel": 0.4, "material": "plastic-red"}
@@ -821,6 +963,8 @@ Before the book style the side pictures were small lit scenes: props in a settin
 | `merge` | true | false | one mesh (needed for lens subsets) |
 | `with` | layer | none | taken away whole when that layer's cut reaches it (it sits on that wall) |
 | `loose` | a reason in words | none | only for a thing that really is apart (a lid shown lifted off); everything else must touch the machine |
+| `about` | axis name | the main axis | stands on this axis: every r, s and phi is then measured about it |
+| `rides` | slider link, its ".rod", or follower link | none | moves with the piston (s = 0 is its pin), the rod (its axis is the crank's, r and phi from the crankpin, phi 0 toward the piston) or the valve (as it stands when shut) |
 
 ```json
 {"type": "array", "count": 16, "material": "bolt", "shapes": [{"shape": "cylinder", "at": [3.2, 0.1, 0], "radius": 0.06, "length": 0.1}]}
@@ -861,6 +1005,9 @@ Before the book style the side pictures were small lit scenes: props in a settin
 | `clamps` | object | auto on pipes | clamps along it |
 | `with` | layer | none | taken away whole when that layer's cut reaches it (it sits on that wall) |
 | `loose` | a reason in words | none | only for a thing that really is apart (a lid shown lifted off); everything else must touch the machine |
+| `about` | axis name | the main axis | stands on this axis: every r, s and phi is then measured about it |
+| `rides` | slider link, its ".rod", or follower link | none | moves with the piston (s = 0 is its pin), the rod (its axis is the crank's, r and phi from the crankpin, phi 0 toward the piston) or the valve (as it stands when shut) |
+| `bore` | number below radius | solid | a pipe with a wall, open inside, so that a flow and a valve can be seen in it |
 
 ```json
 {"type": "tube", "path": [[12.4, 4.9, 90], [15, 3.5, 90]], "radius": 0.32, "material": "rubber"}
@@ -894,6 +1041,87 @@ Before the book style the side pictures were small lit scenes: props in a settin
 {"every": 1.2}
 ```
 
+### shape: cam
+
+| key | type and range | default | meaning |
+|---|---|---|---|
+| `type` | "cam" | required |  |
+| `name` | text | partid-N |  |
+| `link` | follower link | required | its outline is computed from the link, so that the valve moves as the link says |
+| `s` | number | required | its middle, along the camshaft's axis |
+| `thickness` | number | required |  |
+| `material` | material or role | required |  |
+| `loose` | a reason in words | none | see revolve |
+
+```json
+{"type": "cam", "link": "inlet", "s": 0, "thickness": 0.75, "material": "shaft-light"}
+```
+
+### shape: roller
+
+| key | type and range | default | meaning |
+|---|---|---|---|
+| `type` | "roller" | required |  |
+| `name` | text | partid-N |  |
+| `link` | follower link | required | it rides the valve and touches the cam all the way round |
+| `length` | number | required | across the cam |
+| `material` | material or role | required |  |
+| `loose` | a reason in words | none | see revolve |
+
+```json
+{"type": "roller", "link": "inlet", "length": 0.62, "material": "polished"}
+```
+
+### shape: gear
+
+| key | type and range | default | meaning |
+|---|---|---|---|
+| `type` | "gear" | required |  |
+| `name` | text | partid-N |  |
+| `link` | gears link | required | teeth, size and mesh come from the link |
+| `end` | "from" or "to" | required | which gear of the pair |
+| `s` | number | required | its middle, along its own axis; the same for both when their axes start side by side |
+| `thickness` | number | required |  |
+| `inner` | number | 0 | radius of the hole |
+| `material` | material or role | required |  |
+| `loose` | a reason in words | none | see revolve |
+
+```json
+{"type": "gear", "link": "camgears", "end": "from", "s": 1.75, "thickness": 0.5, "material": "drum-dark"}
+```
+
+### shape: charge (the gas in the cylinder)
+
+| key | type and range | default | meaning |
+|---|---|---|---|
+| `type` | "charge" | required |  |
+| `name` | text | partid-N |  |
+| `link` | slider link | required | it fills the room above the piston |
+| `r` | number | required | just inside the bore |
+| `crown` | number | required | the piston's top above its pin |
+| `top` | s | required | the underside of the head |
+| `by` | quantity name | always | shown while this is above 0 |
+| `clip` | cut layer | none | the cylinder's |
+| `states` | [[crank degrees, what, 0..1], ...], rising | required | what: none, air, mixture, squeezed, fire, burnt; then how dense. Colour and density change smoothly from one to the next |
+
+```json
+{"type": "charge", "link": "piston", "r": 2.48, "crown": 1.46, "top": 17, "clip": "block", "states": [[0, "mixture", 0.25], [335, "squeezed", 0.95], [360, "fire", 1], [520, "burnt", 0.5]]}
+```
+
+### shape: spark
+
+| key | type and range | default | meaning |
+|---|---|---|---|
+| `type` | "spark" | required |  |
+| `name` | text | partid-N |  |
+| `at` | point [r, s, phi]; r may be a radius spec | required | between the plug's points |
+| `size` | number | required | radius of the star |
+| `by` | quantity name | required | a cycle quantity that is 1 while it fires |
+
+```json
+{"type": "spark", "at": [0, 16.8, 0], "size": 0.95, "by": "spark"}
+```
+
 ### shape: ring
 
 | key | type and range | default | meaning |
@@ -907,6 +1135,8 @@ Before the book style the side pictures were small lit scenes: props in a settin
 | `clip` | cut layer | none |  |
 | `with` | layer | none | taken away whole when that layer's cut reaches it (it sits on that wall) |
 | `loose` | a reason in words | none | only for a thing that really is apart (a lid shown lifted off); everything else must touch the machine |
+| `about` | axis name | the main axis | stands on this axis: every r, s and phi is then measured about it |
+| `rides` | slider link, its ".rod", or follower link | none | moves with the piston (s = 0 is its pin), the rod (its axis is the crank's, r and phi from the crankpin, phi 0 toward the piston) or the valve (as it stands when shut) |
 
 ```json
 {"type": "ring", "r": 3.45, "s": 0.05, "thickness": 0.14, "material": "plastic-black"}
@@ -929,6 +1159,8 @@ Before the book style the side pictures were small lit scenes: props in a settin
 | `spool` | spool name | none | turns with that spool |
 | `with` | layer | none | taken away whole when that layer's cut reaches it (it sits on that wall) |
 | `loose` | a reason in words | none | only for a thing that really is apart (a lid shown lifted off); everything else must touch the machine |
+| `about` | axis name | the main axis | stands on this axis: every r, s and phi is then measured about it |
+| `rides` | slider link, its ".rod", or follower link | none | moves with the piston (s = 0 is its pin), the rod (its axis is the crank's, r and phi from the crankpin, phi 0 toward the piston) or the valve (as it stands when shut) |
 
 ```json
 {"type": "box", "at": [7.2, 6.3, 79], "size": [0.6, 1.4, 1.9], "tilt": -6, "material": "plastic-white"}
@@ -954,6 +1186,8 @@ Before the book style the side pictures were small lit scenes: props in a settin
 | `spool` | spool name | none | turns with that spool |
 | `with` | layer | none | taken away whole when that layer's cut reaches it (it sits on that wall) |
 | `loose` | a reason in words | none | only for a thing that really is apart (a lid shown lifted off); everything else must touch the machine |
+| `about` | axis name | the main axis | stands on this axis: every r, s and phi is then measured about it |
+| `rides` | slider link, its ".rod", or follower link | none | moves with the piston (s = 0 is its pin), the rod (its axis is the crank's, r and phi from the crankpin, phi 0 toward the piston) or the valve (as it stands when shut) |
 
 ```json
 {"type": "cylinder", "at": [9.6, 2.9, -90], "radius": 1.9, "length": 0.5, "axis": "radial", "material": "casing"}
@@ -976,6 +1210,8 @@ Before the book style the side pictures were small lit scenes: props in a settin
 | `spool` | spool name | none | turns with that spool |
 | `with` | layer | none | taken away whole when that layer's cut reaches it (it sits on that wall) |
 | `loose` | a reason in words | none | only for a thing that really is apart (a lid shown lifted off); everything else must touch the machine |
+| `about` | axis name | the main axis | stands on this axis: every r, s and phi is then measured about it |
+| `rides` | slider link, its ".rod", or follower link | none | moves with the piston (s = 0 is its pin), the rod (its axis is the crank's, r and phi from the crankpin, phi 0 toward the piston) or the valve (as it stands when shut) |
 
 ```json
 {"type": "sphere", "at": [0, 0.4, 0], "radius": 0.3, "material": "polished"}
@@ -1108,6 +1344,8 @@ Before the book style the side pictures were small lit scenes: props in a settin
 | `clip` | cut layer | none |  |
 | `with` | layer | none | taken away whole when that layer's cut reaches it (it sits on that wall) |
 | `loose` | a reason in words | none | only for a thing that really is apart (a lid shown lifted off); everything else must touch the machine |
+| `about` | axis name | the main axis | stands on this axis: every r, s and phi is then measured about it |
+| `rides` | slider link, its ".rod", or follower link | none | moves with the piston (s = 0 is its pin), the rod (its axis is the crank's, r and phi from the crankpin, phi 0 toward the piston) or the valve (as it stands when shut) |
 
 ```json
 {"type": "toothed", "s": 10.7, "r": 1.15, "inner": 0.25, "teeth": 8, "depth": 0.35, "thickness": 0.55, "material": "plastic-black", "spool": "rotor"}
@@ -1205,7 +1443,7 @@ Before the book style the side pictures were small lit scenes: props in a settin
 | key | type and range | default | meaning |
 |---|---|---|---|
 | `id` | text | required |  |
-| `kind` | cold, gas, hot, liquid, electric, oil | required |  |
+| `kind` | cold, gas, hot, liquid, electric, oil, smoke | required |  |
 | `rate` | quantity name | required | how many and how fast |
 | `from` | s | required |  |
 | `to` | s | required |  |
@@ -1226,12 +1464,13 @@ Before the book style the side pictures were small lit scenes: props in a settin
 | key | type and range | default | meaning |
 |---|---|---|---|
 | `id` | text | required |  |
-| `kind` | cold, gas, hot, liquid, electric, oil | required | electric for a circuit |
+| `kind` | cold, gas, hot, liquid, electric, oil, smoke | required | electric for a circuit, smoke for burnt gas (grey) |
 | `rate` | quantity name | required |  |
 | `path` | list of 2 or more points [r, s, phi] | required | the wire or pipe |
 | `count` | 4..400 | 40 | streaks |
 | `speed` | number 0.05..10 | 1 | how fast along the line |
 | `parts` | list | none |  |
+| `spread` | number, 0 or more | 0 | streaks side by side this far to either side of the line: for a wide pipe |
 
 ```json
 {"id": "power", "kind": "electric", "rate": "power", "path": [[16, 2.5, 88], [8.6, 6.2, 80], [1.4, 4.2, 40]]}
@@ -1303,6 +1542,8 @@ Before the book style the side pictures were small lit scenes: props in a settin
 | `lens` | object or "previous" | the build's own close-up of the zone | usually only a caption: the build chooses the view |
 | `thumb` | flat picture (view about 102 by 52) | drawn by the build | your own thumbnail |
 | `hold` | {quantity or drive: value} | none | the step's moment: these quantities are held while it shows (until the reader moves the control); events are looked at afresh |
+| `crank` | [from, to] crank degrees | none | the stretch of the turn this step tells: the crank goes through it slowly, rests, and comes round again quickly |
+| `moment` | crank degrees inside crank | the middle | the angle the thumbnail, the close-up check and the still page (reduced motion) show |
 
 ```json
 {"name": "Heat", "caption": "The air rushes over a coil of wire that electricity makes glowing hot.", "zone": ["heater"], "flows": [{"flow": "air", "from": 7, "to": 17}], "lens": {"look": ["heater"], "recipe": "whole", "caption": "Glowing coil warming the air"}}
@@ -1329,6 +1570,8 @@ Before the book style the side pictures were small lit scenes: props in a settin
 | `s` | number | required |  |
 | `from` | degrees | required |  |
 | `to` | degrees | required |  |
+| `by` | quantity name | always | shown while this is above 0 |
+| `about` | axis name | the main axis | turns round this axis: r, s and the degrees are its own |
 
 ```json
 {"type": "turn", "r": 4, "s": 1.8, "from": -40, "to": -150}
@@ -1341,6 +1584,7 @@ Before the book style the side pictures were small lit scenes: props in a settin
 | `type` | "push" | required |  |
 | `from` | point | required |  |
 | `to` | point | required |  |
+| `by` | quantity name | always | shown while this is above 0 |
 
 ```json
 {"type": "push", "from": [0, 30, 0], "to": [0, 24, 0]}
@@ -1450,7 +1694,7 @@ Before the book style the side pictures were small lit scenes: props in a settin
 | key | type and range | default | meaning |
 |---|---|---|---|
 | `type` | "flow" | required |  |
-| `kind` | cold, hot, liquid or move | required | move: a red track of a part changing position |
+| `kind` | cold, hot, liquid, smoke or move | required | move: a red track of a part changing position |
 | `points` | list of points | required |  |
 | `dots` | number | 3 |  |
 | `pack` | number | 1 |  |

@@ -1,0 +1,11 @@
+{
+ "about": "a pair of gears on shafts that are not parallel",
+ "base": "petrol-engine",
+ "expect": "bevel",
+ "patch": [
+  {
+   "set": "axes/cam-out/toward",
+   "value": 90
+  }
+ ]
+}

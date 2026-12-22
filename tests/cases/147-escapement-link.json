@@ -1,0 +1,15 @@
+{
+ "about": "a clock's escapement",
+ "base": "petrol-engine",
+ "expect": "clockwork escapements are not supported yet",
+ "patch": [
+  {
+   "set": "links/tick",
+   "value": {
+    "type": "escapement",
+    "from": "crank",
+    "to": "cam-in"
+   }
+  }
+ ]
+}

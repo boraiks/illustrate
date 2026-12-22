@@ -1,0 +1,15 @@
+{
+ "about": "a cam that does not stand over its valve",
+ "base": "petrol-engine",
+ "expect": "valve",
+ "patch": [
+  {
+   "set": "axes/inlet-line/at",
+   "value": [
+    1.1,
+    0,
+    -90
+   ]
+  }
+ ]
+}

@@ -1,0 +1,17 @@
+{
+ "about": "an engine with a second cylinder",
+ "base": "petrol-engine",
+ "expect": "several cylinders are not supported yet",
+ "patch": [
+  {
+   "set": "links/second",
+   "value": {
+    "type": "slider",
+    "crank": "crank",
+    "throw": 2.1,
+    "rod": 7.4,
+    "bore": "cylinderWall"
+   }
+  }
+ ]
+}

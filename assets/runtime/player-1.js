@@ -9,7 +9,7 @@ const LOOK = {
   tone:{lift:0.10, gamma:0.8, inner:0.7},
   flame:{o:'#e2702a', i:'#ffd08a'},
   flow:{across:2, per:4, len:1.3, rest:0.05, on:0.72, open:0.6, base:0.28,
-        col:{cold:'#3f7fc6', hot:'#d8742c', gas:'#3f7fc6', liquid:'#2b8fa3', electric:'#d9a514', oil:'#8a5a1c'}, w:{cold:1.1}},
+        col:{cold:'#3f7fc6', hot:'#d8742c', gas:'#3f7fc6', liquid:'#2b8fa3', electric:'#d9a514', oil:'#8a5a1c', smoke:'#5f5a66'}, w:{cold:1.1}},
   turn:{w:1.5, hl:7, hw:7, push:[1.8, 9, 9], col:'#b3261e'},
   ghost:0.5,
   lens:{cx:1140, cy:312, r:100, half:[-100, 80]},
@@ -86,6 +86,7 @@ const ROLES = {
   'plastic-light':{c:'#eceaf2', val:0.95, off:0.06, env:0.45, gloss:0.5, spec:0.35},
   // a heating element: it glows red hot as a whole while motion.glow's quantity is up
   'hot-wire':{c:'#e2d6d0', val:0.9, off:0.02, env:0.7, gloss:0.6, spec:0.5, emit:1},
+  'forged':{c:'#c4957a', val:0.86, off:0.16, env:0.5, gloss:0.5, spec:0.4},
   'mica':{c:'#f2e8cf', val:0.98, off:0.08, env:0.35, gloss:0.4, spec:0.25},
   'wire':{c:'#f0b48a', val:0.85, off:0.0, env:0.8, gloss:0.7, spec:0.6}
 };
@@ -103,7 +104,7 @@ function radius(spec, s){
 }
 const pointOf = p => [radius(p[0], p[1]), p[1], p[2] ?? 0];
 // the subject's extent, from its turned shapes: it sizes the default view and the depth shading
-const EXTENT = (function(){
+const EXTENT = DATA.extent ? {s0:DATA.extent[0], s1:DATA.extent[1], R:DATA.extent[2]} : (function(){
   let s0 = Infinity, s1 = -Infinity, R = 0;
   DATA.parts.forEach(pt => (pt.shapes || []).forEach(sh => {
     if (sh.type !== 'revolve' && sh.type !== 'lathe') return;
@@ -159,7 +160,7 @@ function applyZoomView(){
   if (z === 1) camera.setViewOffset(W, H, VOFF_X, VOFF_Y, W, H);
   else camera.setViewOffset(W, H, VOFF_X + ZM.fx*k, VOFF_Y + ZM.fy*k, W/z, H/z);
 }
-const engine = new T.Group(); scene.add(engine);
+const engine = new T.Group(); scene.add(engine); if (MECH) MECH.mount(engine);
 if (UP) engine.position.y = -S_MID;   // the axis stands up: s is height
 else { engine.rotation.z = -Math.PI/2; engine.position.x = -S_MID; }
 // an upright subject stands on the page: a soft contact shadow under its base (faint enough that the layout check ignores it)
@@ -212,6 +213,10 @@ void main(){
   gl_Position = projectionMatrix * mvPosition;
   #include <clipping_planes_vertex>
 }`;
+// is a point in one of the openings of a section face? each from voidA.xyz to voidB.xyz, voidA.w wide, voidB.w: flat ends
+const VOID_GLSL = `
+bool inVoid(vec3 p){ for (int i=0; i<VOIDS; i++){ vec3 a = voidA[i].xyz, d = voidB[i].xyz - a; float t = dot(p - a, d)/dot(d, d); if (voidB[i].w > 0.5 && (t < 0.0 || t > 1.0)) continue; if (distance(p, a + d*clamp(t, 0.0, 1.0)) < voidA[i].w) return true; } return false; }
+`;
 const METAL_FS = `
 #include <common>
 #include <clipping_planes_pars_fragment>
@@ -534,7 +539,7 @@ function shell(id, loops, mats, matOf, o){
   const S = {id, loops, mats, matOf, ports:o.name && PORTS[o.name] || [], cut:-1, outer:!!o.outer, spool:o.spool, layer:o.layer || 'casing', segs:o.segs || 120, name:o.name};
   S.mesh = new T.Mesh(new T.BufferGeometry(), mats); S.mesh.userData.part = id; if (o.spool) S.mesh.userData.spool = o.spool;
   S.mesh.userData.outer = S.outer; engine.add(S.mesh); pickables.push(S.mesh);
-  if (S.outer){ S.rim = new T.Mesh(S.mesh.geometry, rimMat); S.mesh.add(S.rim); }
+  if (S.outer && !MECH){ S.rim = new T.Mesh(S.mesh.geometry, rimMat); S.mesh.add(S.rim); }   // (a finned cylinder's rims, one behind another, would turn black)
   S.cap = new T.Mesh(new T.BufferGeometry(), P(id).capMat); S.cap.userData.part = id; S.cap.userData.outer = S.outer; if (o.spool) S.cap.userData.spool = o.spool;
   S.mesh.add(S.cap); pickables.push(S.cap);
   S.build = function(cf){
@@ -623,7 +628,7 @@ function eLocal(r, s, ph){ return new T.Vector3(r*Math.sin(ph), s, r*Math.cos(ph
    two walls), array (small shapes repeated round the axis), tube, ring, box, cylinder, sphere, cone (single
    pieces), flame and spray (glowing effects). Rotating groups (spools) turn with a quantity of the motion model. */
 const SPOOLS = {};
-Object.keys(DATA.spools || {}).forEach(k => { const g = new T.Group(); engine.add(g); SPOOLS[k] = Object.assign({group:g, angle:0}, DATA.spools[k]); });
+Object.keys(DATA.spools || {}).forEach(k => { const linked = MECH && DATA.spools[k].axis, g = linked ? MECH.group('spool ' + k) : new T.Group(); if (!linked) engine.add(g); SPOOLS[k] = Object.assign({group:g, angle:0, linked}, DATA.spools[k]); });
 const NAMED = {};   // named shapes, for the lens: {shells, meshes, rows, arrays, glows}
 const named = (n) => n ? (NAMED[n] || (NAMED[n] = {shells:[], meshes:[], rows:[], glows:[], arrays:[]})) : {shells:[], meshes:[], rows:[], glows:[], arrays:[]};
 const vaneSets = [], glows = [], clipLayers = {};
@@ -870,10 +875,65 @@ function capped(g, curve, sides){
   const p = g.attributes.position, row = sides + 1, last = p.count - row, pos = [], idx = []; const disc = (o, c, flip) => { const b = pos.length/3; pos.push(c.x, c.y, c.z); for (let i=0;i<row;i++) pos.push(p.getX(o + i), p.getY(o + i), p.getZ(o + i)); for (let i=0;i<sides;i++) idx.push(b, ...(flip ? [b + 2 + i, b + 1 + i] : [b + 1 + i, b + 2 + i])); };
   disc(0, curve.getPoint(0), true); disc(last, curve.getPoint(1), false); const e = new T.BufferGeometry(); e.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); e.setIndex(idx); e.computeVertexNormals(); return mergeGeos([g, e]);
 }
+/* ---------------- section faces of a machine cut flat ----------------
+   A machine with links is cut open by one plane through its main axis. Every solid the plane passes through gets its true
+   section face, lying in the cut: a plate shows its own outline, a turned piece its profile, a bored pipe its two walls.
+   A block is open where a pipe, a seat or a bush is let into it (its `voids`: [from, to, radius, flat ends] in its frame). */
+const SECT = MECH && Math.abs(MECH.half[1] - MECH.half[0] - 180) < 0.01 ? (function(){
+  const n = eLocal(1, 0, (MECH.half[0] + 90)*D2R), lift = 0.012, faces = [];
+  const inlays = [];      // what is let into blocks: rings first, then pipes
+  DATA.parts.forEach(p => (p.shapes || []).forEach(sh => { if (!sh.clip) return; const key = MECH.keyOf(sh); if (MECH.moves(key)) return; const M = key ? MECH.pose(key, 0) : new T.Matrix4();
+    if (sh.type === 'revolve' && sh.whole && Math.min(...sh.profile.map(q => q[0])) > 1e-6){ const s = sh.profile.map(q => q[1]); inlays.push({sh, rank:1, seg:[[V3(0, Math.min(...s), 0).applyMatrix4(M), V3(0, Math.max(...s), 0).applyMatrix4(M), Math.max(...sh.profile.map(q => q[0])), 1]]}); }
+    if (sh.type === 'tube' && sh.bore){ const c = pathCurve(sh), k = 14, P = []; for (let i=0;i<=k;i++) P.push(c.getPointAt(i/k).applyMatrix4(M)); inlays.push({sh, rank:2, seg:P.slice(1).map((q, i) => [P[i], q, sh.radius, 0])}); } }));
+  const VS = 'varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix*modelViewMatrix*vec4(position, 1.0); }';
+  const FS = 'uniform vec3 color; uniform float opacity; varying vec3 vP; uniform vec4 voidA[VOIDS]; uniform vec4 voidB[VOIDS];' + VOID_GLSL + 'void main(){ if (inVoid(vP)) discard; gl_FragColor = vec4(color, opacity);\n#include <colorspace_fragment>\n}';
+  function material(id, voids){
+    const m0 = P(id).capMat; if (!voids.length) return m0;
+    const A = voids.map(v => new T.Vector4(v[0].x, v[0].y, v[0].z, v[2])), B = voids.map(v => new T.Vector4(v[1].x, v[1].y, v[1].z, v[3])), u = {color:{value:m0.color}, opacity:{value:1}, voidA:{value:A}, voidB:{value:B}};
+    const m = new T.ShaderMaterial({uniforms:u, defines:{VOIDS:voids.length}, vertexShader:VS, fragmentShader:FS, transparent:true, side:T.DoubleSide, polygonOffset:true, polygonOffsetFactor:1, polygonOffsetUnits:1});
+    Object.defineProperty(m, 'opacity', {get:() => m0.opacity, set(v){}, configurable:true}); m.onBeforeRender = () => { u.opacity.value = m0.opacity; }; m.userData.voids = {A, B}; return m;
+  }
+  // the section face(s) of one shape, in the frame of the body it is fixed to
+  function geometry(sh, M){
+    const I = M.clone().invert(), nL = n.clone().applyMatrix4(I.clone().setPosition(0, 0, 0)), p0 = V3(0, 0, 0).applyMatrix4(I), up = nL.clone().multiplyScalar(lift), list = [];
+    if (sh.type === 'plate' && sh.plane === 'cross' && Math.abs(nL.y) > 0.999 && Math.abs(p0.y - sh.s) < sh.thickness/2){
+      const shp = new T.Shape(sh.outline.map(p => new T.Vector2(p[0], p[1]))); (sh.holes || []).forEach(h => shp.holes.push(new T.Path(h.map(p => new T.Vector2(p[0], p[1])))));
+      const g = new T.ShapeGeometry(shp), ph = (sh.phi || 0)*D2R, c = Math.cos(ph), s = Math.sin(ph); g.applyMatrix4(new T.Matrix4().set(c, s, 0, 0,  0, 0, 1, p0.y,  -s, c, 0, 0,  0, 0, 0, 1)); list.push(g);
+    } else if (sh.type === 'revolve' && Math.abs(nL.y) < 1e-3 && Math.abs(nL.dot(p0)) < 1e-3){
+      const u = V3(0, 1, 0).cross(nL), a = Math.atan2(u.x, u.z), L = orient(sh.profile, true); [[a, 1], [a + Math.PI, -1]].forEach(([q, sg]) => list.push(faceGeo(L, q, sg)));
+    } else if (sh.type === 'cylinder' && sh.axis === 'radial' && !sh.tilt && Math.abs(eLocal(1, 0, (sh.at[2] || 0)*D2R).dot(nL)) > 0.999){
+      const c = eLocal(radius(sh.at[0], sh.at[1]), sh.at[1], (sh.at[2] || 0)*D2R), d = nL.dot(p0.clone().sub(c)); if (Math.abs(d) < sh.length/2){ const g = new T.CircleGeometry(sh.radius, 40); g.applyMatrix4(new T.Matrix4().makeRotationFromQuaternion(new T.Quaternion().setFromUnitVectors(V3(0, 0, 1), nL)).setPosition(c.addScaledVector(nL, d))); list.push(g); }
+    } else if (sh.type === 'tube' && sh.bore){
+      const c = pathCurve(sh), k = sh.segments || 60, pos = [], idx = []; for (let i=0;i<=k;i++){ const q = c.getPointAt(i/k), t = c.getTangentAt(i/k), b = t.clone().cross(nL).normalize(); if (Math.abs(nL.dot(q.clone().sub(p0))) > 1e-3) return []; [-sh.radius, -sh.bore, sh.bore, sh.radius].forEach(r => pos.push(q.x + b.x*r, q.y + b.y*r, q.z + b.z*r)); }
+      for (let i=0;i<k;i++) [0, 2].forEach(o => { const a = 4*i + o; idx.push(a, a+1, a+4, a+1, a+5, a+4); });
+      const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); list.push(g);
+    }
+    list.forEach(g => g.translate(up.x, up.y, up.z)); return list;
+  }
+  return {
+    faces,
+    add(id, sh, parent, N){
+      const key = MECH.keyOf(sh), M = key ? MECH.pose(key, MECH.start) : new T.Matrix4(), I = M.clone().invert(), rank = (inlays.find(q => q.sh === sh) || {rank:3}).rank;
+      const voids = MECH.moves(key) ? [] : [].concat(...inlays.filter(q => q.rank < rank).map(q => q.seg.map(v => [v[0].clone().applyMatrix4(I), v[1].clone().applyMatrix4(I), v[2], v[3]])));
+      geometry(sh, M).forEach(g => { const o = new T.Mesh(g, material(id, voids)); if (!voids.length) o.userData.both = true; o.userData.part = id; o.userData.outer = !MECH.moves(key); parent.add(o); pickables.push(o); N.meshes.push(o); faces.push(o); });
+    },
+    show(cf){ faces.forEach(o => { o.visible = cf > 0.995; }); }
+  };
+})() : null;
+// the middle line of a pipe, from its points
+function pathCurve(sh){ const p = sh.path.map(pointOf); for (let i=1;i<p.length;i++){ while (p[i][2] - p[i-1][2] > 180) p[i][2] -= 360; while (p[i][2] - p[i-1][2] < -180) p[i][2] += 360; } return new T.CatmullRomCurve3(p.map(q => eLocal(q[0], q[1], q[2]*D2R)), false, 'centripetal'); }
+function V3(x, y, z){ return new T.Vector3(x, y, z); }
+// round walls of a plate look round: neighbouring faces that meet at a slight angle share their shading
+function smoothed(g, deg){
+  const p = g.attributes.position, n = p.count, F = [], at = new Map(), key = i => Math.round(p.getX(i)*2e3) + ',' + Math.round(p.getY(i)*2e3) + ',' + Math.round(p.getZ(i)*2e3), a = V3(), b = V3(), c = V3(), out = new Float32Array(n*3), lim = Math.cos(deg*D2R);
+  for (let i=0;i<n;i+=3){ a.fromBufferAttribute(p, i); b.fromBufferAttribute(p, i+1); c.fromBufferAttribute(p, i+2); const N = b.clone().sub(a).cross(c.clone().sub(a)); F.push([N, N.clone().normalize()]); for (let k=0;k<3;k++){ const q = key(i+k); if (!at.has(q)) at.set(q, []); at.get(q).push(i/3); } }
+  for (let i=0;i<n;i++){ const f = F[(i - i % 3)/3], s = V3(); at.get(key(i)).forEach(j => { if (F[j][1].dot(f[1]) > lim) s.add(F[j][0]); }); s.normalize(); out[3*i] = s.x; out[3*i+1] = s.y; out[3*i+2] = s.z; }
+  g.setAttribute('normal', new T.BufferAttribute(out, 3)); return g;
+}
 function buildShape(part, sh){
-  const id = part.id, N = named(sh.name), parent = sh.spool && SPOOLS[sh.spool] && sh.type !== 'revolve' ? SPOOLS[sh.spool].group : (MOVERS[id] ? MOVERS[id].g : engine);
+  const id = part.id, N = named(sh.name), body = MECH ? MECH.keyOf(sh) : null, parent = body ? MECH.group(body) : sh.spool && SPOOLS[sh.spool] && sh.type !== 'revolve' ? SPOOLS[sh.spool].group : (MOVERS[id] ? MOVERS[id].g : engine);
   const matList = () => (sh.materials || [sh.material]).map(m => M(id, m, sh.clip ? {clip:true} : undefined));
-  if (sh.type === 'revolve'){
+  if (sh.type === 'revolve' && !(sh.whole && sh.clip)){
     const authored = [sh.profile].concat(sh.holes || []);
     const loops = authored.map((l, i) => orient(l, i === 0));
     const bores = sh.name && PORTS[sh.name] ? PORTS[sh.name].filter(o => o.bore !== false).map(o => [o.phi*D2R, o.s, portBore(o), portMouth(o, loops[0])]) : null;
@@ -952,20 +1012,21 @@ function buildShape(part, sh){
     glows.push(G); N.glows.push(G); return;
   }
   // pieces that are not turned shapes; with clip they are cut by a layer's wedge and fade with the outer skins
-  const C = sh.clip || sh.with ? clipFor(sh.clip || sh.with) : null;
+  const C = sh.clip || sh.with ? clipFor(sh.clip || sh.with) : null, fades = !!C && !(MECH && MECH.moves(body));   // a piston is cut with its cylinder, but stays solid when the case turns to glass
   // "with": taken away whole when its layer's cut reaches it (it sits on that wall)
   const goes = sh.with ? (phis, half, show) => { const V = {build(cf){ const [a0, a1] = cutRange(sh.with, cf), open = a1 - a0 > 0.002, m = (a0 + a1)/2, h = (a1 - a0)/2;
     if (V.ra !== undefined && Math.abs(a0 - V.ra) < 1e-4 && Math.abs(a1 - V.rb) < 1e-4) return; V.ra = a0; V.rb = a1; show(phis.map(p => !open || Math.abs(angDiff(p, m)) > h + half)); }}; vaneSets.push(V); } : null;
   const phiSpan = g => { g.computeBoundingBox(); const p = g.attributes.position, A = []; for (let i=0;i<p.count;i++) if (Math.hypot(p.getX(i), p.getZ(i)) > 1e-4) A.push(Math.atan2(p.getX(i), p.getZ(i))); if (!A.length) return [0, 0]; const m = Math.atan2(A.reduce((s, a) => s + Math.sin(a), 0), A.reduce((s, a) => s + Math.cos(a), 0)); return [m, Math.max(...A.map(a => Math.abs(angDiff(a, m))))]; };
   const mats = {};
   function mat(name){
-    if (!mats[name]){ const m = M(id, name, sh.clip ? {clip:true} : undefined); if (sh.clip){ m.clippingPlanes = C.planes; m.clipIntersection = true; } if (C) C.mats.push(m); mats[name] = m; }
+    if (!mats[name]){ const m = M(id, name, sh.clip ? {clip:true} : undefined); if (sh.clip){ m.clippingPlanes = C.planes; m.clipIntersection = true; } if (fades) C.mats.push(m); mats[name] = m; }
     return mats[name];
   }
   const ePt = p => { const q = pointOf(p); return eLocal(q[0], q[1], q[2]*D2R); };
   function put(geo, name){
-    const m = new T.Mesh(geo, mat(name)); m.userData.part = id; m.userData.outer = !!C; parent.add(m); pickables.push(m); N.meshes.push(m);
-    if (C) outerParts.add(id);
+    const m = new T.Mesh(geo, mat(name)); m.userData.part = id; m.userData.outer = fades; parent.add(m); pickables.push(m); N.meshes.push(m);
+    if (fades) outerParts.add(id);
+    if (SECT && sh.clip && !m.userData.section) SECT.add(id, sh, parent, N);
     if (goes && sh.type !== 'array'){ const q = phiSpan(geo); goes([q[0]], q[1], v => { m.visible = v[0]; }); }
     return m;
   }
@@ -1014,6 +1075,17 @@ function buildShape(part, sh){
     put(mergeGeos(geos), sh.material); return;
   }
   if (sh.type === 'toothed'){ put(toothedGeo(sh), sh.material); return; }
+  if (sh.type === 'revolve'){ put(revolveGeo([sh.profile].concat(sh.holes || []).map((l, i) => orient(l, i === 0)), 0, TAU, sh.segments || 64, null), (sh.materials || [sh.material])[0]); return; }   // whole, and cut by the flat of a layer
+  if (sh.type === 'cam' || sh.type === 'gear'){
+    // drawn across the shaft at s: the outline lies in x and z about it
+    const P0 = sh.type === 'cam' ? MECH.camOutline(sh.link, 180) : MECH.gearOutline(sh.link, sh.end), shp = new T.Shape(P0.map(p => new T.Vector2(p[0], p[1])));
+    if (sh.inner){ const h = new T.Path(); h.absarc(0, 0, sh.inner, 0, TAU, true); shp.holes.push(h); }
+    const bev = sh.type === 'cam' ? 0.05*sh.thickness : 0, g = new T.ExtrudeGeometry(shp, {depth:sh.thickness - 2*bev, bevelEnabled:bev > 0, bevelThickness:bev, bevelSize:bev, bevelOffset:-bev, bevelSegments:2, curveSegments:24});
+    g.translate(0, 0, -(sh.thickness - 2*bev)/2); g.applyMatrix4(new T.Matrix4().set(1, 0, 0, 0,  0, 0, -1, sh.s,  0, 1, 0, 0,  0, 0, 0, 1)); g.computeVertexNormals(); put(g, sh.material); return;
+  }
+  if (sh.type === 'roller'){ const q = MECH.roller(sh.link); put(shapeGeo({shape:'cylinder', at:[0, q.s, q.phi], radius:q.radius, length:sh.length, axis:'radial', sides:36}), sh.material); return; }
+  if (sh.type === 'charge'){ makeCharge(part, sh, N, C); return; }
+  if (sh.type === 'spark'){ makeSpark(part, sh, N); return; }
   if (sh.type === 'knob'){ put(shapeGeo(Object.assign({}, sh, {shape:'custom', geo:knobGeo(sh), axis:sh.axis || 'radial'})), sh.material); return; }
   if (sh.type === 'spout'){ put(shapeGeo(Object.assign({}, sh, {shape:'custom', geo:spoutGeo(sh), axis:'radial'})), sh.material); return; }
   if (sh.type === 'handle'){ put(handleGeo(sh), sh.material); return; }
@@ -1021,7 +1093,12 @@ function buildShape(part, sh){
     // a helix of wire round the axis, optionally wound on a former (a cross of two flat plates, or a thin tube)
     const n = Math.max(24, Math.round(sh.turns*28)), pts = [];
     for (let i=0;i<=n;i++){ const t = i/n; pts.push(eLocal(radius(sh.r, sh.from + (sh.to - sh.from)*t), sh.from + (sh.to - sh.from)*t, ((sh.phase || 0) + 360*sh.turns*t)*D2R)); }
-    put(new T.TubeGeometry(new T.CatmullRomCurve3(pts, false, 'centripetal'), n*2, sh.wire, sh.sides || 8, false), sh.material);
+    const wound = put(new T.TubeGeometry(new T.CatmullRomCurve3(pts, false, 'centripetal'), n*2, sh.wire, sh.sides || 8, false), sh.material);
+    if (sh.squeeze){   // a valve's spring: the end that the valve holds comes nearer as the valve opens
+      const k = MECH.links[sh.squeeze], L0 = sh.to - sh.from, down = MECH.way(k) < 0, still = down ? sh.from : sh.to, q0 = wound.geometry.attributes.position.array.slice(), set = th => { const f = 1 - MECH.lift(k, th)/L0, q = wound.geometry.attributes.position;
+        for (let i=1;i<q0.length;i+=3) q.array[i] = still + (q0[i] - still)*f; q.needsUpdate = true; };
+      set(MECH.theta()); MECH.each.push(set); wound.userData.flex = true;
+    }
     // a heating coil (a material that glows) gets a soft red-hot haze that follows the glow quantity
     const role = ((DATA.materials || {})[sh.material] || {}).role || sh.material;
     if (ROLES[role] && ROLES[role].emit){
@@ -1044,13 +1121,14 @@ function buildShape(part, sh){
     // phi, and the plate stands out of that plane both ways (a handle, a fin, a bracket); cross: the outline is drawn
     // across the axis at s, u to the right of phi's radial line and v out along it (a flange, a guard)
     const shp = new T.Shape(sh.outline.map(p => new T.Vector2(p[0], p[1])));
+    (sh.holes || []).forEach(h => shp.holes.push(new T.Path(h.map(p => new T.Vector2(p[0], p[1])))));
     const bev = sh.bevel || 0, th = sh.thickness;
     const g = new T.ExtrudeGeometry(shp, {depth:Math.max(1e-4, th - 2*bev), bevelEnabled:bev > 0, bevelThickness:bev, bevelSize:bev, bevelSegments:3, curveSegments:24});
     g.translate(0, 0, -(th - 2*bev)/2);
     const ph = (sh.phi || 0)*D2R, sn = Math.sin(ph), cs = Math.cos(ph), m4 = new T.Matrix4();
     if ((sh.plane || 'side') === 'side') m4.set(0, sn, cs, 0,  1, 0, 0, 0,  0, cs, -sn, 0,  0, 0, 0, 1);
     else m4.set(cs, sn, 0, 0,  0, 0, -1, sh.s || 0,  -sn, cs, 0, 0,  0, 0, 0, 1);
-    g.applyMatrix4(m4); g.computeVertexNormals();
+    g.applyMatrix4(m4); g.computeVertexNormals(); if (body) smoothed(g, 24);
     put(g, sh.material); return;
   }
   if (sh.type === 'loft'){
@@ -1097,6 +1175,7 @@ function buildShape(part, sh){
     for (let i=1;i<pts.length;i++){ while (pts[i][2] - pts[i-1][2] > 180) pts[i][2] -= 360; while (pts[i][2] - pts[i-1][2] < -180) pts[i][2] += 360; }
     const curve = new T.CatmullRomCurve3(pts.map(p => eLocal(p[0], p[1], p[2]*D2R)), false, 'centripetal');
     const segs = sh.segments || (sh.clamps ? Math.max(24, pts.length*8) : Math.max(28, pts.length*6)), sides = sh.sides || (sh.clamps ? 7 : 8);
+    if (sh.bore){ put(boredTube(curve, segs, sh.radius, sh.bore, sh.sides || 20), sh.material); return; }
     put(DATA.detail === 'off' ? new T.TubeGeometry(curve, segs, sh.radius, sides, false) : capped(new T.TubeGeometry(curve, segs, sh.radius, sides, false), curve, sides), sh.material);
     if (sh.clamps){
       const up = new T.Vector3(0, 0, 1), q = new T.Quaternion(), m4 = new T.Matrix4(), one = new T.Vector3(1, 1, 1), rad = sh.radius;
@@ -1109,6 +1188,37 @@ function buildShape(part, sh){
     }
     return;
   }
+}
+// a pipe with a wall: outside, inside and the two ring-shaped ends
+function boredTube(curve, segs, ro, ri, sides){
+  const A = new T.TubeGeometry(curve, segs, ro, sides, false), B = new T.TubeGeometry(curve, segs, ri, sides, false), ix = B.index.array, n = B.attributes.normal.array;
+  for (let i=0;i<ix.length;i+=3){ const t = ix[i+1]; ix[i+1] = ix[i+2]; ix[i+2] = t; } for (let i=0;i<n.length;i++) n[i] = -n[i];
+  const a = A.attributes.position, b = B.attributes.position, row = sides + 1, pos = [], idx = [];
+  [[0, 1], [a.count - row, 0]].forEach(([o, first]) => { const k0 = pos.length/3; for (let i=0;i<row;i++) pos.push(a.getX(o+i), a.getY(o+i), a.getZ(o+i), b.getX(o+i), b.getY(o+i), b.getZ(o+i));
+    for (let i=0;i<sides;i++){ const p = k0 + 2*i; if (first) idx.push(p, p+1, p+2, p+1, p+3, p+2); else idx.push(p, p+2, p+1, p+1, p+2, p+3); } });
+  const e = new T.BufferGeometry(); e.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); e.setIndex(idx); e.computeVertexNormals(); return mergeGeos([A, B, e]);
+}
+/* what fills the cylinder: a see-through body between the piston's crown and the head, whose colour tells what it is.
+   states: [crank angle, what, how dense]; between two of them colour and density change smoothly */
+const GAS = {none:'#ffffff', air:'#a9d3f5', mixture:'#7fc4d8', squeezed:'#3f9fb4', fire:'#ff9a1f', burnt:'#7d7480'}, CHARGES = [];
+function makeCharge(part, sh, N, C){
+  const m = clearMat(part.id, {c:GAS.mixture, body:0.4, rim:0.15}); m.userData.gas = true; const g = new T.CylinderGeometry(sh.r, sh.r, 1, 72, 1, false); g.translate(0, 0.5, 0); m.side = T.BackSide;
+  if (C){ m.clippingPlanes = C.planes; m.clipIntersection = true; }
+  const o = new T.Mesh(g, m); o.userData.part = part.id; o.userData.noInk = true; o.renderOrder = 1; pickables.push(o); N.meshes.push(o);
+  const room = new T.Group(); room.add(o); engine.add(room);      // what moves is the group, so that the close-up's copy goes with it
+  const k = MECH.links[sh.link], axis = new T.Vector3().setFromMatrixPosition(MECH.frame(DATA.spools[k.crank].axis)).y, a = new T.Color(), b = new T.Color(), S = sh.states;
+  const set = th => { const low = axis + MECH.slide(k.throw, k.rod, th) + sh.crown; room.position.y = low; room.scale.y = Math.max(1e-3, sh.top - low);
+    const t = ((th % MECH.cyc) + MECH.cyc) % MECH.cyc; let i = 0; while (i < S.length && S[i][0] <= t) i++; const p = i ? S[i-1] : [S[S.length-1][0] - MECH.cyc].concat(S[S.length-1].slice(1)), q = i < S.length ? S[i] : [S[0][0] + MECH.cyc].concat(S[0].slice(1)), f = (t - p[0])/((q[0] - p[0]) || 1);
+    m.color.copy(a.set(GAS[p[1]])).lerp(b.set(GAS[q[1]]), f); G.dense = p[2] + (q[2] - p[2])*f; };
+  const G = {g:room, m, sh, dense:0}; set(MECH.theta()); MECH.each.push(set); CHARGES.push(G);
+}
+// the spark: a small star of light that turns to face the reader
+function makeSpark(part, sh, N){
+  const q = pointOf(sh.at), R = sh.size, pts = []; for (let i=0;i<20;i++){ const r = i % 2 ? 0.2 : i % 4 ? 0.62 : 1; pts.push(new T.Vector2(R*r*Math.cos(i*Math.PI/10), R*r*Math.sin(i*Math.PI/10))); }
+  const m = new T.MeshBasicMaterial({color:'#fff3b0', transparent:true, depthTest:false, depthWrite:false}), e = new T.MeshBasicMaterial({color:'#ff9d1c', transparent:true, depthTest:false, depthWrite:false});
+  const at = eLocal(q[0], q[1], q[2]*D2R), G = {type:'spark', sh, g:new T.Group(), ms:[m, e]}; G.g.position.copy(at); engine.add(G.g);
+  [[e, 1.0, 3], [m, 0.62, 4]].forEach(([mt, k, z]) => { const o = new T.Mesh(new T.ShapeGeometry(new T.Shape(pts)), mt); o.scale.setScalar(k); o.renderOrder = z; o.userData.part = part.id; o.userData.noInk = true; G.g.add(o); N.meshes.push(o); o.userData.face = true; });
+  glows.push(G);
 }
 // flame tongues and spray: soft glowing shapes
 const FLAME_VS = `varying vec3 vN; varying vec3 vV;
@@ -1164,7 +1274,7 @@ function applyCut(s){
   const cf = s <= 0.5 ? 0 : smooth((s-0.5)/0.38);
   shells.forEach(S => S.build(cf));
   vaneSets.forEach(V => V.build(cf));
-  setClips(cf);
+  setClips(cf); if (SECT) SECT.show(cf);
   shellOp = op; cutFrac = cf; shellPick = op > 0.6;
   shells.filter(S => S.outer).forEach(S => {
     const mats = Array.isArray(S.mesh.material) ? S.mesh.material : [S.mesh.material];
@@ -1224,6 +1334,7 @@ function qTarget(d){
     case 'mul': return d.of.reduce((a, n) => a*qInput(n), 1);
     case 'latch': return Math.max(qInput(d.of), Q[d.__name] || 0);   // only ever rises: chopped food stays chopped
     case 'lag': return qInput(d.target);
+    case 'cycle': return MECH.table(d.points);
     case 'state': return Q[d.__name] ?? (d.start || 0);   // only events (and a step's hold) change it
   }
   return 0;
@@ -1254,12 +1365,22 @@ function motionStep(dt){
     ev.on = on;
   });
   updateMovers(dt);
+  if (MECH) crankOn(dt);
   Object.values(SPOOLS).forEach(S => {
+    if (S.linked) return;
     const w = (Q[S.speed] || 0)*S.max*S.dir;
     const isHand = HAND && SPOOLS[HAND.spool] === S;
     if (isHand){ if (!RM || hand) S.angle += w*TAU*dt*(hand ? 0 : 1); }
     else if (!RM) S.angle += w*TAU*dt;
   });
+}
+// the crank: at its own speed on the open page, by hand while the machine is off, and stroke by stroke in a step
+function crankOn(dt){
+  const S = SPOOLS[MECH.driver], w = (Q[S.speed] || 0)*S.max, st = stepIdx >= 0 && !overview && !opening && eng.fuelOn ? STEPS[stepIdx] : null;
+  if (hand && HAND && SPOOLS[HAND.spool] === S) MECH.set(S.angle/D2R/S.dir);
+  else if (RM) MECH.set(MECH.ref(st));
+  else MECH.advance(st && st.crank ? st.crank : null, dt, w, 0.75 + 0.9*Math.abs(Q[S.speed] || 0));
+  S.angle = MECH.theta()*D2R*S.dir;
 }
 function settleQuantities(){ QORDER.forEach(k => { Q[k] = HOLD && HOLD[k] !== undefined ? HOLD[k] : qTarget(QDEF[k]); }); }
 settleQuantities();

@@ -1,6 +1,6 @@
 # Describing a real machine, and writing like the book
 
-Two things make a page good: a machine with believable proportions, and words that read like a children's reference book. This guide covers both. It names the examples (`examples/jet-engine.json`, the canonical page; `water-pump.json`, written with defaults only; `hair-dryer.json`; `ducted-fan.json`) as illustrations, but everything you need is here and in `spec.md`.
+Two things make a page good: a machine with believable proportions, and words that read like a children's reference book. This guide covers both. It names the examples (`examples/jet-engine.json`, the canonical page; `water-pump.json`, written with defaults only; `hair-dryer.json`; `ducted-fan.json`; `petrol-engine.json`, the one with a crank, valves and gears) as illustrations, but everything you need is here and in `spec.md`.
 
 ## 1. Pick one real, named object and find its proportions
 
@@ -49,6 +49,21 @@ Rotors get a `spool`; fixed rows get `cutWith`. Rows alternate rotor and stator 
 - `contents`: `{"wall": "jarIn", "from": 12.25, "level": 24.5, "liquid": "smoothie", "motion": "vortex", "by": "speed", "layer": "jar", "pieces": {"kind": "fruit", "chop": "chop"}}`. A `chop` quantity that lags slowly behind the control makes the pieces shrink while it runs.
 - Blender blades are a `knife` (bend them up and down with `dihedral`); the drive between base and jar is a pair of `toothed` rings; the speed control is a `knob`, on the part of the base that is not cut away; the feet come with the `housing`.
 - In the close-up, `"recipe": "inside"` cuts the jar open and shows the liquid whole; glass never hides what is behind it. Lens marks may be `liquid`.
+
+## 5c. Engines
+
+An engine with one cylinder is built from the crank outward. Read `reference/spec.md`, Machines with more than one axis, for the keys; this is the order that works.
+
+1. **Look at a section drawing** seen along the crankshaft: that is the view books use, because rod, crank, valves and cams all lie flat in it. Measure in bores (the cylinder's width): stroke about 0.85 to 1 bore, rod about 3.5 times the throw, piston about 0.6 bore high, valves about a third of the bore wide.
+2. **Put the crank's axis** low enough that its balance weight clears the oil and the case: throw plus the weight's radius below it. The piston's pin is then between `rod - throw` and `rod + throw` above it.
+3. **Cylinder**: a turned shape on the main axis, open at the bottom. It must be long enough that the piston's skirt stays inside at the lowest point and its crown stops just under the head at the highest.
+4. **Head**: a block (a cross `plate` about an axis through the middle, clipped), two bored pipes let into it that end above the valves, a seat ring and a guide for each valve. The stem needs the guide: without it the build says that it runs through the block.
+5. **Valves**: head, stem, cap, roller and spring all `ride` the valve's link. Put the cam's axis on the valve's line. The height of the cam follows: valve tip + roller + base circle.
+6. **Timing** for a petrol engine: inlet opens about 10 degrees before 0 and closes about 40 after 180; exhaust opens about 40 before 540 and closes about 10 after 720; the spark comes 10 to 25 degrees before 360. These overlaps are real, and the reader sees them.
+7. **Drive the camshafts** at half the crank's speed: `timing` behind a drawn case, then `gears` from one cam to the other if there are two.
+8. **Colour as the books do**: block and cylinder grey (`casing`), the moving set in one warm colour (`forged` crank and rod), a bright piston and bright valves, cut faces left to the page. One painted cover is enough.
+9. **Steps** are the strokes, in a child's words: suck, squeeze, bang, blow. Give each its `crank` stretch and a `moment` in which its valve is well open or its flame is burning.
+10. **Say what is left out**: the intro or a box tells that most cars have several cylinders.
 
 ## 6. Motion
 
@@ -147,6 +162,8 @@ Open the page with `#check` after its address: it checks every step, cut and thr
 
 ## Pitfalls
 
+- An engine drawn with a still piston: wrong, and refused. A piston always comes with its `slider`.
+- A moving part that meets another: the message gives the crank angle and the place. Shorten or thin one of them there; do not take a check away by calling the part something else.
 - A profile or plate outline that crosses itself, or is traced as a line: rejected.
 - Walls that cross (a tip inside its hub): blades vanish or invert.
 - A cut wedge given as `[40, -130]`: it runs from the smaller angle to the larger.

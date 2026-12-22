@@ -1,0 +1,44 @@
+{
+ "about": "a balance weight too big for its case",
+ "base": "petrol-engine",
+ "expect": "runs through",
+ "patch": [
+  {
+   "set": "parts/7/shapes/0/outline",
+   "value": [
+    [
+     "arc",
+     0,
+     2.1,
+     0.85,
+     270,
+     450
+    ],
+    [
+     1.0,
+     0.4
+    ],
+    [
+     1.5,
+     -0.7
+    ],
+    [
+     "arc",
+     0,
+     0,
+     4.0,
+     112,
+     248
+    ],
+    [
+     -1.5,
+     -0.7
+    ],
+    [
+     -1.0,
+     0.4
+    ]
+   ]
+  }
+ ]
+}

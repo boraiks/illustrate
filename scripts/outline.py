@@ -8,6 +8,8 @@ Shapes are taken closed (the page also checks the cutaway closed). Flows count w
 """
 import math
 
+import mech as MX
+
 W, H = 1280, 800
 FOV = 16.0
 OX, OY = -62.0, 70.0
@@ -69,8 +71,17 @@ def rot_y(p, deg):
     return (p[0] * c + p[2] * s_, p[1], -p[0] * s_ + p[2] * c)
 
 
+def spot(F, a):
+    """a point [r, s, phi] in the machine's own frame; one on a moving body ([r, s, phi, body], where it is on the opening
+    page) goes with it to the crank angle in hand"""
+    p = loc(*F.point(a))
+    return F.d["_mech"].carry(a[3], p) if len(a) > 3 and F.d.get("_mech") else p
+
+
 def extent(d):
     """s range and largest radius of the turned shapes (the runtime sizes its default view from these)."""
+    if d.get("_ext"):
+        return d["_ext"]
     s0, s1, R = None, None, 0.0
     for p in d.get("parts", []):
         for sh in p.get("shapes", []):
@@ -91,9 +102,10 @@ def auto_distance(ext):
     return 4.023 * max(s1 - s0, 3.4 * R)
 
 
-def sample_parts(d, step_len, n_round, solid=False):
+def sample_parts(d, step_len, n_round, solid=False, sweep=False):
     """Points of every drawing primitive: [(x, y, z, part id), ...]. step_len: the largest gap along a line (in the
-    subject's units); n_round: samples round the axis for turned surfaces."""
+    subject's units); n_round: samples round the axis for turned surfaces. sweep: a part that a crank moves is sampled
+    everywhere it goes in one cycle, not only where it stands."""
     F = Frame(d)
     out = []
     add = out.append
@@ -160,7 +172,26 @@ def sample_parts(d, step_len, n_round, solid=False):
         for sh in part.get("shapes", []):
             t = sh.get("type")
             n_before = len(out)
-            if t in ("revolve", "lathe"):
+            if t in ("gear", "cam", "roller", "charge", "spark"):
+                m, key = sh["_mech"]
+                if t in ("gear", "cam"):
+                    rim = MX.rim_of(m, sh, 72)
+                    for w in (sh["s"] - sh["thickness"] / 2, sh["s"] + sh["thickness"] / 2):
+                        for f in (1.0, 0.75, 0.5) if solid else (1.0,):
+                            for x, z in rim:
+                                add((x * f, w, z * f, pid))
+                elif t == "roller":
+                    for p in small(MX.roller_of(m, sh), 0, pid):
+                        add((p[0], p[1], p[2], pid))
+                elif t == "charge":
+                    lo, hi = MX.frozen(sh)
+                    for i in range(5):
+                        ring(sh["r"], lo + (hi - lo) * i / 4, pid, 24)
+                else:
+                    q = loc(*F.point(sh["at"]))
+                    for a in range(8):
+                        add((q[0] + 0.5 * sh["size"] * math.cos(a * math.pi / 4), q[1] + 0.5 * sh["size"] * math.sin(a * math.pi / 4), q[2], pid))
+            elif t in ("revolve", "lathe"):
                 loops = [sh["profile"]] + list(sh.get("holes") or [])
                 for loop in loops:
                     pts = [(q[0], q[1]) for q in loop]
@@ -240,14 +271,31 @@ def sample_parts(d, step_len, n_round, solid=False):
                     while b[2] - a[2] < -180:
                         b = (b[0], b[1], b[2] + 360)
                     pts[i] = b
-                xyz = [loc(q[0] + sh["radius"], q[1], q[2]) for q in pts]
-                for q in line(xyz):
-                    add((q[0], q[1], q[2], pid))
+                if sh.get("bore"):      # a wide pipe: all round it, not only along its outer side
+                    mid = line([loc(*q) for q in pts])
+                    for i, q in enumerate(mid):
+                        a, b = mid[max(0, i - 1)], mid[min(len(mid) - 1, i + 1)]
+                        t = [b[k] - a[k] for k in range(3)]
+                        L = math.sqrt(sum(v * v for v in t)) or 1
+                        t = [v / L for v in t]
+                        e = (0.0, 0.0, 1.0) if abs(t[2]) < 0.8 else (1.0, 0.0, 0.0)
+                        u = MX.cross(t, e)
+                        L = math.sqrt(sum(v * v for v in u))
+                        u = [v / L for v in u]
+                        w = MX.cross(t, u)
+                        for j in range(12):
+                            c, s_ = sh["radius"] * math.cos(j * math.pi / 6), sh["radius"] * math.sin(j * math.pi / 6)
+                            add(tuple(q[k] + c * u[k] + s_ * w[k] for k in range(3)) + (pid,))
+                else:
+                    xyz = [loc(q[0] + sh["radius"], q[1], q[2]) for q in pts]
+                    for q in line(xyz):
+                        add((q[0], q[1], q[2], pid))
             elif t == "coil":
                 n = max(24, int(sh["turns"] * 28))
+                c0, c1 = MX.frozen(sh) if sh.get("squeeze") else (sh["from"], sh["to"])
                 for i in range(n + 1):
                     u = i / n
-                    s = sh["from"] + (sh["to"] - sh["from"]) * u
+                    s = c0 + (c1 - c0) * u
                     q = loc(F.radius(sh["r"], s) + sh["wire"], s, sh.get("phase", 0) + 360 * sh["turns"] * u)
                     add((q[0], q[1], q[2], pid))
             elif t == "plate":
@@ -255,7 +303,10 @@ def sample_parts(d, step_len, n_round, solid=False):
                 sn, cs = math.sin(ph), math.cos(ph)
                 th = sh["thickness"] / 2
                 outline = [tuple(q) for q in sh["outline"]] + [tuple(sh["outline"][0])]
-                for (u, v) in line(outline):
+                rim = line(outline)
+                for h in sh.get("holes") or []:
+                    rim += line([tuple(q) for q in h] + [tuple(h[0])])
+                for (u, v) in rim:
                     nw = 1 if sh.get("plane", "side") == "side" else max(1, int(math.ceil(2 * th / step_len)))
                     for w in [-th + 2 * th * k / nw for k in range(nw + 1)]:
                         if sh.get("plane", "side") == "side":
@@ -320,6 +371,21 @@ def sample_parts(d, step_len, n_round, solid=False):
                     for (r, s) in ((sh["r"] + sh["radius"], sh["s"] + sh["length"]), (sh["r"], sh["s"])):
                         q = loc(r, s, ang)
                         add((q[0], q[1], q[2], pid))
+            if sh.get("_mech") and sh["_mech"][1]:
+                m, key = sh["_mech"]
+                pts = out[n_before:]
+                del out[n_before:]
+                seen = set()
+                for M in m.poses(key, sweep):
+                    for q in pts:
+                        x = MX.at(M, q)
+                        if sweep:
+                            c = (round(x[0] / step_len), round(x[1] / step_len), round(x[2] / step_len))
+                            if c in seen:
+                                continue
+                            seen.add(c)
+                        add((x[0], x[1], x[2], pid))
+                continue
             if sh.get("spool") and t not in ("revolve", "lathe", "blades", "ring"):
                 # a piece that turns sweeps a full circle: the page may catch it anywhere round the axis
                 seen = set()
@@ -397,7 +463,10 @@ def mark_boxes(d, step, F=None):
             res.append([loc(*F.point(m["from"])), loc(*F.point(m["to"]))])
         elif m.get("type") == "turn":
             r = F.radius(m["r"], m["s"])
-            res.append([loc(r, m["s"], m["from"] + (m["to"] - m["from"]) * i / 24) for i in range(25)])
+            P = [loc(r, m["s"], m["from"] + (m["to"] - m["from"]) * i / 24) for i in range(25)]
+            if m.get("about") and d.get("_mech"):
+                P = [MX.at(d["_mech"].frames[m["about"]], q) for q in P]
+            res.append(P)
     return res
 
 

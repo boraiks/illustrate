@@ -1,0 +1,11 @@
+{
+ "about": "a camshaft that turns as fast as the crank",
+ "base": "petrol-engine",
+ "expect": "exactly once",
+ "patch": [
+  {
+   "set": "links/timing/ratio",
+   "value": 1
+  }
+ ]
+}

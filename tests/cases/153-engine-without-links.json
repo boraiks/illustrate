@@ -1,0 +1,11 @@
+{
+ "about": "a petrol engine without a piston that moves",
+ "base": "jet-engine",
+ "expect": "works by a piston and a crank",
+ "patch": [
+  {
+   "set": "meta/title",
+   "value": "Petrol engine"
+  }
+ ]
+}

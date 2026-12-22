@@ -1,0 +1,19 @@
+{
+ "about": "a valve that opens so far that the piston would hit it",
+ "base": "petrol-engine",
+ "expect": "runs through 'inletValve'",
+ "patch": [
+  {
+   "set": "parts/5/shapes/0/profile/0/1",
+   "value": 1.84
+  },
+  {
+   "set": "parts/5/shapes/0/profile/1/1",
+   "value": 1.84
+  },
+  {
+   "set": "links/inlet/opens",
+   "value": -44
+  }
+ ]
+}
