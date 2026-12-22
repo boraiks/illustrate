@@ -1,7 +1,7 @@
 """The close-up gate against close-ups a person has judged.
 
-tests/fixtures/calib holds, for every lens of every example and of every outside test's page (as the tester built it
-and as the build makes it now), the subject file, the built page's data and a label: 1 when a stranger reads the
+tests/fixtures/calib holds, for every lens of every example and of a few pages by other authors (as first built, and
+as the build makes them now), the subject file, the built page's data and a label: 1 when a stranger reads the
 close-up at a glance, 0 when not. The gate's verdict on each close-up (lens.judge) must agree with the label.
 
     py tests/lens_calibration.py            the agreement, and every close-up the gate gets wrong

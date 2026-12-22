@@ -1,0 +1,15 @@
+{
+ "about": "a frame that changes a prop the strip does not have",
+ "base": "kettle",
+ "expect": "has the id 'dics'",
+ "patch": [
+  {
+   "set": "boxes/1/frames/1/change",
+   "value": {
+    "dics": {
+     "bend": 1
+    }
+   }
+  }
+ ]
+}

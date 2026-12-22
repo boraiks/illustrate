@@ -1,6 +1,6 @@
 # Describing a real machine, and writing like the book
 
-Two things make a page good: a machine with believable proportions, and words that read like a children's reference book. This guide covers both. It names the examples (`examples/jet-engine.json`, the canonical page the owner approved; `water-pump.json`, written with defaults only; `hair-dryer.json`; `ducted-fan.json`) as illustrations, but everything you need is here and in `spec.md`.
+Two things make a page good: a machine with believable proportions, and words that read like a children's reference book. This guide covers both. It names the examples (`examples/jet-engine.json`, the canonical page; `water-pump.json`, written with defaults only; `hair-dryer.json`; `ducted-fan.json`) as illustrations, but everything you need is here and in `spec.md`.
 
 ## 1. Pick one real, named object and find its proportions
 
@@ -104,7 +104,7 @@ Boxes and facts are pictures first: the reader looks, then reads. Each is a smal
 |---|---|---|
 | the thing alone | the words name one object | one prop in a three-quarter view, as large as the frame, one or two captions |
 | how it works | the words say what flows, turns or pushes | the machine and one to three `flowArrow`s, each colour one meaning (spec, Pictures); cut open if the library has it so |
-| the pair or row | kinds side by side, before and after, slow and fast | two to four things level with each other, all from the same side, one caption under each |
+| the pair or row | kinds side by side, before and after, slow and fast | a strip or a row (below); in an ordinary box, two or three things level with each other |
 | hands doing it | something a person does, or can try at home | hands cropped at the sleeve and the thing they hold; no face, no room |
 | the slice | something under the ground, in water or in a wall | a block cut straight through (`groundBlock`, `wellSection`), arrows inside it |
 
@@ -114,6 +114,22 @@ Boxes and facts are pictures first: the reader looks, then reads. Each is a smal
 - The subject of the page can appear in its own side pictures (the library has blenders, kettles, pumps, dryers, engines).
 - One or two captions of two words name what the words under the picture talk about; the sentence itself stays under the picture.
 - Look at it in a browser when you can: is the thing in the words the first thing you see?
+
+### A strip or a row as the second box
+
+| the topic is | choose |
+|---|---|
+| a change: before and after, a cycle, what happens when it is heated, filled, pressed, opened | a strip |
+| a comparison: kinds of the same thing, old and new, small and large | a row |
+| one object, one surprising use, one story | an ordinary box |
+| a list of things that only share a name; a change nobody could see; the page's own steps told again | none of these: find another topic |
+
+- **Three frames** is the usual number: as it is, what happens to it, what comes of it. Two do for on and off. Four only when each is a different state.
+- **Change one thing** from frame to frame and let an arrow or a colour point at it. If two things change, the reader does not know where to look.
+- **Say why, not only what.** The caption under each frame adds a step of the reason. Good: "Cold: two metals joined in one dome." "Hotter: one metal grows more, straining it." "Snap! It flips, like an umbrella in the wind." Bad: "The disc is cold." "The disc is hot." "The disc has clicked." (what the picture shows already, and no reason).
+- **In a row, name each kind and give the one difference that matters.** Good: "Turboprop: its turbine turns a propeller. Best at lower speeds." Bad: "Turboprop: another kind of engine."
+- **The machine itself** makes a good strip when something about it is not in the steps: how it is started, what goes wrong, what happens at the other end of its range. Draw it with `{"prop": "machine"}` and colour only the part the caption names.
+- A strip may explain the inside of something a step only mentions (the step says that the disc snaps, the strip says why). Then link its frames to the steps with `step`.
 
 ## 11. Checking the result in a browser
 

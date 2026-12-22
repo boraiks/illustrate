@@ -1,0 +1,15 @@
+{
+ "about": "a frame that turns the disc into a mug",
+ "base": "kettle",
+ "expect": "a prop cannot turn into another",
+ "patch": [
+  {
+   "set": "boxes/1/frames/1/change",
+   "value": {
+    "disc": {
+     "prop": "mug"
+    }
+   }
+  }
+ ]
+}

@@ -2085,40 +2085,25 @@
   },
   {
    "title": "Kinds of jet engine",
-   "kind": "kinds",
-   "captions": ["**Turbofan:** this one, on most airliners.", "**Turboprop:** turns a propeller.", "**Turbojet:** no fan, one hot jet."],
-   "bookPicture": {
-    "height": 88,
-    "turn": 14,
-    "tilt": 13,
-    "fov": 12,
-    "ground": "none",
-    "items": [{"prop": "turbofan", "at": [-3.8, 0, 0.95]}, {"prop": "turboprop", "at": [0.05, -0.3, 0]}, {"prop": "turbojet", "at": [3.75, 0.3, -0.93], "scale": 1.2}]
-   },
-   "picture": {
-    "set": "studio",
-    "place": {"color": "#dbe9f4"},
-    "turn": 12,
-    "tilt": 15,
-    "fov": 14,
-    "items": [{"prop": "turbofan", "at": [-3.55, 0]}, {"prop": "turboprop", "at": [0.25, 0]}, {"prop": "turbojet", "at": [3.75, 0], "scale": 1.1}]
-   },
+   "kind": "row",
+   "bookPicture": {"height": 82, "turn": 24, "tilt": 12, "fov": 14, "ground": "none"},
+   "frames": [
+    {"caption": "**Turbofan:** most air goes round the core. On most airliners.", "items": [{"prop": "turbofan"}]},
+    {"caption": "**Turboprop:** its turbine turns a propeller. Best at lower speeds.", "items": [{"prop": "turboprop", "at": [0, -0.3, 0]}]},
+    {"caption": "**Turbojet:** no fan, so one fast, loud jet does all the work.", "items": [{"prop": "turbojet", "at": [0, 0.43, 0]}]}
+   ],
    "sources": [
     {
-     "name": "NASA Glenn Research Center, Turbofan Engine",
-     "url": "https://www.grc.nasa.gov/www/k-12/airplane/aturbf.html",
-     "quote": "Most modern airliners use turbofan engines because of their high thrust and good fuel efficiency."
+     "name": "Wikipedia, Turbofan",
+     "url": "https://en.wikipedia.org/wiki/Turbofan",
+     "quote": ["Most commercial aviation jet engines in use are of the high-bypass type", "turbofan engines are significantly quieter than a pure-jet of the same thrust"]
     },
     {
-     "name": "NASA Glenn Research Center, Turboprop Engine",
-     "url": "https://www.grc.nasa.gov/www/k-12/airplane/aturbp.html",
-     "quote": "The gear box is then connected to a propeller that produces most of the thrust."
+     "name": "Wikipedia, Turboprop",
+     "url": "https://en.wikipedia.org/wiki/Turboprop",
+     "quote": ["The propeller is coupled to the turbine through a reduction gear", "turboprops are most efficient at flight speeds below 725 km/h"]
     },
-    {
-     "name": "Wikipedia, Bypass ratio",
-     "url": "https://en.wikipedia.org/wiki/Bypass_ratio",
-     "quote": "In a zero-bypass (turbojet) engine the high temperature and high pressure exhaust gas is accelerated"
-    }
+    {"name": "Wikipedia, Turbojet", "url": "https://en.wikipedia.org/wiki/Turbojet", "quote": "It consists of a gas turbine with a propelling nozzle"}
    ]
   }
  ],

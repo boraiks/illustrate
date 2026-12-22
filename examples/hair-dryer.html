@@ -116,6 +116,22 @@
   .noted text{font-size:11.5px;fill:#1a1a1a} .noted path{fill:none;stroke:#1a1a1a;stroke-width:.8}
   .fact .noted.factpic{position:absolute}
   body.bookside .sidepic canvas:not(.done),body.bookside .fact canvas:not(.done){background:none}
+  /* a strip (one thing in changing states) or a row (kinds side by side) as the second box: wide, at the foot of the page,
+     with the steps moved into the space beside it (layout.json, wide) */
+  #stage.wide #box2{left:780px;top:604px;width:460px}
+  #stage.wide #timeline,#stage.wide #caption,#stage.wide #transport{left:300px;width:464px}
+  #stage.wide.many .thumb{width:64px} #stage.wide.many .thumb svg{width:56px;height:33px;padding:3px} #stage.wide.many .thumb span{margin-left:-6px;margin-right:-6px;margin-top:10px}
+  #stage.wide #caption{top:698px;height:36px;line-height:18px;display:flex;align-items:center;justify-content:center;text-wrap:balance}
+  #stage.wide #caption span span{display:inline}
+  #stage.wide #transport{top:750px}
+  .frames{display:grid;margin-top:6px} .frames.n2{grid-template-columns:repeat(2,1fr);gap:18px} .frames.n3{grid-template-columns:repeat(3,1fr);gap:14px} .frames.n4{grid-template-columns:repeat(4,1fr);gap:10px}
+  .frame{min-width:0;width:100%;align-self:start;margin:0;padding:0;border:0;background:none;text-align:left;color:inherit;font:inherit;display:block;border-radius:3px}
+  .frame .sidepic{margin-top:0}
+  .frame p{margin:5px 0 0;font-size:12px;line-height:1.24;color:#2a2a2a} .frames.n4 .frame p{font-size:11.5px}
+  .frame b{font-weight:700} .frame .num{font-weight:700;margin-right:4px}
+  .frame.go{cursor:pointer} .frame.go b{border-bottom:1px dotted #8a8a8a;transition:border-color .18s} .frame.go:hover b,.frame.on b{border-bottom:1px solid #111}
+  .frame.on{box-shadow:0 0 0 4px #fff,0 0 0 5px #2f5d99}
+  .box h2 .apart{float:right;font-size:11.5px;font-weight:400;color:#6e6e6e;line-height:23px}
   #checkBanner{position:absolute;left:300px;top:4px;z-index:9;max-width:680px;padding:6px 10px;border-radius:4px;background:#fff4e5;border:1px solid #d9822b;color:#6b3a06;font-size:12.5px;line-height:1.35;display:none}
   #checkBanner.show{display:block}
   /* inspect: the enlarged drawing may pass over the page, so the page around it goes away */
@@ -233,7 +249,7 @@ const DATA = (function(){
   return d;
 })();
 if (!T || !T.WebGLRenderer) fail('The drawing library did not load.');
-const LAYOUT = {"slots": {"top-1": {"side": "T", "x": 318, "y": 44, "w": 178, "lx": 0.25}, "top-2": {"side": "T", "x": 512, "y": 44, "w": 178, "lx": 0.35}, "top-3": {"side": "T", "x": 706, "y": 44, "w": 150, "lx": 0.2}, "top-4": {"side": "T", "x": 872, "y": 44, "w": 144, "lx": 0.3}, "right-1": {"side": "R", "x": 1060, "y": 456, "w": 160}, "bottom-1": {"side": "B", "x": 968, "y": 509, "w": 150, "lx": 0.22}, "bottom-2": {"side": "B", "x": 772, "y": 534, "w": 180, "lx": 0.25}}, "slotsUpright": {"left-1": {"side": "L", "x": 318, "y": 70, "w": 170}, "left-2": {"side": "L", "x": 318, "y": 200, "w": 170}, "left-3": {"side": "L", "x": 318, "y": 330, "w": 170}, "left-4": {"side": "L", "x": 318, "y": 460, "w": 170}, "right-1": {"side": "R", "x": 832, "y": 70, "w": 168}, "right-2": {"side": "R", "x": 832, "y": 200, "w": 168}, "right-3": {"side": "R", "x": 832, "y": 330, "w": 168}, "right-4": {"side": "R", "x": 832, "y": 460, "w": 168}}, "lines": {"note": "Leader lines (assets/runtime/routes.js and scripts/route.py). margin: page px from any text; apart: from another line; minLeg: the shortest leg of a bent line; shortLeg: a 45 degree leg is short up to here; jogs: lengths tried for the first of three legs; outward: how squarely a line leaves its start; cost: what each choice costs, in px of length.", "margin": 6.5, "gap": 8, "apart": 5, "bunch": 12, "minLeg": 14, "shortLeg": 70, "outward": 0.17, "keep": 40, "nodes": 2000, "jogs": [14, 24, 40, 64, 100, 150, 220, 310], "cost": {"bend": 70, "twoBends": 190, "levelFirst": 25, "longDiagonal": 0.5, "near": 10, "bunch": 30, "rim": 60, "otherLine": 16, "otherSide": 50, "otherAnchor": 36, "hiddenAnchor": 30, "drop": 1400, "joint": 60, "morePoint": 60, "moreFar": 0.2}, "perEnd": 5, "slack": 15, "bendEnds": 8}};
+const LAYOUT = {"slots": {"top-1": {"side": "T", "x": 318, "y": 44, "w": 178, "lx": 0.25}, "top-2": {"side": "T", "x": 512, "y": 44, "w": 178, "lx": 0.35}, "top-3": {"side": "T", "x": 706, "y": 44, "w": 150, "lx": 0.2}, "top-4": {"side": "T", "x": 872, "y": 44, "w": 144, "lx": 0.3}, "right-1": {"side": "R", "x": 1060, "y": 456, "w": 160}, "bottom-1": {"side": "B", "x": 968, "y": 509, "w": 150, "lx": 0.22}, "bottom-2": {"side": "B", "x": 772, "y": 534, "w": 180, "lx": 0.25}}, "slotsUpright": {"left-1": {"side": "L", "x": 318, "y": 70, "w": 170}, "left-2": {"side": "L", "x": 318, "y": 200, "w": 170}, "left-3": {"side": "L", "x": 318, "y": 330, "w": 170}, "left-4": {"side": "L", "x": 318, "y": 460, "w": 170}, "right-1": {"side": "R", "x": 832, "y": 70, "w": 168}, "right-2": {"side": "R", "x": 832, "y": 200, "w": 168}, "right-3": {"side": "R", "x": 832, "y": 330, "w": 168}, "right-4": {"side": "R", "x": 832, "y": 460, "w": 168}}, "lines": {"note": "Leader lines (assets/runtime/routes.js and scripts/route.py). margin: page px from any text; apart: from another line; minLeg: the shortest leg of a bent line; shortLeg: a 45 degree leg is short up to here; jogs: lengths tried for the first of three legs; outward: how squarely a line leaves its start; cost: what each choice costs, in px of length.", "margin": 6.5, "gap": 8, "apart": 5, "bunch": 12, "minLeg": 14, "shortLeg": 70, "outward": 0.17, "keep": 40, "nodes": 2000, "jogs": [14, 24, 40, 64, 100, 150, 220, 310], "cost": {"bend": 70, "twoBends": 190, "levelFirst": 25, "longDiagonal": 0.5, "near": 10, "bunch": 30, "rim": 60, "otherLine": 16, "otherSide": 50, "otherAnchor": 36, "hiddenAnchor": 30, "drop": 1400, "joint": 60, "morePoint": 60, "moreFar": 0.2}, "perEnd": 5, "slack": 15, "bendEnds": 8}, "wide": {"note": "When the second box is a strip or a row it is wide: it runs along the bottom right, beside the steps, and the steps, their caption and the play controls move into the space left of it. box: x, y, width; bottom: how far down it may run; center, room: the steps' own space; thumb, thumbGap: the narrower thumbnails for more than five steps; caption, line: the caption's place (two lines) and its line height; transport: the play controls; gap: between frames, by their number.", "box": [780, 604, 460], "bottom": 790, "center": 532, "room": 464, "thumb": 64, "thumbGap": 16, "caption": 698, "line": 18, "transport": 750, "gap": {"2": 18, "3": 14, "4": 10}}};
 // an upright subject (standing on its base) uses its own label slots: two columns either side of a tall drawing
 if (LAYOUT && typeof DATA !== 'undefined' && DATA && DATA.orientation === 'upright' && LAYOUT.slotsUpright) LAYOUT.slots = LAYOUT.slotsUpright;
 
@@ -1653,6 +1669,24 @@ void main(){ vec2 uv = gl_FragCoord.xy*px; float dC = textureLod(tD, uv, 0.0).r;
     add(mat({c:'red', s:'satin'}, env)); add(mat({c:'red', s:'glass'}, env)); add(mat({c:'red', s:'smoke'}, env)); add(nmat(0, 1)); add(blank); add(depthM); add(comp); if (book) add(groundM); t0 = performance.now();
     const old = R.getRenderTarget(); try { R.setRenderTarget(rtC); prep = [sc, [...R.compile(sc, c)].map(m => R.properties.get(m).currentProgram)]; } catch (e) { prep = [sc, []]; } finally { R.setRenderTarget(old); }
   }
+  /* the view several small pictures share. like "strip": one view round all the frames, so that only what changes moves;
+     "row": one scale and one ground line for all, each thing in the middle of its own frame; "apart": the ground line only */
+  function views(groups, o, like){
+    const v = new T.Vector3(), az = (o.turn ?? -30)*D2R, el = (o.tilt ?? 15)*D2R, dir = new T.Vector3(Math.cos(el)*Math.sin(az), Math.sin(el), Math.cos(el)*Math.cos(az)), right = new T.Vector3(Math.cos(az), 0, -Math.sin(az)), up = dir.clone().cross(right);
+    const ty = Math.tan((o.fov ?? 24)/2*D2R), tx = ty*o.w/o.h, pad = o.fit ?? 0.9, S = groups.map(g => { const pts = [], box = new T.Box3(); g.updateMatrixWorld(true);
+      g.traverse(m => { if (!m.isMesh || m.userData.p.back) return; const a = m.geometry.attributes.position, st = Math.max(1, Math.floor(a.count/90)); for (let i=0;i<a.count;i+=st){ v.fromBufferAttribute(a, i).applyMatrix4(m.matrixWorld); pts.push(v.clone()); box.expandByPoint(v); } });
+      if (!pts.length){ pts.push(new T.Vector3()); box.expandByPoint(pts[0]); } return {pts, box}; });
+    const all = like === 'strip' ? [S.reduce((a, b) => ({pts:a.pts.concat(b.pts), box:a.box.clone().union(b.box)}))] : S, rad = Math.max(1e-3, ...all.map(q => q.box.getSize(v).length()/2));
+    // each thing seen from its own ground point (where it stands, under its middle): a is how far the view moves aside, h how high it looks
+    const G = all.map(q => { const c = q.box.getCenter(new T.Vector3()); return {pts:q.pts, box:q.box, c, g:new T.Vector3(c.x, 0, c.z), a:0, h:c.y, d:rad/ty*1.2}; });
+    for (let it=0;it<24;it++){
+      G.forEach(q => { const E = q.g.clone().addScaledVector(right, q.a).addScaledVector(up, q.h).addScaledVector(dir, q.d); q.x0 = q.y0 = 1e9; q.x1 = q.y1 = -1e9;
+        q.pts.forEach(p => { const e = p.clone().sub(E), z = Math.max(1e-3, -e.dot(dir)), x = e.dot(right)/z/tx, y = e.dot(up)/z/ty; q.x0 = Math.min(q.x0, x); q.x1 = Math.max(q.x1, x); q.y0 = Math.min(q.y0, y); q.y1 = Math.max(q.y1, y); }); });
+      const lo = Math.min(...G.map(q => q.y0)), hi = Math.max(...G.map(q => q.y1)), k = Math.max((hi - lo)/2, ...G.map(q => (q.x1 - q.x0)/2))/pad;
+      G.forEach(q => { q.a += (q.x0 + q.x1)/2*tx*q.d*0.9; if (like === 'apart'){ q.h += (q.y0 + pad)*ty*q.d*0.9; q.d *= Math.pow(Math.max((q.x1 - q.x0)/2, (q.y1 - q.y0)/2)/pad, 0.85); } else { q.h += (lo + hi)/2*ty*q.d*0.9; q.d *= Math.pow(k, 0.85); } }); }
+    const z = o.zoom || 1, s = o.shift || [0, 0], out = G.map(q => { const dist = q.d/z; return {tgt:q.g.clone().addScaledVector(right, q.a - s[0]*tx*dist).addScaledVector(up, q.h - s[1]*ty*dist), dist, C:q.c, rad:like === 'apart' ? Math.max(1e-3, q.box.getSize(v).length()/2) : rad, y0:q.box.min.y, fill:[(q.x1 - q.x0)/2, (q.y1 - q.y0)/2]}; });
+    return groups.map((_, i) => out[Math.min(i, out.length - 1)]);
+  }
   // paint a group of props into a canvas; o: w, h (page px), turn, tilt, fov, sky, dim, haze, fit (0..1 of the frame), shift
   function paint(group, canvas, o){
     const keep = o.keep || 3, k = keep*2, w = Math.round(o.w*keep)*2, h = Math.round(o.h*keep)*2;   // drawn at twice the size it is kept in
@@ -1663,11 +1697,12 @@ void main(){ vec2 uv = gl_FragCoord.xy*px; float dC = textureLod(tD, uv, 0.0).r;
       m.material = mat(p, env); (m.material.userData.glassy ? clear : solid).push(m);
       if (!p.back){ const a = m.geometry.attributes.position, st = Math.max(1, Math.floor(a.count/90)); for (let i=0;i<a.count;i+=st){ v.fromBufferAttribute(a, i).applyMatrix4(m.matrixWorld); if (v.y < (o.above ?? -1e9)) continue; pts.push(v.clone()); box.expandByPoint(v); } } });
     if (!pts.length) pts.push(new T.Vector3()), box.expandByPoint(pts[0]);
-    const C = box.getCenter(new T.Vector3()), rad = Math.max(1e-3, box.getSize(v).length()/2);
+    const C = box.getCenter(new T.Vector3()), rad = o.view ? o.view.rad : Math.max(1e-3, box.getSize(v).length()/2); if (o.view) C.copy(o.view.C);
     const az = (o.turn ?? -30)*D2R, el = (o.tilt ?? 15)*D2R, dir = new T.Vector3(Math.cos(el)*Math.sin(az), Math.sin(el), Math.cos(el)*Math.cos(az));
     const cam = new T.PerspectiveCamera(o.fov ?? 24, w/h, 0.01, 100), tgt = C.clone(); let dist = rad/Math.tan(cam.fov/2*D2R)*1.2;
     const right = new T.Vector3(Math.cos(az), 0, -Math.sin(az)), up = dir.clone().cross(right), ty = Math.tan(cam.fov/2*D2R), tx = ty*w/h, pad = o.fit ?? 0.9;
-    for (let it=0;it<14;it++){ let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; const E = tgt.clone().addScaledVector(dir, dist);
+    if (o.view){ tgt.copy(o.view.tgt); dist = o.view.dist; }
+    else for (let it=0;it<14;it++){ let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; const E = tgt.clone().addScaledVector(dir, dist);
       pts.forEach(q => { const e = q.clone().sub(E), z = Math.max(1e-3, -e.dot(dir)), x = e.dot(right)/z/tx, y = e.dot(up)/z/ty; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); });
       tgt.addScaledVector(right, (x0 + x1)/2*tx*dist*0.9).addScaledVector(up, (y0 + y1)/2*ty*dist*0.9); dist *= Math.pow(Math.max((x1 - x0)/2, (y1 - y0)/2)/pad, 0.85); }
     dist /= (o.zoom || 1); if (o.shift) tgt.addScaledVector(right, -o.shift[0]*tx*dist).addScaledVector(up, -o.shift[1]*ty*dist);
@@ -1683,7 +1718,7 @@ void main(){ vec2 uv = gl_FragCoord.xy*px; float dC = textureLod(tD, uv, 0.0).r;
       R.localClippingEnabled = false;
       const swap = (list, f) => list.forEach(m => { m.visible = true; m.material = f(m); });
       pass(rtS, () => swap(solid.filter(m => !m.userData.p.noShadow && !m.userData.p.back), () => depthM), scam);
-      if (book && o.ground !== 'none'){ const y0 = o.groundY ?? box.min.y, H = rad*2.2; fcam.left = fcam.bottom = -rad*1.4; fcam.right = fcam.top = rad*1.4; fcam.near = 0; fcam.far = H; fcam.position.set(C.x, y0 + H, C.z); fcam.up.set(0, 0, -1); fcam.lookAt(C.x, y0, C.z); fcam.updateProjectionMatrix(); fcam.updateMatrixWorld();
+      if (book && o.ground !== 'none'){ const y0 = o.view ? o.view.y0 : box.min.y, H = rad*2.2; fcam.left = fcam.bottom = -rad*1.4; fcam.right = fcam.top = rad*1.4; fcam.near = 0; fcam.far = H; fcam.position.set(C.x, y0 + H, C.z); fcam.up.set(0, 0, -1); fcam.lookAt(C.x, y0, C.z); fcam.updateProjectionMatrix(); fcam.updateMatrixWorld();
         pass(rtF, () => swap(solid.filter(m => !m.userData.p.noShadow && !m.userData.p.back), () => depthM), fcam); groundM.uniforms.footM.value.multiplyMatrices(fcam.projectionMatrix, fcam.matrixWorldInverse);
         const G = o.patch; ground.position.set(C.x, y0 - rad*0.002, C.z); if (G){ ground.scale.set(G.size[0], 1, G.size[1]); if (G.at) ground.position.set(G.at[0], y0 - rad*0.002, G.at[1]); groundM.uniforms.c.value.set(...paintOf(G.color)); } else ground.scale.setScalar(rad*1.35);
         groundM.uniforms.kind.value = G ? (G.water ? 2 : 1) : 0; groundM.uniforms.reach.value = o.contact ?? 14; groundM.uniforms.dark.value = o.shade ?? 0.42; ground.updateMatrixWorld(true); }
@@ -1706,7 +1741,7 @@ void main(){ vec2 uv = gl_FragCoord.xy*px; float dC = textureLod(tD, uv, 0.0).r;
     } finally { R.setRenderTarget(old.t); R.autoClear = old.ac; R.setClearColor(old.cc, old.ca); R.localClippingEnabled = old.lc; group.traverse(m => { if (m.isMesh) m.geometry.dispose(); }); }
     return spot;
   }
-  return {init, paint, isBook:() => book, ready:() => !!prep && (prep[1].every(p => !p || !p.isReady || p.isReady()) || performance.now() - t0 > 3000)};
+  return {init, paint, views, isBook:() => book, ready:() => !!prep && (prep[1].every(p => !p || !p.isReady || p.isReady()) || performance.now() - t0 > 3000)};
 })();
 
 /* ================= the props of the side pictures =================
@@ -1793,7 +1828,7 @@ const PROPS = (function(){
   const D = {person,
   /* kitchen and food */
     blender(P, o){ const c = col(o, 'red'); P.turn([[0.088, 0], [0.095, 0.012], [0.090, 0.075], [0.070, 0.125], [0.058, 0.135]], c, {s:'gloss'}).cyl(0.024, 0.021, 0.018, 'white', {at:[0, 0.055, 0.089], rot:[80, 0, 0]}).box(0.004, 0.018, 0.005, 'dark', {at:[0, 0.060, 0.109]}).turn([[0.062, 0.133], [0.064, 0.160], [0.056, 0.166]], 'black');
-      const d = DRINK[o.drink || 'smoothie'], f = o.fill ?? 0.6; if (d && f > 0) P.turn([[0.050, 0.168], [0.050 + 0.022*f, 0.168 + 0.185*f], [0.030, 0.168 + 0.172*f], [0.0, 0.168 + 0.140*f]], d, {s:'satin', smooth:false, id:'d'}); P.turn([[0.055, 0.165], [0.078, 0.370], [0.074, 0.370], [0.052, 0.170]], 'glass', {s:'glass', id:'jar'});
+      const d = DRINK[o.drink || 'smoothie'], f = o.fill ?? 0.6, fd = o.food; if (fd && fd !== 'smooth') for (let i=0;i<(fd === 'whole' ? 9 : 30);i++){ const a = i*2.4, k = fd === 'whole' ? 0.0165 : 0.0078, h = 0.182 + (i/(fd === 'whole' ? 9 : 30))*0.150*Math.max(0.2, f/0.6), r = (0.030 + 0.10*(h - 0.168))*(fd === 'whole' ? 0.74 : 1.02)*Math.sqrt((i % 5 + 1.4)/6.4); P.ball([k, k*(fd === 'whole' ? 1.05 : 0.8), k*0.95], ['red', 'orange', 'red', 'lime', 'yellow'][i % 5], {at:[Math.sin(a)*r, h, Math.cos(a)*r], s:'gloss', line:0.5}); } if (d && f > 0 && fd !== 'whole') P.turn([[0.050, 0.168], [0.050 + 0.022*f, 0.168 + 0.185*f], [0.030, 0.168 + 0.172*f], [0.0, 0.168 + 0.140*f]], d, {s:'satin', smooth:false, id:'d'}); P.turn([[0.055, 0.165], [0.078, 0.370], [0.074, 0.370], [0.052, 0.170]], 'glass', {s:'glass', id:'jar'});
       P.limb([[0.070, 0.345, 0], [0.120, 0.335, 0], [0.128, 0.265, 0], [0.066, 0.215, 0]], [0.011, 0.012, 0.012, 0.010], 'black').turn([[0.082, 0.368], [0.082, 0.386], [0.040, 0.392], [0.036, 0.410], [0, 0.412]], 'black'); },
     foodProcessor(P, o){ P.box(0.23, 0.14, 0.20, col(o, 'white'), {at:[0, 0.07, 0], r:0.035, s:'gloss'}).cyl(0.020, 0.018, 0.016, 'grey', {at:[-0.045, 0.07, 0.099], rot:[90, 0, 0]}).cyl(0.012, 0.011, 0.012, 'red', {at:[0.02, 0.07, 0.099], rot:[90, 0, 0]}).turn([[0.030, 0.14], [0.030, 0.205], [0.012, 0.215]], 'cream'); [0, 1].forEach(i => P.limb([[0, 0.158 + i*0.024, 0], [Math.cos(i*3.1 + 0.5)*0.05, 0.156 + i*0.026, Math.sin(i*3.1 + 0.5)*0.05], [Math.cos(i*3.1 + 0.95)*0.085, 0.155 + i*0.027, Math.sin(i*3.1 + 0.95)*0.085]], [[0.018, 0.003], [0.017, 0.003], [0.008, 0.002]], 'steel', {s:'chrome', side:[0.5, 0, 0.8]}));
       const fd = o.food || 'carrot'; for (let i=0;i<34;i++){ const a = i*2.4, r = 0.028 + 0.066*Math.sqrt((i % 17)/17); P.box(0.021, 0.013, 0.017, fd === 'carrot' ? (i % 4 ? 'orange' : '#ffab5e') : (i % 3 ? 'leaf' : 'cream'), {at:[Math.cos(a)*r, 0.152 + (i % 5)*0.010, Math.sin(a)*r], rot:[i*31, i*57, i*13], r:0.003, line:0.7}); }
@@ -1824,7 +1859,8 @@ const PROPS = (function(){
       P.in({at:[0, 0.48 + h/2, 0.0265]}, P => { const S = (a, b, c, d, cc, q) => P.box(c, d, 0.002, cc, Object.assign({at:[a, b, 0], r:0, s:'glow', line:0.25}, q || {})); if ((o.show || 'football') === 'football'){ S(0, -0.09, 0.98, 0.37, '#58b04a').box(0.98, 0.18, 0.002, '#9fd0ef', {at:[0, 0.185, 0], r:0, s:'glow', line:0.2}); for (let i=0;i<34;i++) P.ball([0.014, 0.017, 0.002], ['red', 'yellow', 'white', 'navy', 'orange'][i % 5], {at:[-0.46 + (i % 17)*0.0575, 0.135 + Math.floor(i/17)*0.045 + (i % 2)*0.012, 0.002], s:'glow', line:0.1}); for (let i=0;i<9;i++) P.box(0.002, 0.24, 0.002, 'white', {at:[-0.24 + i*0.06, 0.02, 0.003], r:0, s:'glow', line:0}); for (let i=0;i<5;i++) P.box(0.48, 0.002, 0.002, 'white', {at:[0, -0.08 + i*0.05, 0.003], r:0, s:'glow', line:0}); P.pipe([[-0.25, -0.10, 0.004], [-0.25, 0.15, 0.004], [0.25, 0.15, 0.004], [0.25, -0.10, 0.004]], 0.008, 'white', {s:'glow', straight:true}); P.ball(0.026, 'white', {at:[0.16, 0.09, 0.008]}).limb([[-0.10, -0.12, 0.006], [-0.04, -0.02, 0.006], [0.0, 0.03, 0.006]], [0.012, 0.022, 0.018], 'yellow', {s:'glow'}).limb([[0.0, 0.03, 0.006], [0.09, 0.08, 0.006]], [0.012, 0.008], 'yellow', {s:'glow'}).ball(0.018, 'skin1', {at:[0.025, 0.055, 0.008], s:'glow'}).limb([[0.02, -0.25, 0.008], [0.03, -0.17, 0.008], [0.035, -0.10, 0.008]], [0.014, 0.024, 0.022], 'white', {s:'glow'}).limb([[0.03, -0.24, 0.008], [0.10, -0.20, 0.008]], [0.015, 0.010], 'navy', {s:'glow'}).ball(0.022, 'skin2', {at:[0.04, -0.06, 0.009], s:'glow'}); }
         else { S(0, 0, 0.98, 0.55, 'navy').ball([0.12, 0.14, 0.004], 'skin1', {at:[0, 0.0, 0.004], s:'glow'}).ball([0.13, 0.09, 0.004], 'hairBrown', {at:[0, 0.10, 0.006], s:'glow'}).limb([[-0.18, -0.25, 0.004], [0.18, -0.25, 0.004]], [0.09, 0.09], 'red', {s:'glow'}); } }); },
     desk(P, o){ D.table(P, {width:o.width || 1.1, depth:0.55, tall:0.76, color:o.color}); },
-    door(P, o){ const c = col(o, 'green'); P.box(0.98, 2.06, 0.06, 'white', {at:[0, 1.03, -0.02], r:0.006}).box(0.84, 1.98, 0.05, c, {at:[0, 0.99, 0.02], r:0.006}); [[-0.19, 1.50, 0.30, 0.66], [0.19, 1.50, 0.30, 0.66], [-0.19, 0.55, 0.30, 0.74], [0.19, 0.55, 0.30, 0.74]].forEach(q => P.box(q[2], q[3], 0.016, c, {at:[q[0], q[1], 0.048], r:0.008})); P.ball(0.030, 'brass', {at:[0.35, 1.0, 0.085], s:'metal'}); if (o.stripped){ P.slab(K.round([[-0.41, 1.18], [-0.30, 1.30], [-0.10, 1.24], [0.08, 1.33], [0.22, 1.20], [0.16, 0.98], [-0.02, 0.90], [-0.20, 0.98], [-0.38, 0.92]]), 0.012, 'sand', {at:[0, 0, 0.055], pat:'wood', c2:'wood', ps:0.5, bevel:0.001}); for (let i=0;i<7;i++) P.limb([[-0.10 + i*0.045, 1.28 - (i % 3)*0.02, 0.066], [-0.09 + i*0.045, 1.32, 0.098], [-0.07 + i*0.045, 1.29, 0.124]], [[0.024, 0.003], [0.024, 0.003], [0.020, 0.002]], c, {side:[1, 0, 0]}); } },
+    door(P, o){ const c = col(o, 'green'); if (o.open > 0){ P.box(0.84, 1.98, 0.02, 'dark', {at:[0, 0.99, -0.03], r:0.004}); [[-0.455, 1.03, 0.07, 2.06], [0.455, 1.03, 0.07, 2.06], [0, 2.02, 0.98, 0.08]].forEach(q => P.box(q[2], q[3], 0.08, 'white', {at:[q[0], q[1], -0.02], r:0.006})); return void P.in({at:[-0.42, 0, 0.02], rot:[0, -100*Math.min(1, o.open), 0]}, P => { P.box(0.84, 1.98, 0.05, c, {at:[0.42, 0.99, 0], r:0.006}); [[0.23, 1.50, 0.30, 0.66], [0.61, 1.50, 0.30, 0.66], [0.23, 0.55, 0.30, 0.74], [0.61, 0.55, 0.30, 0.74]].forEach(q => P.box(q[2], q[3], 0.016, c, {at:[q[0], q[1], 0.028], r:0.008})); P.ball(0.030, 'brass', {at:[0.77, 1.0, 0.065], s:'metal'}); }); }
+      P.box(0.98, 2.06, 0.06, 'white', {at:[0, 1.03, -0.02], r:0.006}).box(0.84, 1.98, 0.05, c, {at:[0, 0.99, 0.02], r:0.006}); [[-0.19, 1.50, 0.30, 0.66], [0.19, 1.50, 0.30, 0.66], [-0.19, 0.55, 0.30, 0.74], [0.19, 0.55, 0.30, 0.74]].forEach(q => P.box(q[2], q[3], 0.016, c, {at:[q[0], q[1], 0.048], r:0.008})); P.ball(0.030, 'brass', {at:[0.35, 1.0, 0.085], s:'metal'}); if (o.stripped){ P.slab(K.round([[-0.41, 1.18], [-0.30, 1.30], [-0.10, 1.24], [0.08, 1.33], [0.22, 1.20], [0.16, 0.98], [-0.02, 0.90], [-0.20, 0.98], [-0.38, 0.92]]), 0.012, 'sand', {at:[0, 0, 0.055], pat:'wood', c2:'wood', ps:0.5, bevel:0.001}); for (let i=0;i<7;i++) P.limb([[-0.10 + i*0.045, 1.28 - (i % 3)*0.02, 0.066], [-0.09 + i*0.045, 1.32, 0.098], [-0.07 + i*0.045, 1.29, 0.124]], [[0.024, 0.003], [0.024, 0.003], [0.020, 0.002]], c, {side:[1, 0, 0]}); } },
     stove(P, o){ const c = col(o, 'black'); [-1, 1].forEach(x => [-1, 1].forEach(z => P.limb([[x*0.20, 0.17, z*0.17], [x*0.24, 0.0, z*0.20]], [0.022, 0.014], 'black', {s:'metal'}))); P.box(0.52, 0.50, 0.44, c, {at:[0, 0.42, 0], r:0.03, s:'satin'}).box(0.56, 0.035, 0.48, 'dark', {at:[0, 0.685, 0], r:0.012, s:'metal'}).box(0.27, 0.24, 0.03, 'dark', {at:[-0.06, 0.42, 0.225], r:0.02, s:'metal'}).box(0.19, 0.15, 0.012, 'fire', {at:[-0.06, 0.43, 0.241], r:0.012, s:'glow'}); for (let i=0;i<5;i++) P.limb([[-0.13 + i*0.035, 0.37, 0.247], [-0.125 + i*0.035, 0.43 + (i % 2)*0.03, 0.247]], [0.015, 0.003], 'yellow', {s:'glow', line:0}); P.cyl(0.018, 0.018, 0.02, 'brass', {at:[0.17, 0.46, 0.22], rot:[90, 0, 0], s:'metal'}).cyl(0.018, 0.018, 0.02, 'brass', {at:[0.17, 0.38, 0.22], rot:[90, 0, 0], s:'metal'}).cyl(0.085, 0.080, 0.02, 'dark', {at:[0, 0.70, -0.06], s:'metal'}); const h = o.pipe ?? 1.1; if (h) P.cyl(0.062, 0.062, h, 'dark', {at:[0, 0.70, -0.06], s:'metal'}).ring(0.063, 0.008, 'steel', {at:[0, 0.70 + h*0.5, -0.06], rot:[90, 0, 0], s:'metal'}); },
     barrel(P, o){ const c = col(o, 'wood'); P.turn([[0.22, 0], [0.27, 0.16], [0.285, 0.34], [0.27, 0.52], [0.22, 0.68], [0.20, 0.665]], c, {smooth:true, pat:'wood', c2:'brown', ps:0.25}); [0.08, 0.20, 0.48, 0.60].forEach(y => P.ring(0.225 + 0.060*Math.sin(y/0.68*Math.PI), 0.010, 'dark', {at:[0, y, 0], rot:[90, 0, 0], s:'metal', sc:[1, 1, 1.6]})); for (let i=0;i<14;i++){ const a = i*TAU/14; P.limb([[Math.sin(a)*0.224, 0.01, Math.cos(a)*0.224], [Math.sin(a)*0.2868, 0.34, Math.cos(a)*0.2868], [Math.sin(a)*0.224, 0.67, Math.cos(a)*0.224]], [0.0022, 0.0022, 0.0022], 'brown', {line:0, seg:5}); } if (o.tap !== false) P.cyl(0.014, 0.012, 0.08, 'brass', {at:[0, 0.13, 0.25], rot:[90, 0, 0], s:'metal'}).cyl(0.009, 0.009, 0.05, 'brass', {at:[0, 0.12, 0.315], s:'metal'}).limb([[0, 0.13, 0.315], [0, 0.092, 0.330]], [0.011, 0.009], 'brass', {s:'metal'}); },
     beerMug(P, o){ glassOf(P, 0.040, 0.042, 0.125, {drink:'beer', fill:0.80}); P.limb([[0.041, 0.100, 0], [0.075, 0.095, 0], [0.075, 0.038, 0], [0.041, 0.030, 0]], [0.007, 0.0075, 0.0075, 0.007], 'glass', {s:'gloss'}); },
@@ -1849,7 +1885,7 @@ const PROPS = (function(){
     pump(P, o){ const c = col(o, 'blue'); P.in({sc:o.scale || 1}, P => { P.box(0.62, 0.05, 0.26, 'dark', {at:[0.03, 0.025, 0]}).turn([[0.075, -0.16], [0.095, -0.15], [0.098, 0.12], [0.075, 0.15]], c, {rot:[0, 0, -90], at:[0.15, 0.19, 0], s:'gloss'}); for (let i=0;i<9;i++) P.ring(0.099, 0.006, c, {rot:[0, 90, 0], at:[0.03 + i*0.026, 0.19, 0], line:0.7}); P.box(0.10, 0.07, 0.10, c, {at:[0.14, 0.30, 0], s:'gloss'}).turn([[0.04, 0], [0.13, 0.015], [0.155, 0.05], [0.13, 0.095], [0.05, 0.115]], c, {rot:[0, 0, -90], at:[-0.15, 0.19, 0], s:'gloss', smooth:true}).cyl(0.045, 0.045, 0.15, c, {at:[-0.095, 0.27, 0], s:'gloss'}).cyl(0.078, 0.078, 0.022, c, {at:[-0.095, 0.41, 0]}).cyl(0.045, 0.045, 0.12, c, {at:[-0.14, 0.19, 0], rot:[0, 0, 90], s:'gloss'}).cyl(0.078, 0.078, 0.022, c, {at:[-0.245, 0.19, 0], rot:[0, 0, 90]}).box(0.05, 0.12, 0.18, 'dark', {at:[0.14, 0.09, 0]}); }); },
     pipe(P, o){ const pts = o.points || [[0, 0, 0], [1, 0, 0]], r = o.radius || 0.05; P.limb(pts, pts.map(() => r), col(o, 'blue'), {s:'gloss', straight:true, seg:16}); pts.forEach((q, i) => { if (i && i < pts.length - 1) P.ball(r*1.28, col(o, 'blue'), {at:q, s:'gloss'}); }); },
     streetPump(P, o){ const c = col(o, 'black'); P.box(0.62, 0.10, 0.62, 'stone', {at:[0, 0.05, 0], r:0.02}).turn([[0.13, 0.10], [0.13, 0.16], [0.095, 0.20], [0.085, 1.10], [0.105, 1.13], [0.105, 1.18], [0.075, 1.22], [0.060, 1.36], [0.02, 1.42], [0.028, 1.47], [0, 1.50]], c, {s:'metal'}).limb([[0, 0.88, 0.07], [0, 0.90, 0.20], [0, 0.80, 0.27]], [0.038, 0.032, 0.030], c, {s:'metal'}).slabBox(0.26, 0.24, 0.26, 'wood', {at:[0, 0.10, 0.34]}); P.box(0.05, 0.07, 0.14, c, {at:[0.0, 1.26, -0.09], s:'metal'}); if (o.handle !== false) P.limb([[0, 1.28, -0.12], [0, 1.22, -0.34], [0, 0.86, -0.52]], [0.022, 0.019, 0.026], c, {s:'metal'}); else P.limb([[0.0, 1.27, -0.13], [0.0, 1.27, -0.19]], [0.026, 0.012], 'fire', {s:'satin'}); },
-    bucket(P, o){ P.turn([[0.10, 0], [0.135, 0.24], [0.128, 0.24], [0.095, 0.01]], col(o, 'wood'), {pat:'wood', c2:'brown', ps:0.2}).turn([[0.122, 0.198], [0.122, 0.202]], o.drink ? DRINK[o.drink] : 'water', {s:'gloss'}).ring(0.133, 0.006, 'dark', {at:[0, 0.20, 0], rot:[90, 0, 0]}).ring(0.112, 0.006, 'dark', {at:[0, 0.07, 0], rot:[90, 0, 0]}).limb([[-0.133, 0.23, 0], [-0.10, 0.36, 0], [0, 0.41, 0], [0.10, 0.36, 0], [0.133, 0.23, 0]], [0.005, 0.005, 0.008, 0.005, 0.005], 'dark'); },
+    bucket(P, o){ P.turn([[0.10, 0], [0.135, 0.24], [0.128, 0.24], [0.095, 0.01]], col(o, 'wood'), {pat:'wood', c2:'brown', ps:0.2}); { const f = clamp(o.fill ?? 0.8, 0, 1), y = 0.016 + 0.228*f, r = 0.095 + 0.033*f; if (f > 0.02) P.turn([[r, y - 0.004], [r, y]], o.drink ? DRINK[o.drink] : 'water', {s:'gloss'}); } P.ring(0.133, 0.006, 'dark', {at:[0, 0.20, 0], rot:[90, 0, 0]}).ring(0.112, 0.006, 'dark', {at:[0, 0.07, 0], rot:[90, 0, 0]}).limb([[-0.133, 0.23, 0], [-0.10, 0.36, 0], [0, 0.41, 0], [0.10, 0.36, 0], [0.133, 0.23, 0]], [0.005, 0.005, 0.008, 0.005, 0.005], 'dark'); },
     wellSection(P, o){ const h = o.deep || 9, w = o.width || 7; P.box(w, h, 2.6, 'earth', {at:[0, -h/2, -1.3], r:0.02, pat:'earth', c2:'#c59a63', ps:1.5}).box(w + 0.02, 0.22, 2.64, 'leaf', {at:[0, 0.0, -1.3], r:0.06, pat:'grass', c2:'green', ps:0.7}).box(w + 0.03, 2.3, 0.06, 'water', {at:[0, -h + 1.15, 0.01], r:0.01, s:'satin'}); for (let i=0;i<9;i++) P.limb([[-w/2 + 0.4 + (i*2.7 % (w - 2.2)), -h + 0.35 + (i*0.83 % 1.7), 0.05], [-w/2 + 1.1 + (i*2.7 % (w - 2.2)), -h + 0.38 + (i*0.83 % 1.7), 0.05]], [0.035, 0.012], 'white', {s:'smoke', op:0.7, line:0}); P; P.box(1.14, h - 0.35, 0.05, '#4d3626', {at:[0, -(h - 0.35)/2 + 0.1, 0.02], r:0.02}); [-1, 1].forEach(s => P.box(0.13, h - 0.3, 0.16, 'steel', {at:[s*0.56, -(h - 0.3)/2 + 0.35, 0.07], s:'metal'})); P.box(1.0, 2.2, 0.03, 'blue', {at:[0, -h + 1.45, 0.05], r:0.01, s:'satin'}); P.cyl(0.105, 0.105, h - 2.5, 'steel', {at:[0, -h + 2.6, 0.16], s:'metal'}).turn([[0.20, 0], [0.24, 0.10], [0.24, 0.85], [0.26, 0.90], [0.26, 1.45], [0.16, 1.62], [0.11, 1.75]], col(o, 'red'), {at:[0, -h + 0.85, 0.18], s:'gloss'}); for (let i=0;i<4;i++) P.turn([[0.265, 0.95 + i*0.11], [0.265, 1.00 + i*0.11]], 'black', {at:[0, -h + 0.85, 0.18]}); P.limb([[0, -0.1, 0.16], [0, 0.75, 0.16], [0.35, 1.0, 0.16], [1.0, 1.0, 0.16]], [0.105, 0.105, 0.105, 0.105], 'steel', {s:'metal'}).turn([[0.72, 0], [0.72, 0.42], [0.62, 0.42]], 'stone', {at:[0, 0.08, 0.0], sc:[1, 1, 0.5], pat:'brick', c2:'dark', ps:0.35}).limb([[1.0, 1.0, 0.16], [1.18, 0.90, 0.16], [1.24, 0.55, 0.16]], [0.09, 0.075, 0.06], 'water', {s:'gloss'}); P.in({at:[1.24, 0.10, 0.16], sc:1.9}, P => D.bucket(P, {})); },
     pylon(P, o){ const h = 26, c = 'steel', q = {straight:true, s:'metal', seg:6}, W = y => 2.7 - 2.1*Math.min(1, y/19); const Y = [0, 5, 9.5, 13.5, 16.8, 19.5, 22.5, 25]; Y.forEach((y, i) => { if (i === Y.length - 1) return; const y1 = Y[i+1], a = W(y), b = W(y1); [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(([x, z], j, A) => { const n = A[(j + 1) % 4]; P.limb([[x*a, y, z*a], [x*b, y1, z*b]], [0.13, 0.13], c, q).limb([[x*a, y, z*a], [n[0]*b, y1, n[1]*b]], [0.07, 0.07], c, q).limb([[n[0]*a, y, n[1]*a], [x*b, y1, z*b]], [0.07, 0.07], c, q).limb([[x*b, y1, z*b], [n[0]*b, y1, n[1]*b]], [0.07, 0.07], c, q); }); }); P.limb([[0, 25, 0], [0, 27, 0]], [0.35, 0.05], c, q); [16.8, 19.5, 22.5].forEach((y, i) => [-1, 1].forEach(s => { const L = [5.2, 6.4, 4.8][i]; P.limb([[s*0.6, y + 0.9, 0], [s*L, y + 0.1, 0]], [0.09, 0.09], c, q).limb([[s*0.6, y, 0], [s*L, y + 0.05, 0]], [0.10, 0.10], c, q).limb([[s*L, y, 0], [s*L, y - 1.4, 0]], [0.12, 0.12], 'brown', q); if (o.wires !== false) P.limb([[s*L, y - 1.4, -26], [s*L, y - 2.8, -13], [s*L, y - 1.4, 0], [s*L, y - 2.8, 13], [s*L, y - 1.4, 26]], [0.045, 0.045, 0.045, 0.045, 0.045], 'dark', {seg:6, back:true, noShadow:true}); })); },
     tent(P, o){ const c = col(o, 'orange'); const g = new T.SphereGeometry(1, 32, 12, 0, TAU, 0, Math.PI/2); g.scale(1.25, 1.05, 1.0); g.computeVertexNormals(); P.add(g, c, {s:'cloth', id:'tent'}); [[1, 1], [1, -1]].forEach(([a, b]) => { const pts = []; for (let i=0;i<=10;i++){ const t = i/10*Math.PI, x = Math.cos(t)*0.78, y = Math.sin(t); pts.push([x*1.25*a, y*1.07, x*1.0*b]); } P.pipe(pts, 0.016, 'dark'); }); P.slab(K.round([[-0.33, 0.02], [0.33, 0.02], [0.25, 0.46], [0, 0.68], [-0.25, 0.46]]), 0.05, 'dark', {at:[0, 0, 0.93], rot:[-20, 0, 0], bevel:0.004}); },
@@ -1946,6 +1982,8 @@ function buildScene(sc){
     P.in({at, rot:[it.tip ? it.tip[0] : 0, it.turn || 0, it.tip ? it.tip[1] : 0], sc:it.scale || 1}, P => f(P, it)); });
   return P.g;
 }
+// the one view the frames of a strip share, or the one scale and ground line of a row
+function sharedViews(pics, w, h, like){ const G = pics.map(buildScene), sc = pics[0], b = VIG.isBook(); return VIG.views(G, {w, h, turn:sc.turn, tilt:sc.tilt, fov:sc.fov ?? (b ? 18 : 24), fit:sc.fit ?? (b ? 0.94 : 0.9), zoom:sc.zoom, shift:sc.shift}, like); }
 function paintScene(canvas, sc, w, h, how){   // sc: a picture's description, w and h in page px
   const set = SETS[sc.set || 'studio'] || SETS.studio, night = sc.sky === 'night', bare = VIG.isBook(), open = bare || sc.set === 'paper';
   return VIG.paint(buildScene(sc), canvas, Object.assign({w, h, turn:sc.turn, tilt:sc.tilt, fov:sc.fov ?? (bare ? 18 : undefined), fit:sc.fit ?? (bare ? 0.955 : undefined), zoom:sc.zoom, shift:sc.shift, sky:sc.sky || (set.indoor ? 'indoor' : sc.set === 'snow' ? 'snow' : 'day'), bg:open ? 0 : 1, clouds:set.indoor ? 0 : (sc.clouds ?? 1),
@@ -1978,9 +2016,9 @@ Object.assign(PROPS, (function(){
       P.turn([[0.94, 1.25], [0.94, 1.30]], '#2f3340', X); const bl = K.limb([[0, 0.24, 0], [0.03, 0.58, 0.05], [0, 0.92, 0]], [[0.075, 0.020], [0.11, 0.016], [0.12, 0.010]], {side:[0.55, 0, 0.85]}); for (let i=0;i<20;i++) P.add(bl, 'steel', {at:[1.42, 0, 0], rot:[i*18, 0, 0], s:'metal'}); P.turn([[0.28, 1.40], [0.25, 1.58], [0.14, 1.80], [0, 1.90]], 'grey', Object.assign({s:'gloss', smooth:true}, X)); mark(P, [[1.66, 0.17, 0.02], [1.74, 0.08, 0.13], [1.80, -0.05, 0.10], [1.85, -0.04, -0.03], [1.88, 0.02, 0.0]], 0.02, 'white');
       // the bared grille: a dark drum behind rows of turning vanes
       P.turn([[1.02, -0.02], [1.02, 0.54]], '#3b3d49', X); [0.05, 0.20, 0.35, 0.50].forEach(x => P.ring(1.10, 0.026, 'steel', {at:[x, 0, 0], rot:[0, 90, 0], s:'metal'})); const bar = K.rbox(0.52, 0.07, 0.030, 0.006); for (let i=0;i<34;i++){ const a = i*TAU/34; P.add(bar, 'steel', {at:[0.27, Math.cos(a)*1.10, Math.sin(a)*1.10], rot:[a/D2R, 0, 0], s:'metal'}); }
-      ahead(P, c, [[0.74, -1.75], [0.98, -1.05], [1.15, -0.35], [1.19, -0.04], [1.17, 0.0], [1.08, 0.0]]); P.turn([[1.195, -0.10], [1.170, -0.24]], t, X); P.turn([[0.70, -1.74], [0.70, -1.70]], '#3b3d49', X);
+      const back = 0.53*(1 - clamp(o.open ?? 1, 0, 1)); P.in({at:[back, 0, 0]}, P => { ahead(P, c, [[0.74, -1.75], [0.98, -1.05], [1.15, -0.35], [1.19, -0.04], [1.17, 0.0], [1.08, 0.0]]); P.turn([[1.195, -0.10], [1.170, -0.24]], t, X); P.turn([[0.70, -1.74], [0.70, -1.70]], '#3b3d49', X); mark(P, [[-1.0, -0.40, 0.905], [-0.12, -0.46, 1.095]], 0.010); });   // the sleeve: slid back when open
       P.turn([[0.34, -2.35], [0.47, -1.75], [0.50, -1.4]], 'steel', Object.assign({s:'metal'}, X)).turn([[0, -2.75], [0.16, -2.40], [0.24, -2.0]], 'copper', Object.assign({s:'metal'}, X));
-      mark(P, [[1.05, 0.30, 1.185], [1.05, -0.35, 1.170]], 0.010); mark(P, [[0.62, -0.72, 0.945], [1.55, -0.70, 0.935]], 0.010); mark(P, [[-1.0, -0.40, 0.905], [-0.12, -0.46, 1.095]], 0.010);
+      mark(P, [[1.05, 0.30, 1.185], [1.05, -0.35, 1.170]], 0.010); mark(P, [[0.62, -0.72, 0.945], [1.55, -0.70, 0.935]], 0.010);
       // the strut that hangs it from the wing, broken off into the paper
       P.add(fading(K.slab([[-1.55, 0.86], [0.95, 1.10], [0.62, 1.52], [-0.25, 1.98], [-2.05, 1.98], [-1.95, 1.50]], 0.30, 0.05), (x, y) => (y - 1.55)/0.40), c, {s:'satin'}); }); },
     // the front of an airliner's engine, close: the big fan and the nose cone with its painted swirl; the rest thins away
@@ -2024,6 +2062,56 @@ Object.assign(PROPS, (function(){
       P.limb([[x - s*0.030, 0.128, 0.012], [x - s*0.056, 0.092, 0.018], [x - s*0.060, 0.056, 0.016]], [0.0145, 0.0125, 0.0085], sk, {s:'skin', id:'h' + s, line:0.4}); [-0.018, 0, 0.018].forEach(d => mark(P, [[x + d, 0.086, 0.0165], [x + d*0.9, 0.112, 0.0185]], 0.0008)); }); },
     // a slice of ground with grass on it, to stand things on in a diagram
     groundBlock(P, o){ const w = o.width || 10, d = o.depth || 3, h = o.deep || 1; P.box(w, h, d, 'earth', {at:[0, -h/2 - 0.02*w, 0], r:0.004*w, pat:'earth', c2:'#c59a63', ps:h*0.6}).box(w*1.004, 0.022*w, d*1.01, 'leaf', {at:[0, -0.011*w, 0], r:0.005*w, pat:'grass', c2:'green', ps:0.12*w, s:'cloth'}); }
+  };
+})());
+
+/* ================= props with states =================
+   Things a strip can show changing: a number from 0 to 1 (or -1 to 1) says how far open, full, bent, pressed or hot each one
+   is. Sizes in metres, standing on y = 0, like the rest (scripts/props.json lists them). */
+Object.assign(PROPS, (function(){
+  const K = KIT, col = (o, d) => o.color || d, X = {rot:[0, 0, -90]}, num = (v, d, a, b) => clamp(v ?? d, a ?? 0, b ?? 1);
+  // a colour on the way from one paint to another
+  const mix = (a, b, t) => { const p = [a, b].map(c => parseInt(c.slice(1), 16)); return '#' + [16, 8, 0].map(s => Math.round(((p[0] >> s) & 255)*(1 - t) + ((p[1] >> s) & 255)*t).toString(16).padStart(2, '0')).join(''); };
+  // a turned solid with a piece taken out: [[radius, height], ...] closed, what stays runs from angle a0 to a1 (degrees, 0 toward the reader); its cut faces take the edge colour
+  function opened(P, prof, c, edge, a0, a1, o){
+    o = o || {}; const n = o.seg || 40, N = prof.length, pos = [], idx = []; let area = 0; prof.forEach((p, i) => { const q = prof[(i+1)%N]; area += p[0]*q[1] - q[0]*p[1]; }); const L = area > 0 ? prof : prof.slice().reverse();
+    for (let i=0;i<=n;i++){ const a = (a0 + (a1 - a0)*i/n)*D2R; L.forEach(q => pos.push(q[0]*Math.sin(a), q[1], q[0]*Math.cos(a))); }
+    for (let i=0;i<n;i++) for (let j=0;j<N;j++){ const k = (j+1)%N, a = i*N + j, b = i*N + k; idx.push(a, a + N, b + N, a, b + N, b); }
+    const g0 = new T.BufferGeometry(); g0.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g0.setIndex(idx); let g = g0; if (!o.smooth) g = g0.toNonIndexed(); g.computeVertexNormals(); P.add(g, c, Object.assign({}, o, {id:o.id}));
+    const T2 = T.ShapeUtils.triangulateShape(L.map(q => new T.Vector2(q[0], q[1])), []); [0, n].forEach(i => { const q = []; T2.forEach(t => t.forEach(j => q.push(pos[(i*N + j)*3], pos[(i*N + j)*3+1], pos[(i*N + j)*3+2]))); const e = new T.BufferGeometry(); e.setAttribute('position', new T.Float32BufferAttribute(q, 3)); e.computeVertexNormals(); P.add(e, edge, {s:'cloth', at:o.at, rot:o.rot, id:(o.id || 'cut') + 'e' + i, line:0.3}); });
+  }
+  return {
+    // a snap disc: two metals joined in a shallow dome, cut in half so that both show; bend 1 domes up, -1 down
+    snapDisc(P, o){ const b = num(o.bend, -1, -1, 1), h = num(o.hot, 0), H = 0.27, R = 1, t = 0.075, N = 18; P.in({at:[0, 0.0055, 0], sc:0.015}, P => {
+      const Y = r => H*b*(1 - r*r/(R*R)), layer = (lo, hi) => { const q = []; for (let i=0;i<=N;i++) q.push([Math.max(0.0005, R*i/N), Y(R*i/N) + hi]); for (let i=N;i>=0;i--) q.push([Math.max(0.0005, R*i/N), Y(R*i/N) + lo]); return q; };
+      opened(P, layer(0, t), mix('#c4ccd4', '#e9b69a', h*0.8), mix('#aab4be', '#e08a62', h), 90, 270, {s:'satin', id:'top', line:0.05, seg:48, noShadow:true}); opened(P, layer(-t, 0), mix('#cd8a4f', '#ee5a2c', h), mix('#c8742f', '#e8401c', h), 90, 270, {s:'metal', id:'low', line:0.05, seg:48, noShadow:true});
+      if (o.pin) P.cyl(0.055, 0.055, o.pin/0.015, 'dark', {at:[0, Y(0) + t, 0], s:'metal'}).ball([0.085, 0.05, 0.085], 'dark', {at:[0, Y(0) + t, 0], s:'metal'}); }); },
+    // two springy contacts: open 0 they touch, 1 they stand apart
+    contacts(P, o){ const w = num(o.open, 0), c = col(o, 'brass'); P.in({sc:0.015}, P => { [[-1.32, 0.30], [1.32, 0.02]].forEach(q => P.box(0.34, 0.42, 0.46, 'dark', {at:[q[0], q[1] + 0.10, 0], r:0.05}));
+      P.limb([[1.2, 0.06, 0], [0.55, 0.05, 0], [0.16, 0.05, 0]], [[0.12, 0.028], [0.12, 0.028], [0.12, 0.028]], c, {s:'metal', side:[0, 0, 1], flat:true}).cyl(0.105, 0.09, 0.075, 'steel', {at:[0.27, 0.075, 0], s:'metal'});
+      const up = 0.42*w; P.limb([[-1.2, 0.30, 0], [-0.55, 0.265 + up*0.35, 0], [0.42, 0.265 + up, 0]], [[0.12, 0.028], [0.12, 0.028], [0.12, 0.028]], c, {s:'metal', side:[0, 0, 1], flat:true}).cyl(0.09, 0.105, 0.085, 'steel', {at:[0.27, 0.155 + up*0.90, 0], s:'metal'}); }); },
+    // a strip of two metals held at one end: bend 0 straight, 1 curled up, -1 curled down
+    bimetal(P, o){ const b = num(o.bend, 0, -1, 1), h = num(o.hot, 0), L = 0.12, a = b*1.05, at = (u, off) => { const s = L*u, k = a/L, x = Math.abs(a) < 1e-3 ? s : Math.sin(k*s)/k, y = Math.abs(a) < 1e-3 ? 0 : (1 - Math.cos(k*s))/k; return [x - Math.sin(k*s)*off - 0.045, y + Math.cos(k*s)*off + 0.045, 0]; };
+      P.box(0.030, 0.050, 0.034, 'dark', {at:[-0.056, 0.025 + 0.018, 0], r:0.004}); [[0.0017, mix('#c4ccd4', '#e9b69a', h*0.8), 'm1'], [-0.0017, mix('#cd8a4f', '#ee5a2c', h), 'm2']].forEach(q => { const pts = []; for (let i=0;i<=16;i++) pts.push(at(i/16, q[0])); P.limb(pts, pts.map(() => [0.0017, 0.012]), q[1], {s:'metal', side:[0, 1, 0.0001], seg:4, straight:true, flat:true, id:q[2], line:0.1}); }); },
+    // a coil spring between two plates: squash 0 at rest, 1 pressed, -1 pulled
+    spring(P, o){ const h = 0.13*(1 - 0.45*num(o.squash, 0, -1, 1)), pts = []; for (let i=0;i<=140;i++){ const t = i/140, a = t*TAU*6; pts.push([Math.sin(a)*0.034, 0.014 + (h - 0.004)*t, Math.cos(a)*0.034]); } P.cyl(0.046, 0.046, 0.012, 'grey', {s:'metal'}).pipe(pts, 0.0048, col(o, 'orange'), {s:'metal', steps:1}).cyl(0.046, 0.046, 0.012, 'grey', {at:[0, h + 0.014, 0], s:'metal'}); },
+    // a syringe lying down, its nozzle to the right: push 0 drawn out, 1 pressed home
+    syringe(P, o){ const p = num(o.push, 0), x = -0.045 + 0.088*p, d = o.drink ? {milk:'milk', smoothie:'smoothie', juice:'juice', coffee:'coffee', tea:'tea', beer:'beer', water:'water', green:'lime'}[o.drink] : 'water'; P.in({at:[0, 0.018, 0]}, P => { if (p < 0.97) P.turn([[0.0128, x], [0.0128, 0.046], [0.004, 0.050]], d, Object.assign({s:'gloss', id:'d'}, X));
+      P.turn([[0.0145, -0.055], [0.0145, 0.048], [0.004, 0.056], [0.0032, 0.078]], 'glass', Object.assign({s:'glass', open:true, id:'g'}, X)).turn([[0.0132, x - 0.008], [0.0132, x], [0.006, x + 0.002]], 'black', X).box(0.082, 0.005, 0.014, 'white', {at:[x - 0.048, 0, 0], r:0.002}).box(0.082, 0.014, 0.005, 'white', {at:[x - 0.048, 0, 0], r:0.002}).turn([[0.015, x - 0.092], [0.015, x - 0.087]], 'white', X).turn([[0.026, -0.058], [0.026, -0.053]], 'white', X);
+      for (let i=0;i<6;i++) P.box(0.0010, 0.007, 0.0008, 'dark', {at:[-0.036 + i*0.015, 0.004, 0.0148], r:0, line:0}); }); },
+    // a thermometer standing in its foot: level 0 cold, 1 hot
+    thermometer(P, o){ const l = num(o.level, 0.5), c = col(o, 'red'); P.slab([[-0.026, 0.012], [0.026, 0.012], [0.026, 0.232], [-0.026, 0.232]], 0.010, 'white', {at:[0, 0, -0.012], bevel:0.003}).ball(0.0135, c, {at:[0, 0.030, 0.002], s:'gloss', id:'m'}).cyl(0.0042, 0.0042, 0.016 + 0.160*l, c, {at:[0, 0.036, 0.002], s:'gloss', id:'m'}).limb([[0, 0.040, 0.002], [0, 0.216, 0.002]], [0.0075, 0.0075], 'glass', {s:'glass', straight:true, id:'g'}); for (let i=0;i<9;i++) P.box(i % 4 ? 0.007 : 0.012, 0.0014, 0.001, 'dark', {at:[0.0165, 0.052 + i*0.020, -0.0062], r:0, line:0}); P.box(0.075, 0.014, 0.036, 'wood', {at:[0, 0.007, -0.006], r:0.003, pat:'wood', c2:'brown', ps:0.2}); },
+    // a balloon with its neck to the left: fill 0 limp, 1 full
+    balloon(P, o){ const f = num(o.fill, 1), c = col(o, 'red'), r = 0.026 + 0.104*Math.sqrt(f), y = Math.max(r, 0.02), fl = f < 0.12 ? 0.38 : 1; P.in({at:[0, y*fl, 0]}, P => P.turn([[0, r*1.12], [r*0.62, r*0.93], [r*0.97, r*0.30], [r*0.93, -r*0.25], [r*0.55, -r*0.85], [0.014, -r*1.22], [0.010, -r*1.22 - 0.018], [0.018, -r*1.22 - 0.030]].map(q => q), c, {rot:[0, 0, -90], s:'gloss', smooth:true, open:true, sc:[fl, 1, 1]})); },
+    // a battery with a window that shows how full it is
+    battery(P, o){ const l = num(o.level, 1), n = Math.round(l*5); P.cyl(0.036, 0.036, 0.135, col(o, 'dark'), {s:'gloss'}).cyl(0.0365, 0.0365, 0.030, 'brass', {at:[0, 0.100, 0], s:'metal'}).cyl(0.036, 0.033, 0.006, 'steel', {at:[0, 0.130, 0], s:'metal'}).cyl(0.012, 0.011, 0.010, 'steel', {at:[0, 0.136, 0], s:'metal'}); for (let i=0;i<5;i++) P.box(0.034, 0.013, 0.006, i < n ? (n < 2 ? 'red' : 'lime') : 'black', {at:[0, 0.018 + i*0.016, 0.0345], r:0.002, s:i < n ? 'glow' : 'satin'}); },
+    // a water tap on its pipe: open 0 shut, 1 running full
+    tap(P, o){ const w = num(o.open, 0), c = col(o, 'brass'), q = {s:'metal'}; P.limb([[-0.10, 0.20, 0], [0.0, 0.20, 0], [0.055, 0.198, 0], [0.078, 0.165, 0]], [0.013, 0.017, 0.015, 0.0135], c, q).cyl(0.022, 0.022, 0.012, c, {at:[-0.10, 0.20, 0], rot:[0, 0, 90], s:'metal'}).cyl(0.012, 0.010, 0.045, c, {at:[0.005, 0.212, 0], s:'metal'}); P.in({at:[0.005, 0.262, 0], rot:[0, 90*w, 0]}, P => P.limb([[-0.038, 0, 0], [0, 0.004, 0], [0.038, 0, 0]], [0.0095, 0.008, 0.0095], c, q)); if (w > 0.02) P.limb([[0.079, 0.154, 0], [0.080, 0.08, 0], [0.080, 0.002, 0]], [0.0035 + 0.0075*w, 0.003 + 0.006*w, 0.003 + 0.0065*w], 'water', {s:'gloss', id:'w'}).turn([[0.020 + 0.030*w, 0.001], [0.010, 0.006]], 'water', {at:[0.080, 0, 0], s:'gloss', id:'w'}); },
+    // a pipe cut open, a flap hinged inside it that lets the flow through one way only (to the right): open 0 shut, 1 wide
+    flapValve(P, o){ const w = num(o.open, 0), c = col(o, 'steel'); P.in({at:[0, 0.062, 0]}, P => { P.in({rot:[0, 0, -90]}, P => P.in({rot:[0, 0, 0]}, P => opened(P, [[0.050, -0.13], [0.062, -0.13], [0.062, 0.13], [0.050, 0.13]], c, 'red', 62, 298, {s:'metal', id:'p', line:0.2})));
+      P.box(0.010, 0.020, 0.080, c, {at:[0, 0.046, -0.004], r:0.002, s:'metal'}); P.in({at:[0.004, 0.038, 0], rot:[0, 0, 76*w]}, P => P.cyl(0.044, 0.044, 0.007, 'orange', {at:[0, -0.044, 0], rot:[0, 0, -90], s:'satin'}).ball(0.007, 'dark', {at:[0, 0, 0.030]})); }); },
+    // an umbrella: bend 1 as it should be, -1 blown inside out; open 0 shut
+    umbrella(P, o){ const b = num(o.bend, 1, -1, 1), w = num(o.open, 1), c = col(o, 'red'), R = 0.07 + 0.45*w, H = w < 0.5 ? 0.50 : 0.24*b, y = 0.80, q = [], N = 10; for (let i=N;i>=0;i--){ const t = i/N; q.push([R*t, y - H*t*t]); } const e = q.map(p => [Math.max(0, p[0] - 0.004), p[1] - 0.006]).reverse(); P.turn(q.concat(e), c, {seg:8, s:'cloth', open:true, id:'c'}); for (let i=0;i<8;i++){ const a = i*TAU/8; P.pipe([0.02, 0.5, 1].map(t => [Math.sin(a)*R*t, y - H*t*t - 0.010, Math.cos(a)*R*t]), 0.0035, 'dark', {line:0}); } P.cyl(0.006, 0.006, 0.78, 'dark', {at:[0, 0.05, 0]}).limb([[0, 0.06, 0], [0, 0.016, 0], [0.028, 0.012, 0], [0.050, 0.040, 0]], [0.011, 0.012, 0.012, 0.011], 'wood').cyl(0.005, 0.003, 0.03, 'dark', {at:[0, y, 0]}); }
   };
 })());
 
@@ -3259,12 +3347,16 @@ function updateMovers(dt){
   Object.values(MOVERS).forEach(M0 => {
     const mv = M0.mv, t = clamp(qInput(mv.by), 0, 1);
     M0.v = M0.v < 0 || RM ? t : M0.v + (t - M0.v)*(1 - Math.exp(-dt/0.07));
-    const pv = pointOf(mv.pivot || [0, 0, 0]), ph = pv[2]*D2R, P0 = eLocal(pv[0], pv[1], ph);
-    const ax = mv.axis === 'axial' ? new T.Vector3(0, 1, 0) : mv.axis === 'radial' ? new T.Vector3(Math.sin(ph), 0, Math.cos(ph)) : new T.Vector3(Math.cos(ph), 0, -Math.sin(ph));
-    const m = new T.Matrix4().makeTranslation(P0.x, P0.y, P0.z).multiply(new T.Matrix4().makeRotationAxis(ax, (mv.turn || 0)*D2R*M0.v)).multiply(new T.Matrix4().makeTranslation(-P0.x, -P0.y, -P0.z));
-    if (mv.shift){ const sx = mv.shift[0]*M0.v, sy = mv.shift[1]*M0.v; m.premultiply(new T.Matrix4().makeTranslation(sx*Math.sin(ph), sy, sx*Math.cos(ph))); }
-    M0.g.matrix.copy(m); M0.g.matrixWorldNeedsUpdate = true;
+    M0.g.matrix.copy(moverPose(mv, M0.v)); M0.g.matrixWorldNeedsUpdate = true;
   });
+}
+// where a moving part is at v (0 one position, 1 the other), in the machine's own frame
+function moverPose(mv, v){
+  const pv = pointOf(mv.pivot || [0, 0, 0]), ph = pv[2]*D2R, P0 = eLocal(pv[0], pv[1], ph);
+  const ax = mv.axis === 'axial' ? new T.Vector3(0, 1, 0) : mv.axis === 'radial' ? new T.Vector3(Math.sin(ph), 0, Math.cos(ph)) : new T.Vector3(Math.cos(ph), 0, -Math.sin(ph));
+  const m = new T.Matrix4().makeTranslation(P0.x, P0.y, P0.z).multiply(new T.Matrix4().makeRotationAxis(ax, (mv.turn || 0)*D2R*v)).multiply(new T.Matrix4().makeTranslation(-P0.x, -P0.y, -P0.z));
+  if (mv.shift){ const sx = mv.shift[0]*v, sy = mv.shift[1]*v; m.premultiply(new T.Matrix4().makeTranslation(sx*Math.sin(ph), sy, sx*Math.cos(ph))); }
+  return m;
 }
 DATA.parts.forEach(part => { P(part.id); (part.shapes || []).forEach(sh => buildShape(part, sh)); });
 engine.traverse(o => { const ms = Array.isArray(o.material) ? o.material : [o.material];
@@ -3408,6 +3500,79 @@ function startEngine(){
   setLever(IDLE_L, false);   // on at once, then the control travels on to a working setting
   eng.leverAnim = {from:IDLE_L, to:START_L, t0:clock(), dur:700};
 }
+
+/* ================= strips and rows, and the machine itself as a prop =================
+   A strip is one thing drawn two to four times in changing states; a row is two to four kinds side by side. Both are the
+   second box of a page, made wide (layout.json, wide). The frames of a strip share one view, so that only what changes
+   moves; the things of a row share one scale and one ground line, so that their sizes compare. */
+
+/* ---------------- the machine, for the side pictures ----------------
+   The subject's own solids as the opening page shows them, cut open, handed to the pen and wash painter: white paper with
+   ink lines, and only the parts a picture is about in colour. Its longest side is `size` metres (1 unless told), and it
+   stands on the ground like any other prop. Parts that move are kept apart, so that a picture can put them either way. */
+const MACHINE = (function(){
+  let made = null;
+  const M4 = () => new T.Matrix4();
+  // one triangle list per part and kind, in world directions, cut the way the hero's clip planes cut it
+  function bake(m, toWorld, planes, out){
+    const src = m.geometry, g = src.index ? src.toNonIndexed() : src; if (!g.attributes.position || !g.attributes.position.count) return; if (!g.attributes.normal) g.computeVertexNormals();
+    const p = g.attributes.position, n = g.attributes.normal, nm = new T.Matrix3().getNormalMatrix(toWorld), a = new T.Vector3(), b = new T.Vector3(), flip = toWorld.determinant() < 0;
+    const vert = i => { a.fromBufferAttribute(p, i).applyMatrix4(toWorld); b.fromBufferAttribute(n, i).applyMatrix3(nm).normalize(); return [a.x, a.y, a.z, b.x, b.y, b.z]; };
+    const side = (P, q, sg) => { const r = [], d = v => sg*(q.normal.x*v[0] + q.normal.y*v[1] + q.normal.z*v[2] + q.constant); for (let i=0;i<P.length;i++){ const u = P[i], w = P[(i+1)%P.length], du = d(u), dw = d(w); if (du >= 0) r.push(u); if ((du > 0 && dw < 0) || (du < 0 && dw > 0)){ const t = du/(du - dw); r.push(u.map((x, k) => x + (w[k] - x)*t)); } } return r; };
+    const put = P => { for (let i=1;i<P.length-1;i++) (flip ? [P[0], P[i+1], P[i]] : [P[0], P[i], P[i+1]]).forEach(v => { out.pos.push(v[0], v[1], v[2]); out.nor.push(v[3], v[4], v[5]); }); };
+    for (let i=0;i+2<p.count;i+=3){ const P = [vert(i), vert(i+1), vert(i+2)]; if (!planes || planes.length < 2){ put(P); continue; }
+      const keep = side(P, planes[0], 1); if (keep.length > 2) put(keep); const rest = side(P, planes[0], -1); if (rest.length > 2){ const r2 = side(rest, planes[1], 1); if (r2.length > 2) put(r2); } }   // what lies behind both planes is the open wedge
+  }
+  function get(){
+    if (made) return made; engine.updateMatrixWorld(true); const sets = new Map(), tmp = M4(), world = engine.matrixWorld;
+    const seen = o => { for (let q = o; q && q !== engine; q = q.parent) if (!q.visible) return false; return true; };
+    engine.traverse(o => { if (!o.isMesh || !o.geometry || !o.geometry.attributes.position || !seen(o)) return; const id = o.userData.part, mt = Array.isArray(o.material) ? o.material[0] : o.material;
+      if (!id || !mt || mt === rimMat || mt.visible === false || o.userData.air || (mt.uniforms && mt.uniforms.core)) return; if (o.isInstancedMesh && o.userData.noInk) return;
+      const kind = mt === P(id).capMat ? 'cut' : mt.userData.glass ? 'glass' : mt.userData.clear ? 'liquid' : 'body', mv = MOVERS[id], key = id + '|' + kind, S = sets.get(key) || sets.set(key, {id, kind, pos:[], nor:[]}).get(key), planes = mt.clippingPlanes;
+      // a part that moves is taken in the pose it has at rest, and put into place when it is drawn
+      const base = mv ? world.clone().multiply(mv.g.matrixWorld.clone().invert()).multiply(o.matrixWorld) : o.matrixWorld;
+      if (o.isInstancedMesh) for (let i=0;i<o.count;i++){ o.getMatrixAt(i, tmp); bake(o, base.clone().multiply(tmp), planes, S); } else bake(o, base, planes, S); });
+    const box = new T.Box3(), v = new T.Vector3(), L = [...sets.values()].filter(S => S.pos.length);
+    L.forEach(S => { for (let i=0;i<S.pos.length;i+=3) box.expandByPoint(v.set(S.pos[i], S.pos[i+1], S.pos[i+2])); });
+    const sz = box.getSize(new T.Vector3()); return made = {sets:L, box, long:Math.max(sz.x, sz.y, sz.z, 1e-6)};
+  }
+  const geoOf = (pos, nor) => { const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(nor, 3)); return g; };
+  // a liquid or a gas standing in the machine: between two radii along the axis, cut by the same wedge as a layer
+  function filling(f){
+    const R = x => typeof x === 'number' ? () => x : typeof x === 'string' ? s => wallAt(x, s) : s => interp(x, s), out = R(f.outer), inn = R(f.inner || 0), N = 28, gap = 0.004*EXTENT.R, o = [], i = [];
+    const at = new Set([f.from, f.to]); for (let k=0;k<=N;k++) at.add(f.from + (f.to - f.from)*k/N); if (Array.isArray(f.outer)) f.outer.forEach(q => { if (q[0] > f.from && q[0] < f.to) at.add(q[0]); });
+    [...at].sort((a, b) => a - b).forEach(s => { o.push([Math.max(gap*2, out(s) - gap), s]); i.push([Math.max(0, inn(s)), s]); });
+    const loop = orient(i.concat(o.reverse()), true), r = f.layer && LAYER[f.layer] ? cutRange(f.layer, 1) : [0, 0], cut = r[1] - r[0], open = cut > 0.002, a0 = open ? r[1] : 0, da = open ? TAU - cut : TAU, L = [revolveGeo(loop, a0, da, 64)];
+    if (open) L.push(capGeo(loop, a0, a0 + da)); return L.map(g => { g.applyMatrix4(engine.matrixWorld); return g; });
+  }
+  return {get, geoOf, filling, reset:() => { made = null; }};
+})();
+Object.assign(PROPS, {
+  machine(P, o){
+    const M = MACHINE.get(), k = (o.size || 1)/M.long, c = M.box.getCenter(new T.Vector3()), paint = o.paint || {}, hide = new Set(o.hide || []), W = engine.matrixWorld, moved = o.move || {};
+    P.in({at:[-c.x*k, -M.box.min.y*k, -c.z*k], sc:k}, P => {
+      M.sets.forEach(S => { if (hide.has(S.id)) return; const col = paint[S.id], g = MACHINE.geoOf(S.pos, S.nor), mv = MOVERS[S.id];
+        if (mv){ const m = moverPose(mv.mv, clamp(moved[S.id] ?? 0, 0, 1)); g.applyMatrix4(W.clone().multiply(m).multiply(W.clone().invert())); }
+        if (S.kind === 'glass') P.add(g, col || 'glass', {s:'glass', id:'m' + S.id});
+        else if (S.kind === 'liquid') P.add(g, col || 'water', {s:'glass', id:'l' + S.id});
+        else P.add(g, S.kind === 'cut' && !col ? 'cream' : col || 'white', {s:S.kind === 'cut' ? 'matte' : 'satin', id:(S.kind === 'cut' ? 'c' : 'm') + S.id, line:S.kind === 'cut' ? 0.2 : 0.5}); });
+      (o.fill || []).forEach((f, i) => MACHINE.filling(f).forEach(g => P.add(g, f.color || 'water', {s:'matte', id:'fill' + i, line:0.1})));
+      (o.arrows || []).forEach(a => PROPS.flowArrow(P, {points:a.points.map(q => { const v = eWorld(radius(q[0], q[1]), q[1], (q[2] || 0)*D2R); return [v.x, v.y, v.z]; }), width:a.width || M.long*0.06, color:a.color, tail:a.tail, face:a.face})); });
+  }
+});
+
+/* ---------------- the pictures of a strip's or a row's frames ---------------- */
+const isWide = b => !!b && (b.kind === 'strip' || b.kind === 'row');
+const FRAME_H = 84;
+// each frame as a picture of its own: the shared drawing with that frame's changes, or a row's own things
+function framePics(b){
+  const base = b.bookPicture || {}, own = base.items || [];
+  return b.frames.map(f => { let items = f.items || [];
+    if (b.kind === 'strip'){ const gone = new Set(f.remove || []), ch = f.change || {}; items = own.filter(i => !gone.has(i.id)).map(i => ch[i.id] ? Object.assign({}, i, ch[i.id]) : i).concat(f.add || []); }
+    return Object.assign({}, base, {items, notes:f.notes, height:base.height || FRAME_H}); });
+}
+// the widths of the frames, page px
+const frameW = n => (LAYOUT.wide.box[2] - 30 - LAYOUT.wide.gap[n]*(n - 1))/n;
 
 /* ---------------- steps ---------------- */
 const OFF_CAP = DATA.meta.offCaption || 'Off: move the control up to start it.';
@@ -3558,7 +3723,8 @@ let picT0 = 0;
 const picKeep = () => clamp(Math.ceil((window.devicePixelRatio || 1)*scale*2.4)/2, 1.5, 3);
 function paintPic(q, sync){
   const t = performance.now(), keep = picKeep(), end = e => { q.shown = true; q.at = q.at || Math.round(performance.now() - picT0); q.c.classList.add('done'); if (e){ q.error = e.message; console.error('side picture (' + q.name + '):', e); } };
-  q.done = true; q.keep = keep; try { const spot = paintScene(q.c, q.pic, q.w, q.h, {keep, sync, shown:() => end(), failed:end}); if (q.svg){ placeNotes(q, spot); if (document.fonts && document.fonts.status !== 'loaded') document.fonts.ready.then(() => placeNotes(q, spot)); } } catch (e) { end(e); } q.ms = Math.round(performance.now() - t);
+  q.done = true; q.keep = keep; try { const G = q.shared; if (G && !G.views) G.views = sharedViews(G.pics, q.w, q.h, G.like);
+    const spot = paintScene(q.c, q.pic, q.w, q.h, Object.assign({keep, sync, shown:() => end(), failed:end}, G ? {view:G.views[q.i], zoom:1, shift:undefined} : {})); if (q.svg){ placeNotes(q, spot); if (document.fonts && document.fonts.status !== 'loaded') document.fonts.ready.then(() => placeNotes(q, spot)); } } catch (e) { end(e); } q.ms = Math.round(performance.now() - t);
 }
 // right after the machine's first frame: the pictures the reader sees, together; then the other facts', one in a frame
 function paintNext(){
@@ -3568,12 +3734,34 @@ function paintNext(){
 const BOX_EL = ['box1', 'box2'].map($);
 const BOXES = (DATA.boxes || []).map((b, i) => ({el:BOX_EL[i], part:b.part || null, a:b.anchors || [], data:b}));
 BOX_EL.forEach((el, i) => { if (!BOXES[i]) el.remove(); });
+stage.classList.toggle('wide', isWide((DATA.boxes || [])[1])); stage.classList.toggle('many', NSTEP > 5);
+// a strip or a row: the frames, each a picture with its caption. A frame that names a step or a setting of the control is a
+// button: it brings the machine to that state, and it is marked for as long as the machine is in it
+const FRAMES = [];
+function buildFrames(B){
+  const b = B.data, n = b.frames.length, pics = framePics(b), w = frameW(n), shared = {pics, like:b.kind === 'strip' ? 'strip' : b.toScale === false ? 'apart' : 'row', views:null}, host = document.createElement('div'); host.className = 'frames n' + n;
+  b.frames.forEach((f, i) => { const go = f.step !== undefined || f.drive !== undefined, el = document.createElement(go ? 'button' : 'div'); el.className = 'frame' + (go ? ' go' : ''); el.innerHTML = '<div class="sidepic"></div><p>' + (b.numbered ? '<span class="num">' + (i + 1) + '.</span>' : '') + richText(f.caption) + '</p>';
+    const c = picCanvas({bookPicture:pics[i]}, w, 'pic', b.title + ', frame ' + (i + 1)), q = PICQ[PICQ.length-1]; q.shared = shared; q.i = i; el.querySelector('.sidepic').appendChild(c); host.appendChild(el);
+    if (go){ el.type = 'button'; el.title = f.step !== undefined ? 'Show step ' + f.step + ' in the drawing' : 'Set the control to ' + Math.round(f.drive*100) + '%'; const F = {el, f, on:false, set:false}; FRAMES.push(F); el.addEventListener('click', e => { e.stopPropagation(); pressFrame(F); }); } });
+  return host;
+}
+const atDrive = F => F.set && Math.abs((eng.leverAnim ? eng.leverAnim.to : eng.lever) - F.f.drive) < 0.02;   // the control was set by this frame and nobody has moved it since
+const frameShown = F => F.f.step !== undefined ? !opening && !overview && stepIdx === F.f.step - 1 && !FRAMES.some(atDrive) : atDrive(F);
+function pressFrame(F){
+  stopPlay(); const was = F.on; FRAMES.forEach(q => { q.set = false; });
+  if (F.f.step !== undefined){ if (was) showAll(); else goStep(F.f.step - 1); return; }
+  if (was) return; F.set = true; HOLD = null; eng.leverAnim = {from:eng.lever, to:F.f.drive, t0:clock(), dur:RM ? 0 : 500};
+}
+function updateFrames(){ FRAMES.forEach(F => { const on = frameShown(F); if (on === F.on) return; F.on = on; F.el.classList.toggle('on', on); F.el.setAttribute('aria-pressed', on ? 'true' : 'false'); }); }
 BOXES.forEach(B => {
   const b = B.data, caps = b.captions || [];
   B.el.setAttribute('aria-label', b.title);
-  B.el.innerHTML = '<h2>'+esc(b.title)+'</h2><div class="sidepic"></div>'
-    + '<div class="sidecaps n'+caps.length+'">'+caps.map(c => '<p>'+richText(c)+'</p>').join('')+'</div>';
-  B.el.querySelector('.sidepic').appendChild(picCanvas(b, PICW[BOXES.indexOf(B)], 'pic', b.title));
+  if (isWide(b)){ B.el.innerHTML = '<h2>'+(b.toScale === false && b.kind === 'row' ? '<span class="apart">not to scale</span>' : '')+esc(b.title)+'</h2>'; B.el.appendChild(buildFrames(B)); }
+  else {
+    B.el.innerHTML = '<h2>'+esc(b.title)+'</h2><div class="sidepic"></div>'
+      + '<div class="sidecaps n'+caps.length+'">'+caps.map(c => '<p>'+richText(c)+'</p>').join('')+'</div>';
+    B.el.querySelector('.sidepic').appendChild(picCanvas(b, PICW[BOXES.indexOf(B)], 'pic', b.title));
+  }
   B.line = leaderLine('0.9'); B.line.style.opacity = '0'; B.op = 0; B.vis = false;
   if (!B.part){ B.el.classList.add('nopart'); return; }
   B.el.dataset.part = B.part;
@@ -4632,7 +4820,7 @@ function tick(now){
     bump(); if (k >= 1) viewAnim = null;
   }
   stepCut(now); stepZoom(dt);
-  updateCamera(); updateModel(dt); updateContents(dt); updateEmphasis(dt); updateGauges(); updateFact(now);
+  updateCamera(); updateModel(dt); updateContents(dt); updateEmphasis(dt); updateGauges(); updateFact(now); updateFrames();
   if (LENS) LENS.update(now, dt);
   if (eng.leverAnim) drawLever();
   const still = now - lastMotion > 220 && !(drag && drag.moved);
@@ -4774,6 +4962,7 @@ function agree(){   // compare the page with the model
   GAUGES.forEach((g, i) => { if (Math.abs(p.gauges[i] - gaugeVal(i)) > 0.51) bad.push('gauge '+g.name+' '+p.gauges[i]+' vs '+gaugeVal(i).toFixed(1)); });
   glows.forEach((G, i) => { if (p.glowVisible[i] !== ((Q[G.sh.by || GLOW.by] || 0) > 0.02)) bad.push('glow '+G.type); });
   BOXES.forEach(B => { if (!B.part && (B.el.classList.contains('on') || B.vis)) bad.push('box without a part is linked'); });
+  FRAMES.forEach((F, i) => { if (F.el.classList.contains('on') !== frameShown(F)) bad.push('frame ' + (i + 1) + ' of the strip is marked wrongly'); });
   if (FACTS.length){
     if (p.fact.shown !== factShown || p.fact.dot !== factShown) bad.push('fact card '+JSON.stringify(p.fact)+' vs '+factShown);
     const fs = factFor(cardSel() || stepFactPart()); if (fs >= 0 && factShown !== fs) bad.push('fact for selected part or step');
@@ -4850,6 +5039,7 @@ window.__illustrate = {
   pe:(r,s,phDeg)=>projE(r, s, phDeg*D2R).map(Math.round),
   lines:()=>LABELS.map(L=>[L.id, L.path]).concat(LENS ? [['lens', LENS.path()]] : [], BOXES.filter(B=>B.part).map(B=>['box '+B.part, B.path])), linesFrom:()=>linesFrom, placeMs:()=>{ const q = placeMs.slice().sort((x, y) => x - y); return {n:q.length, median:Math.round(q[q.length >> 1]), worst:Math.round(q[q.length - 1])}; }, lineProblems, sweepLines, stateKey,
   info:()=>({calls:renderer.info.render.calls, triangles:renderer.info.render.triangles}),
+  frames:()=>FRAMES.map(F => ({el:F.el, step:F.f.step, drive:F.f.drive, on:F.on})), press:i=>pressFrame(FRAMES[i]),
   fact:()=>({shown:factShown, sel:cardSel(), ret:factReturn}), showFact,
   overview:()=>overview, pinned:()=>pinned, lens:()=>LENS ? LENS.state() : null,
   zm:()=>({z:+ZM.z.toFixed(3), tz:+ZM.tz.toFixed(3), fx:+ZM.fx.toFixed(1), fy:+ZM.fy.toFixed(1), on:ZM.on}), zoomAt:(x, y, z)=>zoomAt(x, y, z), leaveInspect:(v)=>leaveInspect(!!v),

@@ -7,13 +7,13 @@
    "delete": "boxes/0/picture"
   },
   {
-   "delete": "boxes/1/picture"
-  },
-  {
    "delete": "facts/0/picture"
   },
   {
    "delete": "facts/1/picture"
+  },
+  {
+   "delete": "facts/2/picture"
   }
  ]
 }

@@ -397,7 +397,7 @@ function tick(now){
     bump(); if (k >= 1) viewAnim = null;
   }
   stepCut(now); stepZoom(dt);
-  updateCamera(); updateModel(dt); updateContents(dt); updateEmphasis(dt); updateGauges(); updateFact(now);
+  updateCamera(); updateModel(dt); updateContents(dt); updateEmphasis(dt); updateGauges(); updateFact(now); updateFrames();
   if (LENS) LENS.update(now, dt);
   if (eng.leverAnim) drawLever();
   const still = now - lastMotion > 220 && !(drag && drag.moved);
@@ -539,6 +539,7 @@ function agree(){   // compare the page with the model
   GAUGES.forEach((g, i) => { if (Math.abs(p.gauges[i] - gaugeVal(i)) > 0.51) bad.push('gauge '+g.name+' '+p.gauges[i]+' vs '+gaugeVal(i).toFixed(1)); });
   glows.forEach((G, i) => { if (p.glowVisible[i] !== ((Q[G.sh.by || GLOW.by] || 0) > 0.02)) bad.push('glow '+G.type); });
   BOXES.forEach(B => { if (!B.part && (B.el.classList.contains('on') || B.vis)) bad.push('box without a part is linked'); });
+  FRAMES.forEach((F, i) => { if (F.el.classList.contains('on') !== frameShown(F)) bad.push('frame ' + (i + 1) + ' of the strip is marked wrongly'); });
   if (FACTS.length){
     if (p.fact.shown !== factShown || p.fact.dot !== factShown) bad.push('fact card '+JSON.stringify(p.fact)+' vs '+factShown);
     const fs = factFor(cardSel() || stepFactPart()); if (fs >= 0 && factShown !== fs) bad.push('fact for selected part or step');
@@ -615,6 +616,7 @@ window.__illustrate = {
   pe:(r,s,phDeg)=>projE(r, s, phDeg*D2R).map(Math.round),
   lines:()=>LABELS.map(L=>[L.id, L.path]).concat(LENS ? [['lens', LENS.path()]] : [], BOXES.filter(B=>B.part).map(B=>['box '+B.part, B.path])), linesFrom:()=>linesFrom, placeMs:()=>{ const q = placeMs.slice().sort((x, y) => x - y); return {n:q.length, median:Math.round(q[q.length >> 1]), worst:Math.round(q[q.length - 1])}; }, lineProblems, sweepLines, stateKey,
   info:()=>({calls:renderer.info.render.calls, triangles:renderer.info.render.triangles}),
+  frames:()=>FRAMES.map(F => ({el:F.el, step:F.f.step, drive:F.f.drive, on:F.on})), press:i=>pressFrame(FRAMES[i]),
   fact:()=>({shown:factShown, sel:cardSel(), ret:factReturn}), showFact,
   overview:()=>overview, pinned:()=>pinned, lens:()=>LENS ? LENS.state() : null,
   zm:()=>({z:+ZM.z.toFixed(3), tz:+ZM.tz.toFixed(3), fx:+ZM.fx.toFixed(1), fy:+ZM.fy.toFixed(1), on:ZM.on}), zoomAt:(x, y, z)=>zoomAt(x, y, z), leaveInspect:(v)=>leaveInspect(!!v),

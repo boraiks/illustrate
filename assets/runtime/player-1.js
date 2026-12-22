@@ -1131,12 +1131,16 @@ function updateMovers(dt){
   Object.values(MOVERS).forEach(M0 => {
     const mv = M0.mv, t = clamp(qInput(mv.by), 0, 1);
     M0.v = M0.v < 0 || RM ? t : M0.v + (t - M0.v)*(1 - Math.exp(-dt/0.07));
-    const pv = pointOf(mv.pivot || [0, 0, 0]), ph = pv[2]*D2R, P0 = eLocal(pv[0], pv[1], ph);
-    const ax = mv.axis === 'axial' ? new T.Vector3(0, 1, 0) : mv.axis === 'radial' ? new T.Vector3(Math.sin(ph), 0, Math.cos(ph)) : new T.Vector3(Math.cos(ph), 0, -Math.sin(ph));
-    const m = new T.Matrix4().makeTranslation(P0.x, P0.y, P0.z).multiply(new T.Matrix4().makeRotationAxis(ax, (mv.turn || 0)*D2R*M0.v)).multiply(new T.Matrix4().makeTranslation(-P0.x, -P0.y, -P0.z));
-    if (mv.shift){ const sx = mv.shift[0]*M0.v, sy = mv.shift[1]*M0.v; m.premultiply(new T.Matrix4().makeTranslation(sx*Math.sin(ph), sy, sx*Math.cos(ph))); }
-    M0.g.matrix.copy(m); M0.g.matrixWorldNeedsUpdate = true;
+    M0.g.matrix.copy(moverPose(mv, M0.v)); M0.g.matrixWorldNeedsUpdate = true;
   });
+}
+// where a moving part is at v (0 one position, 1 the other), in the machine's own frame
+function moverPose(mv, v){
+  const pv = pointOf(mv.pivot || [0, 0, 0]), ph = pv[2]*D2R, P0 = eLocal(pv[0], pv[1], ph);
+  const ax = mv.axis === 'axial' ? new T.Vector3(0, 1, 0) : mv.axis === 'radial' ? new T.Vector3(Math.sin(ph), 0, Math.cos(ph)) : new T.Vector3(Math.cos(ph), 0, -Math.sin(ph));
+  const m = new T.Matrix4().makeTranslation(P0.x, P0.y, P0.z).multiply(new T.Matrix4().makeRotationAxis(ax, (mv.turn || 0)*D2R*v)).multiply(new T.Matrix4().makeTranslation(-P0.x, -P0.y, -P0.z));
+  if (mv.shift){ const sx = mv.shift[0]*v, sy = mv.shift[1]*v; m.premultiply(new T.Matrix4().makeTranslation(sx*Math.sin(ph), sy, sx*Math.cos(ph))); }
+  return m;
 }
 DATA.parts.forEach(part => { P(part.id); (part.shapes || []).forEach(sh => buildShape(part, sh)); });
 engine.traverse(o => { const ms = Array.isArray(o.material) ? o.material : [o.material];

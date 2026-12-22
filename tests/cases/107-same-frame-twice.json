@@ -1,0 +1,15 @@
+{
+ "about": "two neighbouring frames that draw the same picture",
+ "base": "kettle",
+ "expect": "draws the same picture as frame 1",
+ "patch": [
+  {
+   "set": "boxes/1/frames/1/change",
+   "value": {}
+  },
+  {
+   "set": "boxes/1/frames/1/add",
+   "value": []
+  }
+ ]
+}

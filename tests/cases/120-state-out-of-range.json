@@ -1,0 +1,11 @@
+{
+ "about": "a disc bent further than it goes",
+ "base": "kettle",
+ "expect": "should be from -1 to 1",
+ "patch": [
+  {
+   "set": "boxes/1/frames/2/change/disc/bend",
+   "value": 3
+  }
+ ]
+}

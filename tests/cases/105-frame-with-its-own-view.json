@@ -1,0 +1,11 @@
+{
+ "about": "a frame that turns the view",
+ "base": "kettle",
+ "expect": "share one view",
+ "patch": [
+  {
+   "set": "boxes/1/frames/1/turn",
+   "value": 40
+  }
+ ]
+}

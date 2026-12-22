@@ -40,7 +40,7 @@ QTYPES = ["table", "lag", "sum", "pow", "abs", "pos", "mul", "latch", "state"]
 MOVE_SHAPES = {"box", "cylinder", "cone", "sphere", "knob", "spout", "handle", "plate", "tube", "ring", "lathe", "array", "knife", "toothed"}
 FLOW_KINDS = ["cold", "gas", "hot", "liquid", "electric", "oil"]
 MARKS = ["in", "squeeze", "heat", "turn", "out"]
-LIMITS = {"intro": 35, "label": 16, "caption": 1, "lensCaption": 6, "boxCaption": 14, "fact": 18, "title": 6, "stepName": 2,
+LIMITS = {"intro": 35, "label": 16, "caption": 1, "lensCaption": 6, "boxCaption": 14, "frameCaption": 12, "fact": 18, "title": 6, "stepName": 2,
           "labels": 7, "steps": (4, 6), "facts": (1, 3), "boxes": 2, "quote": 80}
 
 
@@ -188,7 +188,7 @@ STRUCT = {
     "flows/*": {"parts": list, "heat": dict, "path": list}, "flows/*/parts/*": {},
     "labels/*": {"anchors": list},
     "steps/*": {"zone": list, "flows": list, "marks": list, "cut": dict, "camera": list, "thumb": dict}, "steps/*/flows/*": {}, "steps/*/marks/*": {},
-    "boxes/*": {"captions": list, "picture": dict, "bookPicture": dict, "sources": list, "anchors": list}, "boxes/*/bookPicture": {"items": list, "notes": list, "patch": dict}, "boxes/*/bookPicture/items/*": {}, "boxes/*/bookPicture/notes/*": {}, "boxes/*/sources/*": {}, "boxes/*/picture": {"items": list, "place": dict}, "boxes/*/picture/items/*": {},
+    "boxes/*": {"captions": list, "frames": list, "picture": dict, "bookPicture": dict, "sources": list, "anchors": list}, "boxes/*/bookPicture": {"items": list, "notes": list, "patch": dict}, "boxes/*/bookPicture/items/*": {}, "boxes/*/bookPicture/notes/*": {}, "boxes/*/sources/*": {}, "boxes/*/frames/*": {"change": dict, "add": list, "remove": list, "items": list, "notes": list}, "boxes/*/frames/*/add/*": {}, "boxes/*/frames/*/items/*": {}, "boxes/*/frames/*/notes/*": {}, "boxes/*/picture": {"items": list, "place": dict}, "boxes/*/picture/items/*": {},
     "facts/*": {"picture": dict, "bookPicture": dict, "source": dict}, "facts/*/bookPicture": {"items": list, "notes": list, "patch": dict}, "facts/*/bookPicture/items/*": {}, "facts/*/bookPicture/notes/*": {}, "facts/*/picture": {"items": list, "place": dict}, "facts/*/picture/items/*": {},
     "lens": {"opening": dict, "off": dict},
 }
@@ -801,6 +801,29 @@ def dull(R, path, t):
                "Not 'Cafes blend ice cream and milk into milkshakes' but 'A blender needs some liquid, so the whirlpool can pull food onto the blades'.")
 
 
+SMALL_WORDS = set("a an the and or of to in on at it its is are be as by for with this that one two so then now".split())
+
+
+def check_frame_captions(R, path, b):
+    """the words under a strip's or a row's frames: short, on up to three lines, each adding something"""
+    frames = [f for f in b.get("frames") or [] if isinstance(f, dict)] if isinstance(b.get("frames"), list) else []
+    n, seen = min(4, max(2, len(frames))), set()
+    for i, f in enumerate(frames):
+        p, c = path + "/frames/%d/caption" % i, f.get("caption")
+        n0 = len(R.errors)
+        check_text(R, p, c.replace("**", "") if isinstance(c, str) else c, LIMITS["frameCaption"], name="frame caption")
+        if len(R.errors) > n0:
+            continue
+        if frame_lines(b, f, n) > 3:
+            R.err(p, "the caption runs past three lines under its frame", "Shorten it: with %d frames there is room for about %d words." % (n, {2: 12, 3: 10, 4: 7}[n]))
+        w = {x for x in re.findall(r"[^\W\d_]+", c.lower()) if x not in SMALL_WORDS}
+        if i and w <= seen:
+            R.err(p, "this caption says nothing that the frames before it have not said", "Each frame adds something: what changed here, and why it matters.")
+        seen |= w
+    if frames and all(isinstance(f.get("caption"), str) for f in frames):
+        dull(R, path + "/frames", " ".join(f["caption"] for f in frames))
+
+
 def check_source(R, path, s):
     if not check_keys(R, path, s, {"name", "url", "quote"}, {"name", "url", "quote"}):
         return
@@ -862,8 +885,11 @@ def page_blocks(d, step_index=None):
          # the drawing must stay on the page: its top and sides count as blocks too (16 px, as everywhere)
          "the top of the page": [0, -200, 1280, 0], "the left edge of the page": [-200, 0, 0, 800], "the right edge of the page": [1280, 0, 1480, 800]}
     n = max(1, len(steps))
-    tw = n * 76 + (n - 1) * 16
-    b["the step thumbnails"] = [640 - tw / 2, 614, 640 + tw / 2, 682]
+    boxes = d.get("boxes") or []
+    wide = LAYOUT["wide"] if len(boxes) == 2 and SC.is_wide(boxes[1]) else None      # a strip or a row runs beside the steps
+    mid = wide["center"] if wide else 640
+    tw = n * wide["thumb"] + (n - 1) * wide["thumbGap"] if wide and n > 5 else n * 76 + (n - 1) * 16
+    b["the step thumbnails"] = [mid - tw / 2, 614, mid + tw / 2, 682]
     if step_index == "off":   # the switched-off page shows its own caption
         cw = text_width(str(meta.get("offCaption") or "Off: move the control up to start it."), 15)
     elif step_index is None:
@@ -872,10 +898,22 @@ def page_blocks(d, step_index=None):
     else:
         cw = text_width(str(steps[step_index].get("caption", "")), 15) + text_width("%d / %d" % (step_index + 1, n), 13) + 10
     b["the caption"] = [640 - cw / 2, 706, 640 + cw / 2, 726]
-    boxes = d.get("boxes") or []
+    if wide:
+        rows, cw = (1, cw) if cw <= wide["room"] else (2, wide["room"])
+        half = wide["line"] * rows / 2
+        b["the caption"] = [mid - cw / 2, wide["caption"] + wide["line"] - half, mid + cw / 2, wide["caption"] + wide["line"] + half]
+        b["the play controls"] = [mid - 70, wide["transport"], mid + 70, wide["transport"] + 42]
     if len(boxes) == 2:
         for i, (x0, y0, w) in enumerate(((40, 200, 244), (968, 584, 272))):
             bx = boxes[i]
+            if wide and i == 1:
+                fr = [f for f in bx.get("frames") or [] if isinstance(f, dict)]
+                k = min(4, max(2, len(fr)))
+                size = 11.5 if k == 4 else 12
+                lines = max([frame_lines(bx, f, k) for f in fr] or [1])
+                h = (bx.get("bookPicture") or {}).get("height")
+                b["the side box 2"] = [wide["box"][0], wide["box"][1], wide["box"][0] + wide["box"][2], wide["box"][1] + 9 + 23.1 + 6 + (h if SC.is_num(h) else SC.FRAME_H) + 5 + lines * size * 1.24 + 10 + 2]
+                continue
             inner = w - 30
             ph = SC.height_of(bx, 108)
             caps = bx.get("captions") or []
@@ -888,6 +926,11 @@ def page_blocks(d, step_index=None):
     if d.get("facts"):
         b["the fun-fact card"] = [40, 446, 284, 688]
     return b
+
+
+def frame_lines(bx, f, n):
+    """how many lines a frame's caption takes under its picture"""
+    return wrap_lines(("1. " if bx.get("numbered") else "") + str(f.get("caption", "")).replace("**", ""), SC.frame_width(n) * 0.95, 11.5 if n == 4 else 12)
 
 
 def slots_of(d):
@@ -1205,8 +1248,15 @@ def check_blocks(R, d, slots):
     the opening view and in every step (the labels in their slots, the measured title, intro, boxes and captions)"""
     seen = set()
     low = page_blocks(d).get("the side box 2")
-    if low and low[3] > 786:
-        R.err("boxes/1", "the second box runs %.0f px past the bottom of the page" % (low[3] - 786), "Give its picture a \"height\" %d less, or shorten its captions." % math.ceil(low[3] - 786))
+    foot = LAYOUT["wide"]["bottom"] if SC.is_wide((d.get("boxes") or [0, 0])[1]) else 786
+    if low and low[3] > foot:
+        fix = "Give its picture a \"height\" %d less, or shorten its captions." % math.ceil(low[3] - foot)
+        if SC.is_wide(d["boxes"][1]):       # the longest caption sets the height
+            fr = d["boxes"][1]["frames"]
+            ln = [frame_lines(d["boxes"][1], f, len(fr)) for f in fr]
+            fix = "Give bookPicture a \"height\" of %d or less, or shorten the caption of frame %s, now %d lines (one line is 15 px)." % (
+                math.floor((d["boxes"][1].get("bookPicture") or {}).get("height", SC.FRAME_H) - (low[3] - foot)), " and ".join(str(i + 1) for i, v in enumerate(ln) if v == max(ln)), max(ln))
+        R.err("boxes/1", "the second box runs %.0f px past the bottom of the page" % (low[3] - foot), fix)
     for k in [None, "off"] + list(range(len(d["steps"]))):
         bl = page_blocks(d, k)
         for i, l in enumerate(d["labels"]):
@@ -2560,6 +2610,8 @@ def _validate(d):
             continue
         check_text(R, sp + "/name", s.get("name"), LIMITS["stepName"], name="step name")
         check_text(R, sp + "/caption", s.get("caption"), 20, sentences=1, name="caption")
+        if len(steps) > 5 and SC.is_wide(((d.get("boxes") if isinstance(d.get("boxes"), list) else None) or [0])[-1]) and text_width("%d  %s" % (i + 1, s.get("name")), 12) > 66:
+            R.err(sp + "/name", "beside a strip or a row six steps stand close, and this name is too wide for its thumbnail", "Use one short word.")
         if isinstance(s.get("caption"), str) and text_width(s["caption"], 15) > 600:
             R.err(sp + "/caption", "the caption is wider than the space under the drawing", "Shorten it to about 18 words.")
         if not isinstance(s.get("zone"), list) or not s["zone"]:
@@ -2697,20 +2749,35 @@ def _validate(d):
                     check_text(R, "lens/%s/caption" % k, lens[k]["caption"], LIMITS["lensCaption"], name="lens caption")
     # boxes
     boxes = d.get("boxes") or []
+    long_, wide_ = ext_t[1] - ext_t[0], 2 * ext_t[2]
+    side = [wide_, long_, wide_] if d.get("orientation") == "upright" else [long_, wide_, wide_]
+    SC.SUBJECT.clear()
+    SC.SUBJECT.update(parts=set(C.parts), moves={p["id"] for p in d["parts"] if isinstance(p, dict) and p.get("move") and "id" in p}, walls=set(d.get("walls") or {}),
+                      layers=set((d.get("cut") or {}).get("layers") or {}), size=[v / max(max(side), 1e-6) for v in side])
     if not isinstance(boxes, list) or len(boxes) not in (0, 2):
         R.err("boxes", "there are exactly two side boxes (or none at all)", "Give two neighbouring topics, or leave boxes out if you cannot source them.")
         boxes = boxes[:2] if isinstance(boxes, list) else []
     for i, b in enumerate(boxes):
         bp = "boxes/%d" % i
-        if not check_keys(R, bp, b, {"title", "kind", "part", "anchors", "captions", "picture", "bookPicture", "sources"}, {"title", "kind", "captions", "sources"}):
+        wide = SC.is_wide(b)
+        if not check_keys(R, bp, b, {"title", "kind", "part", "anchors", "frames", "numbered", "toScale", "bookPicture", "sources"} if wide else {"title", "kind", "part", "anchors", "captions", "picture", "bookPicture", "sources"},
+                          {"title", "kind", "frames", "sources"} if wide else {"title", "kind", "captions", "sources"}):
             continue
-        check_text(R, bp + "/title", b.get("title"), 4, name="box title")
-        if text_width(str(b.get("title")), 21, True) > (214 if i == 0 else 242):
+        check_text(R, bp + "/title", b.get("title"), 6 if wide else 4, name="box title")
+        if text_width(str(b.get("title")), 21, True) > ((330 if b.get("toScale") is False else 420) if wide else 214 if i == 0 else 242):
             R.err(bp + "/title", "the title does not fit on one line", "Use two or three short words.")
-        if b.get("kind") not in ("related object", "another use", "kinds"):
-            R.err(bp + "/kind", "kind should be related object, another use or kinds", "A box is a neighbouring topic, not the main explanation again.")
+        if b.get("kind") not in ("related object", "another use", "kinds", "strip", "row"):
+            R.err(bp + "/kind", "kind should be related object, another use, kinds, strip or row", "A box is a neighbouring topic, not the main explanation again.")
         caps = b.get("captions")
-        if not isinstance(caps, list) or not (1 <= len(caps) <= 3) or (b.get("kind") != "kinds" and len(caps) > 2):
+        if wide:
+            if i == 0:
+                R.err(bp + "/kind", "a %s is the second box: it needs the wide place at the foot of the page" % b["kind"], "Swap the two boxes.")
+            for k, only in (("numbered", "strip"), ("toScale", "row")):
+                if k in b and (b["kind"] != only or not isinstance(b[k], bool)):
+                    R.err(bp + "/" + k, "%s is true or false, for a %s only" % (k, only), "A strip may be numbered; a row may say \"toScale\": false." if b["kind"] != only else "Write true or false.")
+            SC.check_frames(R, bp, b, len(d.get("steps") or []), lambda t: text_width(t, 11.5))
+            check_frame_captions(R, bp, b)
+        elif not isinstance(caps, list) or not (1 <= len(caps) <= 3) or (b.get("kind") != "kinds" and len(caps) > 2):
             R.err(bp + "/captions", "a box has one or two captions (up to three, one per kind, for kinds)", "Say one short thing per caption.")
         else:
             for j, c in enumerate(caps):
@@ -2721,8 +2788,9 @@ def _validate(d):
             R.err(bp + "/anchors", "a box linked to a part needs anchor points for its leader", "Give [r, s, phi] points on that part.")
         for j, a in enumerate(b.get("anchors") or []):
             point3(R, C, bp + "/anchors/%d" % j, a)
-        SC.check_side(R, bp, b, 214 if i == 0 else 242, 108, d.get("sidePictures") == "scene", lambda t: text_width(t, 11.5))
-        if b.get("kind") != "kinds" and isinstance(caps, list) and all(isinstance(c, str) for c in caps):
+        if not wide:
+            SC.check_side(R, bp, b, 214 if i == 0 else 242, 108, d.get("sidePictures") == "scene", lambda t: text_width(t, 11.5))
+        if b.get("kind") != "kinds" and not wide and isinstance(caps, list) and all(isinstance(c, str) for c in caps):
             dull(R, bp + "/captions", " ".join(caps))
         srcs = b.get("sources")
         if not isinstance(srcs, list) or not (1 <= len(srcs) <= 3):

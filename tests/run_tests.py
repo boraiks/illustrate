@@ -90,7 +90,7 @@ def main():
     import lens_calibration as LC
     agree, n, wrong = LC.run()
     ok = agree >= 57 and n == 61
-    print(("PASS" if ok else "FAIL") + "  lens calibration: the gate agrees with my labels on %d of %d close-ups (57 expected)%s" % (agree, n, "" if ok else ": " + "; ".join(wrong[:4])))
+    print(("PASS" if ok else "FAIL") + "  lens calibration: the gate agrees with the labels on %d of %d close-ups (57 expected)%s" % (agree, n, "" if ok else ": " + "; ".join(wrong[:4])))
     failed += not ok
     print("%s in %.2f s (%d examples and cases)" % ("all cases pass" if not failed else "%d case(s) failed" % failed, time.time() - t0, n_checks))
     return 1 if failed else 0
@@ -112,7 +112,7 @@ def runtime_checks():
     bad += say("!CHECKING) return" in shown and "if (!CHECKING" in self_, "page: the layout check runs and shows only with #check in the address")
     rect = re.search(r"function blockRects\(.*", js).group(0)
     bad += say("designRect" in rect and "getBoundingClientRect()/" not in js, "page: gaps are measured in design pixels, whatever size the page is shown at")
-    props = (rt / "props.js").read_text(encoding="utf-8") + (rt / "props-book.js").read_text(encoding="utf-8")
+    props = "".join((rt / f).read_text(encoding="utf-8") for f in ("props.js", "props-book.js", "props-states.js", "strips.js"))
     missing = [k for k in scenes.PROPS if not re.search(r"\b%s\(P" % k, props)]
     bad += say(not missing, "props: all %d props of the list are drawn by the runtime%s" % (len(scenes.PROPS), " (missing: %s)" % ", ".join(missing) if missing else ""))
     sets = [k for k in scenes.SETS if not re.search(r"\b%s:\{" % k, props)]
@@ -252,7 +252,7 @@ def spec_coverage(seen):
 
 
 def lens_gate_tests():
-    """the close-up gate: every approved jet close-up passes; the unreadable close-ups of the fourth outside test
+    """the close-up gate: every close-up of the jet example passes; the unreadable close-ups of a blender page
     (the dial, the coupling, the drink) fail; and a fix the build suggests really makes the build pass"""
     import lens as LN
     import outline as OL
@@ -263,13 +263,13 @@ def lens_gate_tests():
     for i, st in enumerate(out["steps"]):
         f = LN.gate_fails(LN.measure_view(out, st["lens"], set(st["zone"])))
         ok = not f
-        print(("PASS" if ok else "FAIL") + "  lens gate: approved jet close-up %d passes%s" % (i + 1, "" if ok else " (%s)" % f[0][1]))
+        print(("PASS" if ok else "FAIL") + "  lens gate: jet close-up %d passes%s" % (i + 1, "" if ok else " (%s)" % f[0][1]))
         bad += not ok
     t4 = json.loads((HERE / "fixtures" / "blender-t4-built.json").read_text(encoding="utf-8"))
     OL.set_orientation(t4)
     for i, what in ((0, "the dial"), (2, "the coupling"), (4, "the drink")):
         f = LN.gate_fails(LN.measure_view(t4, t4["steps"][i]["lens"], set(t4["steps"][i]["zone"])))
-        print(("PASS" if f else "FAIL") + "  lens gate: the fourth test's unreadable close-up of %s fails%s" % (what, " (%s)" % f[0][1] if f else ""))
+        print(("PASS" if f else "FAIL") + "  lens gate: the unreadable close-up of %s fails%s" % (what, " (%s)" % f[0][1] if f else ""))
         bad += not f
     # a hand-set camera that looks away: the build refuses it with a measured fact, and its suggested fix builds
     h = json.loads((ROOT / "examples" / "jet-engine.json").read_text(encoding="utf-8"))

@@ -220,6 +220,24 @@ void main(){ vec2 uv = gl_FragCoord.xy*px; float dC = textureLod(tD, uv, 0.0).r;
     add(mat({c:'red', s:'satin'}, env)); add(mat({c:'red', s:'glass'}, env)); add(mat({c:'red', s:'smoke'}, env)); add(nmat(0, 1)); add(blank); add(depthM); add(comp); if (book) add(groundM); t0 = performance.now();
     const old = R.getRenderTarget(); try { R.setRenderTarget(rtC); prep = [sc, [...R.compile(sc, c)].map(m => R.properties.get(m).currentProgram)]; } catch (e) { prep = [sc, []]; } finally { R.setRenderTarget(old); }
   }
+  /* the view several small pictures share. like "strip": one view round all the frames, so that only what changes moves;
+     "row": one scale and one ground line for all, each thing in the middle of its own frame; "apart": the ground line only */
+  function views(groups, o, like){
+    const v = new T.Vector3(), az = (o.turn ?? -30)*D2R, el = (o.tilt ?? 15)*D2R, dir = new T.Vector3(Math.cos(el)*Math.sin(az), Math.sin(el), Math.cos(el)*Math.cos(az)), right = new T.Vector3(Math.cos(az), 0, -Math.sin(az)), up = dir.clone().cross(right);
+    const ty = Math.tan((o.fov ?? 24)/2*D2R), tx = ty*o.w/o.h, pad = o.fit ?? 0.9, S = groups.map(g => { const pts = [], box = new T.Box3(); g.updateMatrixWorld(true);
+      g.traverse(m => { if (!m.isMesh || m.userData.p.back) return; const a = m.geometry.attributes.position, st = Math.max(1, Math.floor(a.count/90)); for (let i=0;i<a.count;i+=st){ v.fromBufferAttribute(a, i).applyMatrix4(m.matrixWorld); pts.push(v.clone()); box.expandByPoint(v); } });
+      if (!pts.length){ pts.push(new T.Vector3()); box.expandByPoint(pts[0]); } return {pts, box}; });
+    const all = like === 'strip' ? [S.reduce((a, b) => ({pts:a.pts.concat(b.pts), box:a.box.clone().union(b.box)}))] : S, rad = Math.max(1e-3, ...all.map(q => q.box.getSize(v).length()/2));
+    // each thing seen from its own ground point (where it stands, under its middle): a is how far the view moves aside, h how high it looks
+    const G = all.map(q => { const c = q.box.getCenter(new T.Vector3()); return {pts:q.pts, box:q.box, c, g:new T.Vector3(c.x, 0, c.z), a:0, h:c.y, d:rad/ty*1.2}; });
+    for (let it=0;it<24;it++){
+      G.forEach(q => { const E = q.g.clone().addScaledVector(right, q.a).addScaledVector(up, q.h).addScaledVector(dir, q.d); q.x0 = q.y0 = 1e9; q.x1 = q.y1 = -1e9;
+        q.pts.forEach(p => { const e = p.clone().sub(E), z = Math.max(1e-3, -e.dot(dir)), x = e.dot(right)/z/tx, y = e.dot(up)/z/ty; q.x0 = Math.min(q.x0, x); q.x1 = Math.max(q.x1, x); q.y0 = Math.min(q.y0, y); q.y1 = Math.max(q.y1, y); }); });
+      const lo = Math.min(...G.map(q => q.y0)), hi = Math.max(...G.map(q => q.y1)), k = Math.max((hi - lo)/2, ...G.map(q => (q.x1 - q.x0)/2))/pad;
+      G.forEach(q => { q.a += (q.x0 + q.x1)/2*tx*q.d*0.9; if (like === 'apart'){ q.h += (q.y0 + pad)*ty*q.d*0.9; q.d *= Math.pow(Math.max((q.x1 - q.x0)/2, (q.y1 - q.y0)/2)/pad, 0.85); } else { q.h += (lo + hi)/2*ty*q.d*0.9; q.d *= Math.pow(k, 0.85); } }); }
+    const z = o.zoom || 1, s = o.shift || [0, 0], out = G.map(q => { const dist = q.d/z; return {tgt:q.g.clone().addScaledVector(right, q.a - s[0]*tx*dist).addScaledVector(up, q.h - s[1]*ty*dist), dist, C:q.c, rad:like === 'apart' ? Math.max(1e-3, q.box.getSize(v).length()/2) : rad, y0:q.box.min.y, fill:[(q.x1 - q.x0)/2, (q.y1 - q.y0)/2]}; });
+    return groups.map((_, i) => out[Math.min(i, out.length - 1)]);
+  }
   // paint a group of props into a canvas; o: w, h (page px), turn, tilt, fov, sky, dim, haze, fit (0..1 of the frame), shift
   function paint(group, canvas, o){
     const keep = o.keep || 3, k = keep*2, w = Math.round(o.w*keep)*2, h = Math.round(o.h*keep)*2;   // drawn at twice the size it is kept in
@@ -230,11 +248,12 @@ void main(){ vec2 uv = gl_FragCoord.xy*px; float dC = textureLod(tD, uv, 0.0).r;
       m.material = mat(p, env); (m.material.userData.glassy ? clear : solid).push(m);
       if (!p.back){ const a = m.geometry.attributes.position, st = Math.max(1, Math.floor(a.count/90)); for (let i=0;i<a.count;i+=st){ v.fromBufferAttribute(a, i).applyMatrix4(m.matrixWorld); if (v.y < (o.above ?? -1e9)) continue; pts.push(v.clone()); box.expandByPoint(v); } } });
     if (!pts.length) pts.push(new T.Vector3()), box.expandByPoint(pts[0]);
-    const C = box.getCenter(new T.Vector3()), rad = Math.max(1e-3, box.getSize(v).length()/2);
+    const C = box.getCenter(new T.Vector3()), rad = o.view ? o.view.rad : Math.max(1e-3, box.getSize(v).length()/2); if (o.view) C.copy(o.view.C);
     const az = (o.turn ?? -30)*D2R, el = (o.tilt ?? 15)*D2R, dir = new T.Vector3(Math.cos(el)*Math.sin(az), Math.sin(el), Math.cos(el)*Math.cos(az));
     const cam = new T.PerspectiveCamera(o.fov ?? 24, w/h, 0.01, 100), tgt = C.clone(); let dist = rad/Math.tan(cam.fov/2*D2R)*1.2;
     const right = new T.Vector3(Math.cos(az), 0, -Math.sin(az)), up = dir.clone().cross(right), ty = Math.tan(cam.fov/2*D2R), tx = ty*w/h, pad = o.fit ?? 0.9;
-    for (let it=0;it<14;it++){ let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; const E = tgt.clone().addScaledVector(dir, dist);
+    if (o.view){ tgt.copy(o.view.tgt); dist = o.view.dist; }
+    else for (let it=0;it<14;it++){ let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; const E = tgt.clone().addScaledVector(dir, dist);
       pts.forEach(q => { const e = q.clone().sub(E), z = Math.max(1e-3, -e.dot(dir)), x = e.dot(right)/z/tx, y = e.dot(up)/z/ty; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); });
       tgt.addScaledVector(right, (x0 + x1)/2*tx*dist*0.9).addScaledVector(up, (y0 + y1)/2*ty*dist*0.9); dist *= Math.pow(Math.max((x1 - x0)/2, (y1 - y0)/2)/pad, 0.85); }
     dist /= (o.zoom || 1); if (o.shift) tgt.addScaledVector(right, -o.shift[0]*tx*dist).addScaledVector(up, -o.shift[1]*ty*dist);
@@ -250,7 +269,7 @@ void main(){ vec2 uv = gl_FragCoord.xy*px; float dC = textureLod(tD, uv, 0.0).r;
       R.localClippingEnabled = false;
       const swap = (list, f) => list.forEach(m => { m.visible = true; m.material = f(m); });
       pass(rtS, () => swap(solid.filter(m => !m.userData.p.noShadow && !m.userData.p.back), () => depthM), scam);
-      if (book && o.ground !== 'none'){ const y0 = o.groundY ?? box.min.y, H = rad*2.2; fcam.left = fcam.bottom = -rad*1.4; fcam.right = fcam.top = rad*1.4; fcam.near = 0; fcam.far = H; fcam.position.set(C.x, y0 + H, C.z); fcam.up.set(0, 0, -1); fcam.lookAt(C.x, y0, C.z); fcam.updateProjectionMatrix(); fcam.updateMatrixWorld();
+      if (book && o.ground !== 'none'){ const y0 = o.view ? o.view.y0 : box.min.y, H = rad*2.2; fcam.left = fcam.bottom = -rad*1.4; fcam.right = fcam.top = rad*1.4; fcam.near = 0; fcam.far = H; fcam.position.set(C.x, y0 + H, C.z); fcam.up.set(0, 0, -1); fcam.lookAt(C.x, y0, C.z); fcam.updateProjectionMatrix(); fcam.updateMatrixWorld();
         pass(rtF, () => swap(solid.filter(m => !m.userData.p.noShadow && !m.userData.p.back), () => depthM), fcam); groundM.uniforms.footM.value.multiplyMatrices(fcam.projectionMatrix, fcam.matrixWorldInverse);
         const G = o.patch; ground.position.set(C.x, y0 - rad*0.002, C.z); if (G){ ground.scale.set(G.size[0], 1, G.size[1]); if (G.at) ground.position.set(G.at[0], y0 - rad*0.002, G.at[1]); groundM.uniforms.c.value.set(...paintOf(G.color)); } else ground.scale.setScalar(rad*1.35);
         groundM.uniforms.kind.value = G ? (G.water ? 2 : 1) : 0; groundM.uniforms.reach.value = o.contact ?? 14; groundM.uniforms.dark.value = o.shade ?? 0.42; ground.updateMatrixWorld(true); }
@@ -273,5 +292,5 @@ void main(){ vec2 uv = gl_FragCoord.xy*px; float dC = textureLod(tD, uv, 0.0).r;
     } finally { R.setRenderTarget(old.t); R.autoClear = old.ac; R.setClearColor(old.cc, old.ca); R.localClippingEnabled = old.lc; group.traverse(m => { if (m.isMesh) m.geometry.dispose(); }); }
     return spot;
   }
-  return {init, paint, isBook:() => book, ready:() => !!prep && (prep[1].every(p => !p || !p.isReady || p.isReady()) || performance.now() - t0 > 3000)};
+  return {init, paint, views, isBook:() => book, ready:() => !!prep && (prep[1].every(p => !p || !p.isReady || p.isReady()) || performance.now() - t0 > 3000)};
 })();

@@ -11,12 +11,16 @@ PROPS, SETS, HELPERS = LIB["props"], LIB["sets"], set(LIB["helpers"])
 SCENE_KEYS = {"set", "place", "items", "height", "turn", "tilt", "fov", "sky", "clouds", "fit", "zoom", "shift"}
 BOOK_KEYS = {"items", "height", "turn", "tilt", "fov", "fit", "zoom", "shift", "ground", "shade", "patch", "notes"}
 ITEM_KEYS = {"prop", "at", "turn", "tip", "scale", "floor"}
+LAYOUT = json.loads((HERE.parent / "assets" / "runtime" / "layout.json").read_text(encoding="utf-8"))
+WIDE = LAYOUT["wide"]
+FRAME_H = 84                 # how high a frame's picture is unless told
+SUBJECT = {}                 # what the prop "machine" may name: parts, moving parts, walls, layers, and its size (set by validate)
 RANGES = {"height": (60, 150), "turn": (-90, 90), "tilt": (3, 45), "fov": (8, 45), "fit": (0.4, 1), "zoom": (0.5, 3), "clouds": (0, 1)}
 SOLIDS = {"box": {"size"}, "cylinder": {"size"}, "ball": {"size"}, "ring": {"size"}, "turned": {"profile"}, "limb": {"points", "radii"}, "plate": {"outline", "thickness"}}
 SOLID_KEYS = {"shape", "size", "profile", "points", "radii", "outline", "thickness", "smooth", "at", "rot", "color", "color2", "surface", "pattern", "patternSize", "round"}
 SIZES = {"box": 3, "cylinder": (2, 3), "ball": (1, 2, 3), "ring": 2}
 HOLDS = {"person", "sleeveHands", "handsDown"}      # what they hold may hang in the air
-FREE = HELPERS | {"hose", "pipe", "hailstone", "drop", "bird", "airliner", "helicopter", "sleeveHands", "handsDown", "bonnet", "tailFan", "groundBlock"}
+FREE = HELPERS | {"hose", "pipe", "hailstone", "drop", "bird", "airliner", "helicopter", "sleeveHands", "handsDown", "bonnet", "tailFan", "groundBlock", "tap", "contacts", "machine"}
 
 
 def is_num(v):
@@ -175,7 +179,133 @@ def check_book(R, path, pic, w, h, width):
     sense(R, path, dict(pic, set="air") if pic.get("ground") == "none" else pic, 0, w)
 
 
-def check_item(R, ip, it):
+# ---------------- strips and rows ----------------
+VIEW_KEYS = BOOK_KEYS - {"items", "notes"}
+FRAME_KEYS = {"strip": {"caption", "change", "add", "remove", "notes", "step", "drive"}, "row": {"caption", "items", "notes"}}
+
+
+def is_wide(b):
+    return isinstance(b, dict) and b.get("kind") in ("strip", "row")
+
+
+def frame_width(n):
+    return (WIDE["box"][2] - 30 - WIDE["gap"][str(n)] * (n - 1)) / n
+
+
+def frame_pics(b):
+    """each frame as a picture of its own (the runtime's framePics does the same)"""
+    base = b.get("bookPicture") or {}
+    out = []
+    for f in b["frames"]:
+        items = f.get("items") or []
+        if b["kind"] == "strip":
+            gone, ch = set(f.get("remove") or []), f.get("change") or {}
+            items = [dict(i, **ch[i["id"]]) if i.get("id") in ch else i for i in base.get("items") or [] if i.get("id") not in gone] + list(f.get("add") or [])
+        pic = dict({k: v for k, v in base.items() if k != "items"}, items=[{k: v for k, v in i.items() if k != "id"} for i in items], height=base.get("height") or FRAME_H)
+        if f.get("notes") is not None:
+            pic["notes"] = f["notes"]
+        out.append(pic)
+    return out
+
+
+def check_frames(R, path, b, nsteps, width):
+    """the frames of a strip (one thing in changing states) or a row (kinds side by side): what differs, what is shared"""
+    kind, frames = b["kind"], b.get("frames")
+    if not isinstance(frames, list) or not 2 <= len(frames) <= 4:
+        R.err(path + "/frames", "a %s has 2 to 4 frames, got %s" % (kind, len(frames) if isinstance(frames, list) else repr(frames)), "Three is usual: before, during, after." if kind == "strip" else "Two to four kinds that differ in what matters.")
+        return
+    n, n0 = len(frames), len(R.errors)
+    base = b.get("bookPicture", {} if kind == "row" else None)
+    if not isinstance(base, dict):
+        R.err(path + "/bookPicture", "a strip needs the one thing it shows", "{\"turn\": -20, \"items\": [{\"id\": \"disc\", \"prop\": \"snapDisc\", \"bend\": -1}]}, then only what differs in each frame's \"change\".")
+        return
+    ids = {}
+    if kind == "row" and "items" in base:
+        R.err(path + "/bookPicture/items", "a row's shared picture holds only the view (turn, tilt, height ...)", "Each kind goes into its own frame: \"frames\": [{\"items\": [...], \"caption\": \"...\"}].")
+    if "notes" in base:
+        R.err(path + "/bookPicture/notes", "captions in the picture belong to a frame", "Move them into the frame they name something in.")
+    if kind == "strip":
+        its = base.get("items")
+        if not isinstance(its, list) or not 1 <= len(its) <= 20:
+            R.err(path + "/bookPicture/items", "a strip needs 1 to 20 props that its frames share", "Describe the thing once, as it is in the first frame.")
+            return
+        for i, it in enumerate(its):
+            check_item(R, path + "/bookPicture/items/%d" % i, it, True)
+            k = it.get("id") if isinstance(it, dict) else None
+            if k is not None:
+                if not isinstance(k, str) or not k or k in ids:
+                    R.err(path + "/bookPicture/items/%d/id" % i, "ids are different, short names", "Such as \"disc\".")
+                else:
+                    ids[k] = it
+    seen = {"step": {}, "drive": {}}
+    for i, f in enumerate(frames):
+        p = path + "/frames/%d" % i
+        if not isinstance(f, dict):
+            R.err(p, "should be an object {...}", "{\"caption\": \"...\"%s}" % (", \"change\": {...}" if kind == "strip" else ", \"items\": [...]"))
+            continue
+        for k in f:
+            if k in VIEW_KEYS:
+                R.err(p + "/" + k, "the frames of a %s share one %s" % (kind, "view, so that only what changes moves" if kind == "strip" else "view and one scale, so that they compare"), "Put %s into the box's bookPicture, for all frames." % k)
+            elif k not in FRAME_KEYS[kind]:
+                hint = "In a strip a frame says only what differs: change, add, remove." if k == "items" else "A row stands still: only a strip's frames can follow the machine." if k in ("step", "drive") else "A row's frames each have their own items." if k in ("change", "add", "remove") else "A %s's frame has: %s." % (kind, ", ".join(sorted(FRAME_KEYS[kind])))
+                R.err(p + "/" + k, "a %s's frame has no %s" % (kind, k), hint)
+        if kind == "row":
+            if not isinstance(f.get("items"), list) or not f["items"]:
+                R.err(p + "/items", "this frame shows nothing", "Give the kind it is about: \"items\": [{\"prop\": ...}].")
+            continue
+        ch = f.get("change", {})
+        if not isinstance(ch, dict) or any(not isinstance(v, dict) for v in ch.values()):
+            R.err(p + "/change", "should be {id: {what differs}}", "{\"disc\": {\"bend\": 1}}")
+        else:
+            for k, v in ch.items():
+                if k not in ids:
+                    R.err(p + "/change/" + str(k), "no prop of this strip has the id '%s'" % k, "Its ids: %s." % (", ".join(sorted(ids)) or "none; add \"id\" to the prop in bookPicture"))
+                elif "prop" in v:
+                    R.err(p + "/change/%s/prop" % k, "a strip shows one thing in changing states, so a prop cannot turn into another", "For kinds side by side use \"kind\": \"row\"; for a thing that comes or goes use add and remove.")
+        rm = f.get("remove", [])
+        if not isinstance(rm, list) or any(not isinstance(x, str) or x not in ids for x in rm):
+            R.err(p + "/remove", "should be a list of ids of this strip's props", "Its ids: %s." % (", ".join(sorted(ids)) or "none"))
+        if not isinstance(f.get("add", []), list):
+            R.err(p + "/add", "should be a list of props", "[{\"prop\": \"flowArrow\", ...}]")
+        if "step" in f and "drive" in f:
+            R.err(p, "a frame follows a step or a setting of the control, not both", "Keep one.")
+        if "step" in f and not (isinstance(f["step"], int) and not isinstance(f["step"], bool) and 1 <= f["step"] <= nsteps):
+            R.err(p + "/step", "there is no step %r" % (f["step"],), "Steps count from 1 to %d." % nsteps)
+        if "drive" in f and not (is_num(f["drive"]) and 0 <= f["drive"] <= 1):
+            R.err(p + "/drive", "should be from 0 to 1", "The setting of the control this frame shows.")
+        for k in ("step", "drive"):
+            if k in f and isinstance(f[k], (int, float)):
+                if f[k] in seen[k]:
+                    R.err(p + "/" + k, "frame %d already goes to that %s" % (seen[k][f[k]] + 1, k), "Give each frame its own state, or leave the key out.")
+                seen[k].setdefault(f[k], i)
+    if len(R.errors) > n0:
+        return
+    w, pics = frame_width(n), frame_pics(b)
+    for i, pic in enumerate(pics):
+        p = path + "/frames/%d" % i
+        if not pic["items"]:
+            R.err(p, "nothing is left in this frame", "Remove less, or add what it shows.")
+            continue
+        if isinstance(pic.get("notes"), list) and len(pic["notes"]) > 2:
+            R.err(p + "/notes", "at most 2 captions in a frame", "The sentence under the frame says the rest.")
+        check_book(R, p, pic, round(w), pic["height"] if is_num(pic["height"]) else FRAME_H, width)
+        if i and pic["items"] == pics[i - 1]["items"]:
+            R.err(p, "frame %d draws the same picture as frame %d" % (i + 1, i), "Every frame shows a change: move, bend, fill, open or colour something, or leave the frame out.")
+    if len(R.errors) > n0:
+        return
+    if kind == "row" and b.get("toScale", True):
+        big = []
+        for pic in pics:
+            bx = [bounds(i, 0) for i in pic["items"] if i["prop"] not in HELPERS]
+            big.append(max(max(q[3] for q in bx) - min(q[0] for q in bx), max(q[4] for q in bx) - min(q[1] for q in bx)))
+        k = max(range(n), key=lambda i: big[i])
+        for i in range(n):
+            if big[i] < 0.22 * big[k]:
+                R.err(path + "/frames/%d" % i, "at one scale this would be about %d px beside frame %d's %d px" % (round(w * 0.94 * big[i] / big[k]), k + 1, round(w * 0.94)),
+                      "Compare things of like size, or write \"toScale\": false: each then fills its frame, and the page says that the row is not to scale.")
+
+
+def check_item(R, ip, it, ids=False):
     if not isinstance(it, dict) or not isinstance(it.get("prop"), str):
         R.err(ip, "a picture's item should be {\"prop\": name, \"at\": [x, z], ...}", "See reference/library.md.")
         return
@@ -198,7 +328,9 @@ def check_item(R, ip, it):
         R.err(ip + "/floor", "should be true or false", "true stands it on the floor below the table or counter.")
     ps = spec["params"]
     for k in it:
-        if k not in ps and k not in ITEM_KEYS:
+        if k == "id" and not ids:
+            R.err(ip + "/id", "only the shared props of a strip have ids", "Leave it out.")
+        elif k not in ps and k not in ITEM_KEYS and k != "id":
             R.err(ip + "/" + k, "prop '%s' has no key '%s'" % (name, k), "Its own keys: %s." % (", ".join(sorted(ps)) or "none"))
     for k in spec["required"]:
         if k not in it:
@@ -210,6 +342,10 @@ def check_item(R, ip, it):
         if t == "num":
             if not (is_num(v) and -200 <= v <= 200):
                 R.err(kp, "should be a number", "Sizes are in metres, angles in degrees.")
+        elif t in ("unit", "swing"):
+            lo = 0 if t == "unit" else -1
+            if not (is_num(v) and lo <= v <= 1):
+                R.err(kp, "should be from %d to 1, got %r" % (lo, v), "It says how far %s." % PROPS[name]["about"].split(": ")[-1])
         elif t == "int":
             if not (isinstance(v, int) and not isinstance(v, bool) and 0 <= v <= 200) or (k == "skin" and v not in (1, 2, 3, 4)):
                 R.err(kp, "should be a whole number" + (" from 1 to 4" if k == "skin" else ""), "See reference/library.md.")
@@ -231,6 +367,35 @@ def check_item(R, ip, it):
                 R.err(kp, "should be one of %s, got %r" % (", ".join(opts), v), "Pick one of those.")
         elif t == "solids":
             check_solids(R, kp, v)
+        elif t in ("parts", "partPaints", "partMoves"):
+            known = SUBJECT.get("moves" if t == "partMoves" else "parts") or set()
+            ok = isinstance(v, list) if t == "parts" else isinstance(v, dict)
+            if not ok:
+                R.err(kp, "should be a list of part ids" if t == "parts" else "should be {part id: %s}" % ("colour" if t == "partPaints" else "0 to 1"), {"parts": "[\"motor\"]", "partPaints": "{\"impeller\": \"yellow\"}", "partMoves": "{\"lid\": 1}"}[t])
+                continue
+            for q in v:
+                if q not in known:
+                    R.err(kp + ("" if t == "parts" else "/" + str(q)), "%r is not %s of this machine" % (q, "a moving part" if t == "partMoves" else "a part"), "Its %sparts: %s." % ("moving " if t == "partMoves" else "", ", ".join(sorted(known)) or "none"))
+                elif t == "partPaints" and not color_ok(v[q]):
+                    R.err(kp + "/" + q, "unknown colour %r" % (v[q],), "Use a named paint or #rrggbb.")
+                elif t == "partMoves" and not (is_num(v[q]) and 0 <= v[q] <= 1):
+                    R.err(kp + "/" + q, "should be from 0 (one position) to 1 (the other)", "As in the part's own move.")
+        elif t == "fills":
+            for j, f in enumerate(v if isinstance(v, list) else [None]):
+                fp = kp + "/%d" % j
+                rad = lambda x: (is_num(x) and x >= 0) or (isinstance(x, str) and x in SUBJECT.get("walls", ())) or (isinstance(x, list) and len(x) >= 2 and all(vec(q, 2) for q in x))
+                if not (isinstance(f, dict) and set(f) <= {"from", "to", "outer", "inner", "color", "layer"} and is_num(f.get("from")) and is_num(f.get("to")) and f["from"] < f["to"] and rad(f.get("outer")) and rad(f.get("inner", 0))):
+                    R.err(fp, "should be {from, to, outer} along the axis", "outer (and inner) is a radius, a wall's name or [[s, r], ...]; color and layer (whose cut opens it) if needed.")
+                    continue
+                if "color" in f and not color_ok(f["color"]):
+                    R.err(fp + "/color", "unknown colour %r" % (f["color"],), "Use a named paint or #rrggbb.")
+                if "layer" in f and f["layer"] not in SUBJECT.get("layers", ()):
+                    R.err(fp + "/layer", "there is no cut layer %r" % (f["layer"],), "One of: %s." % ", ".join(sorted(SUBJECT.get("layers", ()))))
+        elif t == "machineArrows":
+            for j, f in enumerate(v if isinstance(v, list) else [None]):
+                if not (isinstance(f, dict) and set(f) <= {"points", "width", "color", "tail", "face"} and isinstance(f.get("points"), list) and 2 <= len(f["points"]) <= 12 and all(vec(q, 2, 3) for q in f["points"])
+                        and (f.get("width") is None or is_num(f["width"]) and f["width"] > 0) and ("color" not in f or color_ok(f["color"])) and isinstance(f.get("tail", True), bool) and ("face" not in f or vec(f["face"], 3))):
+                    R.err(kp + "/%d" % j, "should be {points: [[r, s, phi], ...]} in the machine's own units", "The same points as labels and flows use; width, color and tail if needed.")
 
 
 def check_solids(R, path, sol):
@@ -308,6 +473,8 @@ def bounds(it, drop):
         lo, hi = [min(p[j] for p in pts) - r for j in range(3)], [max(p[j] for p in pts) + r for j in range(3)]
     else:
         z = list(PROPS[it["prop"]]["size"] or [1, 1, 1])
+        if it["prop"] == "machine":
+            z = [q * (it.get("size") or 1) for q in SUBJECT.get("size") or z]
         if is_num(it.get("tall")):
             f = it["tall"] / z[1]
             z = [z[0] * f, z[1] * f, z[2] * f] if it["prop"] in ("tree", "waterTower", "windTurbine", "mountain") else [z[0], it["tall"], z[2]]

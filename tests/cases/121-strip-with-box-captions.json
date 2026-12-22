@@ -1,0 +1,13 @@
+{
+ "about": "a strip that also has a box's captions",
+ "base": "kettle",
+ "expect": "unknown key",
+ "patch": [
+  {
+   "set": "boxes/1/captions",
+   "value": [
+    "A caption under all of it."
+   ]
+  }
+ ]
+}

@@ -114,6 +114,22 @@
   .noted text{font-size:11.5px;fill:#1a1a1a} .noted path{fill:none;stroke:#1a1a1a;stroke-width:.8}
   .fact .noted.factpic{position:absolute}
   body.bookside .sidepic canvas:not(.done),body.bookside .fact canvas:not(.done){background:none}
+  /* a strip (one thing in changing states) or a row (kinds side by side) as the second box: wide, at the foot of the page,
+     with the steps moved into the space beside it (layout.json, wide) */
+  #stage.wide #box2{left:780px;top:604px;width:460px}
+  #stage.wide #timeline,#stage.wide #caption,#stage.wide #transport{left:300px;width:464px}
+  #stage.wide.many .thumb{width:64px} #stage.wide.many .thumb svg{width:56px;height:33px;padding:3px} #stage.wide.many .thumb span{margin-left:-6px;margin-right:-6px;margin-top:10px}
+  #stage.wide #caption{top:698px;height:36px;line-height:18px;display:flex;align-items:center;justify-content:center;text-wrap:balance}
+  #stage.wide #caption span span{display:inline}
+  #stage.wide #transport{top:750px}
+  .frames{display:grid;margin-top:6px} .frames.n2{grid-template-columns:repeat(2,1fr);gap:18px} .frames.n3{grid-template-columns:repeat(3,1fr);gap:14px} .frames.n4{grid-template-columns:repeat(4,1fr);gap:10px}
+  .frame{min-width:0;width:100%;align-self:start;margin:0;padding:0;border:0;background:none;text-align:left;color:inherit;font:inherit;display:block;border-radius:3px}
+  .frame .sidepic{margin-top:0}
+  .frame p{margin:5px 0 0;font-size:12px;line-height:1.24;color:#2a2a2a} .frames.n4 .frame p{font-size:11.5px}
+  .frame b{font-weight:700} .frame .num{font-weight:700;margin-right:4px}
+  .frame.go{cursor:pointer} .frame.go b{border-bottom:1px dotted #8a8a8a;transition:border-color .18s} .frame.go:hover b,.frame.on b{border-bottom:1px solid #111}
+  .frame.on{box-shadow:0 0 0 4px #fff,0 0 0 5px #2f5d99}
+  .box h2 .apart{float:right;font-size:11.5px;font-weight:400;color:#6e6e6e;line-height:23px}
   #checkBanner{position:absolute;left:300px;top:4px;z-index:9;max-width:680px;padding:6px 10px;border-radius:4px;background:#fff4e5;border:1px solid #d9822b;color:#6b3a06;font-size:12.5px;line-height:1.35;display:none}
   #checkBanner.show{display:block}
   /* inspect: the enlarged drawing may pass over the page, so the page around it goes away */

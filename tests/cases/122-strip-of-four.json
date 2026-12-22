@@ -1,0 +1,60 @@
+{
+ "about": "a strip of four frames, not linked to anything",
+ "base": "kettle",
+ "expect": "pass",
+ "patch": [
+  {
+   "set": "boxes/1",
+   "value": {
+    "title": "Full to flat",
+    "kind": "strip",
+    "bookPicture": {
+     "height": 70,
+     "ground": "none",
+     "items": [
+      {
+       "id": "b",
+       "prop": "battery"
+      }
+     ]
+    },
+    "frames": [
+     {
+      "caption": "Full: ready."
+     },
+     {
+      "caption": "It drains slowly.",
+      "change": {
+       "b": {
+        "level": 0.7
+       }
+      }
+     },
+     {
+      "caption": "Cold weather hurries it.",
+      "change": {
+       "b": {
+        "level": 0.4
+       }
+      }
+     },
+     {
+      "caption": "Flat, but never quite empty.",
+      "change": {
+       "b": {
+        "level": 0.1
+       }
+      }
+     }
+    ],
+    "sources": [
+     {
+      "name": "Wikipedia, Battery",
+      "url": "https://en.wikipedia.org/wiki/Electric_battery",
+      "quote": "a battery loses its charge over time"
+     }
+    ]
+   }
+  }
+ ]
+}

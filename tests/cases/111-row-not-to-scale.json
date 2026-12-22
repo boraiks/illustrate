@@ -1,0 +1,19 @@
+{
+ "about": "the same row, marked as not to scale",
+ "base": "jet-engine",
+ "expect": "pass",
+ "patch": [
+  {
+   "set": "boxes/1/frames/1/items",
+   "value": [
+    {
+     "prop": "mug"
+    }
+   ]
+  },
+  {
+   "set": "boxes/1/toScale",
+   "value": false
+  }
+ ]
+}

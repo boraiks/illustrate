@@ -1,0 +1,11 @@
+{
+ "about": "a caption that only repeats the ones before it",
+ "base": "kettle",
+ "expect": "says nothing that the frames before it have not said",
+ "patch": [
+  {
+   "set": "boxes/1/frames/2/caption",
+   "value": "Hotter: two metals joined."
+  }
+ ]
+}

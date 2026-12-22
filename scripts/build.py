@@ -20,7 +20,7 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, str(HERE))
 import validate  # noqa: E402
 
-RUNTIME_FILES = ["base.js", "pictures-base.js", "pictures-more.js", "pictures.js", "book.js", "scenes.js", "props.js", "props-book.js", "routes.js", "player-1.js", "player-2.js", "player-3.js"]
+RUNTIME_FILES = ["base.js", "pictures-base.js", "pictures-more.js", "pictures.js", "book.js", "scenes.js", "props.js", "props-book.js", "props-states.js", "routes.js", "player-1.js", "strips.js", "player-2.js", "player-3.js"]
 
 
 def classic_three(src):
@@ -81,7 +81,7 @@ def assemble(data, tokens=False):
     page = (RUNTIME / "shell.html").read_text(encoding="utf-8")
     runtime = "\n".join((RUNTIME / f).read_text(encoding="utf-8") for f in RUNTIME_FILES)
     layout = json.loads((RUNTIME / "layout.json").read_text(encoding="utf-8"))
-    runtime = runtime.replace("/*@@LAYOUT@@*/null", json.dumps({"slots": layout["slots"], "slotsUpright": layout["slotsUpright"], "lines": layout["lines"]}))
+    runtime = runtime.replace("/*@@LAYOUT@@*/null", json.dumps({"slots": layout["slots"], "slotsUpright": layout["slotsUpright"], "lines": layout["lines"], "wide": layout["wide"]}))
     three = classic_three((ROOT / "assets" / "three" / "three.module.min.js").read_text(encoding="utf-8"))
     font = font_css((ROOT / "assets" / "fonts" / "illustrate-cabin.woff").read_bytes())
     blob = json.dumps(data, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/").replace("<!--", "<\\!--")

@@ -1,0 +1,43 @@
+{
+ "about": "a strip as the first box",
+ "base": "kettle",
+ "expect": "is the second box",
+ "patch": [
+  {
+   "set": "boxes/0",
+   "value": {
+    "title": "Hot and cold",
+    "kind": "strip",
+    "bookPicture": {
+     "items": [
+      {
+       "id": "t",
+       "prop": "thermometer",
+       "level": 0
+      }
+     ]
+    },
+    "frames": [
+     {
+      "caption": "Cold, so the red line is short."
+     },
+     {
+      "caption": "Warm: the liquid needs more room.",
+      "change": {
+       "t": {
+        "level": 1
+       }
+      }
+     }
+    ],
+    "sources": [
+     {
+      "name": "Wikipedia, Thermometer",
+      "url": "https://en.wikipedia.org/wiki/Thermometer",
+      "quote": "the liquid expands when it gets warm"
+     }
+    ]
+   }
+  }
+ ]
+}

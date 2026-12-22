@@ -1,0 +1,15 @@
+{
+ "about": "a row at one scale in which one thing would vanish",
+ "base": "jet-engine",
+ "expect": "at one scale this would be about",
+ "patch": [
+  {
+   "set": "boxes/1/frames/1/items",
+   "value": [
+    {
+     "prop": "mug"
+    }
+   ]
+  }
+ ]
+}

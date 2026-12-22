@@ -419,11 +419,24 @@ SECTIONS = [
  ], '{"opening": {"step": 2, "caption": "The motor, close up"}, "off": {"step": 2, "caption": "The motor, switched off"}}'),
  ("lens-pick", "lens.opening and lens.off", [("step", "step number from 1", "1", ""), ("caption", "up to 6 words", "that step's", "")], '{"step": 2, "caption": "The motor, close up"}'),
  ("box", "boxes[]", [
-  ("title", "up to 4 words, one line", "required", ""), ("kind", "related object, another use, kinds", "required", ""),
+  ("title", "up to 4 words, one line", "required", ""), ("kind", "related object, another use, kinds, strip, row", "required", "strip and row have keys of their own, see below"),
   ("part", "part id", "none", "draws a leader to it"), ("anchors", "points", "none", "where the leader meets the part"),
   ("captions", "1 or 2 texts of up to 14 words (kinds: up to 3, each may open with **Name:**)", "required", ""),
   ("bookPicture", "book picture", "required", "the thing the box is about"), ("picture", "scene", "none", "older: the same subject as a scene; required with \"sidePictures\": \"scene\""), ("sources", "1 to 3", "required", ""),
  ], '{"title": "Hotter cousin", "kind": "related object", "captions": ["A heat gun works the same way, but it can soften old paint."], "bookPicture": {...}, "sources": [{...}]}'),
+ ("box-wide", "boxes[1] as a strip or a row", [
+  ("title", "up to 6 words, one line", "required", ""), ("kind", "strip or row", "required", "only the second box can be one"),
+  ("bookPicture", "book picture", "strip", "strip: the one thing its frames share, as it is in the first frame; props that change have an \"id\". row: only the view (turn, tilt, fov, height, ground)"),
+  ("frames", "2 to 4 frames", "required", "left to right"), ("numbered", "true or false", "false", "strip: a number before each caption, when the order is the point"), ("toScale", "true or false", "true", "row: false fits each thing to its own frame, and the page says \"not to scale\""),
+  ("part", "part id", "none", "draws a leader to it"), ("anchors", "points", "none", "where the leader meets the part"), ("sources", "1 to 3", "required", ""),
+ ], '{"title": "Why the disc clicks", "kind": "strip", "bookPicture": {"items": [{"id": "disc", "prop": "snapDisc", "bend": -1}]}, "frames": [{"caption": "**Cold:** two metals in one shallow dome."}, {"caption": "**Snap!** Heat flips it over.", "change": {"disc": {"bend": 1, "hot": 1}}}], "sources": [{...}]}'),
+ ("frame-strip", "boxes[].frames[] of a strip", [
+  ("caption", "up to 12 words, 3 lines", "required", "may open with **Lead:**"), ("change", "{id: {key: value}}", "none", "what differs from the shared drawing: any key of that prop, or at, turn, tip, scale"),
+  ("add", "list of props", "none", "things only this frame has, such as an arrow"), ("remove", "list of ids", "none", "things this frame has not"), ("notes", "1 or 2 captions in the picture", "none", "as in a book picture"),
+  ("step", "step number from 1", "none", "clicking the frame shows that step in the drawing"), ("drive", "0..1", "none", "clicking the frame moves the control there"),
+ ], '{"caption": "**Snap!** It flips the other way.", "change": {"disc": {"bend": 1, "hot": 1}}, "step": 6}'),
+ ("frame-row", "boxes[].frames[] of a row", [("caption", "up to 12 words, 3 lines", "required", "may open with **Name:**"), ("items", "list of props", "required", "one of the kinds"), ("notes", "1 or 2 captions in the picture", "none", "")],
+  '{"caption": "**Turboprop:** its turbine turns a propeller.", "items": [{"prop": "turboprop"}]}'),
  ("source", "a source", [("name", "text", "required", "site and page"), ("url", "https address", "required", ""), ("quote", "text, or a list of separate excerpts; up to 80 words in all", "required", "the words on that page that support yours, each one unbroken stretch (no ellipsis joins)")], '{"name": "Wikipedia, Heat gun", "url": "https://en.wikipedia.org/wiki/Heat_gun", "quote": "A heat gun is a device used to emit a stream of hot air"}'),
  ("book-scene", "a book picture (pen and wash, on bare paper)", [
   ("items", "list of props", "required", "one thing, or a tight group; no setting: nothing stands behind it"), ("height", "60..150 px", "108 in a box, 112 on the card", "the width is the box's own: 214 or 242 px"),

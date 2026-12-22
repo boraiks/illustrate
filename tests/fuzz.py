@@ -83,7 +83,10 @@ def lens_variant(d, rnd, ids):
 def scene_variant(d, rnd):
     """a side picture put together at random, right or wrong"""
     import scenes
-    val = {"num": lambda: rnd.choice([0, 0.01, 0.5, 1, 3, -1, 150, "x"]), "int": lambda: rnd.choice([0, 1, 3, 8, 200, -1, 1.5]), "bool": lambda: rnd.choice([True, False, 1]),
+    part = lambda: rnd.choice([p.get("id") for p in d.get("parts", [])] + ["nope"])
+    val = {"unit": lambda: rnd.choice([0, 0.4, 1, 1, 2]), "swing": lambda: rnd.choice([-1, 0, 0.5, 1, "x"]), "parts": lambda: [part()], "partPaints": lambda: {part(): rnd.choice(["yellow", "nope"])}, "partMoves": lambda: {part(): rnd.choice([0, 1, 4])},
+           "fills": lambda: [{"from": 0, "to": rnd.choice([2, -1]), "outer": rnd.choice([1, "x"])}], "machineArrows": lambda: [{"points": [[1, 0, 0], [1, 4, 0]]}],
+           "num": lambda: rnd.choice([0, 0.01, 0.5, 1, 3, -1, 150, "x"]), "int": lambda: rnd.choice([0, 1, 3, 8, 200, -1, 1.5]), "bool": lambda: rnd.choice([True, False, 1]),
            "color": lambda: rnd.choice(scenes.LIB["paints"] + ["#12ab9f", "nope", True]), "color|bool": lambda: rnd.choice(["red", False, True, 3]),
            "point3": lambda: rnd.choice([[0.2, 1.1, 0.4], [0, 0, 0], [5, 9, -7], [1, 2]]), "points3": lambda: [[rnd.uniform(-1, 1), rnd.uniform(0, 2), rnd.uniform(-1, 1)] for _ in range(rnd.choice([1, 2, 3, 9]))],
            "solids": lambda: [{"shape": rnd.choice(["box", "ball", "cylinder", "blob"]), "size": rnd.choice([[0.2, 0.2, 0.2], [0.1], [0.1, 0.2], [0, 1, 1]])} for _ in range(rnd.choice([0, 1, 4]))]}
@@ -122,6 +125,36 @@ def scene_variant(d, rnd):
     elif rnd.random() < 0.5:
         d[where][i].pop("bookPicture", None)        # an old file, drawn in pen and wash
     return "%s/%d/picture -> %s" % (where, i, json.dumps(pic)[:110])
+
+
+def strip_variant(d, rnd):
+    """a strip or a row put together at random, right or wrong"""
+    import scenes
+    st = {k: [q for q, t in p["params"].items() if t in ("unit", "swing")] for k, p in scenes.PROPS.items()}
+    k = rnd.choice([k for k in st if st[k]] + ["machine"])
+    parts = [p.get("id") for p in d.get("parts", [])]
+    val = lambda: rnd.choice([0, 0.2, 0.5, 0.8, 1, 1, 3, "x"] if rnd.random() < 0.3 else [0, 0.2, 0.5, 0.8, 1])
+    state = lambda: {rnd.choice(st[k]): val()} if k != "machine" else rnd.choice([{"paint": {rnd.choice(parts + ["nope"]): rnd.choice(["red", "yellow", "nope"])}}, {"hide": [rnd.choice(parts)]}, {"arrows": [{"points": [[0, -3, 0], [0, 3, 0]]}]}, {"fill": [{"from": 0, "to": 3, "outer": rnd.choice([1, "x", [[0, 1], [3, 2]]])}]}])
+    words_ = ["Cold at first.", "Then warmer, because it grows.", "Now it snaps, so it stops.", "Later it rests, but only once."]
+    n = rnd.choice([1, 2, 3, 3, 3, 4, 5])
+    if rnd.random() < 0.65:
+        b = {"title": "How it changes", "kind": "strip", "bookPicture": {"height": rnd.choice([60, 70, 84, 84, 98, 150]), "ground": rnd.choice(["none", "shadow"]), "items": [dict({"id": "a", "prop": k}, **state())]},
+             "frames": [dict({"caption": words_[i % 4]}, **({"change": {rnd.choice(["a", "a", "a", "a", "a", "a", "b"]): state()}} if i else {})) for i in range(n)]}
+        for f in b["frames"]:
+            for q, vs in (("step", [1, 2, 3, 9, "1"]), ("drive", [0, 0.5, 1, 2]), ("add", [[{"prop": "flowArrow", "points": [[0, 0, 0.1], [0.1, 0.1, 0.1]], "width": 0.03}], "x"]), ("remove", [["a"], []]), ("turn", [30])):
+                if rnd.random() < 0.10:
+                    f[q] = rnd.choice(vs)
+        if rnd.random() < 0.4:
+            b["numbered"] = rnd.choice([True, False, 1])
+    else:
+        b = {"title": "Kinds of it", "kind": "row", "bookPicture": {"turn": rnd.choice([-20, 20]), "ground": "none"}, "frames": [{"caption": words_[i % 4], "items": [{"prop": rnd.choice(["mug", "teapot", "kettle", "blender", "battery", "balloon", "house", "turbojet"])}]} for i in range(n)]}
+        if rnd.random() < 0.6:
+            b["toScale"] = rnd.choice([False, False, True, "no"])
+    if not isinstance(d.get("boxes"), list) or len(d["boxes"]) != 2:
+        return "no boxes"
+    b["sources"] = copy.deepcopy((d["boxes"][0] or {}).get("sources")) if isinstance(d["boxes"][0], dict) else []
+    d["boxes"][rnd.choice([1, 1, 1, 1, 1, 0])] = b
+    return "boxes/1 -> %s" % json.dumps(b)[:120]
 
 
 def event_variant(d, rnd, ids):
@@ -163,6 +196,8 @@ def mutate(base, rnd):
     d = copy.deepcopy(base)
     if rnd.random() < 0.15:
         return d, event_variant(d, rnd, ids_of(d))
+    if rnd.random() < 0.18:
+        return d, strip_variant(d, rnd)
     if rnd.random() < 0.3:
         return d, scene_variant(d, rnd)
     if rnd.random() < 0.2 and d.get("steps"):

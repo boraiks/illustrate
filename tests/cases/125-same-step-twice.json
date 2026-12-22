@@ -1,0 +1,11 @@
+{
+ "about": "two frames that go to the same step",
+ "base": "kettle",
+ "expect": "already goes to that step",
+ "patch": [
+  {
+   "set": "boxes/1/frames/2/step",
+   "value": 5
+  }
+ ]
+}

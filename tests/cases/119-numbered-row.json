@@ -1,0 +1,11 @@
+{
+ "about": "a row with numbers",
+ "base": "jet-engine",
+ "expect": "for a strip only",
+ "patch": [
+  {
+   "set": "boxes/1/numbered",
+   "value": true
+  }
+ ]
+}

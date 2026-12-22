@@ -1,0 +1,11 @@
+{
+ "about": "a caption of four lines under a frame",
+ "base": "kettle",
+ "expect": "runs past three lines",
+ "patch": [
+  {
+   "set": "boxes/1/frames/1/caption",
+   "value": "Straightforward thermodynamic overheating progressively strengthens accumulating mechanical tension everywhere."
+  }
+ ]
+}

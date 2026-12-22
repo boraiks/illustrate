@@ -1,0 +1,11 @@
+{
+ "about": "a long step caption beside a strip: it takes two lines there",
+ "base": "kettle",
+ "expect": "pass",
+ "patch": [
+  {
+   "set": "steps/1/caption",
+   "value": "The electricity makes the hidden element under the shiny metal floor of the jug very, very hot."
+  }
+ ]
+}

@@ -147,7 +147,8 @@ let picT0 = 0;
 const picKeep = () => clamp(Math.ceil((window.devicePixelRatio || 1)*scale*2.4)/2, 1.5, 3);
 function paintPic(q, sync){
   const t = performance.now(), keep = picKeep(), end = e => { q.shown = true; q.at = q.at || Math.round(performance.now() - picT0); q.c.classList.add('done'); if (e){ q.error = e.message; console.error('side picture (' + q.name + '):', e); } };
-  q.done = true; q.keep = keep; try { const spot = paintScene(q.c, q.pic, q.w, q.h, {keep, sync, shown:() => end(), failed:end}); if (q.svg){ placeNotes(q, spot); if (document.fonts && document.fonts.status !== 'loaded') document.fonts.ready.then(() => placeNotes(q, spot)); } } catch (e) { end(e); } q.ms = Math.round(performance.now() - t);
+  q.done = true; q.keep = keep; try { const G = q.shared; if (G && !G.views) G.views = sharedViews(G.pics, q.w, q.h, G.like);
+    const spot = paintScene(q.c, q.pic, q.w, q.h, Object.assign({keep, sync, shown:() => end(), failed:end}, G ? {view:G.views[q.i], zoom:1, shift:undefined} : {})); if (q.svg){ placeNotes(q, spot); if (document.fonts && document.fonts.status !== 'loaded') document.fonts.ready.then(() => placeNotes(q, spot)); } } catch (e) { end(e); } q.ms = Math.round(performance.now() - t);
 }
 // right after the machine's first frame: the pictures the reader sees, together; then the other facts', one in a frame
 function paintNext(){
@@ -157,12 +158,34 @@ function paintNext(){
 const BOX_EL = ['box1', 'box2'].map($);
 const BOXES = (DATA.boxes || []).map((b, i) => ({el:BOX_EL[i], part:b.part || null, a:b.anchors || [], data:b}));
 BOX_EL.forEach((el, i) => { if (!BOXES[i]) el.remove(); });
+stage.classList.toggle('wide', isWide((DATA.boxes || [])[1])); stage.classList.toggle('many', NSTEP > 5);
+// a strip or a row: the frames, each a picture with its caption. A frame that names a step or a setting of the control is a
+// button: it brings the machine to that state, and it is marked for as long as the machine is in it
+const FRAMES = [];
+function buildFrames(B){
+  const b = B.data, n = b.frames.length, pics = framePics(b), w = frameW(n), shared = {pics, like:b.kind === 'strip' ? 'strip' : b.toScale === false ? 'apart' : 'row', views:null}, host = document.createElement('div'); host.className = 'frames n' + n;
+  b.frames.forEach((f, i) => { const go = f.step !== undefined || f.drive !== undefined, el = document.createElement(go ? 'button' : 'div'); el.className = 'frame' + (go ? ' go' : ''); el.innerHTML = '<div class="sidepic"></div><p>' + (b.numbered ? '<span class="num">' + (i + 1) + '.</span>' : '') + richText(f.caption) + '</p>';
+    const c = picCanvas({bookPicture:pics[i]}, w, 'pic', b.title + ', frame ' + (i + 1)), q = PICQ[PICQ.length-1]; q.shared = shared; q.i = i; el.querySelector('.sidepic').appendChild(c); host.appendChild(el);
+    if (go){ el.type = 'button'; el.title = f.step !== undefined ? 'Show step ' + f.step + ' in the drawing' : 'Set the control to ' + Math.round(f.drive*100) + '%'; const F = {el, f, on:false, set:false}; FRAMES.push(F); el.addEventListener('click', e => { e.stopPropagation(); pressFrame(F); }); } });
+  return host;
+}
+const atDrive = F => F.set && Math.abs((eng.leverAnim ? eng.leverAnim.to : eng.lever) - F.f.drive) < 0.02;   // the control was set by this frame and nobody has moved it since
+const frameShown = F => F.f.step !== undefined ? !opening && !overview && stepIdx === F.f.step - 1 && !FRAMES.some(atDrive) : atDrive(F);
+function pressFrame(F){
+  stopPlay(); const was = F.on; FRAMES.forEach(q => { q.set = false; });
+  if (F.f.step !== undefined){ if (was) showAll(); else goStep(F.f.step - 1); return; }
+  if (was) return; F.set = true; HOLD = null; eng.leverAnim = {from:eng.lever, to:F.f.drive, t0:clock(), dur:RM ? 0 : 500};
+}
+function updateFrames(){ FRAMES.forEach(F => { const on = frameShown(F); if (on === F.on) return; F.on = on; F.el.classList.toggle('on', on); F.el.setAttribute('aria-pressed', on ? 'true' : 'false'); }); }
 BOXES.forEach(B => {
   const b = B.data, caps = b.captions || [];
   B.el.setAttribute('aria-label', b.title);
-  B.el.innerHTML = '<h2>'+esc(b.title)+'</h2><div class="sidepic"></div>'
-    + '<div class="sidecaps n'+caps.length+'">'+caps.map(c => '<p>'+richText(c)+'</p>').join('')+'</div>';
-  B.el.querySelector('.sidepic').appendChild(picCanvas(b, PICW[BOXES.indexOf(B)], 'pic', b.title));
+  if (isWide(b)){ B.el.innerHTML = '<h2>'+(b.toScale === false && b.kind === 'row' ? '<span class="apart">not to scale</span>' : '')+esc(b.title)+'</h2>'; B.el.appendChild(buildFrames(B)); }
+  else {
+    B.el.innerHTML = '<h2>'+esc(b.title)+'</h2><div class="sidepic"></div>'
+      + '<div class="sidecaps n'+caps.length+'">'+caps.map(c => '<p>'+richText(c)+'</p>').join('')+'</div>';
+    B.el.querySelector('.sidepic').appendChild(picCanvas(b, PICW[BOXES.indexOf(B)], 'pic', b.title));
+  }
   B.line = leaderLine('0.9'); B.line.style.opacity = '0'; B.op = 0; B.vis = false;
   if (!B.part){ B.el.classList.add('nopart'); return; }
   B.el.dataset.part = B.part;

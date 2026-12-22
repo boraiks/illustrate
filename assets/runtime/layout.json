@@ -225,6 +225,19 @@
       "maxBottom": 568
     }
   },
+  "wide": {
+    "note": "When the second box is a strip or a row it is wide: it runs along the bottom right, beside the steps, and the steps, their caption and the play controls move into the space left of it. box: x, y, width; bottom: how far down it may run; center, room: the steps' own space; thumb, thumbGap: the narrower thumbnails for more than five steps; caption, line: the caption's place (two lines) and its line height; transport: the play controls; gap: between frames, by their number.",
+    "box": [780, 604, 460],
+    "bottom": 790,
+    "center": 532,
+    "room": 464,
+    "thumb": 64,
+    "thumbGap": 16,
+    "caption": 698,
+    "line": 18,
+    "transport": 750,
+    "gap": {"2": 18, "3": 14, "4": 10}
+  },
   "lines": {
     "note": "Leader lines (assets/runtime/routes.js and scripts/route.py). margin: page px from any text; apart: from another line; minLeg: the shortest leg of a bent line; shortLeg: a 45 degree leg is short up to here; jogs: lengths tried for the first of three legs; outward: how squarely a line leaves its start; cost: what each choice costs, in px of length.",
     "margin": 6.5,

@@ -1,0 +1,11 @@
+{
+ "about": "a long step name when six steps stand beside a strip",
+ "base": "kettle",
+ "expect": "too wide for its thumbnail",
+ "patch": [
+  {
+   "set": "steps/2/name",
+   "value": "Warming upwards"
+  }
+ ]
+}

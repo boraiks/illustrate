@@ -1,6 +1,6 @@
 # The subject file (format illustrate/1)
 
-One JSON object describes one machine. The runtime draws it; the validator (`scripts/validate.py`, also run by `scripts/build.py`) rejects anything outside this page. Unknown keys are errors. This page is complete on its own: every key, type, range and default is in the tables at the end, each with a short valid snippet. The examples only illustrate. `examples/jet-engine.json` is the canonical worked example: it is the page the owner approved as the standard for look and explanation. `examples/water-pump.json` was written the way a new author would write it (no camera nudges, no hand detail, default framing); `examples/hair-dryer.json` shows parts off the axis, a glowing coil and a wire; `examples/blender.json` is upright, with a see-through jar and a swirling drink; `examples/ducted-fan.json` is the smallest.
+One JSON object describes one machine. The runtime draws it; the validator (`scripts/validate.py`, also run by `scripts/build.py`) rejects anything outside this page. Unknown keys are errors. This page is complete on its own: every key, type, range and default is in the tables at the end, each with a short valid snippet. The examples only illustrate. `examples/jet-engine.json` is the canonical worked example: the standard for look and explanation. `examples/water-pump.json` was written the way a new author would write it (no camera nudges, no hand detail, default framing); `examples/hair-dryer.json` shows parts off the axis, a glowing coil and a wire; `examples/blender.json` is upright, with a see-through jar and a swirling drink; `examples/ducted-fan.json` is the smallest.
 
 ## Frame and units
 
@@ -77,7 +77,7 @@ The gate also reads the caption and the step's moment, and refuses a close-up wh
 - the caption says a part clicks, snaps or flips and nothing in the circle moves (give the part a `move`);
 - two steps in a row show the same picture at the same moment.
 
-It was calibrated on 61 close-ups (every example, and every outside test's page as built then and now), each judged by eye; it agrees on 57 (tests/lens_calibration.py).
+It was calibrated on 61 close-ups (every example, and pages written by other authors), each judged by eye; it agrees on 57 (tests/lens_calibration.py).
 
 Every close-up, chosen or written by hand, is then measured by the same gate: share of the circle, unobstructed share, how much is cut off, edge-on, a lone shape with nothing round it, a flat area with no depth. A view that fails is an error stating the measured fact and one fix the build has tried and seen pass (hide a named shape, look at the subject with the part round it, or leave the hand-set camera out).
 
@@ -156,6 +156,42 @@ You write which props there are and where they stand, in metres; the page draws 
 - A prop that hangs in the air is refused, and one that would be a few pixels large is warned about.
 - What the library lacks is put together with `{"prop": "made", "solids": [...]}` from boxes, cylinders, turned shapes, rods and plates. If that does not give a recognisable thing, choose another fact.
 - Flat pieces (`{"piece": ...}`) are only for a step's own `thumb`.
+
+### Strips and rows
+
+The commonest small picture in the reference books is not one picture but a few in a line. A **strip** is one thing drawn two to four times in changing states: cold, hot, snapped. A **row** is two to four kinds side by side. Either is the page's second box (`boxes[1]`), and only that one: it needs width, so it takes a wide place at the foot of the page, right of the steps, and the steps, their caption and the play controls move into the space on its left. The rest of the page keeps its places. A page still has two boxes.
+
+A strip describes the thing once, as it is in the first frame, and then only what differs:
+
+```json
+{"title": "Why the disc clicks", "kind": "strip", "numbered": true,
+ "bookPicture": {"height": 98, "turn": -10, "tilt": 11, "ground": "none", "items": [
+  {"id": "disc", "prop": "snapDisc", "bend": -1}, {"id": "contacts", "prop": "contacts", "at": [0, 0.0133, 0]}]},
+ "frames": [
+  {"caption": "**Cold:** two metals joined in one dome."},
+  {"caption": "**Hotter:** one metal grows more, straining it.", "change": {"disc": {"bend": -0.72, "hot": 0.75}}, "step": 5},
+  {"caption": "**Snap!** It flips, like an umbrella in the wind.", "change": {"disc": {"bend": 1, "hot": 1}, "contacts": {"open": 1}},
+   "add": [{"prop": "flowArrow", "color": "red", "width": 0.006, "points": [[-0.0075, 0.0105, 0.006], [-0.0075, 0.0185, 0.006]]}], "step": 6}],
+ "sources": [{"name": "...", "url": "https://...", "quote": "..."}]}
+```
+
+- All frames share one view and one framing, worked out over all of them together, so that only what changes moves. `turn`, `tilt`, `height` and the rest of the view stand in `bookPicture`, never in a frame.
+- `change` sets keys of a prop that has an `id` (a part bent, opened, filled, moved, turned, coloured); `add` and `remove` bring things in and take them away. Two neighbouring frames that draw the same picture are refused, and so is a prop that turns into another one: that is a row.
+- Props made for changing are in `reference/library.md`, Things with states. `{"prop": "machine"}` is the page's own machine, cut open as on the opening page: white, with only the parts named in `paint` in colour. `fill` stands a liquid in it, `arrows` go where flows and labels go (points `[r, s, phi]`), `move` puts its moving parts either way, `hide` leaves parts out.
+- A frame with `step` or `drive` can be clicked: the big drawing goes to that step, or the control to that setting (0 switches it off), and the frame stays marked for as long as the machine is in that state. The word in bold is underlined as a sign of it. Other frames are plain pictures. Nothing plays by itself.
+- `numbered` puts 1, 2, 3 before the captions. Use it when the order is the point.
+
+A row gives each kind its own frame, and the shared view alone in `bookPicture`:
+
+```json
+{"title": "Kinds of jet engine", "kind": "row", "bookPicture": {"height": 82, "turn": 24, "tilt": 12, "ground": "none"},
+ "frames": [{"caption": "**Turbofan:** most air goes round the core.", "items": [{"prop": "turbofan"}]},
+            {"caption": "**Turboprop:** its turbine turns a propeller.", "items": [{"prop": "turboprop", "at": [0, -0.3, 0]}]}], "sources": [{...}]}
+```
+
+- One scale and one ground line for all, so that sizes compare as they are. When one thing would be tiny beside another the build says so: choose things of like size, or write `"toScale": false`; each then fills its frame, and the page prints "not to scale".
+- A frame's caption has up to 12 words on up to three lines, and must say something the frames before it have not said. Two lines leave room for a picture about 98 px high, three lines for 84.
+- A box of kind `kinds` (one picture, up to three captions under it) still works in either box.
 
 ### The older scenes
 
@@ -1442,7 +1478,7 @@ Before the book style the side pictures were small lit scenes: props in a settin
 | key | type and range | default | meaning |
 |---|---|---|---|
 | `title` | up to 4 words, one line | required |  |
-| `kind` | related object, another use, kinds | required |  |
+| `kind` | related object, another use, kinds, strip, row | required | strip and row have keys of their own, see below |
 | `part` | part id | none | draws a leader to it |
 | `anchors` | points | none | where the leader meets the part |
 | `captions` | 1 or 2 texts of up to 14 words (kinds: up to 3, each may open with **Name:**) | required |  |
@@ -1452,6 +1488,52 @@ Before the book style the side pictures were small lit scenes: props in a settin
 
 ```json
 {"title": "Hotter cousin", "kind": "related object", "captions": ["A heat gun works the same way, but it can soften old paint."], "bookPicture": {...}, "sources": [{...}]}
+```
+
+### boxes[1] as a strip or a row
+
+| key | type and range | default | meaning |
+|---|---|---|---|
+| `title` | up to 6 words, one line | required |  |
+| `kind` | strip or row | required | only the second box can be one |
+| `bookPicture` | book picture | strip | strip: the one thing its frames share, as it is in the first frame; props that change have an "id". row: only the view (turn, tilt, fov, height, ground) |
+| `frames` | 2 to 4 frames | required | left to right |
+| `numbered` | true or false | false | strip: a number before each caption, when the order is the point |
+| `toScale` | true or false | true | row: false fits each thing to its own frame, and the page says "not to scale" |
+| `part` | part id | none | draws a leader to it |
+| `anchors` | points | none | where the leader meets the part |
+| `sources` | 1 to 3 | required |  |
+
+```json
+{"title": "Why the disc clicks", "kind": "strip", "bookPicture": {"items": [{"id": "disc", "prop": "snapDisc", "bend": -1}]}, "frames": [{"caption": "**Cold:** two metals in one shallow dome."}, {"caption": "**Snap!** Heat flips it over.", "change": {"disc": {"bend": 1, "hot": 1}}}], "sources": [{...}]}
+```
+
+### boxes[].frames[] of a strip
+
+| key | type and range | default | meaning |
+|---|---|---|---|
+| `caption` | up to 12 words, 3 lines | required | may open with **Lead:** |
+| `change` | {id: {key: value}} | none | what differs from the shared drawing: any key of that prop, or at, turn, tip, scale |
+| `add` | list of props | none | things only this frame has, such as an arrow |
+| `remove` | list of ids | none | things this frame has not |
+| `notes` | 1 or 2 captions in the picture | none | as in a book picture |
+| `step` | step number from 1 | none | clicking the frame shows that step in the drawing |
+| `drive` | 0..1 | none | clicking the frame moves the control there |
+
+```json
+{"caption": "**Snap!** It flips the other way.", "change": {"disc": {"bend": 1, "hot": 1}}, "step": 6}
+```
+
+### boxes[].frames[] of a row
+
+| key | type and range | default | meaning |
+|---|---|---|---|
+| `caption` | up to 12 words, 3 lines | required | may open with **Name:** |
+| `items` | list of props | required | one of the kinds |
+| `notes` | 1 or 2 captions in the picture | none |  |
+
+```json
+{"caption": "**Turboprop:** its turbine turns a propeller.", "items": [{"prop": "turboprop"}]}
 ```
 
 ### a source

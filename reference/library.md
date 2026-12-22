@@ -44,7 +44,7 @@ Every prop also takes `at`, `turn`, `tip`, `scale` and `floor` (spec, scene.item
 
 | prop | what it is | size | its own keys |
 |---|---|---|---|
-| `blender` | a jug blender | 0.24 x 0.41 x 0.21 | `color` (colour); `drink` (milk, smoothie, juice, coffee, tea, beer, water, green); `fill` (number) |
+| `blender` | a jug blender | 0.24 x 0.41 x 0.21 | `color` (colour); `drink` (milk, smoothie, juice, coffee, tea, beer, water, green); `fill` (number); `food` (whole, chopped, smooth) |
 | `foodProcessor` | a food processor with chopped food in its bowl | 0.29 x 0.4 x 0.23 | `color` (colour); `food` (carrot, greens) |
 | `glassware` | a tall glass, with a straw | 0.076 x 0.19 x 0.076 | `drink` (milk, smoothie, juice, coffee, tea, beer, water, green); `fill` (number); `straw` (colour or false); `froth` (true/false) |
 | `milkshake` | a milkshake with cream and a cherry | 0.074 x 0.25 x 0.072 | `drink` (milk, smoothie, juice, coffee, tea, beer, water, green) |
@@ -85,7 +85,7 @@ Every prop also takes `at`, `turn`, `tip`, `scale` and `floor` (spec, scene.item
 | `chair` | a chair | 0.46 x 1 x 0.5 | `color` (colour) |
 | `sofa` | a sofa | 1.7 x 0.9 x 0.84 | `color` (colour); `width` (number); `cushion` (colour) |
 | `tv` | a television on its cabinet | 1.3 x 1.1 x 0.41 | `show` (football, news) |
-| `door` | a panelled door; stripped shows bare wood and curling paint | 0.98 x 2.1 x 0.17 | `color` (colour); `stripped` (true/false) |
+| `door` | a panelled door; stripped shows bare wood and curling paint | 0.98 x 2.1 x 0.17 | `color` (colour); `stripped` (true/false); `open` (0 to 1) |
 | `stove` | an iron stove with a chimney pipe | 0.56 x 1.8 x 0.5 | `color` (colour); `pipe` (number) |
 | `washer` | a washing machine | 0.6 x 0.85 x 0.62 | `color` (colour) |
 | `musicStand` | a music stand | 0.46 x 1.3 x 0.35 | none |
@@ -104,7 +104,7 @@ Every prop also takes `at`, `turn`, `tip`, `scale` and `floor` (spec, scene.item
 | `hose` | a ribbed hose through points | as given | `points` required (points [x, height, z]); `radius` (number); `color` (colour) |
 | `bonnet` | a metal hair-drying bonnet | 0.43 x 0.35 x 0.48 | `color` (colour) |
 | `barrel` | a wooden barrel | 0.57 x 0.69 x 0.63 | `color` (colour); `tap` (true/false) |
-| `bucket` | a wooden bucket | 0.28 x 0.42 x 0.28 | `color` (colour); `drink` (milk, smoothie, juice, coffee, tea, beer, water, green) |
+| `bucket` | a wooden bucket | 0.28 x 0.42 x 0.28 | `color` (colour); `drink` (milk, smoothie, juice, coffee, tea, beer, water, green); `fill` (0 to 1) |
 | `campStove` | a small gas stove, lit | 0.14 x 0.19 x 0.13 | `color` (colour) |
 
 ### Water
@@ -168,7 +168,7 @@ Every prop also takes `at`, `turn`, `tip`, `scale` and `floor` (spec, scene.item
 
 | prop | what it is | size | its own keys |
 |---|---|---|---|
-| `reverserEngine` | a jet engine braking the plane: its rear sleeve slid back, the grille bare; front to the right | 4.7 x 3.2 x 2.5 | `color` (colour); `trim` (colour) |
+| `reverserEngine` | a jet engine that can brake the plane: open 1 its rear sleeve slid back, the grille bare; 0 closed; front to the right | 4.7 x 3.2 x 2.5 | `color` (colour); `trim` (colour); `open` (0 to 1) |
 | `engineFront` | the front of an airliner's engine, close: fan and nose cone with a painted swirl; the rest fades out | 3 x 2.6 x 2.6 | `color` (colour) |
 | `tailFan` | a helicopter's ringed tail fan, blades at uneven spacings; the boom fades out to the right | 4.3 x 2.7 x 0.54 | `color` (colour); `spin` (number) |
 
@@ -219,6 +219,23 @@ Every prop also takes `at`, `turn`, `tip`, `scale` and `floor` (spec, scene.item
 | prop | what it is | size | its own keys |
 |---|---|---|---|
 | `made` | anything the library lacks, put together from simple solids | as given | `solids` required (list of solids (spec, made.solids[])) |
+
+### Things with states
+
+| prop | what it is | size | its own keys |
+|---|---|---|---|
+| `machine` | the page's own machine, cut open as on the opening page: white, with only the parts you name in colour | 1 x 0.6 x 0.6 | `size` (number); `paint` ({part id: colour}); `hide` ([part ids]); `move` ({part id: 0 to 1}); `fill` ([{from, to, outer, inner, layer, color}], [s, r] in the machine's units); `arrows` ([{points: [[r, s, phi], ...], width, color}]) |
+| `snapDisc` | a snap disc cut in half: two metals in one shallow dome; bend -1 domes down, 1 up; hot 0 to 1; pin: a rod on it this long | 0.03 x 0.011 x 0.015 | `bend` (-1 to 1); `hot` (0 to 1); `pin` (number) |
+| `contacts` | two springy electric contacts: open 0 touching, 1 apart | 0.045 x 0.013 x 0.0069 | `open` (0 to 1); `color` (colour) |
+| `bimetal` | a strip of two metals held at one end: bend 0 straight, 1 up, -1 down; hot 0 to 1 | 0.15 x 0.1 x 0.034 | `bend` (-1 to 1); `hot` (0 to 1) |
+| `spring` | a coil spring between two plates: squash 0 at rest, 1 pressed, -1 pulled | 0.092 x 0.2 x 0.092 | `squash` (-1 to 1); `color` (colour) |
+| `syringe` | a syringe lying down: push 0 drawn out, 1 pressed home | 0.21 x 0.052 x 0.052 | `push` (0 to 1); `drink` (milk, smoothie, juice, coffee, tea, beer, water, green) |
+| `thermometer` | a thermometer: level 0 cold, 1 hot | 0.075 x 0.23 x 0.04 | `level` (0 to 1); `color` (colour) |
+| `balloon` | a balloon: fill 0 limp, 1 full | 0.33 x 0.26 x 0.26 | `fill` (0 to 1); `color` (colour) |
+| `battery` | a battery with a gauge: level 0 empty, 1 full | 0.073 x 0.15 x 0.074 | `level` (0 to 1); `color` (colour) |
+| `tap` | a water tap: open 0 shut, 1 running full | 0.2 x 0.28 x 0.1 | `open` (0 to 1); `color` (colour) |
+| `flapValve` | a pipe cut open with a one-way flap in it: open 0 shut, 1 wide; the flow goes to the right | 0.26 x 0.12 x 0.11 | `open` (0 to 1); `color` (colour) |
+| `umbrella` | an umbrella: open 0 shut, 1 open; bend 1 as it should be, -1 blown inside out | 1 x 0.83 x 1 | `open` (0 to 1); `bend` (-1 to 1); `color` (colour) |
 
 <!-- props:end -->
 

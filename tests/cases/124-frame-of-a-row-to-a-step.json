@@ -1,0 +1,11 @@
+{
+ "about": "a row's frame that should follow the machine",
+ "base": "jet-engine",
+ "expect": "A row stands still",
+ "patch": [
+  {
+   "set": "boxes/1/frames/0/step",
+   "value": 1
+  }
+ ]
+}

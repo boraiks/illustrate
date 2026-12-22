@@ -1,0 +1,13 @@
+{
+ "about": "a strip that colours a part the machine does not have",
+ "base": "water-pump",
+ "expect": "is not a part of this machine",
+ "patch": [
+  {
+   "set": "boxes/1/bookPicture/items/0/paint",
+   "value": {
+    "propeller": "yellow"
+   }
+  }
+ ]
+}

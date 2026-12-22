@@ -20,7 +20,7 @@ LIQ_BODY = {"water": 0.32, "milk": 0.9, "juice": 0.78, "smoothie": 0.84, "soup":
 LENS_LIQUID = 0.45              # in the lens a liquid is drawn this much clearer, so what is in it shows
 FOV = 30.0
 GRID = 32
-# the gate (calibrated on the approved jet close-ups and on the unreadable ones of the fourth outside test)
+# the gate (calibrated on the jet example's close-ups, which read well, and on three that do not)
 GATE = {"share_min": 0.06, "unob_min": 0.35, "crop_max": 0.92, "ratio_min": 0.12, "lonely_context": 0.02, "flat_depth": 0.05, "flat_parts": 3, "plain_detail": 0.2,
         "slab_caps": 0.55}
 
@@ -301,8 +301,8 @@ STRUCTURED = {"coil", "blades", "knife", "toothed", "array", "lathe"}
 
 
 def gate_fails(m):
-    """the measured reasons a view is not readable (empty when it is). Calibrated: every approved jet close-up passes;
-    the dial, the coupling and the drink of the fourth outside test fail."""
+    """the measured reasons a view is not readable (empty when it is). Calibrated: every close-up of the jet example passes;
+    the dial, the coupling and the drink of tests/fixtures/blender-t4-built.json fail."""
     g = GATE
     out = []
     if m["seen"] < 0.01:

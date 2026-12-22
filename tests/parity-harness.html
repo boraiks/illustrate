@@ -31,6 +31,7 @@ async function checkPage(url, snaps, w, h, noLines){
     if (!win || (!win.__illustrate && !win.__illustrateFailed)){ out.failed = 'did not load'; return out; }
     if (win.__illustrateFailed){ out.failed = win.__illustrateFailed; return out; }
     const A = win.__illustrate, n = win.document.querySelectorAll('.thumb').length;
+    if (A.frames().some(q => q.on)) out.bad.push('the page opens with a frame of its strip marked');
     A.advance(300); A.paintPictures();
     for (let i=0;i<n;i++){ A.goStep(i); A.advance(700); }
     for (let k=0;k<snaps;k++){
@@ -41,6 +42,10 @@ async function checkPage(url, snaps, w, h, noLines){
     out.notes = A.notes().reduce((n, q) => n + q[1].length, 0);
     if (!noLines){ const L = A.sweepLines(); L.problems.slice(0, 5).forEach(p => out.problems.push(p)); out.lines = [L.states, L.straight, L.one, L.two, L.dropped.length, L.fromBuild, A.placeMs().median];
     if (L.fromBuild < 2 + 2*n) out.bad.push('the page draws its own lines in ' + (2 + 2*n - L.fromBuild) + ' plain views instead of the build\'s'); }
+    // a strip's frames: none is marked for a reader who has not chosen, each brings the machine to its state and is marked while it is there
+    const FR = A.frames(); FR.forEach((F, i) => { A.press(i); A.advance(1500); const M = A.model(); if (!A.frames()[i].on) out.bad.push('frame ' + (i + 1) + ' of the strip is not marked after a click'); if (F.step !== undefined && M.step !== F.step - 1) out.bad.push('the frame for step ' + F.step + ' shows step ' + (M.step + 1)); if (A.frames().filter(q => q.on).length !== 1) out.bad.push('more than one frame of the strip is marked');
+      A.agree().bad.forEach(b => out.bad.push(b)); A.checkNow(16).forEach(b => out.problems.push('after a click on a frame: ' + b)); });
+    if (FR.length){ const l = FR.length - 1; if (FR[l].step !== undefined){ A.press(l); A.advance(1500); if (!A.overview() || A.frames().some(q => q.on)) out.bad.push('a second click on a frame does not let go'); } } out.frames = FR.length;
     A.agree().bad.forEach(b => out.bad.push(b));
     if (A.selfCheck().seen.length || win.document.getElementById('checkBanner').classList.contains('show')) out.bad.push('a check ran or showed for a reader');
   } catch (e) { out.failed = 'harness: ' + (e && e.message); }

@@ -198,7 +198,11 @@
     "look": "num"
    },
    "required": [],
-   "size": [0.589, 1.82, 0.333]
+   "size": [
+    0.589,
+    1.82,
+    0.333
+   ]
   },
   "sleeveHands": {
    "group": "People",
@@ -208,7 +212,11 @@
     "skin": "int"
    },
    "required": [],
-   "size": [0.314, 0.506, 0.403]
+   "size": [
+    0.314,
+    0.506,
+    0.403
+   ]
   },
   "blender": {
    "group": "Kitchen and food",
@@ -216,10 +224,15 @@
    "params": {
     "color": "color",
     "drink": "enum:milk|smoothie|juice|coffee|tea|beer|water|green",
-    "fill": "num"
+    "fill": "num",
+    "food": "enum:whole|chopped|smooth"
    },
    "required": [],
-   "size": [0.239, 0.412, 0.206]
+   "size": [
+    0.239,
+    0.412,
+    0.206
+   ]
   },
   "foodProcessor": {
    "group": "Kitchen and food",
@@ -229,7 +242,11 @@
     "food": "enum:carrot|greens"
    },
    "required": [],
-   "size": [0.293, 0.397, 0.232]
+   "size": [
+    0.293,
+    0.397,
+    0.232
+   ]
   },
   "glassware": {
    "group": "Kitchen and food",
@@ -241,7 +258,11 @@
     "froth": "bool"
    },
    "required": [],
-   "size": [0.076, 0.186, 0.076]
+   "size": [
+    0.076,
+    0.186,
+    0.076
+   ]
   },
   "milkshake": {
    "group": "Kitchen and food",
@@ -250,7 +271,11 @@
     "drink": "enum:milk|smoothie|juice|coffee|tea|beer|water|green"
    },
    "required": [],
-   "size": [0.0738, 0.25, 0.072]
+   "size": [
+    0.0738,
+    0.25,
+    0.072
+   ]
   },
   "mug": {
    "group": "Kitchen and food",
@@ -261,7 +286,11 @@
     "steam": "bool"
    },
    "required": [],
-   "size": [0.122, 0.092, 0.084]
+   "size": [
+    0.122,
+    0.092,
+    0.084
+   ]
   },
   "teapot": {
    "group": "Kitchen and food",
@@ -270,7 +299,11 @@
     "color": "color"
    },
    "required": [],
-   "size": [0.296, 0.168, 0.178]
+   "size": [
+    0.296,
+    0.168,
+    0.178
+   ]
   },
   "kettle": {
    "group": "Kitchen and food",
@@ -281,7 +314,11 @@
     "steam": "bool"
    },
    "required": [],
-   "size": [0.246, 0.238, 0.172]
+   "size": [
+    0.246,
+    0.238,
+    0.172
+   ]
   },
   "hob": {
    "group": "Kitchen and food",
@@ -291,14 +328,22 @@
     "burner": "int"
    },
    "required": [],
-   "size": [0.6, 0.921, 0.644]
+   "size": [
+    0.6,
+    0.921,
+    0.644
+   ]
   },
   "carrot": {
    "group": "Kitchen and food",
    "about": "a carrot",
    "params": {},
    "required": [],
-   "size": [0.246, 0.0509, 0.088]
+   "size": [
+    0.246,
+    0.0509,
+    0.088
+   ]
   },
   "fruit": {
    "group": "Kitchen and food",
@@ -308,7 +353,11 @@
     "color": "color"
    },
    "required": [],
-   "size": [0.0831, 0.0824, 0.0831]
+   "size": [
+    0.0831,
+    0.0824,
+    0.0831
+   ]
   },
   "tin": {
    "group": "Kitchen and food",
@@ -322,7 +371,11 @@
     "cat": "bool"
    },
    "required": [],
-   "size": [0.101, 0.13, 0.101]
+   "size": [
+    0.101,
+    0.13,
+    0.101
+   ]
   },
   "scales": {
    "group": "Kitchen and food",
@@ -331,14 +384,22 @@
     "color": "color"
    },
    "required": [],
-   "size": [0.244, 0.21, 0.244]
+   "size": [
+    0.244,
+    0.21,
+    0.244
+   ]
   },
   "beerMug": {
    "group": "Kitchen and food",
    "about": "a glass mug of beer",
    "params": {},
    "required": [],
-   "size": [0.131, 0.125, 0.084]
+   "size": [
+    0.131,
+    0.125,
+    0.084
+   ]
   },
   "fridge": {
    "group": "Kitchen and food",
@@ -347,7 +408,11 @@
     "color": "color"
    },
    "required": [],
-   "size": [0.62, 1.75, 0.678]
+   "size": [
+    0.62,
+    1.75,
+    0.678
+   ]
   },
   "flask": {
    "group": "Laboratory and desk",
@@ -357,14 +422,22 @@
     "drink": "enum:milk|smoothie|juice|coffee|tea|beer|water|green"
    },
    "required": [],
-   "size": [0.106, 0.146, 0.106]
+   "size": [
+    0.106,
+    0.146,
+    0.106
+   ]
   },
   "testTubes": {
    "group": "Laboratory and desk",
    "about": "a rack of test tubes",
    "params": {},
    "required": [],
-   "size": [0.228, 0.146, 0.07]
+   "size": [
+    0.228,
+    0.146,
+    0.07
+   ]
   },
   "microscope": {
    "group": "Laboratory and desk",
@@ -373,7 +446,11 @@
     "color": "color"
    },
    "required": [],
-   "size": [0.15, 0.441, 0.221]
+   "size": [
+    0.15,
+    0.441,
+    0.221
+   ]
   },
   "notebook": {
    "group": "Laboratory and desk",
@@ -382,14 +459,22 @@
     "color": "color"
    },
    "required": [],
-   "size": [0.309, 0.0382, 0.21]
+   "size": [
+    0.309,
+    0.0382,
+    0.21
+   ]
   },
   "plan": {
    "group": "Laboratory and desk",
    "about": "an old drawing of a machine on a scroll",
    "params": {},
    "required": [],
-   "size": [0.498, 0.028, 0.325]
+   "size": [
+    0.498,
+    0.028,
+    0.325
+   ]
   },
   "book": {
    "group": "Laboratory and desk",
@@ -398,14 +483,22 @@
     "color": "color"
    },
    "required": [],
-   "size": [0.17, 0.037, 0.228]
+   "size": [
+    0.17,
+    0.037,
+    0.228
+   ]
   },
   "candle": {
    "group": "Laboratory and desk",
    "about": "a lit candle in a holder",
    "params": {},
    "required": [],
-   "size": [0.116, 0.223, 0.116]
+   "size": [
+    0.116,
+    0.223,
+    0.116
+   ]
   },
   "lamp": {
    "group": "Laboratory and desk",
@@ -414,7 +507,11 @@
     "color": "color"
    },
    "required": [],
-   "size": [0.368, 0.502, 0.2]
+   "size": [
+    0.368,
+    0.502,
+    0.2
+   ]
   },
   "bulb": {
    "group": "Laboratory and desk",
@@ -423,7 +520,11 @@
     "on": "bool"
    },
    "required": [],
-   "size": [0.063, 0.108, 0.063]
+   "size": [
+    0.063,
+    0.108,
+    0.063
+   ]
   },
   "clock": {
    "group": "Laboratory and desk",
@@ -434,7 +535,11 @@
     "minute": "num"
    },
    "required": [],
-   "size": [0.3, 0.3, 0.059]
+   "size": [
+    0.3,
+    0.3,
+    0.059
+   ]
   },
   "table": {
    "group": "Rooms",
@@ -446,7 +551,11 @@
     "tall": "num"
    },
    "required": [],
-   "size": [1.2, 0.75, 0.7]
+   "size": [
+    1.2,
+    0.75,
+    0.7
+   ]
   },
   "desk": {
    "group": "Rooms",
@@ -456,7 +565,11 @@
     "width": "num"
    },
    "required": [],
-   "size": [1.1, 0.76, 0.55]
+   "size": [
+    1.1,
+    0.76,
+    0.55
+   ]
   },
   "counter": {
    "group": "Rooms",
@@ -468,7 +581,11 @@
     "tall": "num"
    },
    "required": [],
-   "size": [1.66, 0.95, 0.604]
+   "size": [
+    1.66,
+    0.95,
+    0.604
+   ]
   },
   "stool": {
    "group": "Rooms",
@@ -477,7 +594,11 @@
     "color": "color"
    },
    "required": [],
-   "size": [0.346, 0.74, 0.346]
+   "size": [
+    0.346,
+    0.74,
+    0.346
+   ]
   },
   "chair": {
    "group": "Rooms",
@@ -486,7 +607,11 @@
     "color": "color"
    },
    "required": [],
-   "size": [0.46, 1.01, 0.497]
+   "size": [
+    0.46,
+    1.01,
+    0.497
+   ]
   },
   "sofa": {
    "group": "Rooms",
@@ -497,7 +622,11 @@
     "cushion": "color"
    },
    "required": [],
-   "size": [1.7, 0.904, 0.84]
+   "size": [
+    1.7,
+    0.904,
+    0.84
+   ]
   },
   "tv": {
    "group": "Rooms",
@@ -506,17 +635,26 @@
     "show": "enum:football|news"
    },
    "required": [],
-   "size": [1.3, 1.1, 0.405]
+   "size": [
+    1.3,
+    1.1,
+    0.405
+   ]
   },
   "door": {
    "group": "Rooms",
    "about": "a panelled door; stripped shows bare wood and curling paint",
    "params": {
     "color": "color",
-    "stripped": "bool"
+    "stripped": "bool",
+    "open": "unit"
    },
    "required": [],
-   "size": [0.98, 2.06, 0.165]
+   "size": [
+    0.98,
+    2.06,
+    0.165
+   ]
   },
   "stove": {
    "group": "Rooms",
@@ -526,7 +664,11 @@
     "pipe": "num"
    },
    "required": [],
-   "size": [0.56, 1.81, 0.502]
+   "size": [
+    0.56,
+    1.81,
+    0.502
+   ]
   },
   "washer": {
    "group": "Rooms",
@@ -535,35 +677,55 @@
     "color": "color"
    },
    "required": [],
-   "size": [0.6, 0.85, 0.625]
+   "size": [
+    0.6,
+    0.85,
+    0.625
+   ]
   },
   "musicStand": {
    "group": "Rooms",
    "about": "a music stand",
    "params": {},
    "required": [],
-   "size": [0.46, 1.34, 0.349]
+   "size": [
+    0.46,
+    1.34,
+    0.349
+   ]
   },
   "microphone": {
    "group": "Rooms",
    "about": "a microphone on a stand",
    "params": {},
    "required": [],
-   "size": [0.32, 1.5, 0.32]
+   "size": [
+    0.32,
+    1.5,
+    0.32
+   ]
   },
   "trumpet": {
    "group": "Rooms",
    "about": "a trumpet, its bell toward the front",
    "params": {},
    "required": [],
-   "size": [0.12, 0.139, 0.585]
+   "size": [
+    0.12,
+    0.139,
+    0.585
+   ]
   },
   "baton": {
    "group": "Rooms",
    "about": "a conductor's baton",
    "params": {},
    "required": [],
-   "size": [0.022, 0.022, 0.38]
+   "size": [
+    0.022,
+    0.022,
+    0.38
+   ]
   },
   "hairDryer": {
    "group": "Tools and appliances",
@@ -573,7 +735,11 @@
     "cord": "bool"
    },
    "required": [],
-   "size": [0.446, 0.217, 0.11]
+   "size": [
+    0.446,
+    0.217,
+    0.11
+   ]
   },
   "heatGun": {
    "group": "Tools and appliances",
@@ -582,7 +748,11 @@
     "color": "color"
    },
    "required": [],
-   "size": [0.27, 0.238, 0.095]
+   "size": [
+    0.27,
+    0.238,
+    0.095
+   ]
   },
   "handDryer": {
    "group": "Tools and appliances",
@@ -591,7 +761,11 @@
     "color": "color"
    },
    "required": [],
-   "size": [0.3, 1.49, 0.291]
+   "size": [
+    0.3,
+    1.49,
+    0.291
+   ]
   },
   "vacuum": {
    "group": "Tools and appliances",
@@ -600,7 +774,11 @@
     "color": "color"
    },
    "required": [],
-   "size": [0.536, 0.37, 0.282]
+   "size": [
+    0.536,
+    0.37,
+    0.282
+   ]
   },
   "hose": {
    "group": "Tools and appliances",
@@ -613,7 +791,11 @@
    "required": [
     "points"
    ],
-   "size": [0.355, 0.277, 0.0865]
+   "size": [
+    0.355,
+    0.277,
+    0.0865
+   ]
   },
   "bonnet": {
    "group": "Tools and appliances",
@@ -622,7 +804,11 @@
     "color": "color"
    },
    "required": [],
-   "size": [0.428, 0.353, 0.484]
+   "size": [
+    0.428,
+    0.353,
+    0.484
+   ]
   },
   "barrel": {
    "group": "Tools and appliances",
@@ -632,17 +818,26 @@
     "tap": "bool"
    },
    "required": [],
-   "size": [0.57, 0.687, 0.628]
+   "size": [
+    0.57,
+    0.687,
+    0.628
+   ]
   },
   "bucket": {
    "group": "Tools and appliances",
    "about": "a wooden bucket",
    "params": {
     "color": "color",
-    "drink": "enum:milk|smoothie|juice|coffee|tea|beer|water|green"
+    "drink": "enum:milk|smoothie|juice|coffee|tea|beer|water|green",
+    "fill": "unit"
    },
    "required": [],
-   "size": [0.278, 0.418, 0.278]
+   "size": [
+    0.278,
+    0.418,
+    0.278
+   ]
   },
   "campStove": {
    "group": "Tools and appliances",
@@ -651,7 +846,11 @@
     "color": "color"
    },
    "required": [],
-   "size": [0.138, 0.191, 0.133]
+   "size": [
+    0.138,
+    0.191,
+    0.133
+   ]
   },
   "pump": {
    "group": "Water",
@@ -660,7 +859,11 @@
     "color": "color"
    },
    "required": [],
-   "size": [0.62, 0.432, 0.31]
+   "size": [
+    0.62,
+    0.432,
+    0.31
+   ]
   },
   "pipe": {
    "group": "Water",
@@ -673,7 +876,11 @@
    "required": [
     "points"
    ],
-   "size": [1.1, 0.1, 0.1]
+   "size": [
+    1.1,
+    0.1,
+    0.1
+   ]
   },
   "streetPump": {
    "group": "Water",
@@ -683,7 +890,11 @@
     "handle": "bool"
    },
    "required": [],
-   "size": [0.62, 1.5, 1.02]
+   "size": [
+    0.62,
+    1.5,
+    1.02
+   ]
   },
   "waterTower": {
    "group": "Water",
@@ -694,7 +905,11 @@
     "tall": "num"
    },
    "required": [],
-   "size": [7.7, 18.2, 7.7]
+   "size": [
+    7.7,
+    18.2,
+    7.7
+   ]
   },
   "wellSection": {
    "group": "Water",
@@ -705,7 +920,11 @@
     "deep": "num"
    },
    "required": [],
-   "size": [7.03, 10.1, 3.07]
+   "size": [
+    7.03,
+    10.1,
+    3.07
+   ]
   },
   "puddle": {
    "group": "Water",
@@ -715,7 +934,11 @@
     "width": "num"
    },
    "required": [],
-   "size": [0.6, 0.012, 0.347]
+   "size": [
+    0.6,
+    0.012,
+    0.347
+   ]
   },
   "drop": {
    "group": "Water",
@@ -724,7 +947,11 @@
     "radius": "num"
    },
    "required": [],
-   "size": [0.0211, 0.0448, 0.0211]
+   "size": [
+    0.0211,
+    0.0448,
+    0.0211
+   ]
   },
   "house": {
    "group": "Outdoors",
@@ -737,7 +964,11 @@
     "lit": "bool"
    },
    "required": [],
-   "size": [5.7, 7.7, 5.57]
+   "size": [
+    5.7,
+    7.7,
+    5.57
+   ]
   },
   "tree": {
    "group": "Outdoors",
@@ -748,14 +979,22 @@
     "kind": "enum:round|pine"
    },
    "required": [],
-   "size": [3.45, 5.31, 2.75]
+   "size": [
+    3.45,
+    5.31,
+    2.75
+   ]
   },
   "factory": {
    "group": "Outdoors",
    "about": "a factory with chimneys",
    "params": {},
    "required": [],
-   "size": [14, 11.6, 10.1]
+   "size": [
+    14,
+    11.6,
+    10.1
+   ]
   },
   "pylon": {
    "group": "Outdoors",
@@ -764,7 +1003,11 @@
     "wires": "bool"
    },
    "required": [],
-   "size": [13, 27.2, 52.1]
+   "size": [
+    13,
+    27.2,
+    52.1
+   ]
   },
   "windTurbine": {
    "group": "Outdoors",
@@ -773,7 +1016,11 @@
     "tall": "num"
    },
    "required": [],
-   "size": [32.6, 57, 5.5]
+   "size": [
+    32.6,
+    57,
+    5.5
+   ]
   },
   "tent": {
    "group": "Outdoors",
@@ -782,7 +1029,11 @@
     "color": "color"
    },
    "required": [],
-   "size": [2.5, 1.14, 2]
+   "size": [
+    2.5,
+    1.14,
+    2
+   ]
   },
   "flag": {
    "group": "Outdoors",
@@ -792,7 +1043,11 @@
     "tall": "num"
    },
    "required": [],
-   "size": [0.667, 1.9, 0.0925]
+   "size": [
+    0.667,
+    1.9,
+    0.0925
+   ]
   },
   "mountain": {
    "group": "Outdoors",
@@ -801,7 +1056,11 @@
     "tall": "num"
    },
    "required": [],
-   "size": [102, 40, 73]
+   "size": [
+    102,
+    40,
+    73
+   ]
   },
   "cloud": {
    "group": "Outdoors",
@@ -811,7 +1070,11 @@
     "dark": "bool"
    },
    "required": [],
-   "size": [2.98, 1.15, 1.24]
+   "size": [
+    2.98,
+    1.15,
+    1.24
+   ]
   },
   "dog": {
    "group": "Outdoors",
@@ -820,7 +1083,11 @@
     "color": "color"
    },
    "required": [],
-   "size": [1.01, 0.77, 0.29]
+   "size": [
+    1.01,
+    0.77,
+    0.29
+   ]
   },
   "bird": {
    "group": "Outdoors",
@@ -829,7 +1096,11 @@
     "color": "color"
    },
    "required": [],
-   "size": [0.256, 0.15, 0.0825]
+   "size": [
+    0.256,
+    0.15,
+    0.0825
+   ]
   },
   "fish": {
    "group": "Outdoors",
@@ -838,7 +1109,11 @@
     "color": "color"
    },
    "required": [],
-   "size": [0.3, 0.135, 0.056]
+   "size": [
+    0.3,
+    0.135,
+    0.056
+   ]
   },
   "car": {
    "group": "Vehicles and engines",
@@ -847,7 +1122,11 @@
     "color": "color"
    },
    "required": [],
-   "size": [4.24, 1.52, 1.84]
+   "size": [
+    4.24,
+    1.52,
+    1.84
+   ]
   },
   "boat": {
    "group": "Vehicles and engines",
@@ -856,7 +1135,11 @@
     "color": "color"
    },
    "required": [],
-   "size": [4.22, 2.72, 1.6]
+   "size": [
+    4.22,
+    2.72,
+    1.6
+   ]
   },
   "hovercraft": {
    "group": "Vehicles and engines",
@@ -866,7 +1149,11 @@
     "pilot": "bool"
    },
    "required": [],
-   "size": [5.37, 2.33, 3.13]
+   "size": [
+    5.37,
+    2.33,
+    3.13
+   ]
   },
   "helicopter": {
    "group": "Vehicles and engines",
@@ -875,7 +1162,11 @@
     "color": "color"
    },
    "required": [],
-   "size": [10.2, 4.29, 7.76]
+   "size": [
+    10.2,
+    4.29,
+    7.76
+   ]
   },
   "airliner": {
    "group": "Vehicles and engines",
@@ -884,7 +1175,11 @@
     "color": "color"
    },
    "required": [],
-   "size": [38, 12.3, 34.3]
+   "size": [
+    38,
+    12.3,
+    34.3
+   ]
   },
   "turbofan": {
    "group": "Vehicles and engines",
@@ -893,7 +1188,11 @@
     "color": "color"
    },
    "required": [],
-   "size": [3.52, 2.1, 1.98]
+   "size": [
+    3.52,
+    2.1,
+    1.98
+   ]
   },
   "turboprop": {
    "group": "Vehicles and engines",
@@ -902,7 +1201,11 @@
     "color": "color"
    },
    "required": [],
-   "size": [3.77, 2.46, 2.46]
+   "size": [
+    3.77,
+    2.46,
+    2.46
+   ]
   },
   "turbojet": {
    "group": "Vehicles and engines",
@@ -911,7 +1214,11 @@
     "color": "color"
    },
    "required": [],
-   "size": [3.07, 0.839, 0.791]
+   "size": [
+    3.07,
+    0.839,
+    0.791
+   ]
   },
   "testEngine": {
    "group": "Vehicles and engines",
@@ -922,7 +1229,11 @@
     "stand": "bool"
    },
    "required": [],
-   "size": [5.23, 4.25, 4.6]
+   "size": [
+    5.23,
+    4.25,
+    4.6
+   ]
   },
   "hailGun": {
    "group": "Vehicles and engines",
@@ -933,7 +1244,11 @@
     "flip": "bool"
    },
    "required": [],
-   "size": [2.39, 2.17, 1.12]
+   "size": [
+    2.39,
+    2.17,
+    1.12
+   ]
   },
   "turbineBlade": {
    "group": "Vehicles and engines",
@@ -944,7 +1259,11 @@
     "rim": "bool"
    },
    "required": [],
-   "size": [0.075, 0.192, 0.06]
+   "size": [
+    0.075,
+    0.192,
+    0.06
+   ]
   },
   "wind": {
    "group": "What moves, and helpers",
@@ -960,7 +1279,11 @@
    "required": [
     "points"
    ],
-   "size": [0.968, 0.282, 0.282]
+   "size": [
+    0.968,
+    0.282,
+    0.282
+   ]
   },
   "arrow": {
    "group": "What moves, and helpers",
@@ -974,7 +1297,11 @@
    "required": [
     "points"
    ],
-   "size": [0.6, 0.138, 0.03]
+   "size": [
+    0.6,
+    0.138,
+    0.03
+   ]
   },
   "rain": {
    "group": "What moves, and helpers",
@@ -985,7 +1312,11 @@
     "count": "int"
    },
    "required": [],
-   "size": [2.97, 3.09, 1.46]
+   "size": [
+    2.97,
+    3.09,
+    1.46
+   ]
   },
   "hail": {
    "group": "What moves, and helpers",
@@ -999,7 +1330,11 @@
    "required": [
     "points"
    ],
-   "size": [2.17, 0.349, 0.345]
+   "size": [
+    2.17,
+    0.349,
+    0.345
+   ]
   },
   "hailstone": {
    "group": "What moves, and helpers",
@@ -1008,7 +1343,11 @@
     "radius": "num"
    },
    "required": [],
-   "size": [0.12, 0.12, 0.12]
+   "size": [
+    0.12,
+    0.12,
+    0.12
+   ]
   },
   "box": {
    "group": "What moves, and helpers",
@@ -1021,7 +1360,11 @@
     "round": "num"
    },
    "required": [],
-   "size": [0.4, 0.3, 0.3]
+   "size": [
+    0.4,
+    0.3,
+    0.3
+   ]
   },
   "flowArrow": {
    "group": "What moves, and helpers",
@@ -1033,18 +1376,29 @@
     "face": "point3",
     "tail": "bool"
    },
-   "required": ["points"],
-   "size": [0.5, 0.138, 0.0132]
+   "required": [
+    "points"
+   ],
+   "size": [
+    0.5,
+    0.138,
+    0.0132
+   ]
   },
   "reverserEngine": {
    "group": "Vehicles and engines",
-   "about": "a jet engine braking the plane: its rear sleeve slid back, the grille bare; front to the right",
+   "about": "a jet engine that can brake the plane: open 1 its rear sleeve slid back, the grille bare; 0 closed; front to the right",
    "params": {
     "color": "color",
-    "trim": "color"
+    "trim": "color",
+    "open": "unit"
    },
    "required": [],
-   "size": [4.67, 3.2, 2.45]
+   "size": [
+    4.67,
+    3.2,
+    2.45
+   ]
   },
   "engineFront": {
    "group": "Vehicles and engines",
@@ -1053,7 +1407,11 @@
     "color": "color"
    },
    "required": [],
-   "size": [3, 2.6, 2.6]
+   "size": [
+    3,
+    2.6,
+    2.6
+   ]
   },
   "tailFan": {
    "group": "Vehicles and engines",
@@ -1063,7 +1421,11 @@
     "spin": "num"
    },
    "required": [],
-   "size": [4.3, 2.67, 0.54]
+   "size": [
+    4.3,
+    2.67,
+    0.54
+   ]
   },
   "oldBook": {
    "group": "Laboratory and desk",
@@ -1072,7 +1434,11 @@
     "color": "color"
    },
    "required": [],
-   "size": [0.6, 0.0675, 0.447]
+   "size": [
+    0.6,
+    0.0675,
+    0.447
+   ]
   },
   "paintedBoard": {
    "group": "Tools and appliances",
@@ -1081,7 +1447,11 @@
     "color": "color"
    },
    "required": [],
-   "size": [0.701, 0.34, 0.0877]
+   "size": [
+    0.701,
+    0.34,
+    0.0877
+   ]
   },
   "gasRing": {
    "group": "Kitchen and food",
@@ -1090,7 +1460,11 @@
     "color": "color"
    },
    "required": [],
-   "size": [0.36, 0.076, 0.36]
+   "size": [
+    0.36,
+    0.076,
+    0.36
+   ]
   },
   "crtTv": {
    "group": "Rooms",
@@ -1100,7 +1474,11 @@
     "aerial": "bool"
    },
    "required": [],
-   "size": [0.66, 0.806, 0.534]
+   "size": [
+    0.66,
+    0.806,
+    0.534
+   ]
   },
   "peak": {
    "group": "Outdoors",
@@ -1110,7 +1488,11 @@
     "tall": "num"
    },
    "required": [],
-   "size": [2.4, 1, 1.66]
+   "size": [
+    2.4,
+    1,
+    1.66
+   ]
   },
   "handsDown": {
    "group": "People",
@@ -1120,7 +1502,11 @@
     "skin": "int"
    },
    "required": [],
-   "size": [0.447, 0.566, 0.319]
+   "size": [
+    0.447,
+    0.566,
+    0.319
+   ]
   },
   "groundBlock": {
    "group": "Outdoors",
@@ -1131,7 +1517,11 @@
     "deep": "num"
    },
    "required": [],
-   "size": [10, 1.2, 3.03]
+   "size": [
+    10,
+    1.2,
+    3.03
+   ]
   },
   "made": {
    "group": "What moves, and helpers",
@@ -1142,7 +1532,185 @@
    "required": [
     "solids"
    ],
-   "size": [1, 1, 1]
+   "size": [
+    1,
+    1,
+    1
+   ]
+  },
+  "machine": {
+   "group": "Things with states",
+   "about": "the page's own machine, cut open as on the opening page: white, with only the parts you name in colour",
+   "params": {
+    "size": "num",
+    "paint": "partPaints",
+    "hide": "parts",
+    "move": "partMoves",
+    "fill": "fills",
+    "arrows": "machineArrows"
+   },
+   "required": [],
+   "size": [
+    1,
+    0.6,
+    0.6
+   ]
+  },
+  "snapDisc": {
+   "group": "Things with states",
+   "about": "a snap disc cut in half: two metals in one shallow dome; bend -1 domes down, 1 up; hot 0 to 1; pin: a rod on it this long",
+   "params": {
+    "bend": "swing",
+    "hot": "unit",
+    "pin": "num"
+   },
+   "required": [],
+   "size": [
+    0.03,
+    0.0115,
+    0.015
+   ]
+  },
+  "contacts": {
+   "group": "Things with states",
+   "about": "two springy electric contacts: open 0 touching, 1 apart",
+   "params": {
+    "open": "unit",
+    "color": "color"
+   },
+   "required": [],
+   "size": [
+    0.0447,
+    0.0125,
+    0.0069
+   ]
+  },
+  "bimetal": {
+   "group": "Things with states",
+   "about": "a strip of two metals held at one end: bend 0 straight, 1 up, -1 down; hot 0 to 1",
+   "params": {
+    "bend": "swing",
+    "hot": "unit"
+   },
+   "required": [],
+   "size": [
+    0.146,
+    0.1,
+    0.034
+   ]
+  },
+  "spring": {
+   "group": "Things with states",
+   "about": "a coil spring between two plates: squash 0 at rest, 1 pressed, -1 pulled",
+   "params": {
+    "squash": "swing",
+    "color": "color"
+   },
+   "required": [],
+   "size": [
+    0.092,
+    0.2,
+    0.092
+   ]
+  },
+  "syringe": {
+   "group": "Things with states",
+   "about": "a syringe lying down: push 0 drawn out, 1 pressed home",
+   "params": {
+    "push": "unit",
+    "drink": "enum:milk|smoothie|juice|coffee|tea|beer|water|green"
+   },
+   "required": [],
+   "size": [
+    0.215,
+    0.052,
+    0.052
+   ]
+  },
+  "thermometer": {
+   "group": "Things with states",
+   "about": "a thermometer: level 0 cold, 1 hot",
+   "params": {
+    "level": "unit",
+    "color": "color"
+   },
+   "required": [],
+   "size": [
+    0.075,
+    0.232,
+    0.0395
+   ]
+  },
+  "balloon": {
+   "group": "Things with states",
+   "about": "a balloon: fill 0 limp, 1 full",
+   "params": {
+    "fill": "unit",
+    "color": "color"
+   },
+   "required": [],
+   "size": [
+    0.334,
+    0.259,
+    0.259
+   ]
+  },
+  "battery": {
+   "group": "Things with states",
+   "about": "a battery with a gauge: level 0 empty, 1 full",
+   "params": {
+    "level": "unit",
+    "color": "color"
+   },
+   "required": [],
+   "size": [
+    0.073,
+    0.146,
+    0.074
+   ]
+  },
+  "tap": {
+   "group": "Things with states",
+   "about": "a water tap: open 0 shut, 1 running full",
+   "params": {
+    "open": "unit",
+    "color": "color"
+   },
+   "required": [],
+   "size": [
+    0.204,
+    0.275,
+    0.1
+   ]
+  },
+  "flapValve": {
+   "group": "Things with states",
+   "about": "a pipe cut open with a one-way flap in it: open 0 shut, 1 wide; the flow goes to the right",
+   "params": {
+    "open": "unit",
+    "color": "color"
+   },
+   "required": [],
+   "size": [
+    0.26,
+    0.124,
+    0.106
+   ]
+  },
+  "umbrella": {
+   "group": "Things with states",
+   "about": "an umbrella: open 0 shut, 1 open; bend 1 as it should be, -1 blown inside out",
+   "params": {
+    "open": "unit",
+    "bend": "swing",
+    "color": "color"
+   },
+   "required": [],
+   "size": [
+    1.04,
+    0.832,
+    1.04
+   ]
   }
  }
 }

@@ -7,7 +7,7 @@ description: Make one self-contained, offline HTML page that explains how a mach
 
 You produce one HTML file that works offline and reads like a spread from a children's reference book: a big cutaway drawing in the middle, plain labels round it, a short story in steps, and side boxes and facts with small pen and wash drawings. You never write drawing or page code: you write a subject file (JSON), and `scripts/build.py` checks it and assembles the page from the fixed runtime in `assets/`. The build also frames the drawing, places the labels, adds the small detail that makes a machine look real, draws the step thumbnails and aims the close-ups.
 
-Read `reference/spec.md` (the complete format: every key, type, range and default) before writing anything, `reference/authoring.md` (how to describe a real machine and how to write like the book) before the geometry and the text, and `reference/library.md` before any picture (the props the side pictures are drawn from). `examples/jet-engine.json` is the canonical worked example: the page the owner approved as the standard. The references never depend on reading an example; the examples only illustrate.
+Read `reference/spec.md` (the complete format: every key, type, range and default) before writing anything, `reference/authoring.md` (how to describe a real machine and how to write like the book) before the geometry and the text, and `reference/library.md` before any picture (the props the side pictures are drawn from). `examples/jet-engine.json` is the canonical worked example, the standard for look and explanation. The references never depend on reading an example; the examples only illustrate.
 
 ## What it can and cannot draw today
 
@@ -31,7 +31,7 @@ Read `reference/spec.md` (the complete format: every key, type, range and defaul
 
 ## Writing like the book
 
-The approved jet page is the model. Its words, as examples:
+The jet page is the model. Its words, as examples:
 
 - **Intro**: what the thing is, then the one idea of how it works, warm and direct. "An airliner's jet engine is a turbofan. It burns fuel to spin a big fan, and throwing air backward pushes the engine, and the plane, forward."
 - **Labels**: the name, then what it does, with a concrete verb. "Fan. Its big blades pull air in and push most of it around the core." "Turbines. The hot gas rushes through their blades and spins them." Never a bare name, never the name again in other words ("Fan. The fan of the engine."), never a list of specifications.
@@ -43,6 +43,9 @@ The approved jet page is the model. Its words, as examples:
   - Good: "Wet or dry? A blender needs some liquid, so that its whirlpool can feed the blades. A food processor chops food that is almost dry." "Why deep wells push: Suction lifts water only a few metres, so deep pumps push from the bottom." "Tea on a mountain: High up, the air is thin, so water boils before it is really hot."
   - Bad: "Milkshakes: Cafes blend ice cream, milk and sauces into milkshakes." Everybody knows it; it only says that a thing is used.
 - **Fun facts** are small stories with a reason or a surprise: "To make sure engines keep working in thunderstorms, engineers shoot hail into the fans of test engines." Not a size, a speed or a record.
+- **A strip or a row** may be the second box: one thing in two to four changing states, or two to four kinds side by side, each with its own short caption. It is what the books do most. Choose a strip for a change over time or a before and after, a row for a comparison, and an ordinary box for a single surprising fact. Each frame adds something the one before did not say.
+  - Good strip: "Cold: two metals joined in one dome." "Hotter: one metal grows more, straining it." "Snap! It flips, like an umbrella in the wind."
+  - Bad strip: "The kettle is cold." "The kettle is warm." "The kettle is hot." Nothing is explained, and the steps say it already.
 - **Pictures** show the thing the words tell, not the place it is in: one object, or a tight group, large on the bare paper, seen a little from above and to one side, with a fat arrow where something moves and two or three words beside a part. When the point is what a person does, show hands doing it.
 - Plain words a curious 10-year-old follows; any hard word is explained where it appears.
 
@@ -54,13 +57,14 @@ The approved jet page is the model. Its words, as examples:
 - Do the step captions tell one story in order, each following from the one before?
 - Is there a raw number that a comparison would say better?
 - Does any box repeat a step? Is every box caption and fact backed by a quote you read?
+- Is there a change or a comparison worth a strip or a row? Does only one thing change from frame to frame?
 - Would an adult learn something from this box? If it only says that a thing exists or is used, find out why or how, or pick another topic.
 - Is there a fact on the card, and does every box and fact have a picture in which the thing the words tell is the first thing you see?
 - With the cutaway open, what holds each part? Nothing may hang in the air.
 
 ## Content rules
 
-- Limits: intro 35 words; label (name and text) 16 words; one sentence per step caption; lens caption 6 words; box caption 14 words; fact 18 words. The validator enforces them.
+- Limits: intro 35 words; label (name and text) 16 words; one sentence per step caption; lens caption 6 words; box caption 14 words; a strip's or a row's frame caption 12 words; fact 18 words. The validator enforces them.
 - No invented numbers anywhere, and no unsourced magnitudes either ("thousands of times a minute"): compare with something familiar, or put the number in a sourced fun fact. Gauges show percent of full.
 - Side pictures (`bookPicture`) are drawn from library props (or `made` from simple solids), floating on the paper with no setting. Never draw a real, named person or a brand.
 - No emoji, no long dashes, no HTML in text.

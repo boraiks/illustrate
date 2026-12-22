@@ -1,0 +1,13 @@
+{
+ "about": "a strip with a single frame",
+ "base": "kettle",
+ "expect": "has 2 to 4 frames",
+ "patch": [
+  {
+   "delete": "boxes/1/frames/2"
+  },
+  {
+   "delete": "boxes/1/frames/1"
+  }
+ ]
+}

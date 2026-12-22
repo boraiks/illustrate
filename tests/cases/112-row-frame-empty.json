@@ -1,0 +1,10 @@
+{
+ "about": "a row's frame without its thing",
+ "base": "jet-engine",
+ "expect": "this frame shows nothing",
+ "patch": [
+  {
+   "delete": "boxes/1/frames/1/items"
+  }
+ ]
+}

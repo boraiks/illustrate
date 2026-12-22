@@ -1,0 +1,60 @@
+{
+ "about": "kinds in one picture, in an ordinary box",
+ "base": "jet-engine",
+ "expect": "pass",
+ "patch": [
+  {
+   "set": "boxes/1",
+   "value": {
+    "title": "Kinds of jet engine",
+    "kind": "kinds",
+    "captions": [
+     "**Turbofan:** this one, on most airliners.",
+     "**Turboprop:** turns a propeller.",
+     "**Turbojet:** no fan, one hot jet."
+    ],
+    "bookPicture": {
+     "height": 88,
+     "turn": 14,
+     "tilt": 13,
+     "fov": 12,
+     "ground": "none",
+     "items": [
+      {
+       "prop": "turbofan",
+       "at": [
+        -3.8,
+        0,
+        0.95
+       ]
+      },
+      {
+       "prop": "turboprop",
+       "at": [
+        0.05,
+        -0.3,
+        0
+       ]
+      },
+      {
+       "prop": "turbojet",
+       "at": [
+        3.75,
+        0.3,
+        -0.93
+       ],
+       "scale": 1.2
+      }
+     ]
+    },
+    "sources": [
+     {
+      "name": "Wikipedia, Bypass ratio",
+      "url": "https://en.wikipedia.org/wiki/Bypass_ratio",
+      "quote": "turbofan engines with a high bypass ratio"
+     }
+    ]
+   }
+  }
+ ]
+}

@@ -1,0 +1,15 @@
+{
+ "about": "a liquid in the machine without its place",
+ "base": "water-pump",
+ "expect": "should be {from, to, outer}",
+ "patch": [
+  {
+   "set": "boxes/1/frames/1/change/pump/fill",
+   "value": [
+    {
+     "color": "water"
+    }
+   ]
+  }
+ ]
+}

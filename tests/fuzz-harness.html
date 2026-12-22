@@ -35,9 +35,10 @@ async function runOne(m){
     for (let i=0;i<n;i++){ A.goStep(i); A.advance(700); }
     const firstPart = Object.keys(A.dbg.parts)[0];
     A.pin(firstPart); A.advance(300); A.pin(null);
+    for (let i=0;i<A.frames().length;i++){ A.press(i); A.advance(1500); A.agree().bad.forEach(b => out.bad.push('frame ' + (i + 1) + ': ' + b)); if (A.frames().filter(q => q.on).length > 1) out.bad.push('two frames of the strip are marked'); }
     A.zoomAt(640, 380, 2); A.advance(500); A.leaveInspect(true); A.advance(500);
     const r = A.checkAll(); out.problems = r.problems.slice(0, 3);
-    out.bad = A.agree().bad.slice(0, 3);
+    out.bad = out.bad.concat(A.agree().bad).slice(0, 3);
   } catch (e) { out.failed = 'harness: ' + (e && e.message); }
   finally {
     const w = f.contentWindow;
