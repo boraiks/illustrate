@@ -1,0 +1,26 @@
+{
+ "about": "a revolve whose outline encloses nothing",
+ "expect": "encloses no area",
+ "patch": [
+  {
+   "set": "parts/2/shapes/0/profile",
+   "value": [
+    [
+     4.0,
+     22.0,
+     0
+    ],
+    [
+     4.2,
+     23.0,
+     0
+    ],
+    [
+     4.4,
+     24.0,
+     0
+    ]
+   ]
+  }
+ ]
+}

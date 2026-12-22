@@ -1,0 +1,10 @@
+{
+ "about": "a raw figure in a caption only warns",
+ "expect": "pass",
+ "patch": [
+  {
+   "set": "steps/0/caption",
+   "value": "The spinning fan pulls in 1200 kg of air at the front."
+  }
+ ]
+}

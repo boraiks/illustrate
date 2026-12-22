@@ -1,0 +1,14 @@
+{
+ "base": "blender",
+ "about": "vent slots given backwards",
+ "expect": "runs from the smaller value to the larger",
+ "patch": [
+  {
+   "set": "parts/0/shapes/0/vents/phi",
+   "value": [
+    42,
+    10
+   ]
+  }
+ ]
+}

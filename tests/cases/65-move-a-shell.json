@@ -1,0 +1,17 @@
+{
+ "base": "kettle",
+ "about": "a turned shell cannot move",
+ "expect": "cannot move",
+ "patch": [
+  {
+   "set": "parts/1/move",
+   "value": {
+    "by": "snap",
+    "shift": [
+     0.2,
+     0
+    ]
+   }
+  }
+ ]
+}

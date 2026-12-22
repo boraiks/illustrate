@@ -1,0 +1,14 @@
+{
+ "base": "blender",
+ "about": "a standing housing with no bottom",
+ "expect": "has no bottom",
+ "patch": [
+  {
+   "set": "parts/0/shapes/0/floor",
+   "value": false
+  },
+  {
+   "delete": "parts/0/shapes/0/feet"
+  }
+ ]
+}

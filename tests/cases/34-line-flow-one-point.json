@@ -1,0 +1,21 @@
+{
+ "about": "a flow along a line with a single point",
+ "expect": "a line flow needs at least two points",
+ "patch": [
+  {
+   "append": "flows",
+   "value": {
+    "id": "power",
+    "kind": "electric",
+    "rate": "core",
+    "path": [
+     [
+      5,
+      20,
+      30
+     ]
+    ]
+   }
+  }
+ ]
+}

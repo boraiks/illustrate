@@ -1,0 +1,10 @@
+{
+ "about": "a file that says there was no web access",
+ "warn": "no web access",
+ "patch": [
+  {
+   "set": "facts",
+   "value": "offline"
+  }
+ ]
+}

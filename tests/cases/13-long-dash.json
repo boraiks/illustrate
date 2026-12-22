@@ -1,0 +1,10 @@
+{
+ "about": "a long dash in the intro",
+ "expect": "long dash",
+ "patch": [
+  {
+   "set": "meta/intro",
+   "value": "An airliner's jet engine is a turbofan \u2014 it burns fuel to spin a big fan."
+  }
+ ]
+}

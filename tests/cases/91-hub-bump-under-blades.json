@@ -1,0 +1,10 @@
+{
+ "about": "a hub wall with one point far too large beside the blade row's middle",
+ "expect": "still under the blades of the row",
+ "patch": [
+  {
+   "set": "walls/spin/4/1",
+   "value": 26.6
+  }
+ ]
+}

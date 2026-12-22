@@ -1,0 +1,15 @@
+{
+ "about": "contents bounded by a wall that does not exist",
+ "expect": "contents fill up to a wall",
+ "patch": [
+  {
+   "append": "parts/1/shapes",
+   "value": {
+    "type": "contents",
+    "wall": "nope",
+    "from": 10,
+    "level": 12
+   }
+  }
+ ]
+}

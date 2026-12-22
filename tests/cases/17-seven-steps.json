@@ -1,0 +1,14 @@
+{
+ "about": "seven steps",
+ "expect": "should list 4 to 6 steps",
+ "patch": [
+  {
+   "copy": "steps",
+   "index": 0
+  },
+  {
+   "copy": "steps",
+   "index": 0
+  }
+ ]
+}

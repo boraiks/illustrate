@@ -1,0 +1,10 @@
+{
+ "about": "a picture with a prop the library does not have",
+ "expect": "there is no prop 'zeppelin'",
+ "patch": [
+  {
+   "set": "boxes/0/picture/items/0/prop",
+   "value": "zeppelin"
+  }
+ ]
+}

@@ -1,0 +1,14 @@
+{
+ "base": "blender",
+ "about": "a latching quantity (chopped stays chopped) is accepted",
+ "expect": "pass",
+ "patch": [
+  {
+   "set": "motion/quantities/chopped",
+   "value": {
+    "type": "latch",
+    "of": "chop"
+   }
+  }
+ ]
+}

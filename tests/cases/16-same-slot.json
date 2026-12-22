@@ -1,0 +1,10 @@
+{
+ "about": "two labels in one slot",
+ "expect": "two labels name the same slot",
+ "patch": [
+  {
+   "set": "labels/6/slot",
+   "value": "top-1"
+  }
+ ]
+}

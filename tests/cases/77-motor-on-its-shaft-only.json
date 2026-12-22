@@ -1,0 +1,10 @@
+{
+ "base": "blender",
+ "about": "a motor case that nothing carries but its own shaft",
+ "expect": "hangs in the air",
+ "patch": [
+  {
+   "delete": "parts/0/shapes/0/shelves"
+  }
+ ]
+}

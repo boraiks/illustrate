@@ -1,0 +1,15 @@
+{
+ "base": "kettle",
+ "about": "a mug hanging in the air in a picture",
+ "expect": "the mug hangs in the air",
+ "patch": [
+  {
+   "set": "facts/0/picture/items/1/at",
+   "value": [
+    0.06,
+    0.4,
+    0.1
+   ]
+  }
+ ]
+}

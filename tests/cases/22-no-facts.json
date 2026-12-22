@@ -1,0 +1,10 @@
+{
+ "about": "a page whose fact card would be empty",
+ "expect": "the card under the first box would be empty",
+ "patch": [
+  {
+   "set": "facts",
+   "value": []
+  }
+ ]
+}

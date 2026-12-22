@@ -1,0 +1,18 @@
+{
+ "about": "a knife with twenty blades",
+ "expect": "outside 1..12",
+ "patch": [
+  {
+   "append": "parts/1/shapes",
+   "value": {
+    "type": "knife",
+    "at": 10,
+    "count": 20,
+    "length": 2,
+    "chord": 0.4,
+    "thickness": 0.05,
+    "material": "polished"
+   }
+  }
+ ]
+}

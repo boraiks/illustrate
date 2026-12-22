@@ -1,0 +1,16 @@
+{
+ "about": "a lens recipe that does not exist",
+ "expect": "recipe is one of",
+ "patch": [
+  {
+   "set": "steps/2/lens",
+   "value": {
+    "look": [
+     "combustor"
+    ],
+    "recipe": "closeup",
+    "caption": "Fuel burning"
+   }
+  }
+ ]
+}

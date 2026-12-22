@@ -1,0 +1,1083 @@
+{
+ "format": "illustrate/1",
+ "meta": {
+  "title": "Water pump",
+  "language": "en",
+  "intro": "A water pump moves water by spinning it. A wheel with vanes flings the water outward, and the casing round it steers the water out.",
+  "offCaption": "Switched off: slide the switch up to start the motor.",
+  "drawingLabel": "Cutaway drawing of a centrifugal water pump with its electric motor, shaft, spinning impeller, curled casing, inlet and outlet pipe"
+ },
+ "walls": {
+  "eye": [
+   [
+    -6,
+    1.6
+   ],
+   [
+    1.4,
+    1.6
+   ],
+   [
+    2.2,
+    1.3
+   ]
+  ],
+  "hubI": [
+   [
+    2.2,
+    0.7
+   ],
+   [
+    3.6,
+    0.7
+   ]
+  ],
+  "tipI": [
+   [
+    2.2,
+    3.9
+   ],
+   [
+    3.6,
+    3.9
+   ]
+  ]
+ },
+ "cut": {
+  "layers": {
+   "shell": [
+    -130,
+    40
+   ],
+   "case": [
+    -125,
+    35
+   ],
+   "core": [
+    -100,
+    10
+   ]
+  }
+ },
+ "spools": {
+  "rotor": {
+   "speed": "spin",
+   "max": 2,
+   "dir": 1
+  }
+ },
+ "motion": {
+  "drive": {
+   "name": "Switch",
+   "idle": 0.5,
+   "start": 0.7,
+   "labels": [
+    "Off",
+    "Low",
+    "Full"
+   ]
+  },
+  "quantities": {
+   "target": {
+    "type": "table",
+    "of": "drive",
+    "points": [
+     [
+      0,
+      0
+     ],
+     [
+      0.24,
+      0
+     ],
+     [
+      0.25,
+      0.5
+     ],
+     [
+      1,
+      1
+     ]
+    ]
+   },
+   "spin": {
+    "type": "lag",
+    "target": "target",
+    "up": 0.8,
+    "down": 1.0,
+    "off": 1.0,
+    "coast": 2.0,
+    "snap": 0.002
+   },
+   "speed": {
+    "type": "abs",
+    "of": "spin"
+   },
+   "flow": {
+    "type": "pow",
+    "of": "speed",
+    "exp": 2
+   }
+  },
+  "running": "speed",
+  "gauges": [
+   {
+    "name": "Speed",
+    "of": "speed"
+   },
+   {
+    "name": "Water flow",
+    "of": "flow"
+   }
+  ],
+  "hand": {
+   "spool": "rotor",
+   "parts": [
+    "impeller"
+   ],
+   "plane": 2.9,
+   "max": 0.2
+  }
+ },
+ "parts": [
+  {
+   "id": "inlet",
+   "name": "Inlet",
+   "shapes": [
+    {
+     "type": "revolve",
+     "profile": [
+      [
+       1.6,
+       -6
+      ],
+      [
+       2.9,
+       -6
+      ],
+      [
+       2.9,
+       -5.4
+      ],
+      [
+       2.0,
+       -5.4
+      ],
+      [
+       2.0,
+       1.4
+      ],
+      [
+       1.6,
+       1.4
+      ]
+     ],
+     "material": "casing",
+     "layer": "case"
+    }
+   ]
+  },
+  {
+   "id": "volute",
+   "name": "Curled casing",
+   "shapes": [
+    {
+     "type": "revolve",
+     "profile": [
+      [
+       1.6,
+       1.2
+      ],
+      [
+       4.6,
+       1.2,
+       1
+      ],
+      [
+       6.0,
+       1.9,
+       1
+      ],
+      [
+       6.3,
+       2.9,
+       1
+      ],
+      [
+       6.0,
+       3.9,
+       1
+      ],
+      [
+       4.8,
+       4.6,
+       1
+      ],
+      [
+       1.5,
+       4.6
+      ],
+      [
+       1.5,
+       4.3
+      ],
+      [
+       4.6,
+       4.3,
+       1
+      ],
+      [
+       5.6,
+       3.8,
+       1
+      ],
+      [
+       5.9,
+       2.9,
+       1
+      ],
+      [
+       5.6,
+       2.0,
+       1
+      ],
+      [
+       4.5,
+       1.5,
+       1
+      ],
+      [
+       1.6,
+       1.5
+      ]
+     ],
+     "material": "casing",
+     "layer": "case"
+    }
+   ]
+  },
+  {
+   "id": "outlet",
+   "name": "Outlet",
+   "shapes": [
+    {
+     "type": "tube",
+     "path": [
+      [
+       5.8,
+       2.9,
+       -90
+      ],
+      [
+       9.6,
+       2.9,
+       -90
+      ]
+     ],
+     "radius": 1.2,
+     "material": "casing"
+    },
+    {
+     "type": "cylinder",
+     "at": [
+      9.6,
+      2.9,
+      -90
+     ],
+     "radius": 1.9,
+     "length": 0.5,
+     "axis": "radial",
+     "material": "casing"
+    }
+   ]
+  },
+  {
+   "id": "impeller",
+   "name": "Impeller",
+   "shapes": [
+    {
+     "type": "revolve",
+     "profile": [
+      [
+       0.5,
+       3.5
+      ],
+      [
+       4.0,
+       3.5
+      ],
+      [
+       4.0,
+       3.7
+      ],
+      [
+       0.5,
+       3.7
+      ]
+     ],
+     "material": "brass",
+     "whole": true,
+     "spool": "rotor"
+    },
+    {
+     "type": "revolve",
+     "profile": [
+      [
+       1.4,
+       2.1
+      ],
+      [
+       4.0,
+       2.1
+      ],
+      [
+       4.0,
+       2.25
+      ],
+      [
+       1.4,
+       2.25
+      ]
+     ],
+     "material": "brass",
+     "layer": "case",
+     "spool": "rotor"
+    },
+    {
+     "type": "blades",
+     "at": 2.9,
+     "count": 7,
+     "chord": 1.1,
+     "stagger": [
+      8,
+      8
+     ],
+     "thickness": 0.14,
+     "camber": 0.1,
+     "hub": {
+      "wall": "hubI"
+     },
+     "tip": {
+      "wall": "tipI"
+     },
+     "material": "brass",
+     "spool": "rotor"
+    },
+    {
+     "type": "lathe",
+     "profile": [
+      [
+       0,
+       2.0
+      ],
+      [
+       0.45,
+       2.1
+      ],
+      [
+       0.6,
+       2.9
+      ]
+     ],
+     "spline": true,
+     "material": "polished",
+     "spool": "rotor"
+    }
+   ]
+  },
+  {
+   "id": "shaft",
+   "name": "Shaft",
+   "shapes": [
+    {
+     "type": "lathe",
+     "profile": [
+      [
+       0.35,
+       2.6
+      ],
+      [
+       0.35,
+       21.0
+      ]
+     ],
+     "material": "shaft-light",
+     "spool": "rotor"
+    },
+    {
+     "type": "revolve",
+     "profile": [
+      [
+       0.4,
+       4.6
+      ],
+      [
+       1.7,
+       4.6
+      ],
+      [
+       1.7,
+       8.6
+      ],
+      [
+       0.4,
+       8.6
+      ]
+     ],
+     "material": "casing",
+     "layer": "core"
+    }
+   ]
+  },
+  {
+   "id": "motor",
+   "name": "Motor",
+   "shapes": [
+    {
+     "type": "revolve",
+     "profile": [
+      [
+       3.9,
+       8.6,
+       1
+      ],
+      [
+       4.3,
+       8.9,
+       1
+      ],
+      [
+       4.3,
+       19.6,
+       1
+      ],
+      [
+       3.9,
+       20.0,
+       1
+      ],
+      [
+       0.45,
+       20.0
+      ],
+      [
+       0.45,
+       19.7
+      ],
+      [
+       3.95,
+       19.7
+      ],
+      [
+       3.95,
+       8.9
+      ],
+      [
+       0.45,
+       8.9
+      ],
+      [
+       0.45,
+       8.6
+      ]
+     ],
+     "material": "paint-blue",
+     "outer": true,
+     "layer": "shell"
+    },
+    {
+     "type": "revolve",
+     "profile": [
+      [
+       2.6,
+       10.0
+      ],
+      [
+       3.8,
+       10.0
+      ],
+      [
+       3.8,
+       18.4
+      ],
+      [
+       2.6,
+       18.4
+      ]
+     ],
+     "material": "copper",
+     "layer": "core"
+    },
+    {
+     "type": "lathe",
+     "profile": [
+      [
+       2.3,
+       10.2
+      ],
+      [
+       2.3,
+       18.2
+      ]
+     ],
+     "material": "drum-dark",
+     "spool": "rotor"
+    },
+    {
+     "type": "revolve",
+     "profile": [
+      [
+       3.9,
+       20.0,
+       1
+      ],
+      [
+       4.0,
+       20.4,
+       1
+      ],
+      [
+       3.5,
+       22.0,
+       1
+      ],
+      [
+       0.6,
+       22.3,
+       0
+      ],
+      [
+       0.6,
+       22.1,
+       0
+      ],
+      [
+       3.3,
+       21.8,
+       1
+      ],
+      [
+       3.75,
+       20.4,
+       1
+      ],
+      [
+       3.7,
+       20.0
+      ]
+     ],
+     "material": "paint-blue",
+     "layer": "shell"
+    },
+    {
+     "type": "plate",
+     "plane": "side",
+     "phi": 90,
+     "outline": [
+      [
+       9.2,
+       4.1
+      ],
+      [
+       19.4,
+       4.1
+      ],
+      [
+       19.4,
+       5.4
+      ],
+      [
+       20.8,
+       6.2
+      ],
+      [
+       7.8,
+       6.2
+      ],
+      [
+       9.2,
+       5.4
+      ]
+     ],
+     "thickness": 3.4,
+     "material": "casing"
+    }
+   ]
+  }
+ ],
+ "flows": [
+  {
+   "id": "water",
+   "kind": "liquid",
+   "rate": "flow",
+   "from": -6,
+   "to": 2.6,
+   "count": 90,
+   "inner": [
+    [
+     -6,
+     0.0
+    ],
+    [
+     1.6,
+     0.3
+    ],
+    [
+     2.6,
+     0.8
+    ]
+   ],
+   "outer": [
+    [
+     -6,
+     1.45
+    ],
+    [
+     1.4,
+     1.45
+    ],
+    [
+     2.6,
+     1.5
+    ]
+   ]
+  },
+  {
+   "id": "fling",
+   "kind": "liquid",
+   "rate": "flow",
+   "count": 40,
+   "speed": 1.6,
+   "path": [
+    [
+     1.2,
+     2.9,
+     -30
+    ],
+    [
+     2.6,
+     2.9,
+     -55
+    ],
+    [
+     4.2,
+     2.9,
+     -78
+    ],
+    [
+     5.2,
+     2.9,
+     -90
+    ],
+    [
+     9.8,
+     2.9,
+     -90
+    ]
+   ]
+  },
+  {
+   "id": "fling2",
+   "kind": "liquid",
+   "rate": "flow",
+   "count": 40,
+   "speed": 1.6,
+   "path": [
+    [
+     1.2,
+     2.9,
+     150
+    ],
+    [
+     2.8,
+     2.9,
+     185
+    ],
+    [
+     4.5,
+     2.9,
+     225
+    ],
+    [
+     5.3,
+     2.9,
+     255
+    ],
+    [
+     5.5,
+     2.9,
+     275
+    ],
+    [
+     9.8,
+     2.9,
+     270
+    ]
+   ]
+  }
+ ],
+ "labels": [
+  {
+   "part": "inlet",
+   "text": "Brings the water to the middle of the spinning wheel.",
+   "anchors": [
+    [
+     2.0,
+     -3.0,
+     -40
+    ],
+    [
+     2.0,
+     -2.0,
+     60
+    ],
+    [
+     2.9,
+     -5.7,
+     -40
+    ]
+   ]
+  },
+  {
+   "part": "impeller",
+   "text": "Its vanes fling the water outward, very fast.",
+   "anchors": [
+    [
+     3.2,
+     2.9,
+     -60
+    ],
+    [
+     3.0,
+     2.9,
+     -100
+    ],
+    [
+     3.9,
+     3.6,
+     -40
+    ]
+   ]
+  },
+  {
+   "part": "volute",
+   "text": "Catches the fast water and leads it round to the outlet.",
+   "anchors": [
+    [
+     6.2,
+     2.9,
+     -140
+    ],
+    [
+     6.2,
+     2.9,
+     60
+    ],
+    [
+     5.9,
+     2.9,
+     90
+    ]
+   ]
+  },
+  {
+   "part": "outlet",
+   "text": "The water leaves here, pushed up the pipe.",
+   "anchors": [
+    [
+     9.6,
+     2.9,
+     -90
+    ],
+    [
+     7.5,
+     2.9,
+     -90
+    ]
+   ]
+  },
+  {
+   "part": "shaft",
+   "text": "A steel rod that carries the motor's turn to the wheel.",
+   "anchors": [
+    [
+     0.35,
+     6.0,
+     -40
+    ],
+    [
+     1.7,
+     6.5,
+     -140
+    ]
+   ]
+  },
+  {
+   "part": "motor",
+   "text": "An electric motor that turns the shaft.",
+   "anchors": [
+    [
+     4.3,
+     14.0,
+     -140
+    ],
+    [
+     4.3,
+     14.0,
+     50
+    ],
+    [
+     3.8,
+     14.0,
+     -60
+    ]
+   ]
+  }
+ ],
+ "steps": [
+  {
+   "name": "Switch on",
+   "caption": "Switching on makes the electric motor spin the shaft and the wheel.",
+   "zone": [
+    "motor",
+    "shaft"
+   ],
+   "lens": {
+    "caption": "The motor's spinning core"
+   }
+  },
+  {
+   "name": "Draw in",
+   "caption": "The spinning wheel draws water in through the inlet to its middle.",
+   "zone": [
+    "inlet"
+   ],
+   "flows": [
+    {
+     "flow": "water"
+    }
+   ],
+   "lens": {
+    "caption": "Water entering the wheel"
+   }
+  },
+  {
+   "name": "Fling",
+   "caption": "Its vanes throw the water outward, faster and faster.",
+   "zone": [
+    "impeller"
+   ],
+   "flows": [
+    {
+     "flow": "water"
+    },
+    {
+     "flow": "fling"
+    },
+    {
+     "flow": "fling2"
+    }
+   ],
+   "lens": {
+    "caption": "Vanes flinging the water"
+   }
+  },
+  {
+   "name": "Gather",
+   "caption": "The curled casing catches the fast water and turns its speed into push.",
+   "zone": [
+    "volute"
+   ],
+   "flows": [
+    {
+     "flow": "fling"
+    },
+    {
+     "flow": "fling2"
+    }
+   ],
+   "lens": {
+    "caption": "Water caught by the casing"
+   }
+  },
+  {
+   "name": "Push out",
+   "caption": "The water leaves through the outlet, pushed up the pipe.",
+   "zone": [
+    "outlet"
+   ],
+   "flows": [
+    {
+     "flow": "fling"
+    },
+    {
+     "flow": "fling2"
+    }
+   ],
+   "lens": {
+    "caption": "Water rising out of the pump"
+   }
+  }
+ ],
+ "boxes": [
+  {
+   "title": "Water towers",
+   "kind": "another use",
+   "captions": [
+    "Pumps fill tall water towers, often during the night.",
+    "The water's own weight then pushes it to the taps."
+   ],
+   "picture": {
+    "view": [
+     0,
+     0,
+     216,
+     120
+    ],
+    "items": [
+     {
+      "piece": "ground",
+      "y": 108,
+      "width": 216,
+      "bottom": 120
+     },
+     {
+      "piece": "tank",
+      "x": 150,
+      "y": 108,
+      "w": 46,
+      "h": 96
+     },
+     {
+      "piece": "pipeRun",
+      "points": [
+       [
+        62,
+        98
+       ],
+       [
+        116,
+        98
+       ],
+       [
+        116,
+        40
+       ],
+       [
+        127,
+        40
+       ]
+      ],
+      "r": 3.4,
+      "color": "blue"
+     },
+     {
+      "piece": "machineOutline",
+      "x": 14,
+      "y": 86,
+      "w": 50,
+      "h": 20,
+      "color": "blue"
+     },
+     {
+      "piece": "house",
+      "x": 196,
+      "y": 108,
+      "size": 34
+     }
+    ]
+   },
+   "sources": [
+    {
+     "name": "Wikipedia, Water tower",
+     "url": "https://en.wikipedia.org/wiki/Water_tower",
+     "quote": "a pump fills it back up during the night."
+    },
+    {
+     "name": "Wikipedia, Water tower",
+     "url": "https://en.wikipedia.org/wiki/Water_tower",
+     "quote": "they rely on hydrostatic pressure produced by elevation of water (due to gravity)"
+    }
+   ]
+  },
+  {
+   "title": "On the farm",
+   "kind": "another use",
+   "captions": [
+    "Farmers use pumps like this to carry water out to their fields."
+   ],
+   "picture": {
+    "view": [
+     0,
+     0,
+     242,
+     104
+    ],
+    "items": [
+     {
+      "piece": "sun",
+      "x": 214,
+      "y": 20,
+      "size": 22
+     },
+     {
+      "piece": "hills",
+      "y": 62,
+      "width": 242,
+      "bottom": 104
+     },
+     {
+      "piece": "pipeRun",
+      "points": [
+       [
+        30,
+        88
+       ],
+       [
+        120,
+        88
+       ],
+       [
+        120,
+        70
+       ],
+       [
+        200,
+        70
+       ]
+      ],
+      "r": 3.6,
+      "color": "grey"
+     },
+     {
+      "piece": "machineOutline",
+      "x": 4,
+      "y": 78,
+      "w": 40,
+      "h": 16,
+      "color": "blue"
+     },
+     {
+      "piece": "drop",
+      "x": 206,
+      "y": 86,
+      "size": 10
+     },
+     {
+      "piece": "drop",
+      "x": 214,
+      "y": 94,
+      "size": 8
+     }
+    ]
+   },
+   "sources": [
+    {
+     "name": "Wikipedia, Centrifugal pump",
+     "url": "https://en.wikipedia.org/wiki/Centrifugal_pump",
+     "quote": "Common uses include water, sewage, agriculture, petroleum, and petrochemical pumping."
+    }
+   ]
+  }
+ ]
+}

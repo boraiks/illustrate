@@ -1,0 +1,13 @@
+{
+ "base": "kettle",
+ "about": "a step may hold only known quantities",
+ "expect": "unknown quantity",
+ "patch": [
+  {
+   "set": "steps/1/hold",
+   "value": {
+    "warmth": 1
+   }
+  }
+ ]
+}

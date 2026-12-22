@@ -1,0 +1,10 @@
+{
+ "about": "a label of 30 words",
+ "expect": "more than 16",
+ "patch": [
+  {
+   "set": "labels/0/text",
+   "value": "Its big blades pull a very great deal of air in at the front and then push most of that air all the way around the hot core to the back of the engine."
+  }
+ ]
+}

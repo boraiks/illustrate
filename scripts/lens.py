@@ -1,0 +1,1327 @@
+"""The magnifier's close-ups: a search for the view a person can read, and a gate that measures any view.
+
+For each step the build looks at the step's parts (or the parts the author names) from a few dozen directions,
+whole and in section, with what wraps round them hidden or cut, at a distance that makes them fill a fair share of
+the circle, and scores each view the way a reader would: how much of the circle the subject fills, how much of it is
+unobstructed, whether it is cropped, whether it is seen edge-on, whether there is more than one flat colour, and a
+little context. The best view becomes the step's eye, at and show list, with marks placed on it. Any view, chosen
+or written by hand, is then measured by the same gate. Standard library only.
+"""
+import math
+import pathlib
+import re
+
+import expand as EX
+import outline as OL
+
+HALF = (-100.0, 80.0)           # the lens's half section removes this wedge round the axis (LOOK.lens.half)
+CLEAR = {"glass", "plastic-clear"}
+LIQ_BODY = {"water": 0.32, "milk": 0.9, "juice": 0.78, "smoothie": 0.84, "soup": 0.88, "oil": 0.6, "coffee": 0.9, "none": 0.0}
+LENS_LIQUID = 0.45              # in the lens a liquid is drawn this much clearer, so what is in it shows
+FOV = 30.0
+GRID = 32
+# the gate (calibrated on the approved jet close-ups and on the unreadable ones of the fourth outside test)
+GATE = {"share_min": 0.06, "unob_min": 0.35, "crop_max": 0.92, "ratio_min": 0.12, "lonely_context": 0.02, "flat_depth": 0.05, "flat_parts": 3, "plain_detail": 0.2,
+        "slab_caps": 0.55}
+
+
+def _n(v):
+    L = math.sqrt(sum(c * c for c in v)) or 1.0
+    return tuple(c / L for c in v)
+
+
+def _cross(a, b):
+    return (a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0])
+
+
+def _dot(a, b):
+    return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+
+
+def role_of(d, mat):
+    m = (d.get("materials") or {}).get(mat) if isinstance(mat, str) else None
+    return m.get("role") if isinstance(m, dict) else mat
+
+
+def reader_dir():
+    """the direction from the subject toward the reader's eye, in the machine's own frame"""
+    a, e = math.radians(OL.P("AZ0")), math.radians(OL.P("EL0"))
+    w = (math.cos(e) * math.sin(a), math.sin(e), math.cos(e) * math.cos(a))
+    return _n(w) if OL.ORIENT["up"] else _n((-w[1], w[0], w[2]))
+
+
+def half_of(d, sh):
+    """the half section of one shape: brought to the pipe that grows out of a wall, as the page does it"""
+    w = list(HALF)
+    for _, q in EX.ports(d):
+        if q is sh or (sh.get("type") == "revolve" and q.get("on") == sh.get("name")):
+            p = q["phi"]
+            if w[0] + 1 < p < w[1] - 1:
+                w = [p, w[1]] if p - w[0] < w[1] - p else [w[0], p]
+    return w
+
+
+class Pts:
+    """sampled points of the shapes a view may draw, tagged with what they are"""
+
+    def __init__(self, d, items, size):
+        self.pts = []   # (x, y, z, key, kind, spacing) kind: target, context, clear, soft (a liquid in the lens)
+        F = OL.Frame(d)
+        for pid, sh, kind, half in items:
+            sub = {"walls": d.get("walls"), "parts": [{"id": pid, "shapes": [sh]}]}
+            n = 0
+            role = role_of(d, sh.get("material"))
+            if sh.get("type") == "contents":
+                body = LIQ_BODY.get(sh.get("liquid", "water"), 0.5) * LENS_LIQUID
+                k = ("soft" if kind == "target" else "clear") if body < 0.5 else kind   # a clear liquid hides nothing behind it
+                lv = sh["level"] if not isinstance(sh["level"], dict) else max(sh["level"]["from"], sh["level"]["to"])
+                for p in OL.sample_parts(sub, size / 24, 28):
+                    self.pts.append((p[0], p[1], p[2], sh["name"], k, max(size / 24, 2 * math.pi * math.hypot(p[0], p[2]) / 28)))
+                if sh.get("pieces"):   # the loose pieces, as the page draws them (larger in the lens)
+                    import random
+                    rnd = random.Random(7)
+                    for j in range(int(sh["pieces"].get("count", 24)) * 6):
+                        s = sh["from"] + (lv - sh["from"]) * rnd.random()
+                        r = F.radius({"wall": sh["wall"]}, s) * 0.8 * math.sqrt(rnd.random())
+                        a = rnd.random() * 2 * math.pi
+                        self.pts.append((r * math.sin(a), s, r * math.cos(a), sh["name"] + "-pieces", kind, size / 40))
+                continue
+            HW = half_of(d, sh) if half else HALF
+            if half and sh.get("type") == "revolve" and isinstance(sh.get("profile"), list):
+                for q in _cap_points(sh["profile"], size / 22):
+                    for pe in HW:
+                        a = math.radians(pe)
+                        self.pts.append((q[0] * math.sin(a), q[1], q[0] * math.cos(a), sh["name"] + "#cap", kind if kind != "clear" else "clear", size / 22))
+            for p in dense(d, pid, sh, size):
+                if half and HW[0] <= math.degrees(math.atan2(p[0], p[2])) <= HW[1]:
+                    continue
+                k = "clear" if role in CLEAR and kind != "target" else ("soft" if role in CLEAR else kind)
+                self.pts.append((p[0], p[1], p[2], sh["name"], k, max(size / 30, 2 * math.pi * math.hypot(p[0], p[2]) / 36)))
+                n += 1
+        if len(self.pts) > 1800:
+            step = len(self.pts) // 1800 + 1
+            self.pts = [p[:5] + (p[5] * math.sqrt(step),) for p in self.pts[::step]]
+        self.quick = _Quick([p[:5] + (p[5] * 1.8,) for p in self.pts[::3]])   # a third of the points, for the first look
+
+
+def _cap_points(prof, step):
+    """points inside a closed profile [[r, s], ...] (the face a section through the axis shows)"""
+    poly = [(float(q[0]), float(q[1])) for q in prof if isinstance(q, list) and len(q) >= 2]
+    if len(poly) < 3:
+        return []
+    r0, r1 = min(q[0] for q in poly), max(q[0] for q in poly)
+    s0, s1 = min(q[1] for q in poly), max(q[1] for q in poly)
+    out = []
+    step = max(step, (r1 - r0) / 40, (s1 - s0) / 40, 1e-3)
+    r = r0 + step / 2
+    while r < r1:
+        s_ = s0 + step / 2
+        while s_ < s1:
+            inside = False
+            for i in range(len(poly)):
+                a, b = poly[i], poly[(i + 1) % len(poly)]
+                if (a[1] > s_) != (b[1] > s_) and r < a[0] + (s_ - a[1]) * (b[0] - a[0]) / ((b[1] - a[1]) or 1e-9):
+                    inside = not inside
+            if inside:
+                out.append((r, s_))
+            s_ += step
+        r += step
+    return out[:400]
+
+
+class _Quick:
+    def __init__(self, pts):
+        self.pts = pts
+
+
+_DENSE = {}
+
+
+def dense(d, pid, sh, size):
+    """points filling a shape's volume (small solids) or covering its surface (the rest), kept for reuse"""
+    key = (id(d), id(sh), round(size, 3))
+    if key not in _DENSE:
+        _DENSE[key] = _dense(d, pid, sh, size)
+    return _DENSE[key]
+
+
+def _dense(d, pid, sh, size):
+    import random
+    sub = {"walls": d.get("walls"), "parts": [{"id": pid, "shapes": [sh]}]}
+    t = sh.get("type")
+    pts = OL.sample_parts(sub, size / 30, 36, solid=True)
+    rnd = random.Random(3)
+    if t in ("box", "cylinder", "cone", "sphere", "knob", "spout") and len(pts) >= 4:
+        corners = pts[:]
+        for _ in range(500):   # convex combinations of the corners fill the solid
+            a, b, c = rnd.sample(corners, 3)
+            w1, w2 = rnd.random(), rnd.random()
+            if w1 + w2 > 1:
+                w1, w2 = 1 - w1, 1 - w2
+            pts.append(tuple(a[k] * w1 + b[k] * w2 + c[k] * (1 - w1 - w2) for k in range(3)) + (pid,))
+    elif t == "toothed":
+        for y in (sh["s"] - sh["thickness"] / 2, sh["s"] + sh["thickness"] / 2):
+            for j in range(6):
+                r = (sh.get("inner") or 0) + (sh["r"] - (sh.get("inner") or 0)) * j / 5
+                for k in range(56):
+                    a = 2 * math.pi * k / 56
+                    rr = r if j < 5 else r - (0 if (k // 3) % 2 else sh["depth"])
+                    pts.append((rr * math.sin(a), y, rr * math.cos(a), pid))
+    elif t == "knife":
+        dih = sh.get("dihedral") or [0]
+        root = sh.get("hub", sh["length"] * 0.12)
+        for b in range(int(sh["count"])):
+            a0 = 2 * math.pi * b / sh["count"] + math.radians(sh.get("phase", 0))
+            dh = math.radians(dih[b % len(dih)])
+            for i in range(14):
+                f = i / 13
+                rr = root + (sh["length"] - root) * f
+                for j in range(5):
+                    w = (j / 4 - 0.5) * sh["chord"] * (1 - 0.6 * f)
+                    x, z = rr * math.cos(dh), w
+                    y = sh["at"] + rr * math.sin(dh)
+                    pts.append((x * math.cos(a0) + z * math.sin(a0), y, -x * math.sin(a0) + z * math.cos(a0), pid))
+    return pts
+
+
+_INSIDE = {g: {(i, j) for i in range(g) for j in range(g) if ((i + 0.5) / g * 2 - 1) ** 2 + ((j + 0.5) / g * 2 - 1) ** 2 <= 1} for g in (16, GRID)}
+
+
+def measure(P, E, T, fov=FOV, G=GRID):
+    """what a reader sees in the circle for eye E looking at T"""
+    f = _n((T[0] - E[0], T[1] - E[1], T[2] - E[2]))
+    up = (0.0, 1.0, 0.0) if abs(f[1]) < 0.95 else (1.0, 0.0, 0.0)
+    r = _n(_cross(f, up))
+    u = _cross(r, f)
+    t = math.tan(math.radians(fov) / 2)
+    zb, soft, seen = {}, {}, set()
+    tgt_total = tgt_out = 0
+    fx, fy, fz = f
+    rx, ry, rz = r
+    ux, uy, uz = u
+    ex, ey, ez = E
+    h = G / 2
+    for (x, y, z, key, kind, sp) in P.pts:
+        vx, vy, vz = x - ex, y - ey, z - ez
+        zz = vx * fx + vy * fy + vz * fz
+        if zz <= 1e-6:
+            continue
+        inv = 1.0 / (zz * t)
+        X = (vx * rx + vy * ry + vz * rz) * inv
+        Y = (vx * ux + vy * uy + vz * uz) * inv
+        tg = kind == "target" or kind == "soft"
+        if X * X + Y * Y > 1:
+            if tg:
+                tgt_total += 1
+                tgt_out += 1
+            continue
+        if tg:
+            tgt_total += 1
+        ix, iy = int((X + 1) * h), int((Y + 1) * h)
+        k = int(sp * inv * h * 0.6 + 0.5)
+        k = 1 if k < 1 else (3 if k > 3 else k)
+        for a in range(1 - k, k + 1):
+            cx = ix + a
+            for b in range(1 - k, k + 1):
+                c = (cx, iy + b)
+                if tg:
+                    seen.add(c)
+                if kind == "soft":
+                    o = soft.get(c)
+                    if o is None or zz < o[0]:
+                        soft[c] = (zz, key)
+                elif kind != "clear":
+                    o = zb.get(c)
+                    if o is None or zz < o[0]:
+                        zb[c] = (zz, key, kind)
+    disc = math.pi * (G / 2) ** 2
+    ins = _INSIDE[G]   # count only what the circle shows
+    zb = {c: v for c, v in zb.items() if c in ins}; soft = {c: v for c, v in soft.items() if c in ins}; seen = seen & ins
+    tcells, keys, depths = [], {}, []
+    for c in set(zb) | set(soft):
+        a = zb.get(c)
+        s = soft.get(c)
+        if a and (not s or a[0] <= s[0] or a[2] == "target"):
+            keys[a[1]] = keys.get(a[1], 0) + 1
+            if a[2] == "target":
+                tcells.append(c); depths.append(a[0])
+        elif s:
+            keys[s[1]] = keys.get(s[1], 0) + 1
+            tcells.append(c); depths.append(s[0])
+    vis = len(tcells)
+    share = vis / disc
+    unob = vis / max(1, len(seen))
+    crop = tgt_out / max(1, tgt_total)
+    ratio = 0.0
+    if vis > 3:
+        mx = sum(c[0] for c in tcells) / vis
+        my = sum(c[1] for c in tcells) / vis
+        sxx = sum((c[0] - mx) ** 2 for c in tcells) / vis
+        syy = sum((c[1] - my) ** 2 for c in tcells) / vis
+        sxy = sum((c[0] - mx) * (c[1] - my) for c in tcells) / vis
+        tr, det = sxx + syy, sxx * syy - sxy * sxy
+        l1 = tr / 2 + math.sqrt(max(0.0, tr * tr / 4 - det))
+        l2 = tr / 2 - math.sqrt(max(0.0, tr * tr / 4 - det))
+        ratio = math.sqrt(max(0.0, l2) / l1) if l1 > 0 else 0.0
+    total = sum(keys.values()) or 1
+    parts = sum(1 for k, n in keys.items() if n / total >= 0.03)
+    dist = math.dist(E, T) or 1
+    depth = (statistics_std(depths) / dist) if depths else 0.0
+    context = (len(set(zb) | set(soft)) - vis) / disc
+    tset = set(tcells)
+    zmap = {}
+    for c in tcells:
+        a = zb.get(c)
+        s_ = soft.get(c)
+        zmap[c] = (a[1], a[0]) if a and (not s_ or a[0] <= s_[0] or a[2] == "target") else (s_[1], s_[0])
+    edges = 0
+    for c in tcells:
+        for nb in ((c[0] + 1, c[1]), (c[0], c[1] + 1)):
+            if nb in zmap:
+                if zmap[nb][0] != zmap[c][0] or abs(zmap[nb][1] - zmap[c][1]) > 0.04 * dist:
+                    edges += 1
+            elif nb not in tset:
+                pass
+    detail = edges / max(1, vis)
+    caps = sum(1 for c in tcells if (zb.get(c) or ("", ""))[1].endswith("#cap")) / max(1, vis)
+    occ = {}   # what stands in front of the subject, by shape
+    for c in seen:
+        a = zb.get(c)
+        if a and a[2] == "context":
+            occ[a[1]] = occ.get(a[1], 0) + 1
+    return {"keys": keys, "caps": caps, "occ": occ, "share": share, "unob": unob, "crop": crop, "ratio": ratio, "parts": parts, "depth": depth, "context": context, "seen": len(seen) / disc, "detail": detail}
+
+
+def statistics_std(xs):
+    m = sum(xs) / len(xs)
+    return math.sqrt(sum((x - m) ** 2 for x in xs) / len(xs))
+
+
+STRUCTURED = {"coil", "blades", "knife", "toothed", "array", "lathe"}
+
+
+def gate_fails(m):
+    """the measured reasons a view is not readable (empty when it is). Calibrated: every approved jet close-up passes;
+    the dial, the coupling and the drink of the fourth outside test fail."""
+    g = GATE
+    out = []
+    if m["seen"] < 0.01:
+        return [("outside", "the subject is outside the circle")]
+    if m["share"] < g["share_min"]:
+        out.append(("small", "the subject covers only %.0f%% of the circle" % (m["share"] * 100)))
+    if m["unob"] < g["unob_min"]:
+        out.append(("hidden", "only %.0f%% of the subject is unobstructed" % (m["unob"] * 100)))
+    if m["crop"] > g["crop_max"]:
+        out.append(("crop", "%.0f%% of the subject falls outside the circle" % (m["crop"] * 100)))
+    if m["ratio"] < g["ratio_min"]:
+        out.append(("edge", "the subject is seen edge-on (%.2f as wide as it is long)" % m["ratio"]))
+    if m["parts"] <= 1 and m["context"] < g["lonely_context"] and not (m.get("types") and m["types"] <= STRUCTURED):
+        out.append(("lonely", "the circle shows one shape alone, with nothing round it to say what it is"))
+    if m.get("caps", 0) > g["slab_caps"]:
+        out.append(("slab", "%.0f%% of the subject in the circle is its flat cut face" % (m["caps"] * 100)))
+    if m.get("detail", 1) < g["plain_detail"] and m["parts"] <= 2 and not (m.get("types") and m["types"] <= {"coil", "blades"}):
+        out.append(("plain", "the circle shows a plain surface, with little drawn in it to read"))
+    if m["depth"] < g["flat_depth"] and m["parts"] < g["flat_parts"] and not (m.get("types") and m["types"] <= {"coil", "blades"}):
+        out.append(("flat", "the circle shows a flat area of %d shape%s, with no depth to read" % (m["parts"], "" if m["parts"] == 1 else "s")))
+    return out
+
+
+def _band(x, lo, hi, zero_lo, zero_hi):
+    if lo <= x <= hi:
+        return 1.0
+    if x < lo:
+        return max(0.0, (x - zero_lo) / (lo - zero_lo))
+    return max(0.0, (zero_hi - x) / (zero_hi - hi))
+
+
+def score(m, share_aim=(0.3, 0.7)):
+    """what a reader values: a big subject, unobstructed, not cut off, not edge-on, with depth, detail and a little context"""
+    return (3.0 * _band(m["share"], share_aim[0], share_aim[1], 0.04, 0.96) + 2.5 * m["unob"] + 1.0 * (1 - 2 * max(0.0, m["crop"] - 0.5))
+            + 1.2 * min(1.0, m["ratio"] / 0.4) + 0.6 * min(m["parts"], 4) / 4 + 0.6 * min(1.0, m["depth"] / 0.1)
+            + 0.8 * min(1.0, m["context"] / 0.1) + 0.4 * min(1.0, m.get("detail", 0) / 0.5) - 4.0 * len(gate_fails(m)))
+
+
+def _shapes(d):
+    out = []
+    for p in d.get("parts", []):
+        for sh in p.get("shapes", []):
+            out.append((p["id"], sh))
+    return out
+
+
+_CACHE = {}
+
+
+def _cached(d, pid, sh, step, solid):
+    key = (id(d), sh.get("name"), round(step, 4), solid)
+    if key not in _CACHE:
+        sub = {"walls": d.get("walls"), "parts": [{"id": pid, "shapes": [sh]}]}
+        _CACHE[key] = OL.sample_parts(sub, step, 24, solid=solid) if sh.get("type") != "contents" else OL.sample_parts(sub, step, 24)
+    return _CACHE[key]
+
+
+def _extent(d, items, step):
+    return [p for pid, sh in items for p in _cached(d, pid, sh, step, True)]
+
+
+def _extent_old(d, items, step):
+    pts = []
+    for pid, sh in items:
+        if sh.get("type") == "contents":
+            sub = {"walls": d.get("walls"), "parts": [{"id": pid, "shapes": [sh]}]}
+            pts += OL.sample_parts(sub, step, 24)
+        else:
+            pts += OL.sample_parts({"walls": d.get("walls"), "parts": [{"id": pid, "shapes": [sh]}]}, step, 24, solid=True)
+    return pts
+
+
+def _bbox(pts):
+    lo = [min(p[k] for p in pts) for k in range(3)]
+    hi = [max(p[k] for p in pts) for k in range(3)]
+    return lo, hi
+
+
+def _inner_at(X, s):
+    """the radius of the hollow inside turned shape X at height s (None where X is not)"""
+    if X.get("type") == "revolve":
+        prof = X["profile"]
+        xs = []
+        for i in range(len(prof)):
+            a, b = prof[i], prof[(i + 1) % len(prof)]
+            if (a[1] - s) * (b[1] - s) <= 0 and a[1] != b[1]:
+                xs.append(a[0] + (s - a[1]) * (b[0] - a[0]) / (b[1] - a[1]))
+        return min(xs) if len(xs) >= 2 else None
+    if X.get("type") == "loft":
+        st = X["sections"]
+        for k in range(len(st) - 1):
+            if st[k]["s"] <= s <= st[k + 1]["s"]:
+                t = (s - st[k]["s"]) / max(st[k + 1]["s"] - st[k]["s"], 1e-9)
+                return min(st[k]["w"] + (st[k + 1]["w"] - st[k]["w"]) * t, st[k]["h"] + (st[k + 1]["h"] - st[k]["h"]) * t) - X["thickness"]
+    return None
+
+
+def _wraps(d, X, tgt_pts):
+    """does turned shape X wrap round most of the subject (a housing, a sleeve, a jar)?"""
+    if X.get("type") not in ("revolve", "loft") or X.get("whole") is True and X.get("type") == "revolve" and False:
+        return False
+    pts = tgt_pts[:: max(1, len(tgt_pts) // 300)]
+    inside = 0
+    for p in pts:
+        r = math.hypot(p[0], p[2])
+        ri = _inner_at(X, p[1])
+        if ri is not None and r <= ri * 1.02:
+            inside += 1
+    return inside >= 0.6 * len(pts)
+
+
+def solve(d, target_ids, hints=None, prev=None, ext=None):
+    """the best readable close-up of the parts target_ids; returns (lens view, metrics, reasons it is not readable)"""
+    hints = hints or {}
+    order = list(target_ids) if isinstance(target_ids, (list, tuple)) else sorted(target_ids)
+    target_ids = set(order)
+    hide = set(hints.get("hide") or [])
+    allsh = [(pid, sh) for pid, sh in _shapes(d) if not sh.get("auto") or sh.get("type") in ("toothed", "knob")]
+    target = [(pid, sh) for pid, sh in _shapes(d) if (pid in target_ids or sh.get("name") in target_ids) and pid not in hide and sh.get("name") not in hide and not sh.get("auto")]
+    named_only = {sh["name"] for pid, sh in target if pid not in target_ids}
+    if named_only:   # a named shape alone: its own part's other shapes are its surroundings, not the subject
+        target_ids = set(target_ids) - {pid for pid, sh in target}
+        tnames = {sh["name"] for _, sh in target}
+    if not target:
+        return None, None, [("outside", "the step names no shapes to look at")]
+    ext = ext or OL.extent(d)
+    L = max(ext[1] - ext[0], 2 * ext[2])
+    tp = _extent(d, target, L / 80)
+    if not tp:
+        return None, None, [("outside", "the subject draws nothing")]
+    fp = hints.get("_flowpts")
+    if fp:   # the caption's subject is a flow: frame the stretch of it that leaves or passes the part
+        near_ = [q for q in fp if min(math.dist(q[:3], t[:3]) for t in tp[:: max(1, len(tp) // 60)]) < 0.5 * max(1e-3, max(_bbox(tp)[1][k] - _bbox(tp)[0][k] for k in range(3)))]
+        tp = tp + [q[:3] + ("_flow",) for q in (near_ or fp)]
+    band = hints.get("_band")
+    if band and len(tp) > 20:
+        s_lo, s_hi = min(q[1] for q in tp), max(q[1] for q in tp)
+        sub = [q for q in tp if s_lo + band[0] * (s_hi - s_lo) <= q[1] <= s_lo + band[1] * (s_hi - s_lo)]
+        if len(sub) > 10:
+            tp = sub
+    lo, hi = _bbox(tp)
+    # a long part named with a compact one (a shaft with its turbine): frame the first-named compact part
+    first = _extent(d, [(pid, sh) for pid, sh in target if pid == order[0] or sh.get("name") == order[0]], L / 80)
+    if first and len(target_ids) > 1:
+        flo, fhi = _bbox(first)
+        if max(hi[k] - lo[k] for k in range(3)) > 1.8 * max(fhi[k] - flo[k] for k in range(3)) and max(hi[k] - lo[k] for k in range(3)) > 0.25 * L:
+            tp, lo, hi = first, flo, fhi
+    T = tuple((lo[k] + hi[k]) / 2 for k in range(3))
+    size = max(hi[k] - lo[k] for k in range(3)) or 1e-3
+    roles = {sh.get("name"): role_of(d, sh.get("material")) for _, sh in allsh}
+    wraps = [(pid, sh) for pid, sh in allsh if pid not in target_ids and id(sh) not in {id(x) for _, x in target} and _wraps(d, sh, tp)]
+    wrap_names = {sh["name"] for _, sh in wraps}
+    # neighbours that place the subject: shapes with points near it
+    near = []
+    tset = {id(sh) for _, sh in target}
+    for pid, sh in allsh:
+        if pid in target_ids or id(sh) in tset or sh["name"] in wrap_names or sh["name"] in hide or pid in hide or sh.get("type") in ("flame", "spray"):
+            continue
+        pts = _cached(d, pid, sh, L / 50, True)
+        if not pts:
+            continue
+        dmin = min(max(abs(p[0] - T[0]) - (hi[0] - lo[0]) / 2, abs(p[1] - T[1]) - (hi[1] - lo[1]) / 2, abs(p[2] - T[2]) - (hi[2] - lo[2]) / 2) for p in pts)
+        if dmin < 0.6 * size:
+            near.append((dmin, pid, sh))
+    near.sort(key=lambda x: x[0])
+    near = [(pid, sh) for _, pid, sh in near[:10]]
+    off_axis = math.hypot(T[0], T[2]) > 0.35 * max(math.hypot(p[0], p[2]) for p in tp)
+    R0 = reader_dir()
+    up_axis = (0.0, 1.0, 0.0)
+    recipe = hints.get("recipe")
+    modes = ["whole"]
+    clear_wraps = all(roles.get(sh["name"]) in CLEAR for _, sh in wraps) if wraps else True
+    if (wraps and not clear_wraps) or recipe in ("section", "inside") or any(sh.get("type") == "revolve" and not sh.get("whole") for _, sh in target):
+        modes.append("section")
+    # a housing that is itself the subject (a motor's case round its windings, a casing round a wheel) is shown cut
+    # open: its job is what it holds
+    shells = []
+    for pid, X in target:
+        if X.get("type") not in ("revolve", "loft") or X.get("whole"):
+            continue
+        held = [q for p2, sh2 in allsh if sh2 is not X and (p2 not in target_ids or sh2.get("type") != "revolve")
+                for q in _cached(d, p2, sh2, L / 50, True)[:200] if q[3] != "_"]
+        others = [q for p2, sh2 in allsh if sh2 is not X and math.hypot(T[0], T[2]) < size for q in _cached(d, p2, sh2, L / 50, True)[:60]]
+        inside = sum(1 for q in others if (lambda ri: ri is not None and math.hypot(q[0], q[2]) <= ri * 1.02)(_inner_at(X, q[1])))
+        if inside >= 40:
+            shells.append(X["name"])
+    if shells and recipe not in ("whole", "rotor"):
+        modes = ["section"]
+    if sum(1 for _, sh in target if sh.get("type") == "blades") == 1 and not shells:
+        modes = ["whole"]   # one row of blades reads whole, its duct or cowl left out; several rows read best cut open
+    if recipe == "whole" or recipe == "rotor":
+        modes = ["whole"]
+    elif recipe in ("section", "inside"):
+        modes = ["section"]
+    # viewing directions: round the axis from the reader's side, tilted along it, and (off the axis) out of the body
+    dirs = []
+    phR = math.degrees(math.atan2(R0[0], R0[2]))
+    for dphi in (-60, -30, 0, 30, 60):
+        for ax in (-0.65, -0.35, 0.0, 0.35, 0.65):
+            a = math.radians(phR + dphi)
+            k = math.sqrt(max(0.0, 1 - ax * ax))
+            dirs.append(_n((k * math.sin(a), ax, k * math.cos(a))))
+    if off_axis:
+        out = _n((T[0], 0.0, T[2]))
+        for w in (0.0, 0.5, 1.0):
+            for ax in (-0.3, 0.0, 0.3):
+                dirs.append(_n((out[0] + w * R0[0], ax + w * R0[1], out[2] + w * R0[2])))
+    frm = hints.get("from")
+    if frm in ("front", "back", "front-quarter", "back-quarter", "above", "below"):
+        sign = -1 if frm in ("front", "front-quarter", "below") else 1
+        want = 0.85 if frm in ("front", "back", "above", "below") else 0.55
+        dirs = [v for v in dirs if v[1] * sign > 0 and abs(v[1]) >= want - 0.35] or dirs
+    zoom = hints.get("zoom", 1.0)
+    rows = any(sh.get("type") in ("blades", "coil", "array") for _, sh in target)
+    single = len(target) <= 2 and all(sh.get("type") in ("knob", "spout", "toothed", "box", "cylinder", "cone", "sphere") for _, sh in target)
+    tiny = size < 0.07 * L   # a small part is shown with what it sits on, so its place reads
+    fills = (0.95, 1.7) if rows else (((0.28,) if tiny else (0.45,)) if single else (0.95,))   # a small single piece is shown on the body it sits on
+    faces = []
+    for pid, sh in target:
+        if sh.get("type") in ("toothed", "knife", "blades", "coil"):
+            faces.append((0.0, 1.0, 0.0))
+        elif sh.get("type") in ("knob", "spout") and isinstance(sh.get("at"), list) and len(sh["at"]) == 3:
+            a = math.radians(sh["at"][2])
+            faces.append((math.sin(a), 0.0, math.cos(a)) if sh.get("axis", "radial") == "radial" else (0.0, 1.0, 0.0))
+    aim = (min(0.6, 0.3 * zoom), min(0.85, 0.7 * zoom))
+    liquid = any(sh.get("type") == "contents" for _, sh in target)
+    cands = []
+
+    def full(m, v, fill):
+        sc = score(m, aim) + (1.0 * max(0.0, min(m["crop"], 0.8)) if rows and fill > 1 and m["unob"] > 0.7 else -3.0 * max(0.0, m["crop"] - 0.7))
+        if prev is not None:
+            sc += 0.3 * max(0.0, _dot(v, prev))
+        sc += 0.15 * max(0.0, _dot(v, R0))   # a view close to the reader's own reads most naturally
+        if faces:   # its characteristic face, not its edge
+            sc += 0.9 * max(abs(_dot(v, fn)) if fn[1] else max(0.0, _dot(v, fn)) for fn in faces)
+        if liquid:   # a liquid is read from the side, where it rises and bubbles
+            sc += 1.2 * (1 - abs(v[1]))
+        return sc
+    for mode in modes:
+        items = [(pid, sh, "target", mode == "section" and (sh.get("type") == "port" or sh.get("type") == "revolve" and not sh.get("whole"))) for pid, sh in target]
+        if shells and mode == "section":   # what the housing holds comes into view with it
+            held_parts = {p2 for p2, sh2 in allsh if p2 not in target_ids and any(
+                (lambda ri: ri is not None and math.hypot(q[0], q[2]) <= ri)(_inner_at(X, q[1]))
+                for X in [sh for _, sh in target if sh["name"] in shells] for q in _cached(d, p2, sh2, L / 50, True)[:40])}
+            items += [(p2, sh2, "context", False) for p2, sh2 in allsh if p2 in held_parts and (p2, sh2) not in near and sh2.get("type") not in ("flame", "spray")]
+        items += [(pid, sh, "context", False) for pid, sh in near]
+        if mode == "section":
+            items += [(pid, sh, "context", sh.get("type") == "revolve") for pid, sh in wraps]
+        else:
+            items += [(pid, sh, "clear", False) for pid, sh in wraps if roles.get(sh["name"]) in CLEAR]
+        if mode == "section":   # rows of blades are clipped to the cut on the page too
+            items = [(pid, sh, kind, half or sh.get("type") in ("blades", "port")) for pid, sh, kind, half in items]
+        P = Pts(d, items, size)
+        # where to aim: the subject's middle, and (cut open) the two ends of the cut face, where the book's cutaways
+        # show a row of blades or a wall in profile
+        aims = [(T, tp)]
+        if mode == "section" and not off_axis:
+            rs = sorted(math.hypot(q[0], q[2]) for q in tp)
+            rm = rs[len(rs) // 2]
+            for pe in HALF:
+                a = math.radians(pe)
+                ex = (rm * math.sin(a), T[1], rm * math.cos(a))
+                near_cut = [q for q in tp if abs(((math.degrees(math.atan2(q[0], q[2])) - pe + 180) % 360) - 180) < 35]
+                if len(near_cut) >= 8:
+                    aims.append((ex, near_cut))
+        for v in dirs:
+            ph = math.degrees(math.atan2(v[0], v[2]))
+            if mode == "section" and not (HALF[0] + 20 <= ph <= HALF[1] - 20):
+                continue
+            for Ta, pts_a in aims:
+                # how far: the subject (or its cut end) spans most of the circle
+                rr = max(math.sqrt(max(0.0, math.dist(p[:3], Ta) ** 2 - _dot((p[0] - Ta[0], p[1] - Ta[1], p[2] - Ta[2]), v) ** 2)) for p in pts_a[::max(1, len(pts_a) // 400)])
+                if Ta is not T:
+                    rr = min(rr, 0.55 * size)
+                for fill in fills:   # the subject spans most of the circle (a row of blades may run out of it)
+                    dist = max(max(rr, 0.05 * size) / (math.tan(math.radians(FOV / 2)) * fill * zoom), 0.12 * L / max(zoom, 1.0))   # never nose-to-nose with a small part
+                    E = (Ta[0] + v[0] * dist, Ta[1] + v[1] * dist, Ta[2] + v[2] * dist)
+                    m = measure(P.quick, E, Ta, FOV, 16)   # a quick look first; the best are measured finely below
+                    sc = full(m, v, fill)
+                    cands.append((sc, mode, v, E, m, items, Ta, fill, P))
+    # the best few, with what stands in front of the subject left out, as the book's cutaways do
+    cands.sort(key=lambda x: -x[0])
+    sibling = {sh2["name"] for p2, sh2 in allsh if p2 in {pid for pid, _ in target}}   # the subject's own part stays whole
+    fine = []
+    for sc, mode, v, E, m, items, Ta, fill, P in cands[:12]:
+        m = measure(P, E, Ta)
+        fine.append((full(m, v, fill), mode, v, E, m, items, Ta, fill))
+    cands = sorted(fine, key=lambda x: -x[0])
+    best = cands[0]
+    disc = math.pi * (GRID / 2) ** 2
+    for sc, mode, v, E, m, items, Ta, fill in cands[:4]:
+        for _ in range(2):
+            drop = {k for k, n in (m.get("occ") or {}).items() if n >= 0.02 * disc and k.split("#")[0] not in sibling}
+            if not drop:
+                break
+            items2 = [it for it in items if it[2] == "target" or it[1].get("name") not in drop]
+            m2 = measure(Pts(d, items2, size), E, Ta)
+            sc2 = full(m2, v, fill)
+            if sc2 <= sc:
+                break
+            sc, m, items = sc2, m2, items2
+        if sc > best[0]:
+            best = (sc, mode, v, E, m, items, Ta, fill)
+    order_ = [best] + [c for c in cands[:10] if c is not best]
+    first_view = None
+    for sc, mode, v, E, m, items, T, fill in order_:
+        view = _view_of(d, mode, v, E, items, T)
+        m = measure_view(d, view, set(order))
+        f = gate_fails(m)
+        if first_view is None:
+            first_view = (view, m, f)
+        if not f:
+            return view, m, f
+    return first_view
+
+
+def _view_of(d, mode, v, E, items, T):
+    back = lambda q: [round(math.hypot(q[0], q[2]), 4), round(q[1], 4), round(math.degrees(math.atan2(q[0], q[2])), 3)]
+    show = []
+    for pid, sh, kind, half in items:
+        if kind == "clear" or kind in ("target", "context"):
+            it = {"use": sh["name"]}
+            if half:
+                it["section"] = True
+            if mode == "section" and sh.get("type") == "blades":
+                it["clip"] = True
+            if it not in show:
+                show.append(it)
+    return {"eye": back(E), "at": back(T), "fov": FOV, "spot": back(T), "show": show, "dir": list(v), "mode": mode}
+
+
+def auto_marks(d, view, target_ids, step):
+    """marks placed on the subject from the chosen view: a turn arrow round a rotor, a swirl in a liquid, the flow"""
+    E = OL.loc(*view["eye"])
+    phe = math.degrees(math.atan2(E[0], E[2]))
+    state = step_state(d, step)
+    shapes = subject_shapes(d, target_ids)
+    marks = fluid_marks(d, view, shapes, state)   # a liquid at this moment: loops, bubbles, steam
+    marks += move_marks(d, view, {pid for pid, _ in shapes} | set(step.get("zone") or []))   # a part that snaps or flips
+    F = OL.Frame(d)
+    for p in d.get("parts", []):
+        if p["id"] not in target_ids:
+            continue
+        for sh in p["shapes"]:
+            if sh.get("spool") and sh.get("type") in ("blades", "knife", "toothed", "lathe") and not marks:
+                pts = OL.sample_parts({"walls": d.get("walls"), "parts": [{"id": p["id"], "shapes": [sh]}]}, 0.2, 24, solid=True)
+                if pts:
+                    rmax = max(math.hypot(q[0], q[2]) for q in pts)
+                    sc = sum(q[1] for q in pts) / len(pts)
+                    marks.append({"type": "turn", "r": round(rmax * 1.12, 3), "s": round(sc, 3), "from": round(phe + 50, 1), "to": round(phe - 70, 1), "spool": sh["spool"]})
+    flows = {f.get("id"): f for f in d.get("flows") or []}
+    tp = []
+    for p in d.get("parts", []):
+        if p["id"] in target_ids:
+            tp += OL.sample_parts({"walls": d.get("walls"), "parts": [p]}, 0.5, 12)
+    if tp:
+        s0, s1 = min(q[1] for q in tp), max(q[1] for q in tp)
+        for z in step.get("flows") or []:
+            f = flows.get(z.get("flow"))
+            if not f:
+                continue
+            if "path" in f:   # a flow along a line: dots along its stretch nearest the subject
+                path = [q for q in f["path"] if isinstance(q, list) and len(q) == 3 and all(isinstance(x, (int, float)) for x in q)]
+                dense_ = []
+                for k in range(len(path) - 1):   # the longest stretch of the path the circle shows
+                    a_, b_ = path[k], path[k + 1]
+                    for j in range(4):
+                        u = j / 4
+                        dense_.append([round(a_[i] + (b_[i] - a_[i]) * u, 3) for i in range(3)])
+                if path:
+                    dense_.append(path[-1])
+                best_run, run = [], []
+                for q in dense_:
+                    if in_circle(d, view, [q]):
+                        run.append(q)
+                        if len(run) > len(best_run):
+                            best_run = list(run)
+                    else:
+                        run = []
+                pts = best_run[:: max(1, len(best_run) // 5)] if len(best_run) >= 3 else path[:4]
+                if len(best_run) >= 3 and len(pts) >= 2 and pts[-1] != best_run[-1]:
+                    pts.append(best_run[-1])
+                if len(pts) >= 2:
+                    marks.append({"type": "flow", "kind": "liquid" if f.get("kind") == "liquid" else ("hot" if f.get("kind") in ("hot", "electric") else "cold"),
+                                  "points": pts, "dots": 4, "arrow": True, "rate": f["rate"]})
+                    break
+                continue
+            a, b = max(f["from"], s0, z.get("from", -1e9)), min(f["to"], s1, z.get("to", 1e9))
+            capw = set(caption_head(((step or {}).get("lens") or {}).get("caption", "") if isinstance((step or {}).get("lens"), dict) else ""))
+            if capw & (set(words_of(f.get("id"))) | FLOW_WORDS.get(f.get("kind"), set())):   # the flow is the subject: its own stretch
+                a, b = max(f["from"], z.get("from", -1e9)), min(f["to"], z.get("to", 1e9))
+            if b - a <= 0:   # it runs beside the subject: the stretch nearest it
+                pad = 0.5 * max(s1 - s0, 1e-3)
+                a, b = max(f["from"], s0 - pad, z.get("from", -1e9)), min(f["to"], s1 + pad, z.get("to", 1e9))
+            if b - a <= 0:
+                continue
+            pts = []
+            at_ = view.get("at") or [0, 0, 0]
+            phf = at_[2] + (12 if at_[2] < 0 else -12) if isinstance(at_[0], (int, float)) and at_[0] > 0.1 else phe - 15   # where the view aims (a cut edge), else the eye's side
+            for k in range(4):
+                s = a + (b - a) * (0.1 + 0.8 * k / 3)
+                ri = OL.interp(f["inner"], s)
+                pts.append([round(ri + 0.5 * (OL.interp(f["outer"], s) - ri), 3), round(s, 3), round(phf, 1)])
+            kind = "hot" if f.get("kind") == "hot" or f.get("heat") else ("liquid" if f.get("kind") == "liquid" else "cold")
+            marks.append({"type": "flow", "kind": kind, "points": pts, "dots": 4, "arrow": True, "rate": f["rate"]})
+            break
+    return marks[:3]
+
+
+def measure_view(d, L, zone):
+    """measure a resolved view (eye, at, fov, show) the way the gate does"""
+    own = {}
+    for p in d.get("parts", []):
+        for sh in p.get("shapes", []):
+            own[sh.get("name")] = (p["id"], sh)
+    items = []
+    for it in L.get("show") or []:
+        if it["use"] not in own:
+            continue
+        pid, sh = own[it["use"]]
+        kind = "target" if (pid in zone or it["use"] in zone) else "context"
+        if kind == "context" and role_of(d, sh.get("material")) in CLEAR:
+            kind = "clear"
+        items.append((pid, sh, kind, bool(it.get("section") or it.get("clip"))))
+    tp = [p for p in _extent(d, [(pid, sh) for pid, sh, k, _ in items if k == "target"], 0.3)] if items else []
+    if not tp:
+        return {"share": 0, "unob": 0, "crop": 1, "ratio": 0, "parts": 0, "depth": 0, "context": 0, "seen": 0}
+    lo, hi = _bbox(tp)
+    size = max(hi[k] - lo[k] for k in range(3)) or 1e-3
+    F = OL.Frame(d)
+    E = OL.loc(*F.point(L["eye"]))
+    T = OL.loc(*F.point(L["at"]))
+    m = measure(Pts(d, items, size), E, T, L.get("fov", FOV))
+    m["types"] = {sh.get("type") for pid, sh, k, _ in items if k == "target"}
+    return m
+
+
+def advise(d, target_ids, hints, prev, ext, fails, view):
+    """one sentence of fact and one fix the build has tried and seen pass"""
+    kind, fact = fails[0]
+    tried = []
+    if kind in ("hidden",) and view:
+        # the shape most in front of the subject: try hiding it
+        for it in view["show"]:
+            name = it["use"]
+            owner = next((p["id"] for p in d.get("parts", []) for sh in p.get("shapes", []) if sh.get("name") == name), None)
+            if owner in target_ids:
+                continue
+            h = dict(hints, hide=list(hints.get("hide") or []) + [name])
+            v2, m2, f2 = solve(d, target_ids, h, prev, ext)
+            if v2 and not f2:
+                return fact, "Add \"hide\": [\"%s\"] to this step's lens (the build tried it: it then reads)." % name
+            tried.append(name)
+    if kind in ("lonely", "flat", "edge", "small"):
+        # look at it together with the part it sits on or in
+        best = None
+        for p in d.get("parts", []):
+            if p["id"] in target_ids:
+                continue
+            v2, m2, f2 = solve(d, set(target_ids) | {p["id"]}, hints, prev, ext)
+            if v2 and not f2:
+                sc = score(m2)
+                if best is None or sc > best[0]:
+                    best = (sc, p["id"])
+        if best:
+            return fact, "Look at it with the part round it: \"look\": [%s] (the build tried it: it then reads)." % ", ".join('"%s"' % x for x in sorted(set(target_ids) | {best[1]}))
+    return fact, "Add the part it sits in or on to this step's \"look\" list; the build tried about fifty views of this part alone and none reads."
+
+
+# ---------------- what the page shows at a step's moment, and whether the caption's subject is what the circle shows ----------------
+_RT = pathlib.Path(__file__).resolve().parent.parent / "assets" / "runtime" / "player-1.js"
+
+
+def _role_table():
+    info = {}
+    try:
+        txt = _RT.read_text(encoding="utf-8")
+        for m in re.finditer(r"'([a-z-]+)':\{c:'#([0-9a-fA-F]{6})',[^}]*\}", txt):
+            info[m.group(1)] = {"emit": "emit:" in m.group(0)}
+    except OSError:
+        pass
+    return info
+
+
+ROLE_INFO = _role_table()
+
+
+def glows(d, sh):
+    return bool(ROLE_INFO.get(role_of(d, sh.get("material")), {}).get("emit"))
+
+
+def _deps(q):
+    t = q.get("type")
+    if t in ("table", "pow", "abs", "pos", "latch"):
+        return [q.get("of")]
+    if t == "lag":
+        return [q.get("target")]
+    if t == "sum":
+        return [x[0] for x in q.get("terms") or [] if isinstance(x, list) and x]
+    if t == "mul":
+        return list(q.get("of") or [])
+    return []
+
+
+def step_state(d, step):
+    """the quantities at a step's moment, settled: the step's hold, else the drive at its starting setting"""
+    mo = d.get("motion") or {}
+    qs = mo.get("quantities") or {}
+    hold = (step or {}).get("hold") or {}
+    Q = {"drive": hold.get("drive", (mo.get("drive") or {}).get("start", 1.0))}
+    for _ in range(2):   # a lag may follow a later target: a second pass settles it
+        for k, q in qs.items():
+            if k in hold:
+                Q[k] = hold[k]
+                continue
+            t = q.get("type")
+            g = lambda n: Q.get(n, 0.0)
+            try:
+                if t == "table":
+                    v = OL.interp(q["points"], g(q["of"]))
+                elif t == "lag":
+                    v = g(q["target"])
+                elif t == "sum":
+                    v = sum(w * g(n) for n, w in q["terms"])
+                elif t == "pow":
+                    v = q.get("scale", 1) * max(0.0, g(q["of"])) ** q["exp"]
+                elif t in ("abs", "pos"):
+                    v = (abs(g(q["of"])) if t == "abs" else max(0.0, g(q["of"]))) * q.get("scale", 1)
+                elif t == "mul":
+                    v = 1.0
+                    for n in q["of"]:
+                        v *= g(n)
+                elif t == "latch":
+                    v = g(q["of"])
+                elif t == "state":
+                    v = q.get("start", 0.0)
+                else:
+                    v = 0.0
+            except (KeyError, TypeError, ValueError, OverflowError):
+                v = 0.0
+            Q[k] = v
+    return Q
+
+
+def rise_time(d, name, seen=None, held=()):
+    """how many seconds a quantity takes to come up after the control moves (its slowest lag on the way); a quantity
+    the step holds is there at once"""
+    qs = (d.get("motion") or {}).get("quantities") or {}
+    seen = seen or set()
+    if name in seen or name not in qs or name in held:
+        return 0.0
+    seen.add(name)
+    q = qs[name]
+    own = float(q.get("up", 0)) if q.get("type") == "lag" and isinstance(q.get("up"), (int, float)) else 0.0
+    return max([own] + [rise_time(d, x, seen, held) for x in _deps(q) if isinstance(x, str)])
+
+
+STOP = {"the", "a", "an", "its", "his", "her", "their", "our", "this", "these", "those", "and", "or", "close", "up"}
+PREP = {"in", "on", "under", "inside", "of", "at", "from", "through", "behind", "beside", "round", "around", "into", "below",
+        "above", "with", "that", "which", "who", "by", "to", "for", "near", "over", "between", "across", "along", "onto", "off", "out", "where", "while"}
+FLOW_WORDS = {"cold": {"air", "stream", "flow", "breeze", "draught", "wind", "cold", "cool"}, "hot": {"gas", "heat", "exhaust", "stream", "flow", "air", "steam", "hot", "warm"},
+              "electric": {"electricity", "power", "current", "spark"}, "liquid": {"water", "liquid", "stream", "flow", "jet"}}
+TYPE_WORDS = {"toothed": {"tooth", "teeth", "toothed", "gear", "cog", "ring"}, "knife": {"blade", "knife", "cutter"}, "blades": {"blade", "vane", "fan", "rotor"},
+              "coil": {"coil", "wire", "element", "winding"}, "knob": {"knob", "dial"}, "spout": {"spout", "lip"}, "handle": {"handle", "grip"},
+              "ring": {"ring"}, "tube": {"tube", "pipe", "hose", "cable", "wire"}, "plate": {"plate", "fin"}, "flame": {"flame", "fire"}, "spray": {"spray", "fuel"},
+              "lathe": {"shaft", "spindle", "hub", "drum"}, "array": {"rib", "fin", "pin", "foot", "feet"}}
+MOTION_WORDS = {"boil": {"bubble", "boil", "boiling", "steam"}, "circulate": {"current", "convection", "circulation"}, "vortex": {"whirlpool", "vortex", "swirl"}}
+
+
+def _stem(w):
+    if len(w) > 4 and w.endswith("ies"):
+        return w[:-3] + "y"
+    if len(w) > 4 and (w.endswith("ches") or w.endswith("shes") or w.endswith("sses") or w.endswith("xes")):
+        return w[:-2]
+    if len(w) > 3 and w.endswith("s") and not w.endswith("ss") and not w.endswith("us"):
+        return w[:-1]
+    return w
+
+
+def words_of(text):
+    """the words of a name or caption: camelCase and hyphens split, plurals made singular"""
+    text = re.sub(r"([a-z])([A-Z])", r"\1 \2", str(text or ""))
+    return [_stem(w) for w in re.findall(r"[a-z]+", text.lower())]
+
+
+def vocab(d, ids, step):
+    """the words that name the subject: part ids and names, shape names, what a liquid does, the step's flows"""
+    out = set()
+    for p in d.get("parts", []):
+        for sh in p.get("shapes", []):
+            if p["id"] in ids or sh.get("name") in ids:
+                if p["id"] in ids:
+                    out |= set(words_of(p["id"])) | set(words_of(p.get("name", "")))
+                if sh.get("name") and not re.match(r"^%s-\d+$" % re.escape(p["id"]), sh["name"]):
+                    out |= set(words_of(sh["name"]))
+                out |= TYPE_WORDS.get(sh.get("type"), set())
+                if sh.get("type") == "contents":
+                    out |= {_stem(sh.get("liquid", "water")), "liquid"}
+                    if isinstance(sh.get("pieces"), dict):
+                        out |= {_stem(str(sh["pieces"].get("kind", ""))), "piece", "bit", "chunk", "food"}
+                    for mv in ([sh.get("motion")] if isinstance(sh.get("motion"), str) else sh.get("motion") or []):
+                        out |= MOTION_WORDS.get(mv, set())
+                if sh.get("type") in ("coil", "ring") and glows(d, sh):
+                    out |= {"element", "coil", "heater", "wire"}
+    flows = {f.get("id"): f for f in d.get("flows") or []}
+    for z in (step or {}).get("flows") or []:
+        f = flows.get(z.get("flow"))
+        if f:
+            out |= set(words_of(f.get("id"))) | FLOW_WORDS.get(f.get("kind"), FLOW_WORDS["cold"] | FLOW_WORDS["hot"])
+    return {w for w in out if w not in STOP}
+
+
+def caption_head(cap):
+    ws = re.findall(r"[a-z]+", str(cap or "").lower())
+    while ws and ws[0] in STOP:
+        ws = ws[1:]
+    head = []
+    for w in ws:
+        if w in PREP:
+            break
+        if w not in STOP:
+            head.append(_stem(w))
+    return head
+
+
+def caption_check(d, step, look, cap):
+    """None when the caption names what the close-up shows; else (fact, fix)"""
+    head = caption_head(cap)
+    if not head:
+        return None
+    mine = vocab(d, set(look), step)
+    texts0 = " ".join(str(l.get("text", "")) for l in d.get("labels", []) if l.get("part") in look)
+    allv = set().union(*[vocab(d, {p["id"]}, step) for p in d.get("parts", [])]) if d.get("parts") else set()
+    later = next((w for w in head[1:] if w in STUFF and w in set(words_of(texts0)) and w not in allv), None)
+    if later:   # a thing the caption promises that no shape draws (the food in a jar that holds none)
+        return ("its caption names the %s, which no shape draws" % later, "Model it (a part or named shape, or contents with pieces) or caption what the circle shows.")
+    if any(w in mine for w in head):
+        return None
+    for p in d.get("parts", []):   # the caption's first word names another part
+        if p["id"] in look:
+            continue
+        other = set(words_of(p["id"])) | set(words_of(p.get("name", "")))
+        hit = head[0] if head[0] in other and len(head[0]) > 2 else None
+        if hit:
+            return ("its caption names the %s (part '%s') but the close-up looks at %s" % (hit, p["id"], ", ".join(look)),
+                    "Look at it: \"look\": [\"%s\"], or caption what the circle shows." % p["id"])
+    # a word for a feature of the subject that has no shape of its own (a plug in a base)
+    texts = " ".join(str(l.get("text", "")) for l in d.get("labels", []) if l.get("part") in look)
+    for p in d.get("parts", []):
+        if p["id"] in look:
+            texts += " " + str(p.get("name", ""))
+    feat = head[0] if len(head[0]) > 2 and head[0] in set(words_of(texts)) else None
+    if not feat:
+        allv = set().union(*[vocab(d, {p["id"]}, step) for p in d.get("parts", [])]) if d.get("parts") else set()
+        feat = next((w for w in head[1:] if len(w) > 3 and w in set(words_of(texts)) and w not in allv and w not in mine), None)
+    if feat:
+        return ("its caption names the %s, which has no shape of its own: the circle shows all of %s" % (feat, ", ".join(look)),
+                "Give that shape a name (\"name\": \"%s\") and look at it alone: \"look\": [\"%s\"]." % (feat, feat))
+    return None
+
+
+def subject_shapes(d, look):
+    return [(p["id"], sh) for p in d.get("parts", []) for sh in p.get("shapes", []) if p["id"] in look or sh.get("name") in look]
+
+
+def moment_checks(d, step, look, state, cap=""):
+    """what the circle cannot show at this step's moment: a glowing part that is cold, a liquid that is still"""
+    out = []
+    held = set(((step or {}).get("hold") or {}).keys())
+    mo = d.get("motion") or {}
+    shapes = subject_shapes(d, look)
+    gby = (mo.get("glow") or {}).get("by")
+    if gby and any(glows(d, sh) for _, sh in shapes):
+        v, t = state.get(gby, 0.0), rise_time(d, gby, None, held)
+        if v < 0.5:
+            out.append(("cold", "the glowing part is the subject, but %s is %.0f%% at this step's setting, so it does not glow" % (gby, v * 100),
+                        "Hold it for this step: \"hold\": {\"%s\": 1}." % gby))
+        elif t > 4 and gby not in held:
+            out.append(("cold", "the glowing part is the subject, but %s takes about %.0f s to come up, so the step may show it cold" % (gby, t * 2),
+                        "Hold it for this step: \"hold\": {\"%s\": 1}." % gby))
+    for pid, sh in shapes:
+        if sh.get("type") != "contents":
+            continue
+        mv = [sh.get("motion")] if isinstance(sh.get("motion"), str) else list(sh.get("motion") or ["still"])
+        if not any(x in ("vortex", "circulate", "boil") for x in mv):
+            continue
+        boiling = bool(set(caption_head(cap)) & MOTION_WORDS["boil"]) or not any(x in ("vortex", "circulate") for x in mv)
+        drivers = ([sh.get("bubbles") or sh.get("by")] if "boil" in mv else []) + ([sh.get("by")] if any(x in ("vortex", "circulate") for x in mv) else [])
+        q = drivers[0] if boiling else drivers[-1]
+        v = max(state.get(x, 0.0) for x in drivers) if not boiling else state.get(q, 0.0)
+        t = rise_time(d, q, None, held)
+        if v < 0.1:
+            out.append(("still", "the liquid is the subject, but %s is %.0f%% at this step's setting, so nothing in it moves" % (q, v * 100),
+                        "Hold it for this step: \"hold\": {\"%s\": 1}." % q))
+        elif t > 4 and q not in held:
+            out.append(("still", "the liquid is the subject, but %s takes about %.0f s to come up, so the step may show it still" % (q, t * 2),
+                        "Hold it for this step: \"hold\": {\"%s\": %s}." % (q, "1" if boiling else "0.5")))
+    return out
+
+
+def fluid_marks(d, view, shapes, state):
+    """marks for a liquid at this moment: convection loops in its section, bubbles and steam rising when it boils"""
+    E = OL.loc(*view["eye"])
+    phe = math.degrees(math.atan2(E[0], E[2]))
+    F = OL.Frame(d)
+    marks = []
+    for pid, sh in shapes:
+        if sh.get("type") != "contents":
+            continue
+        mv = [sh.get("motion")] if isinstance(sh.get("motion"), str) else list(sh.get("motion") or ["still"])
+        lv = sh["level"] if not isinstance(sh["level"], dict) else max(sh["level"]["from"], sh["level"]["to"])
+        s0, H = sh["from"], lv - sh["from"]
+        R = F.radius({"wall": sh["wall"]}, s0 + 0.5 * H)
+        by = sh.get("by")
+        warm = sh.get("warm") and state.get(sh["warm"], 0) > 0.3
+        if "circulate" in mv and state.get(by, 0) > 0.1:
+            up_mid = bool(sh.get("reverse"))
+            for side in (90, -90):
+                a = round(phe + side, 1)
+                rc, rw, sc_, sh_ = 0.45 * R, 0.3 * R, s0 + 0.48 * H, 0.36 * H   # an oval loop in the section
+                loop = []
+                for k in range(13):
+                    a_ = 2 * math.pi * k / 12 * (1 if up_mid else -1) + math.pi
+                    loop.append([rc + rw * math.cos(a_), sc_ - sh_ * math.sin(a_) * (1 if up_mid else -1)])
+                marks.append({"type": "flow", "kind": "hot" if warm else "liquid", "points": [[round(r, 3), round(s_, 3), a] for r, s_ in loop],
+                              "dots": 5, "arrow": True, "rate": by})
+        boiling = "boil" in mv and state.get(sh.get("bubbles") or by, 0) > 0.3
+        if boiling:
+            marks = [m for m in marks if m.get("kind") != "hot" or len(m["points"]) < 13][:1]   # boiling: the bubbles and steam lead
+            q = sh.get("bubbles") or by
+            top = max(x[0] for x in (d.get("walls") or {}).get(sh["wall"], [[lv, 0]]))
+            pts = [[round(0.3 * R, 3), round(s0 + H * f_, 3), round(phe, 1)] for f_ in (0.05, 0.3, 0.55, 0.8, 1.0)]
+            if top > lv + 0.05 * H:
+                pts.append([round(0.25 * R, 3), round(lv + 0.7 * (top - lv), 3), round(phe, 1)])
+            marks.insert(0, {"type": "flow", "kind": "hot", "points": pts, "dots": 4, "arrow": True, "rate": q})
+        if "vortex" in mv and not marks and state.get(by, 0) > 0.1:
+            pts = [[round(F.radius({"wall": sh["wall"]}, s0 + H * fs) * 0.6, 3), round(s0 + H * fs, 3), round(phe + da, 1)] for fs, da in ((0.75, -50), (0.55, -10), (0.35, 30))]
+            marks.append({"type": "flow", "kind": "liquid", "points": pts, "dots": 4, "arrow": True, "rate": by})
+    return marks[:3]
+
+
+def move_marks(d, view, parts):
+    """the way a moving part goes, drawn as a red track of dots from one position to the other"""
+    marks = []
+    for p in d.get("parts", []):
+        mv = p.get("move")
+        if p["id"] not in parts or not mv:
+            continue
+        if not mv.get("turn") and mv.get("shift"):   # a shift: a short straight track outward or along
+            pts = OL.sample_parts({"walls": d.get("walls"), "parts": [p]}, 0.15, 12, solid=True)
+            if pts:
+                c = [sum(q[k] for q in pts) / len(pts) for k in range(3)]
+                r0, s0_, ph0 = math.hypot(c[0], c[2]), c[1], math.degrees(math.atan2(c[0], c[2]))
+                dr, ds = mv["shift"]
+                track = [[round(r0 + dr * f * 1.6, 3), round(s0_ + ds * f * 1.6, 3), round(ph0, 1)] for f in (-0.2, 0.4, 1.0)]
+                marks.append({"type": "flow", "kind": "move", "points": track, "dots": 2, "arrow": True, "rate": mv["by"]})
+            continue
+        if not mv.get("turn"):
+            continue
+        pts = OL.sample_parts({"walls": d.get("walls"), "parts": [p]}, 0.15, 12, solid=True)
+        if not pts:
+            continue
+        F = OL.Frame(d)
+        pv = F.point(mv.get("pivot") or [0, 0, 0])
+        P0 = OL.loc(*pv)
+        ph = math.radians(pv[2])
+        ax = {"axial": (0, 1, 0), "radial": (math.sin(ph), 0, math.cos(ph))}.get(mv.get("axis", "round"), (math.cos(ph), 0, -math.sin(ph)))
+        far = max(pts, key=lambda q: math.dist(q[:3], P0))
+        v = [far[k] - P0[k] for k in range(3)]
+        track = []
+        for i in range(5):
+            a = math.radians(mv["turn"]) * i / 4
+            c, s_ = math.cos(a), math.sin(a)
+            dt = _dot(ax, v)
+            cr = _cross(ax, v)
+            w = [v[k] * c + cr[k] * s_ + ax[k] * dt * (1 - c) for k in range(3)]
+            q = [P0[k] + w[k] * 1.15 for k in range(3)]
+            track.append([round(math.hypot(q[0], q[2]), 3), round(q[1], 3), round(math.degrees(math.atan2(q[0], q[2])), 1)])
+        marks.append({"type": "flow", "kind": "move", "points": track, "dots": 3, "arrow": True, "rate": mv["by"]})
+    return marks
+
+
+def same_picture(a, b):
+    """two close-ups that would look the same: the same eye, aim, shapes and marks"""
+    if not (isinstance(a, dict) and isinstance(b, dict)):
+        return False
+    close = lambda x, y: all(abs(float(x[k]) - float(y[k])) < 0.02 * max(1.0, abs(float(y[k]))) for k in range(3))
+    try:
+        return (close(a["eye"], b["eye"]) and close(a["at"], b["at"]) and sorted(json_key(x) for x in a.get("show", [])) == sorted(json_key(x) for x in b.get("show", []))
+                and sorted((m.get("type"), m.get("kind")) for m in a.get("marks") or []) == sorted((m.get("type"), m.get("kind")) for m in b.get("marks") or []))
+    except (KeyError, TypeError, ValueError, IndexError):
+        return False
+
+
+def json_key(x):
+    return repr(sorted(x.items())) if isinstance(x, dict) else repr(x)
+
+
+
+def flow_named(d, step, cap, marks, view=None):
+    """the caption names a flow of the step (water, air, steam) but no flow is drawn in the circle"""
+    head = caption_head(cap)
+    view = view or (step or {}).get("lens") or {}
+    if "eye" not in view:
+        return None
+    flows = {f.get("id"): f for f in d.get("flows") or []}
+    words = set()
+    for z in (step or {}).get("flows") or []:
+        f = flows.get(z.get("flow"))
+        if f:
+            words |= set(words_of(f.get("id"))) | FLOW_WORDS.get(f.get("kind"), FLOW_WORDS["cold"] | FLOW_WORDS["hot"])
+    subj = vocab(d, set((step or {}).get("zone") or []), None)
+    named = head[0] if head and head[0] in words else (next((w for w in head[1:] if w in words and w not in ("flow", "stream", "hot", "cold", "warm", "cool")), None) if head and head[0] not in subj else None)
+    if named and not any(m.get("type") == "flow" and flow_span(d, view, m.get("points") or []) >= 0.35 for m in marks or []):
+        return ("its caption names the %s, but the circle shows no flow of it across the view" % named, "Look at the part the flow passes through, or give the close-up a flow mark (marks).")
+    return None
+
+
+def caption_order(d, look, cap):
+    """the look list with the part the caption names first (so the view frames it)"""
+    head = caption_head(cap)
+    if not head or len(look) < 2:
+        return list(look)
+    first = [x for x in look if set(head) & vocab(d, {x}, None)]
+    return first + [x for x in look if x not in first]
+
+
+
+def in_circle(d, view, pts):
+    """how many of these [r, s, phi] points the close-up's circle shows"""
+    F = OL.Frame(d)
+    E, T = OL.loc(*F.point(view["eye"])), OL.loc(*F.point(view["at"]))
+    f = _n((T[0] - E[0], T[1] - E[1], T[2] - E[2]))
+    up = (0.0, 1.0, 0.0) if abs(f[1]) < 0.95 else (1.0, 0.0, 0.0)
+    r = _n(_cross(f, up))
+    u = _cross(r, f)
+    t = math.tan(math.radians(view.get("fov", FOV)) / 2)
+    n = 0
+    for q in pts:
+        try:
+            P = OL.loc(*F.point(q))
+        except (TypeError, ValueError, KeyError, IndexError):
+            continue
+        v = (P[0] - E[0], P[1] - E[1], P[2] - E[2])
+        z = _dot(v, f)
+        if z > 1e-6 and (_dot(v, r) / z / t) ** 2 + (_dot(v, u) / z / t) ** 2 <= 0.9:
+            n += 1
+    return n
+
+
+def judge(src, built):
+    """the gate's verdict on every close-up of a built page: [(reasons, measures)] per step. src is the subject file
+    (its looks, captions and holds), built the page's data (its views and marks)"""
+    out = []
+    prev = None
+    for i, bst in enumerate(built.get("steps") or []):
+        sst = (src.get("steps") or [])[i] if i < len(src.get("steps") or []) else {}
+        L = sst.get("lens") if isinstance(sst.get("lens"), dict) else {}
+        look = list(L.get("look") or sst.get("zone") or bst.get("zone") or [])
+        view = bst.get("lens") or {}
+        cap = view.get("caption", "")
+        try:
+            m = measure_view(built, view, set(look) | set(bst.get("zone") or []) if not L.get("look") else set(look))
+        except (KeyError, TypeError, ValueError, ZeroDivisionError):
+            m = {"share": 0, "unob": 0, "crop": 1, "ratio": 0, "parts": 0, "depth": 0, "context": 0, "seen": 0}
+        reasons = list(gate_fails(m))
+        c = caption_check(src, sst, look, cap)
+        if c:
+            reasons.append(("caption", c[0]))
+        f = flow_named(built, bst, cap, view.get("marks"), view)
+        if f:
+            reasons.append(("flow", f[0]))
+        for r in moment_checks(src, sst, look, step_state(src, sst), cap):
+            reasons.append((r[0], r[1]))
+        reasons += more_checks(src, sst, look, cap, view, m, built)
+        if prev is not None and same_picture(view, prev[0]):
+            reasons.append(("same", "the same picture as the step before"))
+        prev = (view, sst.get("hold") or {})
+        out.append((reasons, m))
+    return out
+
+
+STUFF = {"food", "fruit", "ice", "drink", "coffee", "tea", "juice", "milk", "soup", "oil", "smoke", "dust", "dirt", "hair", "paper", "bread", "toast",
+         "grain", "bean", "nut", "seed", "flour", "dough", "sugar", "salt", "sauce", "batter", "cream", "wax", "ink", "thread", "yarn", "cloth"}
+ACTION = {"click", "snap", "flip", "pop", "trip", "flex", "bend", "spring", "tip", "tilt", "open", "close", "shut", "lift"}
+
+
+def named_share(d, step, look, cap, m, built=None):
+    """the share of the circle the part the caption names covers (None when the caption names no single part)"""
+    head = caption_head(cap)
+    keys = m.get("keys") or {}
+    if not head or not keys:
+        return None
+    for p in d.get("parts", []):
+        if p["id"] not in look:
+            continue
+        if head[0] in set(words_of(p["id"])) | set(words_of(p.get("name", ""))) | {w for sh in p.get("shapes", []) for w in words_of(sh.get("name", "")) if not re.match(r"^%s-\d+$" % re.escape(p["id"]), sh.get("name", ""))}:
+            bp = next((q for q in (built or d).get("parts", []) if q.get("id") == p["id"]), p)
+            names = {sh.get("name") for sh in bp.get("shapes", [])} - {None}
+            n = sum(v for k, v in keys.items() if k.split("#")[0] in names or k.split("-pieces")[0] in names)
+            return n / (math.pi * (GRID / 2) ** 2)
+    return None
+
+
+def more_checks(src, sst, look, cap, view, m, built):
+    """what the circle misses that the caption promises: the named part too small to see, a liquid that shows no
+    movement, a part that clicks or snaps but does not move"""
+    out = []
+    ns = named_share(src, sst, look, cap, m, built)
+    if ns is not None and ns < 0.05:
+        out.append(("tiny", "the part the caption names covers only %.0f%% of the circle" % (ns * 100)))
+    shapes = subject_shapes(src, look)
+    moving = [sh for _, sh in shapes if sh.get("type") == "contents" and any(x in ("vortex", "circulate", "boil") for x in ([sh.get("motion")] if isinstance(sh.get("motion"), str) else sh.get("motion") or []))]
+    head = set(caption_head(cap))
+    liquid_words = {"liquid", "drink", "water", "milk", "juice", "smoothie", "soup", "coffee", "oil"} | MOTION_WORDS["boil"] | MOTION_WORDS["vortex"] | MOTION_WORDS["circulate"]
+    state = step_state(src, sst)
+    bubbling = any("boil" in ([sh.get("motion")] if isinstance(sh.get("motion"), str) else sh.get("motion") or []) and state.get(sh.get("bubbles") or sh.get("by"), 0) > 0.3 for sh in moving)
+    if moving and head & liquid_words and not bubbling and not any(mk.get("type") == "flow" and in_circle(built, view, mk.get("points") or []) >= 2 for mk in view.get("marks") or []):
+        out.append(("still", "the liquid is the subject, but nothing in the circle shows it moving"))
+    fl = featureless(src, look, cap)
+    if fl:
+        out.append(("featureless", fl[0]))
+    words = set(re.findall(r"[a-z]+", str(cap).lower()))
+    acts = {w for w in words if _stem(w) in ACTION or w.rstrip("s") in ACTION}
+    if acts:
+        parts = {pid for pid, _ in shapes} | set(look)
+        moves = any(p.get("move") for p in src.get("parts", []) if p["id"] in parts)
+        if not moves and not any(mk.get("kind") == "move" or mk.get("type") == "turn" for mk in view.get("marks") or []):
+            out.append(("action", "the caption says it %s, but nothing in the circle moves" % sorted(acts)[0]))
+    return out
+
+
+
+def flow_span(d, view, pts):
+    """how far across the circle (0..2, a diameter is 2) the shown stretch of a flow mark runs"""
+    F = OL.Frame(d)
+    E, T = OL.loc(*F.point(view["eye"])), OL.loc(*F.point(view["at"]))
+    f = _n((T[0] - E[0], T[1] - E[1], T[2] - E[2]))
+    up = (0.0, 1.0, 0.0) if abs(f[1]) < 0.95 else (1.0, 0.0, 0.0)
+    r = _n(_cross(f, up))
+    u = _cross(r, f)
+    t = math.tan(math.radians(view.get("fov", FOV)) / 2)
+    xy = []
+    try:
+        pts = [list(F.point(q)) for q in pts]
+    except (TypeError, ValueError, KeyError, IndexError):
+        return 0.0
+    for k in range(len(pts) - 1):
+        for j in range(6):
+            q = [pts[k][i] + (pts[k + 1][i] - pts[k][i]) * j / 6 for i in range(3)]
+            P = OL.loc(*q)
+            v = (P[0] - E[0], P[1] - E[1], P[2] - E[2])
+            z = _dot(v, f)
+            if z > 1e-6:
+                X, Y = _dot(v, r) / z / t, _dot(v, u) / z / t
+                if X * X + Y * Y <= 0.9:
+                    xy.append((X, Y))
+    if len(xy) < 2:
+        return 0.0
+    return max(math.dist(a, b) for a in xy for b in xy)
+
+
+
+def flow_points(d, step, cap):
+    """points along the flow the caption names (its stretch through the subject and out of it), or None"""
+    head = caption_head(cap)
+    flows = {f.get("id"): f for f in d.get("flows") or []}
+    F = OL.Frame(d)
+    for z in (step or {}).get("flows") or []:
+        f = flows.get(z.get("flow"))
+        if not f:
+            continue
+        words = set(words_of(f.get("id"))) | FLOW_WORDS.get(f.get("kind"), FLOW_WORDS["cold"] | FLOW_WORDS["hot"])
+        if not any(w in words for w in head):
+            continue
+        pts = []
+        if "path" in f:
+            for q in f["path"]:
+                try:
+                    pts.append(tuple(OL.loc(*F.point(q))))
+                except (TypeError, ValueError, KeyError, IndexError):
+                    pass
+        elif all(k in f for k in ("from", "to", "inner", "outer")):
+            a, b = max(f["from"], z.get("from", -1e9)), min(f["to"], z.get("to", 1e9))
+            for k in range(9):
+                s_ = a + (b - a) * k / 8
+                ri = OL.interp(f["inner"], s_)
+                r_ = ri + 0.5 * (OL.interp(f["outer"], s_) - ri)
+                for ph in (-60.0, -20.0, 20.0):
+                    pts.append(tuple(OL.loc(r_, s_, ph)))
+        if pts:
+            return pts
+    return None
+
+
+PLAIN = {"box", "cylinder", "cone", "sphere"}
+MORE_SHAPE = {"box": "a second, smaller box for its key or button, or a plate with a bevel", "cylinder": "pins (an array of thin cylinders), a rim (a second cylinder), or a knob with notches",
+              "cone": "a ring at its base or a second cone", "sphere": "a ring round it or a stem (a cylinder)"}
+
+
+def featureless(d, look, cap):
+    """the close-up's subject is one plain primitive with nothing of its own beside it: at the lens's scale it reads as
+    a slab or a disc. Returns (fact, fix) or None"""
+    shapes = subject_shapes(d, look)
+    if len(shapes) != 1 or shapes[0][1].get("type") not in PLAIN or not shapes[0][1].get("name") in look:
+        return None
+    pid, sh = shapes[0]
+    pts = OL.sample_parts({"walls": d.get("walls"), "parts": [{"id": pid, "shapes": [sh]}]}, 0.2, 16, solid=True)
+    if not pts:
+        return None
+    lo, hi = _bbox(pts)
+    c = [(lo[k] + hi[k]) / 2 for k in range(3)]
+    size = max(hi[k] - lo[k] for k in range(3)) or 1e-3
+    part = next((p for p in d.get("parts", []) if p.get("id") == pid), {})
+    for other in part.get("shapes", []):
+        if other is sh or other.get("type") in ("revolve",) or other.get("auto"):
+            continue
+        q = OL.sample_parts({"walls": d.get("walls"), "parts": [{"id": pid, "shapes": [other]}]}, 0.2, 16, solid=True)
+        if q and min(math.dist(x[:3], c) for x in q) < 1.2 * size:
+            return None   # something of its own beside it (pins on a plug)
+    return ("the %s is one plain %s with nothing of its own beside it; at the lens's scale it reads as a featureless %s" % (sh["name"], sh["type"], "slab" if sh["type"] == "box" else "disc"),
+            "Give it more shape: %s." % MORE_SHAPE[sh["type"]])

@@ -1,0 +1,10 @@
+{
+ "about": "one number typed far too large",
+ "expect": "far outside any sensible range",
+ "patch": [
+  {
+   "set": "parts/0/shapes/0/profile/0/1",
+   "value": 10000000.0
+  }
+ ]
+}

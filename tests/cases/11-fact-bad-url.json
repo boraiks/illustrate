@@ -1,0 +1,10 @@
+{
+ "about": "a source without a real address",
+ "expect": "real http(s) address",
+ "patch": [
+  {
+   "set": "facts/1/source/url",
+   "value": "aerospaceweb"
+  }
+ ]
+}

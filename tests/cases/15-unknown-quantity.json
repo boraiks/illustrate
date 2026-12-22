@@ -1,0 +1,10 @@
+{
+ "about": "a flow driven by an undefined quantity",
+ "expect": "unknown quantity 'speed'",
+ "patch": [
+  {
+   "set": "flows/0/rate",
+   "value": "speed"
+  }
+ ]
+}

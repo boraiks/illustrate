@@ -1,0 +1,20 @@
+{
+ "base": "kettle",
+ "about": "a close-up captioned with a feature that has no shape of its own is refused",
+ "expect": "has no shape of its own",
+ "patch": [
+  {
+   "set": "steps/0/lens",
+   "value": {
+    "caption": "The socket in the base",
+    "look": [
+     "base"
+    ]
+   }
+  },
+  {
+   "set": "labels/0/text",
+   "value": "Electricity comes up through the round socket in its middle."
+  }
+ ]
+}

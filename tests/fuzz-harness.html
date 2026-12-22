@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>illustrate: fuzz harness</title>
+<style>body{font-family:sans-serif;margin:12px}iframe{width:1280px;height:800px;border:1px solid #ccc;display:block}#log{font-size:12px;white-space:pre-wrap}</style></head>
+<body>
+<p>Loads every accepted mutant from <code>fuzz-out/mutants.json</code> into the page template, drives it (steps, a pinned part, inspect,
+switched off) and runs its own check. Call <code>await runRange(0, 20)</code> from the console, or <code>await runAll()</code>; results in <code>RESULTS</code>.</p>
+<div id="log"></div><div id="frame"></div>
+<script>
+'use strict';
+let TPL = null, MUT = null;
+const RESULTS = [];
+const esc = t => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+async function load(){
+  if (!TPL) TPL = await (await fetch('fuzz-out/template.html', {cache:'no-store'})).text();
+  if (!MUT) MUT = await (await fetch('fuzz-out/mutants.json', {cache:'no-store'})).json();
+  return MUT.length;
+}
+function pageFor(d){
+  const m = d.meta || {}, blob = JSON.stringify(d).replace(/<\//g, '<\\/').replace(/<!--/g, '<\\!--');
+  return TPL.split('@@TITLE@@').join(esc(m.title)).split('@@INTRO@@').join(esc(m.intro)).split('@@LABEL@@').join(esc(m.drawingLabel)).split('@@DATA@@').join(blob);
+}
+async function runOne(m){
+  const f = document.createElement('iframe'); document.getElementById('frame').appendChild(f);
+  const out = {id:m.id, desc:m.desc, failed:null, errs:[], problems:[], bad:[]};
+  try {
+    // no timers: a hidden tab slows them to a crawl; wait on the frame's load event and the font promise instead
+    await new Promise(res => { f.onload = res; f.srcdoc = pageFor(m.data); });
+    const w = f.contentWindow;
+    if (!w || (!w.__illustrate && !w.__illustrateFailed)) { out.failed = 'did not start in 20 s'; return out; }
+    if (w.__illustrateFailed){ out.failed = w.__illustrateFailed; return out; }
+    await w.document.fonts.load('700 52px "Illustrate Cabin"'); await w.document.fonts.load('400 15px "Illustrate Cabin"'); await w.document.fonts.ready;
+    const A = w.__illustrate, n = w.document.querySelectorAll('.thumb').length;
+    A.advance(300); A.paintPictures();
+    for (let i=0;i<n;i++){ A.goStep(i); A.advance(700); }
+    const firstPart = Object.keys(A.dbg.parts)[0];
+    A.pin(firstPart); A.advance(300); A.pin(null);
+    A.zoomAt(640, 380, 2); A.advance(500); A.leaveInspect(true); A.advance(500);
+    const r = A.checkAll(); out.problems = r.problems.slice(0, 3);
+    out.bad = A.agree().bad.slice(0, 3);
+  } catch (e) { out.failed = 'harness: ' + (e && e.message); }
+  finally {
+    const w = f.contentWindow;
+    if (w){ out.errs = (w.__errs || []).slice(0, 3); if (w.__illustrateFailed && !out.failed) out.failed = w.__illustrateFailed; }
+    f.remove();
+  }
+  return out;
+}
+async function runRange(a, b){
+  await load();
+  const res = [];
+  for (let i=a; i<Math.min(b, MUT.length); i++){ const r = await runOne(MUT[i]); RESULTS[i] = r; res.push(r);
+    document.getElementById('log').textContent += (r.failed || r.errs.length || r.problems.length || r.bad.length ? 'LEAK ' : 'ok   ') + r.id + ' ' + r.desc + (r.failed ? ' | ' + r.failed : '') + (r.errs.length ? ' | ' + r.errs[0] : '') + (r.problems.length ? ' | ' + r.problems[0] : '') + (r.bad.length ? ' | ' + r.bad[0] : '') + '\n'; }
+  return res.filter(r => r.failed || r.errs.length || r.problems.length || r.bad.length);
+}
+async function runAll(){ const n = await load(); return runRange(0, n); }
+window.runRange = runRange; window.runAll = runAll; window.RESULTS = RESULTS; window.load = load;
+</script>
+</body></html>

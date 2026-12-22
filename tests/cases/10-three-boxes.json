@@ -1,0 +1,10 @@
+{
+ "about": "three side boxes",
+ "expect": "exactly two side boxes",
+ "patch": [
+  {
+   "copy": "boxes",
+   "index": 1
+  }
+ ]
+}

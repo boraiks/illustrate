@@ -1,0 +1,12 @@
+{
+ "about": "a step that inherits the lens of a step that does not exist",
+ "expect": "outside 1..5",
+ "patch": [
+  {
+   "set": "steps/2/lens",
+   "value": {
+    "same": 9
+   }
+  }
+ ]
+}

@@ -1,0 +1,11 @@
+{
+ "base": "kettle",
+ "about": "a loose piece must say why it is apart",
+ "expect": "says in a few words why",
+ "patch": [
+  {
+   "set": "parts/0/shapes/1/loose",
+   "value": "yes"
+  }
+ ]
+}

@@ -1,0 +1,18 @@
+{
+ "about": "teeth deeper than their ring",
+ "expect": "the teeth are deeper than the ring",
+ "patch": [
+  {
+   "append": "parts/1/shapes",
+   "value": {
+    "type": "toothed",
+    "s": 10,
+    "r": 1,
+    "teeth": 8,
+    "depth": 1.2,
+    "thickness": 0.4,
+    "material": "casing"
+   }
+  }
+ ]
+}

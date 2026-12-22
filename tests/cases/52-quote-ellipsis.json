@@ -1,0 +1,10 @@
+{
+ "about": "a quote that stitches two places of a page with an ellipsis is refused",
+ "expect": "stitches separate places",
+ "patch": [
+  {
+   "set": "facts/1/source/quote",
+   "value": "The purpose of this pattern ... the engine is actually turning."
+  }
+ ]
+}

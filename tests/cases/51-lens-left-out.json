@@ -1,0 +1,9 @@
+{
+ "about": "a step with no lens at all: the build looks at its zone",
+ "expect": "pass",
+ "patch": [
+  {
+   "delete": "steps/1/lens"
+  }
+ ]
+}

@@ -1,0 +1,11 @@
+{
+ "base": "hair-dryer",
+ "about": "an array's angle given as text",
+ "expect": "should be a number",
+ "patch": [
+  {
+   "set": "parts/2/shapes/3/from",
+   "value": "half"
+  }
+ ]
+}

@@ -1,0 +1,11 @@
+{
+ "base": "kettle",
+ "about": "a second box that runs off the bottom of the page",
+ "expect": "past the bottom of the page",
+ "patch": [
+  {
+   "set": "boxes/1/bookPicture/height",
+   "value": 150
+  }
+ ]
+}

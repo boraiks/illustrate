@@ -1,0 +1,29 @@
+{
+ "about": "a fact whose picture shows only wind",
+ "expect": "shows only wind",
+ "patch": [
+  {
+   "set": "facts/0/picture",
+   "value": {
+    "set": "field",
+    "items": [
+     {
+      "prop": "wind",
+      "points": [
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        1,
+        1,
+        0
+       ]
+      ]
+     }
+    ]
+   }
+  }
+ ]
+}

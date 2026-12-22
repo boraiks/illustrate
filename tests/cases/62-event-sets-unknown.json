@@ -1,0 +1,13 @@
+{
+ "base": "kettle",
+ "about": "an event may set only the drive or a state quantity",
+ "expect": "an event sets the drive or a quantity of type state",
+ "patch": [
+  {
+   "set": "motion/events/0/set",
+   "value": {
+    "heat": 0
+   }
+  }
+ ]
+}

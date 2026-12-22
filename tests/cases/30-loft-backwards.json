@@ -1,0 +1,26 @@
+{
+ "about": "a loft whose sections go backwards along the axis",
+ "expect": "sections must go along the axis in order",
+ "patch": [
+  {
+   "append": "parts/1/shapes",
+   "value": {
+    "type": "loft",
+    "sections": [
+     {
+      "s": 30,
+      "w": 3,
+      "h": 3
+     },
+     {
+      "s": 28,
+      "w": 2,
+      "h": 1
+     }
+    ],
+    "thickness": 0.2,
+    "material": "casing"
+   }
+  }
+ ]
+}

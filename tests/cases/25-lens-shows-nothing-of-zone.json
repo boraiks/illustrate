@@ -1,0 +1,14 @@
+{
+ "about": "a step whose lens shows nothing of the parts the step is about",
+ "expect": "shows nothing of the parts the step is about",
+ "patch": [
+  {
+   "set": "steps/1/lens/show",
+   "value": [
+    {
+     "use": "fanRow"
+    }
+   ]
+  }
+ ]
+}

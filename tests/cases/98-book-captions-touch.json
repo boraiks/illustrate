@@ -1,0 +1,14 @@
+{
+ "about": "two captions of one picture on top of each other",
+ "base": "ducted-fan",
+ "expect": "touches caption 1",
+ "patch": [
+  {
+   "set": "facts/1/bookPicture/notes/1/at",
+   "value": [
+    130,
+    80
+   ]
+  }
+ ]
+}

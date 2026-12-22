@@ -1,0 +1,9 @@
+{
+ "about": "a label with its anchors left out: the build finds a visible point of the part",
+ "expect": "pass",
+ "patch": [
+  {
+   "delete": "labels/0/anchors"
+  }
+ ]
+}

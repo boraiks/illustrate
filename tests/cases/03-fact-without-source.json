@@ -1,0 +1,9 @@
+{
+ "about": "a fun fact with no source",
+ "expect": "required key 'source' is missing",
+ "patch": [
+  {
+   "delete": "facts/0/source"
+  }
+ ]
+}

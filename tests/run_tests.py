@@ -1,0 +1,292 @@
+"""Run the validator against broken variants of the jet engine example and against good ones.
+
+    py tests/run_tests.py        (python elsewhere)
+
+Each file in tests/cases/ is a variant: a patch applied to examples/jet-engine.json, and either the words the
+validator must report ("expect") or "pass" when the variant must be accepted. Exit code 1 if any case fails.
+"""
+import copy
+import json
+import os
+import pathlib
+import sys
+import re
+import time
+
+HERE = pathlib.Path(__file__).resolve().parent
+ROOT = HERE.parent
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(ROOT / "scripts"))
+import validate  # noqa: E402
+
+
+def walk(d, path):
+    keys = [int(k) if k.lstrip("-").isdigit() else k for k in path.split("/")]
+    for k in keys[:-1]:
+        d = d[k]
+    return d, keys[-1]
+
+
+def apply(d, ops):
+    for op in ops:
+        if "set" in op:
+            p, k = walk(d, op["set"]); p[k] = op["value"]
+        elif "delete" in op:
+            p, k = walk(d, op["delete"]); del p[k]
+        elif "append" in op:
+            p, k = walk(d, op["append"]); p[k].append(op["value"])
+        elif "copy" in op:
+            p, k = walk(d, op["copy"]); p[k].append(copy.deepcopy(p[k][op.get("index", 0)]))
+    return d
+
+
+def one(name):
+    """run one case (or one example, "=name"); returns (line, failed, the key sets the validator asked about)"""
+    seen = {}
+    orig = validate.check_keys
+
+    def spy(R, path, obj, allowed, required):
+        seen.setdefault(frozenset(allowed), path)
+        return orig(R, path, obj, allowed, required)
+    validate.check_keys = spy
+    try:
+        load = lambda n: json.loads((ROOT / "examples" / (n + ".json")).read_text(encoding="utf-8"))
+        if name.startswith("="):
+            R, _ = validate.validate(load(name[1:]))
+            bad = R.errors or R.warnings       # the examples are the model: they build without a single warning
+            return ("FAIL" if bad else "PASS") + "  example %s is valid, without warnings" % name[1:] + (": " + bad[0] if bad else ""), bool(bad), seen
+        case = json.loads((HERE / "cases" / (name + ".json")).read_text(encoding="utf-8"))
+        R, _ = validate.validate(apply(load(case.get("base", "jet-engine")), case["patch"]))
+    finally:
+        validate.check_keys = orig
+    if "warn" in case:
+        ok = not R.errors and any(case["warn"] in w for w in R.warnings)
+        why = "" if ok else " (expected a warning '%s', got: %s)" % (case["warn"], (R.errors or R.warnings or ["nothing"])[0])
+    elif case["expect"] == "pass":
+        ok = not R.errors
+        why = "" if ok else " (got: %s)" % R.errors[0]
+    else:
+        ok = any(case["expect"] in e for e in R.errors)
+        why = "" if ok else " (expected '%s', got: %s)" % (case["expect"], R.errors[0] if R.errors else "no error")
+    return ("PASS" if ok else "FAIL") + "  " + name + ": " + case["about"] + why, not ok, seen
+
+
+def main():
+    from concurrent.futures import ProcessPoolExecutor
+    failed, seen, t0 = 0, {}, time.time()
+    names = ["=" + p.stem for p in sorted((ROOT / "examples").glob("*.json"))] + [p.stem for p in sorted((HERE / "cases").glob("*.json"))]
+    with ProcessPoolExecutor(min(8, os.cpu_count() or 2)) as ex:
+        for line, bad, sets in ex.map(one, names):
+            print(line, flush=True)
+            failed += bad
+            for k, v in sets.items():
+                seen.setdefault(k, v)
+    n_checks = len(names)
+    failed += spec_coverage(seen)
+    failed += runtime_checks()
+    failed += line_tests()
+    failed += lens_gate_tests()
+    sys.path.insert(0, str(HERE))
+    import lens_calibration as LC
+    agree, n, wrong = LC.run()
+    ok = agree >= 57 and n == 61
+    print(("PASS" if ok else "FAIL") + "  lens calibration: the gate agrees with my labels on %d of %d close-ups (57 expected)%s" % (agree, n, "" if ok else ": " + "; ".join(wrong[:4])))
+    failed += not ok
+    print("%s in %.2f s (%d examples and cases)" % ("all cases pass" if not failed else "%d case(s) failed" % failed, time.time() - t0, n_checks))
+    return 1 if failed else 0
+
+
+def runtime_checks():
+    """what can be checked of the page without a browser: the check banner is for the author only, every prop of the
+    list is drawn by the runtime, and the cut is turned to run along a pipe that grows out of a wall"""
+    import scenes
+    bad = 0
+
+    def say(ok, what):
+        print(("PASS" if ok else "FAIL") + "  " + what)
+        return not ok
+    rt = ROOT / "assets" / "runtime"
+    js = (rt / "player-3.js").read_text(encoding="utf-8")
+    shown = re.search(r"function showBanner\(.*?\n\}", js, re.S).group(0)
+    self_ = re.search(r"function selfCheck\(.*?\n\}", js, re.S).group(0)
+    bad += say("!CHECKING) return" in shown and "if (!CHECKING" in self_, "page: the layout check runs and shows only with #check in the address")
+    rect = re.search(r"function blockRects\(.*", js).group(0)
+    bad += say("designRect" in rect and "getBoundingClientRect()/" not in js, "page: gaps are measured in design pixels, whatever size the page is shown at")
+    props = (rt / "props.js").read_text(encoding="utf-8") + (rt / "props-book.js").read_text(encoding="utf-8")
+    missing = [k for k in scenes.PROPS if not re.search(r"\b%s\(P" % k, props)]
+    bad += say(not missing, "props: all %d props of the list are drawn by the runtime%s" % (len(scenes.PROPS), " (missing: %s)" % ", ".join(missing) if missing else ""))
+    sets = [k for k in scenes.SETS if not re.search(r"\b%s:\{" % k, props)]
+    bad += say(not sets, "props: all %d settings are drawn by the runtime%s" % (len(scenes.SETS), " (missing: %s)" % ", ".join(sets) if sets else ""))
+    import build
+    seen, twice = {}, []
+    for f in build.RUNTIME_FILES:       # all runtime files share one scope: a name declared twice stops every page
+        t = (rt / f).read_text(encoding="utf-8")
+        for m in re.finditer(r"^(?:const|let|class|function) +(\w+)|^(?:const|let) [^;\n]*?, (\w+) = ", t, re.M):
+            k = m.group(1) or m.group(2)
+            twice += [k] if k in seen else []
+            seen[k] = f
+        for m in re.finditer(r"^(?:const|let) (\w+ = [^,;(\[{]+(?:, \w+ = [^,;(\[{]+)+);", t, re.M):
+            for k in re.findall(r"(\w+) = ", m.group(1))[1:]:
+                twice += [k] if seen.get(k, f) != f else []
+                seen[k] = f
+    bad += say(not twice, "page: no name is declared twice in the runtime%s" % (" (%s)" % ", ".join(twice) if twice else ""))
+    R, out = validate.validate(json.loads((ROOT / "examples" / "water-pump.json").read_text(encoding="utf-8")))
+    bad += say(out is not None and out["cut"]["layers"]["case"][0] == -90, "cut: the pump's wedge runs along its outlet, so both are cut together")
+    return bad
+
+
+def line_tests():
+    """no line of the page touches a text: a reported case, a page where a straight leader would cross a label,
+    and a table of small layouts; measured here point by point, not with the router's own arithmetic"""
+    import math
+    import route as RO
+    bad = 0
+
+    def say(ok, what):
+        print(("PASS" if ok else "FAIL") + "  lines: " + what)
+        return not ok
+
+    def nearest(P, rects):
+        """the smallest distance from any point of the line to any text"""
+        g = 1e9
+        for a, b in zip(P, P[1:]):
+            n = max(2, int(math.dist(a, b)))
+            for i in range(n + 1):
+                x, y = a[0] + (b[0] - a[0]) * i / n, a[1] + (b[1] - a[1]) * i / n
+                for r in rects:
+                    g = min(g, math.hypot(max(r[0] - x, 0, x - r[2]), max(r[1] - y, 0, y - r[3])))
+        return g
+
+    def texts(out, key):
+        k = None if key == "open" else "off" if key == "off" else int(key[1:])
+        rects = [r for n, r in validate.page_blocks(out, k).items() if n != "the magnifier" and "of the page" not in n]
+        for l in out["labels"]:
+            S = validate.slots_of(out)[l["slot"]]
+            t = next(p.get("name", "") for p in out["parts"] if p["id"] == l["part"]) + ". " + l["text"]
+            ls = validate.wrapped(t, S["w"] * 0.985, 13.5)
+            w = max(validate.text_width(x, 13.5) for x in ls)
+            x = S["x"] + S["w"] - w if S["side"] == "L" else S["x"]
+            rects.append([x, S["y"], x + w, S["y"] + len(ls) * 17.955])
+        return rects
+
+    def check_page(out):
+        worst = 1e9
+        for key, r in out["routes"].items():
+            own = [validate.page_blocks(out)["the side box %d" % (out["boxes"].index(b) + 1)] for b in out.get("boxes") or [] if b.get("part")]
+            for P in [P for P in r["labels"] + [r["lens"]] if P]:
+                worst = min(worst, nearest(P, texts(out, key)))
+            for P, o in zip(r["boxes"], own):
+                if P:
+                    worst = min(worst, nearest(P, [q for q in texts(out, key) if q != o]))
+        return worst
+    load = lambda n: json.loads((ROOT / "examples" / (n + ".json")).read_text(encoding="utf-8"))
+    out = validate.validate(load("blender"))[1]
+    step = out["routes"]["s0"]
+    F = validate.OL.Frame(out)
+    v = out["view"]
+    cam = validate.OL.Camera(v["center"], v["distance"], off=v.get("offset", (0, 0)))
+    spot = cam.project([validate.OL.loc(*F.point(out["steps"][0]["lens"]["spot"]))])[0]
+    old = [RO.go((1140, 312), RO.unit((1140, 312), (630, 470)), 100), (630, 470)]       # as in the reported case
+    bad += say(nearest(old, texts(out, "s0")) == 0 and step["lens"] and nearest(step["lens"], texts(out, "s0")) >= 6,
+               "the blender's motor step: the magnifier's line keeps clear of the 'Coupling' label it used to cross (%.1f px)" % (nearest(step["lens"], texts(out, "s0")) if step["lens"] else -1))
+    gate = {"rects": texts(out, "s0"), "circle": (1140.0, 312.0, 100.0)}
+    none = {"labels": [], "lens": None, "boxes": []}
+    crossing = [[(400, 580), (500, 600)], [(400, 600), (500, 580)]]
+    bad += say(any("text" in p for p in validate.line_problems(dict(none, lens=old), gate)) and any("touches" in p for p in validate.line_problems(dict(none, labels=crossing), {"rects": [], "circle": None}))
+               and not validate.line_problems(step, gate, ()), "the build's own check refuses that old line and two crossing lines, and passes the new ones")
+    for n in ("blender", "kettle", "jet-engine", "water-pump", "hair-dryer", "ducted-fan"):
+        o = out if n == "blender" else validate.validate(load(n))[1]
+        w = check_page(o)
+        bad += say(w >= 5.9, "%s: every line in every plain view is %.1f px or more from all text" % (n, w))
+    # a made-up page with real texts in real places: a straight leader from the text on the right to a part at the lower
+    # left would run across the text below the drawing
+    base = [r for n, r in validate.page_blocks(load("water-pump")).items() if n != "the magnifier" and "of the page" not in n]
+    right, below, circle = (1060, 456, 1215, 492), (772, 534, 945, 588), (1140.0, 312.0, 100.0)
+    world = {"rects": base + [right, below], "circle": circle}
+    jobs = [{"starts": RO.text_starts("R", right, 0, 2), "ends": [{"p": (640, 590), "k": 0}]}, {"starts": RO.text_starts("B", below, 817, 3), "ends": [{"p": (880, 486), "k": 0}]}]
+    lens = {"lens": circle, "starts": RO.rim_starts(circle), "ends": [{"p": (600, 250), "k": 0}]}
+    got = RO.page(jobs, lens, [], world)
+    P, all3 = got["labels"][0], [q for q in got["labels"] + [got["lens"]] if q]
+    ok = len(all3) == 3 and len(P) == 3 and nearest([jobs[0]["starts"][0]["p"], (640, 590)], [below]) == 0 and min(nearest(q, world["rects"]) for q in all3) >= 6 and min(RO.line_gap(all3[i], all3[j]) for i in range(3) for j in range(i)) >= 5
+    bad += say(ok, "where a straight leader would cross a label, the line bends round it (%s)" % ([[round(v) for v in q] for q in P] if P else "dropped"))
+    # small layouts: one text in the way of a level line; the way round is one 45 degree leg and one level or upright leg
+    w = {"rects": [(300, 90, 460, 150)], "circle": None}
+    L = {"starts": [{"p": (600, 120), "n": (-1, 0), "k": 0}], "ends": [{"p": (260, 180), "k": 0}]}
+    got = RO.solve([L], w)[0][0]
+    ang = [round(math.degrees(math.atan2(b[1] - a[1], b[0] - a[0]))) % 45 for a, b in zip(got, got[1:])] if got else [1]
+    bad += say(bool(got) and len(got) in (3, 4) and not any(ang) and nearest(got, w["rects"]) >= 6, "a bent line keeps to level, upright and 45 degree legs")
+    w = {"rects": [(300, 90, 460, 150)], "circle": None}
+    L["ends"] = [{"p": (260, 260), "k": 0}]
+    got = RO.solve([L], w)[0][0]
+    bad += say(got is not None and len(got) == 2, "a line that can run straight runs straight")
+    A = {"starts": [{"p": (100, 100), "n": (1, 0), "k": 0}], "ends": [{"p": (400, 300), "k": 0}]}
+    B = {"starts": [{"p": (100, 300), "n": (1, 0), "k": 0}], "ends": [{"p": (400, 100), "k": 0}]}
+    two = RO.solve([A, B], {"rects": [], "circle": None})[0]
+    bad += say(all(two) and RO.line_gap(*two) >= 5 or two.count(None) == 1, "two lines that would cross do not")
+    return bad
+
+
+def spec_coverage(seen):
+    """Every key set the validator accepted (seen while checking every example and every case) must be one of the
+    sections of scripts/fields.py, and reference/spec.md must hold the tables written from them."""
+    import fields
+    import spec_tables
+    known = set(fields.key_sets().values())
+    missing = [(sorted(k), p) for k, p in seen.items() if k not in known]
+    ok = not missing
+    for keys, path in missing:
+        print("FAIL  spec coverage: the keys accepted at %s are not a section of scripts/fields.py: %s" % (path, ", ".join(keys)))
+    text = spec_tables.SPEC.read_text(encoding="utf-8")
+    if spec_tables.render(text) != text:
+        print("FAIL  spec coverage: reference/spec.md tables are out of date (run py scripts/spec_tables.py)")
+        ok = False
+    for sid, title, rows, snip in fields.SECTIONS:
+        for k, *_ in rows:
+            if "`%s`" % k not in text:
+                print("FAIL  spec coverage: key %s (%s) is not in spec.md" % (k, title))
+                ok = False
+    if ok:
+        print("PASS  spec coverage: %d key sets seen, all documented in spec.md" % len(seen))
+    return 0 if ok else 1
+
+
+
+def lens_gate_tests():
+    """the close-up gate: every approved jet close-up passes; the unreadable close-ups of the fourth outside test
+    (the dial, the coupling, the drink) fail; and a fix the build suggests really makes the build pass"""
+    import lens as LN
+    import outline as OL
+    bad = 0
+    d = json.loads((ROOT / "examples" / "jet-engine.json").read_text(encoding="utf-8"))
+    OL.set_orientation(d)
+    R = validate.Report(); out = copy.deepcopy(d); validate.resolve(R, out, OL.extent(out))
+    for i, st in enumerate(out["steps"]):
+        f = LN.gate_fails(LN.measure_view(out, st["lens"], set(st["zone"])))
+        ok = not f
+        print(("PASS" if ok else "FAIL") + "  lens gate: approved jet close-up %d passes%s" % (i + 1, "" if ok else " (%s)" % f[0][1]))
+        bad += not ok
+    t4 = json.loads((HERE / "fixtures" / "blender-t4-built.json").read_text(encoding="utf-8"))
+    OL.set_orientation(t4)
+    for i, what in ((0, "the dial"), (2, "the coupling"), (4, "the drink")):
+        f = LN.gate_fails(LN.measure_view(t4, t4["steps"][i]["lens"], set(t4["steps"][i]["zone"])))
+        print(("PASS" if f else "FAIL") + "  lens gate: the fourth test's unreadable close-up of %s fails%s" % (what, " (%s)" % f[0][1] if f else ""))
+        bad += not f
+    # a hand-set camera that looks away: the build refuses it with a measured fact, and its suggested fix builds
+    h = json.loads((ROOT / "examples" / "jet-engine.json").read_text(encoding="utf-8"))
+    cap = h["steps"][0]["lens"]["caption"]
+    h["steps"][0]["lens"]["at"] = [5.2, 70.0, -48]
+    R, _ = validate.validate(copy.deepcopy(h))
+    msg = next((e for e in R.errors if e.startswith("steps/0/lens")), "")
+    ok1 = "outside the circle" in msg or "covers only" in msg
+    ok2 = False
+    if "Leave eye, at and fov out" in msg:
+        h["steps"][0]["lens"] = {"caption": cap}
+        R2, _ = validate.validate(copy.deepcopy(h))
+        ok2 = not any(e.startswith("steps/0/lens") for e in R2.errors)
+    print(("PASS" if ok1 and ok2 else "FAIL") + "  lens gate: a hand-set close-up that looks away is refused, and the suggested fix builds" + ("" if ok1 and ok2 else " (%s)" % msg[:160]))
+    bad += not (ok1 and ok2)
+    return bad
+
+
+if __name__ == "__main__":
+    sys.exit(main())

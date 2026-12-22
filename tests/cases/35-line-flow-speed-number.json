@@ -1,0 +1,27 @@
+{
+ "about": "a line flow with a plain-number speed is accepted (it used to crash the page)",
+ "expect": "pass",
+ "patch": [
+  {
+   "append": "flows",
+   "value": {
+    "id": "power",
+    "kind": "electric",
+    "rate": "core",
+    "path": [
+     [
+      5,
+      20,
+      30
+     ],
+     [
+      6,
+      24,
+      30
+     ]
+    ],
+    "speed": 2
+   }
+  }
+ ]
+}

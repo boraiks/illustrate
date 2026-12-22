@@ -1,0 +1,10 @@
+{
+ "about": "a box source without its supporting quote",
+ "expect": "supporting quote",
+ "patch": [
+  {
+   "set": "boxes/0/sources/0/quote",
+   "value": ""
+  }
+ ]
+}

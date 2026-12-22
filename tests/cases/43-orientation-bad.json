@@ -1,0 +1,10 @@
+{
+ "about": "an orientation the format does not have",
+ "expect": "orientation is",
+ "patch": [
+  {
+   "set": "orientation",
+   "value": "sideways"
+  }
+ ]
+}

@@ -1,0 +1,29 @@
+{
+ "base": "water-pump",
+ "about": "a pipe stub on a wall the cut takes away: it would hover over the casing",
+ "expect": "left hanging in the air in the opening cut",
+ "patch": [
+  {
+   "set": "parts/2/shapes",
+   "value": [
+    {
+     "type": "tube",
+     "path": [
+      [
+       6.3,
+       2.9,
+       -90
+      ],
+      [
+       9.6,
+       2.9,
+       -90
+      ]
+     ],
+     "radius": 1.1,
+     "material": "casing"
+    }
+   ]
+  }
+ ]
+}

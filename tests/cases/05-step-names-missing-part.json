@@ -1,0 +1,10 @@
+{
+ "about": "a step about a part that does not exist",
+ "expect": "unknown part 'pump'",
+ "patch": [
+  {
+   "set": "steps/1/zone/0",
+   "value": "pump"
+  }
+ ]
+}

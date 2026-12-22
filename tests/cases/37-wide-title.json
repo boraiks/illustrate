@@ -1,0 +1,10 @@
+{
+ "about": "a title so wide it reaches the first label slot: the labels have no room",
+ "expect": "no clean layout of the labels",
+ "patch": [
+  {
+   "set": "meta/title",
+   "value": "Turbofan airliner jet engines"
+  }
+ ]
+}

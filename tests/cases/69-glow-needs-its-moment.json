@@ -1,0 +1,10 @@
+{
+ "base": "kettle",
+ "about": "a glowing subject whose heat comes up slowly needs the step to hold it",
+ "expect": "takes about",
+ "patch": [
+  {
+   "delete": "steps/1/hold"
+  }
+ ]
+}

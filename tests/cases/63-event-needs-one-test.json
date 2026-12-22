@@ -1,0 +1,11 @@
+{
+ "base": "kettle",
+ "about": "an event has either above or below",
+ "expect": "either above or below",
+ "patch": [
+  {
+   "set": "motion/events/0/below",
+   "value": 0.2
+  }
+ ]
+}

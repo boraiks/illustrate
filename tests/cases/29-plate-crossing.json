@@ -1,0 +1,17 @@
+{
+ "about": "a plate whose outline crosses itself",
+ "expect": "the outline crosses itself",
+ "patch": [
+  {
+   "append": "parts/1/shapes",
+   "value": {
+    "type": "plate",
+    "outline": [
+     [10, 6], [16, 9], [16, 6], [11, 9.5]
+    ],
+    "thickness": 0.3,
+    "material": "bracket"
+   }
+  }
+ ]
+}

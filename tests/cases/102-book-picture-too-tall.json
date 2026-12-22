@@ -1,0 +1,11 @@
+{
+ "about": "a book picture too tall for the card",
+ "base": "kettle",
+ "expect": "does not fit under its text on the card",
+ "patch": [
+  {
+   "set": "facts/0/bookPicture/height",
+   "value": 148
+  }
+ ]
+}

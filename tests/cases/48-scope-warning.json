@@ -1,0 +1,10 @@
+{
+ "about": "an upright-by-nature title lying down only warns",
+ "expect": "pass",
+ "patch": [
+  {
+   "set": "meta/title",
+   "value": "Jet blender"
+  }
+ ]
+}

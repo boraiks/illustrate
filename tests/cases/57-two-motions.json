@@ -1,0 +1,14 @@
+{
+ "base": "blender",
+ "about": "a liquid may swirl and circulate at once",
+ "expect": "pass",
+ "patch": [
+  {
+   "set": "parts/7/shapes/0/motion",
+   "value": [
+    "vortex",
+    "circulate"
+   ]
+  }
+ ]
+}

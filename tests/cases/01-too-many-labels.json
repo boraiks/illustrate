@@ -1,0 +1,20 @@
+{
+ "about": "eight labels, one more than the page has slots",
+ "expect": "should list 1 to 7 labels",
+ "patch": [
+  {
+   "append": "labels",
+   "value": {
+    "part": "spinner",
+    "text": "It turns with the fan.",
+    "anchors": [
+     [
+      2,
+      3,
+      -40
+     ]
+    ]
+   }
+  }
+ ]
+}

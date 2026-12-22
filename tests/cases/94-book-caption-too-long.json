@@ -1,0 +1,17 @@
+{
+ "about": "a sentence used as a caption in a picture",
+ "base": "jet-engine",
+ "expect": "at most 2 lines of 3 words",
+ "patch": [
+  {
+   "set": "boxes/0/bookPicture/notes/1",
+   "value": {
+    "text": "The fan air leaves here",
+    "at": [
+     60,
+     100
+    ]
+   }
+  }
+ ]
+}

@@ -1,0 +1,10 @@
+{
+ "base": "kettle",
+ "about": "a foot under the part of the base that is cut away",
+ "expect": "what these pieces sit on",
+ "patch": [
+  {
+   "delete": "parts/0/shapes/3/with"
+  }
+ ]
+}

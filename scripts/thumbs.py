@@ -1,0 +1,205 @@
+"""Step thumbnails drawn from the subject itself: its silhouette in the opening view, the step's parts coloured, and
+the step's key mark (air in, a turn, heat, a squeeze, air out). The build adds them to steps that have no `thumb`.
+Standard library only.
+"""
+import math
+
+import outline as OL
+
+GW, GH = 204, 104          # grid cells (half view units) for a 102 by 52 view
+VIEW = [0, 0, 102, 52]
+PAD = 4
+
+
+def splat(points, to_cell, rad=1.6):
+    cells = set()
+    ri = int(math.ceil(rad))
+    for p in points:
+        cx, cy = to_cell(p)
+        ix, iy = int(cx), int(cy)
+        for dy in range(-ri, ri + 1):
+            for dx in range(-ri, ri + 1):
+                if dx * dx + dy * dy <= rad * rad:
+                    x, y = ix + dx, iy + dy
+                    if 0 <= x < GW and 0 <= y < GH:
+                        cells.add((x, y))
+    return cells
+
+
+def fill_holes(cells):
+    out = set()
+    stack = [(x, y) for x in range(GW) for y in (0, GH - 1)] + [(x, y) for y in range(GH) for x in (0, GW - 1)]
+    seen = set()
+    while stack:
+        c = stack.pop()
+        if c in seen or c in cells:
+            continue
+        x, y = c
+        if not (0 <= x < GW and 0 <= y < GH):
+            continue
+        seen.add(c)
+        stack.extend(((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)))
+    for x in range(GW):
+        for y in range(GH):
+            if (x, y) not in seen:
+                out.add((x, y))
+    return out
+
+
+def contours(cells):
+    """marching squares: closed loops along the edge of the cell set, in cell corner coordinates"""
+    g = lambda x, y: (x, y) in cells
+    segs = {}
+    for y in range(-1, GH):
+        for x in range(-1, GW):
+            a, b, c, d = g(x, y), g(x + 1, y), g(x + 1, y + 1), g(x, y + 1)
+            k = a * 8 + b * 4 + c * 2 + d
+            if k in (0, 15):
+                continue
+            T, Rr, B, L = (x + 1, y + 0.5), (x + 1.5, y + 1), (x + 1, y + 1.5), (x + 0.5, y + 1)
+            table = {1: [(L, B)], 2: [(B, Rr)], 3: [(L, Rr)], 4: [(Rr, T)], 5: [(L, T), (Rr, B)], 6: [(B, T)], 7: [(L, T)],
+                     8: [(T, L)], 9: [(T, B)], 10: [(T, Rr), (B, L)], 11: [(T, Rr)], 12: [(Rr, L)], 13: [(Rr, B)], 14: [(B, L)]}
+            for s, e in table[k]:
+                segs.setdefault(s, []).append(e)
+    loops = []
+    while segs:
+        start = next(iter(segs))
+        loop = [start]
+        cur = start
+        while True:
+            nxt = segs.get(cur)
+            if not nxt:
+                break
+            e = nxt.pop()
+            if not nxt:
+                del segs[cur]
+            if e == start:
+                break
+            loop.append(e)
+            cur = e
+        if len(loop) > 6:
+            loops.append(loop)
+    return loops
+
+
+def simplify(pts, tol):
+    if len(pts) < 4:
+        return pts
+    def dp(a, b):
+        if b <= a + 1:
+            return [pts[a]]
+        (x0, y0), (x1, y1) = pts[a], pts[b]
+        L = math.hypot(x1 - x0, y1 - y0) or 1e-9
+        best, bi = -1, a
+        for i in range(a + 1, b):
+            dd = abs((x1 - x0) * (y0 - pts[i][1]) - (x0 - pts[i][0]) * (y1 - y0)) / L
+            if dd > best:
+                best, bi = dd, i
+        if best > tol:
+            return dp(a, bi) + dp(bi, b)
+        return [pts[a]]
+    n = len(pts)
+    return dp(0, n // 2) + dp(n // 2, n - 1) + [pts[-1]]
+
+
+def path_of(cells):
+    d = []
+    for loop in contours(cells):
+        pts = simplify(loop, 0.55)
+        if len(pts) < 3:
+            continue
+        d.append("M" + " L".join("%.1f %.1f" % (x / 2, y / 2) for x, y in pts) + "Z")
+    return " ".join(d)
+
+
+def key_mark(d, step, i, n):
+    if step.get("mark"):
+        return step["mark"]
+    zone = set(step.get("zone") or [])
+    spun = {p["id"] for p in d["parts"] if any(sh.get("spool") for sh in p.get("shapes", []))}
+    hot = (d.get("motion") or {}).get("glow")
+    hot_parts = {p["id"] for p in d["parts"] if any(str(sh.get("material", "")).startswith("hot") or sh.get("type") == "flame" for sh in p.get("shapes", []))}
+    if i == 0:
+        return "in"
+    if i == n - 1:
+        return "out"
+    if zone & hot_parts or (hot and zone & hot_parts):
+        return "heat"
+    if zone & spun:
+        return "turn"
+    return "squeeze"
+
+
+def make(d, center, dist, off):
+    """thumbnails for steps without one; returns how many were made"""
+    steps = [s for s in d["steps"]]
+    cam = OL.Camera(center, dist, 0, 0, 0, off)
+    px = OL.scale_of(d, dist)
+    pts = OL.sample_parts(d, 5.0 / px, 72)
+    pr = cam.project(pts)
+    xy = [(q[0], q[1], p[3]) for p, q in zip(pts, pr) if q]
+    if not xy:
+        return 0
+    x0, x1 = min(p[0] for p in xy), max(p[0] for p in xy)
+    y0, y1 = min(p[1] for p in xy), max(p[1] for p in xy)
+    k = min((VIEW[2] - 2 * PAD) / max(x1 - x0, 1), (VIEW[3] - 2 * PAD * 0.6) / max(y1 - y0, 1))
+    ox = (VIEW[2] - (x1 - x0) * k) / 2
+    oy = (VIEW[3] - (y1 - y0) * k) / 2
+    to_view = lambda x, y: (ox + (x - x0) * k, oy + (y - y0) * k)
+    to_cell = lambda p: tuple(2 * c for c in to_view(p[0], p[1]))
+    by_part = {}
+    for p in xy:
+        by_part.setdefault(p[2], []).append(p)
+    masks = {pid: splat(v, to_cell) for pid, v in by_part.items()}
+    whole = set().union(*masks.values())
+    body_d = path_of(fill_holes(whole))
+    # the inner parts as thin outlines, so the thumbnail reads as a cutaway (largest first, tiny ones left out)
+    inner_d = {}
+    for pid, m in sorted(masks.items(), key=lambda kv: -len(kv[1])):
+        if len(m) > 40 and len(m) < 0.8 * len(whole):
+            inner_d[pid] = path_of(fill_holes(m))
+    d["silhouette"] = {"body": body_d, "inner": [inner_d[k] for k in list(inner_d)[:8]], "w": VIEW[2], "h": VIEW[3]}
+    if all("thumb" in st for st in steps):
+        return 0
+    # where the air comes in and goes out: the ends of the axis, projected
+    F = OL.Frame(d)
+    ext = OL.extent(d)
+    ends = cam.project([OL.loc(0, ext[0], 0), OL.loc(0, ext[1], 0)])
+    a_in = to_view(*ends[0]) if ends[0] else (PAD, VIEW[3] / 2)
+    a_out = to_view(*ends[1]) if ends[1] else (VIEW[2] - PAD, VIEW[3] / 2)
+    made = 0
+    for i, s in enumerate(steps):
+        if "thumb" in s:
+            continue
+        zone = [z for z in (s.get("zone") or []) if z in masks]
+        zcells = set().union(*[masks[z] for z in zone]) if zone else set()
+        items = [{"piece": "path", "d": body_d, "fill": "url(#b7greyV)", "line": "#4a5160", "w": 0.9}]
+        items += [{"piece": "path", "d": inner_d[pid], "fill": "none", "line": "#5c6374", "w": 0.5} for pid in inner_d if pid not in zone]
+        mark = key_mark(d, s, i, len(steps))
+        if zcells:
+            zc = fill_holes(zcells)
+            cx = sum(c[0] for c in zc) / len(zc) / 2
+            cy = sum(c[1] for c in zc) / len(zc) / 2
+            zh = (max(c[1] for c in zc) - min(c[1] for c in zc)) / 2
+            if mark == "heat":
+                items.append({"piece": "glow", "cx": round(cx, 1), "cy": round(cy, 1), "rx": 18, "ry": 12})
+            items.append({"piece": "path", "d": path_of(zc), "fill": "url(#b7yellow)", "line": "#8a5a06", "w": 0.8})
+        else:
+            cx, cy, zh = VIEW[2] / 2, VIEW[3] / 2, 20
+        if mark == "in":
+            y = a_in[1]
+            items.append({"piece": "arrow", "points": [[round(a_in[0] - 13, 1), round(y, 1)], [round(a_in[0] - 6, 1), round(y, 1)], [round(a_in[0] + 2, 1), round(y, 1)]],
+                          "w0": 5, "w1": 6, "head": [6, 10], "kind": "sky", "line": 1})
+        elif mark == "out":
+            y = a_out[1]
+            items.append({"piece": "arrow", "points": [[round(a_out[0] - 3, 1), round(y, 1)], [round(a_out[0] + 5, 1), round(y, 1)], [round(a_out[0] + 12, 1), round(y, 1)]],
+                          "w0": 5, "w1": 6, "head": [6, 10], "kind": "hot", "line": 1})
+        elif mark == "turn":
+            items.append({"piece": "turn", "cx": round(cx, 1), "cy": round(cy, 1), "rx": 5, "ry": round(max(7, min(15, zh * 0.8)), 1), "from": 120, "to": 240, "w": 3.6, "kind": "red", "line": 1})
+        elif mark == "squeeze":
+            for sgn in (-1, 1):
+                items.append({"piece": "arrow", "points": [[round(cx, 1), round(cy + sgn * 17, 1)], [round(cx, 1), round(cy + sgn * 11, 1)], [round(cx, 1), round(cy + sgn * 6, 1)]],
+                              "w0": 3.6, "w1": 4.4, "head": [5, 8], "kind": "red", "line": 0.9})
+        s["thumb"] = {"view": list(VIEW), "items": items}
+        made += 1
+    return made

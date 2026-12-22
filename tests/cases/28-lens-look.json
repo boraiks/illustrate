@@ -1,0 +1,15 @@
+{
+ "about": "a lens asked for in words is accepted",
+ "expect": "pass",
+ "patch": [
+  {
+   "set": "steps/2/lens",
+   "value": {
+    "look": [
+     "combustor"
+    ],
+    "caption": "Fuel burning in the chamber"
+   }
+  }
+ ]
+}

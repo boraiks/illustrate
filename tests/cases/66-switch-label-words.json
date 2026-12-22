@@ -1,0 +1,14 @@
+{
+ "base": "kettle",
+ "about": "the control's labels are single words",
+ "expect": "single word",
+ "patch": [
+  {
+   "set": "motion/drive/labels",
+   "value": [
+    "Off",
+    "Switched on"
+   ]
+  }
+ ]
+}

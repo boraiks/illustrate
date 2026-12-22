@@ -1,0 +1,13 @@
+{
+ "about": "the old lens keys are refused with the new form named",
+ "expect": "replaced by lens.opening and lens.off",
+ "patch": [
+  {
+   "set": "lens",
+   "value": {
+    "openCaption": "The fan, close up",
+    "offView": 0
+   }
+  }
+ ]
+}

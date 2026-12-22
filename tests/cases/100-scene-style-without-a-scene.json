@@ -1,0 +1,14 @@
+{
+ "about": "the older style asked for, but a box has only its book picture",
+ "base": "blender",
+ "expect": "there is no picture",
+ "patch": [
+  {
+   "set": "sidePictures",
+   "value": "scene"
+  },
+  {
+   "delete": "boxes/0/picture"
+  }
+ ]
+}

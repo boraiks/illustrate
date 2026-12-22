@@ -1,0 +1,10 @@
+{
+ "about": "an old file: a fact that has only a scene still builds, with a warning",
+ "base": "blender",
+ "patch": [
+  {
+   "delete": "facts/1/bookPicture"
+  }
+ ],
+ "warn": "drawn in pen and wash with its setting left out"
+}

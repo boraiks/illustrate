@@ -1,0 +1,10 @@
+{
+ "about": "a key the format does not know",
+ "expect": "unknown key 'subtitle'",
+ "patch": [
+  {
+   "set": "meta/subtitle",
+   "value": "How it works"
+  }
+ ]
+}

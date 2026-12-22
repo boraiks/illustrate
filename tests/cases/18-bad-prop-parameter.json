@@ -1,0 +1,10 @@
+{
+ "about": "a prop's key of the wrong type",
+ "expect": "should be a whole number",
+ "patch": [
+  {
+   "set": "boxes/0/picture/items/1/count",
+   "value": "six"
+  }
+ ]
+}

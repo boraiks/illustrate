@@ -1,0 +1,268 @@
+"""Fuzz the gate: mutate the examples in many ways and check that each mutant is either refused by the validator with a
+message, or builds into a page that loads and passes its own check.
+
+    py tests/fuzz.py [--per 300] [--seed 1] [--jobs 8]
+
+Python side: every mutant goes through validate(); a Python exception or a hang is a leak. Mutants the validator
+accepts are written to tests/fuzz-out/ (mutants.json and template.html); open tests/fuzz-harness.html in a browser
+served from the skill's parent folder to load each one in a frame and run its own check. Standard library only.
+"""
+import copy
+import json
+import multiprocessing as mp
+import pathlib
+import random
+import sys
+import time
+import traceback
+
+HERE = pathlib.Path(__file__).resolve().parent
+ROOT = HERE.parent
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(ROOT / "scripts"))
+
+EXAMPLES = ["ducted-fan", "hair-dryer", "water-pump", "blender", "jet-engine", "kettle"]
+OTHER = [None, True, False, 0, -1, 1e6, 0.5, -3.7, "", "x", "word " * 60, [], {}, [1, 2], [[0, 0]], [[0, 0, 0]], {"a": 1}, "\u2603\U0001F600", "<b>x</b>"]
+
+
+def paths(v, pre=()):
+    out = [pre]
+    if isinstance(v, dict):
+        for k, x in v.items():
+            out += paths(x, pre + (k,))
+    elif isinstance(v, list):
+        for i, x in enumerate(v):
+            out += paths(x, pre + (i,))
+    return out
+
+
+def get(d, p):
+    for k in p:
+        d = d[k]
+    return d
+
+
+def put(d, p, v):
+    get(d, p[:-1])[p[-1]] = v
+
+
+def ids_of(d):
+    ids = set()
+    for p in d.get("parts", []):
+        ids.add(p.get("id"))
+        for sh in p.get("shapes", []):
+            if sh.get("name"):
+                ids.add(sh["name"])
+    ids |= set((d.get("motion") or {}).get("quantities", {}))
+    ids |= {f.get("id") for f in d.get("flows", [])}
+    ids |= set(d.get("walls") or {}) | set(d.get("materials") or {}) | set(d.get("spools") or {}) | set((d.get("cut") or {}).get("layers", {}))
+    return sorted(x for x in ids if isinstance(x, str))
+
+
+def lens_variant(d, rnd, ids):
+    """a close-up written in one of the many ways an author might, right or wrong"""
+    parts = [p.get("id") for p in d.get("parts", [])]
+    pick = lambda: rnd.choice([rnd.choice(parts), rnd.choice(ids) if ids else "x", "nope", 3, None])
+    c = rnd.random()
+    if c < 0.15:
+        return rnd.choice([None, "previous", {}, {"caption": rnd.choice(["Close", "", "word " * 20, 7])}, {"same": rnd.choice([1, 2, 9, 0, "1"])}])
+    if c < 0.75:
+        L = {}
+        for k, vals in (("look", [[pick()], [pick(), pick()], [], "fan", None]), ("hide", [[pick()], [], "x", [3]]),
+                        ("recipe", ["section", "rotor", "inside", "whole", "nope", 2]), ("from", ["side", "front", "back", "above", "below", "front-quarter", "x"]),
+                        ("zoom", [0.3, 1, 2.5, 4, 0, -1, 99, "2"]), ("caption", ["The part, close up", "", 5]),
+                        ("marks", [[], [{"type": "turn", "s": 1, "from": 0, "to": 90}], [{"type": "flow", "kind": "liquid", "points": [[1, 2, 3]]}], "x"])):
+            if rnd.random() < 0.45:
+                L[k] = rnd.choice(vals)
+        return L
+    pt = lambda: [rnd.choice([0, 1, 5, -3, 1e4, "a"]), rnd.choice([0, 2, 10, -50, 1e5]), rnd.choice([0, 90, -40, 720, 1e5])]
+    return {"eye": pt(), "at": pt(), "fov": rnd.choice([30, 1, 170, 0, -5, "x"]), "spot": pt(), "caption": "Hand set",
+            "show": rnd.choice([[{"use": pick()}], [], [{"use": pick(), "section": True}], "x"])}
+
+
+def scene_variant(d, rnd):
+    """a side picture put together at random, right or wrong"""
+    import scenes
+    val = {"num": lambda: rnd.choice([0, 0.01, 0.5, 1, 3, -1, 150, "x"]), "int": lambda: rnd.choice([0, 1, 3, 8, 200, -1, 1.5]), "bool": lambda: rnd.choice([True, False, 1]),
+           "color": lambda: rnd.choice(scenes.LIB["paints"] + ["#12ab9f", "nope", True]), "color|bool": lambda: rnd.choice(["red", False, True, 3]),
+           "point3": lambda: rnd.choice([[0.2, 1.1, 0.4], [0, 0, 0], [5, 9, -7], [1, 2]]), "points3": lambda: [[rnd.uniform(-1, 1), rnd.uniform(0, 2), rnd.uniform(-1, 1)] for _ in range(rnd.choice([1, 2, 3, 9]))],
+           "solids": lambda: [{"shape": rnd.choice(["box", "ball", "cylinder", "blob"]), "size": rnd.choice([[0.2, 0.2, 0.2], [0.1], [0.1, 0.2], [0, 1, 1]])} for _ in range(rnd.choice([0, 1, 4]))]}
+    items = []
+    for _ in range(rnd.choice([1, 2, 3, 5])):
+        k = rnd.choice(list(scenes.PROPS))
+        it = {"prop": k, "at": rnd.choice([[0, 0], [rnd.uniform(-1, 1), rnd.uniform(-1, 1)], [0, 1, 0]])}
+        for q, t in scenes.PROPS[k]["params"].items():
+            if q in scenes.PROPS[k]["required"] or rnd.random() < 0.4:
+                it[q] = rnd.choice(t[5:].split("|") + (["nope"] if rnd.random() < 0.1 else [])) if t.startswith("enum:") else val[t]()
+        for q, vs in (("turn", [30, -170, "x"]), ("scale", [0.3, 2, 0]), ("tip", [[20, 0], [0, 90], 5]), ("floor", [True, 2])):
+            if rnd.random() < 0.12:
+                it[q] = rnd.choice(vs)
+        items.append(it)
+    pic = {"set": rnd.choice(list(scenes.SETS) + ["moon"]), "items": items}
+    for q, vs in (("turn", [-60, 0, 70, 300]), ("tilt", [3, 30, 45, 0]), ("fov", [8, 45, 90]), ("zoom", [0.5, 3]), ("sky", ["night", "dusk", "x"]), ("height", [70, 100, 900])):
+        if rnd.random() < 0.25:
+            pic[q] = rnd.choice(vs)
+    where = rnd.choice(["boxes", "facts"])
+    if not isinstance(d.get(where), list) or not d[where]:
+        return "no %s" % where
+    i = rnd.randrange(len(d[where]))
+    if rnd.random() < 0.6:      # the same for the book style, the page's own
+        if rnd.random() < 0.9:
+            for q in ("set", "sky"):
+                pic.pop(q, None)
+        for q, vs in (("ground", ["none", "shadow", "x"]), ("patch", [{"color": "leaf", "size": [1, 1]}, {"color": "nope"}, {"color": "water", "size": [2, 1], "water": True}]), ("shade", [0, 1, 5]),
+                      ("notes", [[{"text": "Fan air", "at": [4, 4], "to": [0, 0.2, 0]}], [{"text": "Fan\nair", "at": [150, 80], "align": "right"}], [{"text": "Too long a caption here", "at": [0, 0]}], "x", [{"text": "Off", "at": [400, 3]}]])):
+            if rnd.random() < 0.3:
+                pic[q] = rnd.choice(vs)
+        d[where][i]["bookPicture"] = pic
+        return "%s/%d/bookPicture -> %s" % (where, i, json.dumps(pic)[:110])
+    d[where][i]["picture"] = pic
+    if rnd.random() < 0.5:
+        d["sidePictures"] = "scene"
+    elif rnd.random() < 0.5:
+        d[where][i].pop("bookPicture", None)        # an old file, drawn in pen and wash
+    return "%s/%d/picture -> %s" % (where, i, json.dumps(pic)[:110])
+
+
+def event_variant(d, rnd, ids):
+    """events, holds, moving parts, the switch and boiling, written right or wrong"""
+    qs = list(((d.get("motion") or {}).get("quantities") or {}).keys()) or ["x"]
+    pick = lambda: rnd.choice(qs + ["drive", "nope", 3, None])
+    val = lambda: rnd.choice([0, 1, 0.5, -1, 99, "1", None, [1]])
+    c = rnd.random()
+    if c < 0.3:
+        evs = [{k: v for k, v in (("when", pick()), (rnd.choice(["above", "below", "over"]), val()), ("set", rnd.choice([{"drive": val()}, {pick(): val()}, {}, "x"]))) if rnd.random() < 0.9}
+               for _ in range(rnd.choice([1, 2, 9]))]
+        d.setdefault("motion", {})["events"] = rnd.choice([evs, {}, "x", []])
+        return "motion/events -> %s" % json.dumps(d["motion"]["events"])[:80]
+    if c < 0.55 and d.get("steps"):
+        i = rnd.randrange(len(d["steps"]))
+        d["steps"][i]["hold"] = rnd.choice([{pick(): val()}, {"drive": val(), pick(): val()}, {}, [], "x", {"drive": 0.5}])
+        return "steps/%d/hold -> %s" % (i, json.dumps(d["steps"][i]["hold"])[:60])
+    if c < 0.8 and d.get("parts"):
+        i = rnd.randrange(len(d["parts"]))
+        mv = {k: v for k, v in (("by", pick()), ("turn", rnd.choice([30, -400, "x", 0])), ("axis", rnd.choice(["round", "axial", "radial", "up"])),
+                                 ("pivot", rnd.choice([[1, 2, 3], [1, 2], "x"])), ("shift", rnd.choice([[0.2, 0], [1], "x"]))) if rnd.random() < 0.7}
+        d["parts"][i]["move"] = rnd.choice([mv, {}, "x"])
+        return "parts/%d/move -> %s" % (i, json.dumps(d["parts"][i]["move"])[:60])
+    if c < 0.9:
+        dr = d.setdefault("motion", {}).setdefault("drive", {})
+        dr["kind"] = rnd.choice(["switch", "lever", "dial", 1])
+        dr["labels"] = rnd.choice([["Off", "On"], ["Off", "Idle", "Full"], ["Off", "Switched on"], ["Off"], "x"])
+        return "motion/drive kind %r labels %r" % (dr["kind"], dr["labels"])
+    for p_ in d.get("parts", []):
+        for sh in p_.get("shapes", []):
+            if sh.get("type") == "contents":
+                sh[rnd.choice(["bubbles", "warm"])] = pick()
+                sh["motion"] = rnd.choice([["circulate", "boil"], "boil", ["vortex", "boil", "circulate"], "still", ["boil", "nope"]])
+                return "contents bubbles/warm/motion -> %s" % json.dumps(sh.get("motion"))
+    return "no contents"
+
+
+def mutate(base, rnd):
+    d = copy.deepcopy(base)
+    if rnd.random() < 0.15:
+        return d, event_variant(d, rnd, ids_of(d))
+    if rnd.random() < 0.3:
+        return d, scene_variant(d, rnd)
+    if rnd.random() < 0.2 and d.get("steps"):
+        i = rnd.randrange(len(d["steps"]))
+        d["steps"][i]["lens"] = L = lens_variant(d, rnd, ids_of(d))
+        return d, "steps/%d/lens -> %s" % (i, json.dumps(L)[:80])
+    ps = [p for p in paths(d) if p]
+    p = rnd.choice(ps)
+    v = get(d, p)
+    kind = rnd.random()
+    ids = ids_of(d)
+    if isinstance(v, bool) or v is None:
+        nv = rnd.choice(OTHER)
+        desc = "replace with %r" % (nv,)
+    elif isinstance(v, (int, float)) and kind < 0.6:
+        nv = rnd.choice([v * 0, -v - 1, v * 10, v * 1000, v * 1e-6, v + 1e5, -1e9, 1e9])
+        desc = "number %r -> %r" % (v, nv)
+    elif isinstance(v, str) and kind < 0.6:
+        nv = rnd.choice(["", "a" * 400, " ".join(["word"] * 50), "nope", rnd.choice(ids) if ids else "nope", v.upper(), v + v])
+        desc = "string -> %r" % (nv[:30],)
+    elif isinstance(v, list) and kind < 0.6:
+        c = rnd.random()
+        if c < 0.25:
+            nv = []
+        elif c < 0.5:
+            nv = v + v + v
+        elif c < 0.75:
+            nv = v[:1]
+        else:
+            nv = list(reversed(v))
+        desc = "list (%d) -> (%d)" % (len(v), len(nv))
+    elif isinstance(v, dict) and kind < 0.5 and v:
+        k = rnd.choice(sorted(v, key=str))
+        del v[k]
+        return d, "%s: removed %r" % ("/".join(map(str, p)), k)
+    else:
+        nv = rnd.choice(OTHER)
+        desc = "replace %s with %r" % (type(v).__name__, (nv[:20] if isinstance(nv, str) else nv))
+    put(d, p, nv)
+    return d, "%s: %s" % ("/".join(map(str, p)), desc)
+
+
+def work(args):
+    name, i, data, desc = args
+    import validate
+    t0 = time.time()
+    try:
+        R, out = validate.validate(data)
+    except Exception:
+        return name, i, desc, "crash", traceback.format_exc(limit=3)[-600:], None, time.time() - t0
+    if getattr(R, "internal", False):
+        return name, i, desc, "internal", R.errors[0][:300], None, time.time() - t0
+    if R.errors:
+        return name, i, desc, "refused", R.errors[0][:200], None, time.time() - t0
+    return name, i, desc, "accepted", "", out, time.time() - t0
+
+
+def main(argv):
+    per = int(argv[argv.index("--per") + 1]) if "--per" in argv else 150
+    seed = int(argv[argv.index("--seed") + 1]) if "--seed" in argv else 1
+    jobs = int(argv[argv.index("--jobs") + 1]) if "--jobs" in argv else max(2, (mp.cpu_count() or 4) - 2)
+    rnd = random.Random(seed)
+    tasks = []
+    for name in EXAMPLES:
+        base = json.loads((ROOT / "examples" / (name + ".json")).read_text(encoding="utf-8"))
+        n = per // 2 if name == "jet-engine" else per
+        for i in range(n):
+            m, desc = mutate(base, rnd)
+            tasks.append((name, i, m, desc))
+    t0 = time.time()
+    res = []
+    with mp.Pool(jobs) as pool:
+        handles = [pool.apply_async(work, (t,)) for t in tasks]
+        for t, h in zip(tasks, handles):
+            try:
+                res.append(h.get(timeout=120))
+            except mp.TimeoutError:
+                res.append((t[0], t[1], t[3], "hang", "no answer in 120 s", None, 120))
+        pool.terminate()
+    counts = {}
+    for r in res:
+        counts[r[3]] = counts.get(r[3], 0) + 1
+    out_dir = HERE / "fuzz-out"
+    out_dir.mkdir(exist_ok=True)
+    acc = [{"id": "%s-%d" % (r[0], r[1]), "desc": r[2], "data": r[5]} for r in res if r[3] == "accepted"]
+    for m in acc[::2]:          # every other page draws its side pictures the older way
+        m["data"]["sidePictures"] = "scene"
+    (out_dir / "mutants.json").write_text(json.dumps(acc, ensure_ascii=False), encoding="utf-8")
+    import build
+    tpl = build.assemble(json.loads((ROOT / "examples" / "ducted-fan.json").read_text(encoding="utf-8")), tokens=True)
+    tpl = tpl.replace("<head>", "<head><script>window.__errs=[];addEventListener('error',function(e){__errs.push(String(e.message||e))});</script>", 1)
+    (out_dir / "template.html").write_text(tpl, encoding="utf-8", newline="\n")
+    print("%d mutants in %.0f s with %d jobs: %s" % (len(res), time.time() - t0, jobs, ", ".join("%s %d" % kv for kv in sorted(counts.items()))))
+    for r in res:
+        if r[3] in ("crash", "hang", "internal"):
+            print(ascii("LEAK %s %s-%d %s | %s" % (r[3].upper(), r[0], r[1], r[2], r[4].strip().replace("\n", " "))))
+    print("accepted mutants for the browser harness: %d (tests/fuzz-out/mutants.json)" % len(acc))
+    (out_dir / "python-results.json").write_text(json.dumps([r[:5] for r in res], ensure_ascii=False), encoding="utf-8")
+    return 1 if counts.get("crash") or counts.get("hang") or counts.get("internal") else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))

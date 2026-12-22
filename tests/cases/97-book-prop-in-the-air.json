@@ -1,0 +1,15 @@
+{
+ "about": "a book picture with a mug nobody holds",
+ "base": "kettle",
+ "expect": "hangs in the air",
+ "patch": [
+  {
+   "set": "facts/0/bookPicture/items/1/at",
+   "value": [
+    0.6,
+    0.4,
+    0.4
+   ]
+  }
+ ]
+}

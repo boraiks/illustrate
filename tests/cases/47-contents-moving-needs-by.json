@@ -1,0 +1,16 @@
+{
+ "about": "a stirred liquid with no quantity to stir it",
+ "expect": "a moving liquid needs a quantity",
+ "patch": [
+  {
+   "append": "parts/1/shapes",
+   "value": {
+    "type": "contents",
+    "wall": "hub",
+    "from": 10,
+    "level": 12,
+    "motion": "vortex"
+   }
+  }
+ ]
+}

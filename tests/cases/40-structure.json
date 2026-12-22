@@ -1,0 +1,13 @@
+{
+ "about": "a list where an object belongs is refused before anything reads inside it",
+ "expect": "should be an object",
+ "patch": [
+  {
+   "set": "motion",
+   "value": [
+    1,
+    2
+   ]
+  }
+ ]
+}

@@ -1,0 +1,14 @@
+{
+ "about": "a caption that runs out of its picture",
+ "base": "jet-engine",
+ "expect": "the caption runs out of the picture",
+ "patch": [
+  {
+   "set": "boxes/0/bookPicture/notes/1/at",
+   "value": [
+    196,
+    98
+   ]
+  }
+ ]
+}

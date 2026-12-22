@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>illustrate: build versus page</title>
+<style>body{font-family:sans-serif;margin:12px}iframe{border:1px solid #ccc;display:block}#log{font-size:12px;white-space:pre-wrap}</style></head>
+<body>
+<p>Every page listed here was passed by the build. Each is loaded in a frame, driven (every step, a pinned part, inspect,
+switched off) and checked by its own rule set at several moments (the streaks move between them), in windows of several
+sizes, some smaller than the page's design size. Any problem the page reports is a disagreement with the build. Each page is
+also opened the way a reader opens it: no check may run and no banner may show; with <code>#check</code> the banner must.
+Every thin line is routed in every state a reader can reach (steps, after Pause, off, picked parts, three cutaway positions, turned to
+each limit) and must keep clear of all text and of the other lines. The side pictures must be there right after the first frame, also when
+the page was opened out of sight and shown later.
+<code>await runParity()</code> from the console; results in <code>PARITY</code>.</p>
+<div id="log"></div><div id="frame"></div>
+<script>
+'use strict';
+const PAGES = ['jet-engine', 'ducted-fan', 'hair-dryer', 'water-pump', 'blender', 'kettle'].map(n => '../examples/' + n + '.html');
+const SIZES = [[1024, 768], [1280, 800], [1920, 1080], [900, 620]];
+const PARITY = [];
+const fresh = (url, hash) => url + (url.includes('?') ? '&' : '?') + 't=' + Date.now() + (hash || '');
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+async function open(url, w, h){
+  const f = document.createElement('iframe'); f.style.width = w + 'px'; f.style.height = h + 'px'; document.getElementById('frame').appendChild(f);
+  await new Promise(res => { f.onload = () => res(true); f.onerror = () => res(false); f.src = url; });
+  const win = f.contentWindow; if (win && win.document.fonts){ await win.document.fonts.load('700 52px "Illustrate Cabin"'); await win.document.fonts.ready; }
+  return f;
+}
+async function checkPage(url, snaps, w, h, noLines){
+  const out = {url:url + ' at ' + w + 'x' + h, failed:null, problems:[], bad:[]}, f = await open(fresh(url), w, h);
+  try {
+    const win = f.contentWindow;
+    if (!win || (!win.__illustrate && !win.__illustrateFailed)){ out.failed = 'did not load'; return out; }
+    if (win.__illustrateFailed){ out.failed = win.__illustrateFailed; return out; }
+    const A = win.__illustrate, n = win.document.querySelectorAll('.thumb').length;
+    A.advance(300); A.paintPictures();
+    for (let i=0;i<n;i++){ A.goStep(i); A.advance(700); }
+    for (let k=0;k<snaps;k++){
+      A.advance(173 + 311*k);   // a different moment of the moving streaks each time
+      A.checkAll(true).problems.forEach(p => { if (!out.problems.includes(p)) out.problems.push(p); });
+    }
+    const want = /side=scene/.test(url) ? 'scene' : 'book'; if (A.side() !== want) out.bad.push('the side pictures are drawn as "' + A.side() + '", not "' + want + '"');
+    out.notes = A.notes().reduce((n, q) => n + q[1].length, 0);
+    if (!noLines){ const L = A.sweepLines(); L.problems.slice(0, 5).forEach(p => out.problems.push(p)); out.lines = [L.states, L.straight, L.one, L.two, L.dropped.length, L.fromBuild, A.placeMs().median];
+    if (L.fromBuild < 2 + 2*n) out.bad.push('the page draws its own lines in ' + (2 + 2*n - L.fromBuild) + ' plain views instead of the build\'s'); }
+    A.agree().bad.forEach(b => out.bad.push(b));
+    if (A.selfCheck().seen.length || win.document.getElementById('checkBanner').classList.contains('show')) out.bad.push('a check ran or showed for a reader');
+  } catch (e) { out.failed = 'harness: ' + (e && e.message); }
+  finally { const win = f.contentWindow; if (win && win.__illustrateFailed && !out.failed) out.failed = win.__illustrateFailed; f.remove(); }
+  return out;
+}
+// the banner: nothing for a reader, the result for an author
+async function checkBanner(url, w, h){
+  const out = {url:url + ' banner at ' + w + 'x' + h, failed:null, problems:[], bad:[]};
+  for (const hash of ['', '#check']){
+    const f = await open(fresh(url, hash), w, h);
+    try { const win = f.contentWindow; win.__illustrate.advance(1200); await sleep(1600); win.__illustrate.goStep(1); win.__illustrate.advance(1500);
+      const b = win.document.getElementById('checkBanner'), on = b.classList.contains('show');
+      if (!hash && on) out.bad.push('a reader sees the banner: ' + b.textContent.slice(0, 160));
+      if (hash && !on) out.bad.push('#check shows no banner'); if (hash && on && !/no problems/.test(b.textContent)) out.problems.push(b.textContent.slice(0, 200));
+    } catch (e) { out.failed = 'harness: ' + (e && e.message); } finally { f.remove(); }
+  }
+  return out;
+}
+// the side pictures: how long after the first frame each is there; and a page that was opened out of sight, then shown
+async function checkPictures(url){
+  const out = {url:url + ' pictures', failed:null, problems:[], bad:[]};
+  let f = await open(fresh(url), 1280, 800);
+  try { const A = f.contentWindow.__illustrate; for (let i=0;i<60 && !A.pictures().every(p => p.done);i++) await sleep(50);
+    const P = A.pictures(); P.forEach(p => { if (!p.done) out.bad.push(p.name + ' is still blank after 3 s'); else if (p.error) out.bad.push(p.name + ': ' + p.error); }); out.ms = Math.max(...P.filter(p => p.onPage).map(p => p.at || 0)); out.all = Math.max(...P.map(p => p.at || 0));
+    if (!document.hidden && out.ms > 1000) out.problems.push('the pictures on the page came ' + out.ms + ' ms after the first frame');
+  } catch (e) { out.failed = 'harness: ' + (e && e.message); } finally { f.remove(); }
+  f = document.createElement('iframe'); f.style.cssText = 'width:1280px;height:800px;display:none'; document.getElementById('frame').appendChild(f);
+  await new Promise(res => { f.onload = () => res(true); f.src = fresh(url); }); await sleep(1200); f.style.display = 'block';
+  try { let A = null; for (let i=0;i<60;i++){ A = f.contentWindow.__illustrate; if (A && A.pictures().every(p => p.done)) break; await sleep(50); }
+    if (!A) out.bad.push('opened out of sight, the page did not start'); else if (!A.pictures().every(p => p.done)) out.bad.push('opened out of sight and shown later, a side picture stays blank');
+  } catch (e) { out.failed = 'harness: ' + (e && e.message); } finally { f.remove(); }
+  return out;
+}
+async function runParity(snaps, sizes){
+  const note = r => { PARITY.push(r); document.getElementById('log').textContent += (r.failed || r.problems.length || r.bad.length ? 'DISAGREE ' : 'agree    ') + r.url + (r.failed ? ' | ' + r.failed : '') + (r.problems.length ? ' | ' + r.problems.slice(0, 3).join(' ; ') : '') + (r.bad.length ? ' | ' + r.bad[0] : '') + (r.lines ? ' | lines: ' + r.lines[1] + ' straight, ' + r.lines[2] + ' with one bend, ' + r.lines[3] + ' with two, ' + r.lines[4] + ' left out in ' + r.lines[0] + ' views' : '') + (r.notes ? ' | ' + r.notes + ' captions in the pictures' : '') + (r.ms !== undefined ? ' | on the page after ' + r.ms + ' ms, the hidden facts\' too after ' + r.all + ' ms' : '') + '\n'; };
+  for (const [w, h] of sizes || SIZES) for (const u of PAGES) note(await checkPage(u, snaps || 3, w, h));
+  // the older way of drawing the side pictures: the same page and its cards (the page's lines are the same in both)
+  for (const [w, h] of sizes || SIZES) for (const u of PAGES) note(await checkPage(u + '?side=scene', 1, w, h, true));
+  for (const [w, h] of [[1024, 640], [1280, 800]]) for (const u of PAGES) note(await checkBanner(u, w, h));
+  for (const u of PAGES){ note(await checkPictures(u)); note(await checkPictures(u + '?side=scene')); }
+  return PARITY.map(r => [r.url, r.failed, r.problems.length, r.problems[0] || '', r.bad[0] || '']);
+}
+window.runParity = runParity; window.PARITY = PARITY;
+</script>
+</body></html>

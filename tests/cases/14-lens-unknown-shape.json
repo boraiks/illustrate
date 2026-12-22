@@ -1,0 +1,10 @@
+{
+ "about": "a lens view using a shape name that does not exist",
+ "expect": "no shape or part is named 'linerX'",
+ "patch": [
+  {
+   "set": "steps/2/lens/show/0/use",
+   "value": "linerX"
+  }
+ ]
+}

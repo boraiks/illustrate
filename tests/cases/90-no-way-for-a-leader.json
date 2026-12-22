@@ -1,0 +1,35 @@
+{
+ "about": "two labels pinned so that one leader has no clean way to its part",
+ "base": "water-pump",
+ "expect": "no line can lead from the label of 'shaft'",
+ "patch": [
+  {
+   "set": "labels/5/slot",
+   "value": "right-1"
+  },
+  {
+   "set": "labels/5/anchors",
+   "value": [
+    [
+     7.3,
+     1.6,
+     66
+    ]
+   ]
+  },
+  {
+   "set": "labels/4/slot",
+   "value": "bottom-2"
+  },
+  {
+   "set": "labels/4/anchors",
+   "value": [
+    [
+     1.7,
+     6.6,
+     20
+    ]
+   ]
+  }
+ ]
+}

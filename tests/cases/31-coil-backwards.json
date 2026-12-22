@@ -1,0 +1,18 @@
+{
+ "about": "a coil that runs backwards",
+ "expect": "a coil runs from 'from' to a larger 'to'",
+ "patch": [
+  {
+   "append": "parts/1/shapes",
+   "value": {
+    "type": "coil",
+    "r": 5.0,
+    "from": 20,
+    "to": 18,
+    "turns": 6,
+    "wire": 0.05,
+    "material": "hot-wire"
+   }
+  }
+ ]
+}

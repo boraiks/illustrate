@@ -1,0 +1,10 @@
+{
+ "about": "an emoji in a caption",
+ "expect": "emoji",
+ "patch": [
+  {
+   "set": "steps/0/caption",
+   "value": "The spinning fan pulls air in at the front \ud83d\ude42."
+  }
+ ]
+}

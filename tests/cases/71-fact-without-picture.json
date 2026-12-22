@@ -1,0 +1,12 @@
+{
+ "about": "a fact without a picture",
+ "expect": "there is no picture",
+ "patch": [
+  {
+   "delete": "facts/0/picture"
+  },
+  {
+   "delete": "facts/0/bookPicture"
+  }
+ ]
+}

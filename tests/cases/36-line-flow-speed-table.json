@@ -1,0 +1,5 @@
+{
+ "about": "a line flow whose speed table has a zero speed",
+ "expect": "a speed must be above 0",
+ "patch": [{"append": "flows", "value": {"id": "power", "kind": "electric", "rate": "core", "path": [[5, 20, 30], [6, 24, 30]], "speed": [[0, 1], [3, 0]]}}]
+}

@@ -1,0 +1,25 @@
+{
+ "about": "a box with a flat picture of pieces instead of a scene",
+ "expect": "flat picture made of pieces",
+ "patch": [
+  {
+   "set": "boxes/0/picture",
+   "value": {
+    "view": [
+     0,
+     0,
+     216,
+     120
+    ],
+    "items": [
+     {
+      "piece": "house",
+      "x": 100,
+      "y": 108,
+      "size": 70
+     }
+    ]
+   }
+  }
+ ]
+}

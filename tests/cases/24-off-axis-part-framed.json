@@ -1,0 +1,28 @@
+{
+ "about": "the same box with the distance left out: the build draws it smaller so it fits",
+ "expect": "pass",
+ "patch": [
+  {
+   "append": "parts/1/shapes",
+   "value": {
+    "type": "box",
+    "name": "handle",
+    "at": [
+     26,
+     12,
+     90
+    ],
+    "size": [
+     3,
+     3,
+     14
+    ],
+    "material": "paint",
+    "loose": "only the framing is tested here"
+   }
+  },
+  {
+   "delete": "view"
+  }
+ ]
+}

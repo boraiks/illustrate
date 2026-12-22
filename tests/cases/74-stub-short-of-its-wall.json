@@ -1,0 +1,29 @@
+{
+ "base": "water-pump",
+ "about": "a pipe that starts short of its casing",
+ "expect": "hangs in the air: the nearest solid, the turned shape 'casing-wall'",
+ "patch": [
+  {
+   "set": "parts/2/shapes",
+   "value": [
+    {
+     "type": "tube",
+     "path": [
+      [
+       7.4,
+       2.9,
+       180
+      ],
+      [
+       9.6,
+       2.9,
+       180
+      ]
+     ],
+     "radius": 1.1,
+     "material": "casing"
+    }
+   ]
+  }
+ ]
+}

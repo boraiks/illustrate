@@ -1,0 +1,20 @@
+{
+ "base": "kettle",
+ "about": "two steps with the same close-up and moment are refused",
+ "expect": "same picture",
+ "patch": [
+  {
+   "set": "steps/3/hold",
+   "value": {
+    "drive": 1,
+    "heat": 0.6
+   }
+  },
+  {
+   "set": "steps/3/lens",
+   "value": {
+    "caption": "Warm water rising"
+   }
+  }
+ ]
+}

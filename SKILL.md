@@ -1,0 +1,84 @@
+---
+name: illustrate
+description: Make one self-contained, offline HTML page that explains how a machine works, in the manner of a children's reference book cutaway, a turnable 3D drawing with labels, 4 to 6 steps with a spotlight and a magnifier, a cutaway slider, a working control, and sourced side boxes and facts with small pen and wash drawings. Use it when someone asks to illustrate, explain visually or make an interactive cutaway of a machine or device that works round a main axis (jet engine, turbine, fan, pump, electric motor, hair dryer, blender, drill, rocket engine). The agent writes only a declarative JSON file; a fixed, tested runtime draws it.
+---
+
+# illustrate
+
+You produce one HTML file that works offline and reads like a spread from a children's reference book: a big cutaway drawing in the middle, plain labels round it, a short story in steps, and side boxes and facts with small pen and wash drawings. You never write drawing or page code: you write a subject file (JSON), and `scripts/build.py` checks it and assembles the page from the fixed runtime in `assets/`. The build also frames the drawing, places the labels, adds the small detail that makes a machine look real, draws the step thumbnails and aims the close-ups.
+
+Read `reference/spec.md` (the complete format: every key, type, range and default) before writing anything, `reference/authoring.md` (how to describe a real machine and how to write like the book) before the geometry and the text, and `reference/library.md` before any picture (the props the side pictures are drawn from). `examples/jet-engine.json` is the canonical worked example: the page the owner approved as the standard. The references never depend on reading an example; the examples only illustrate.
+
+## What it can and cannot draw today
+
+- Draws well: machines built round one axis that something flows through or turns round, lying down (jet engine, turbine, fan, pump, motor, hair dryer, drill) or standing up with `"orientation": "upright"` (blender, kettle, mixer, coffee grinder, juicer), including see-through jars and tanks with liquid and pieces moving inside.
+- Draws roughly: handles, feet, knobs, spouts and brackets off the axis; boxy housings.
+- Cannot draw: cranks, pistons, gears at an angle, linkages, cams, parallel shafts, clocks, locks, bicycles, cars, printers, washing machines, living things, maps, timelines, abstract processes.
+- At the edge: tell the user in one sentence, offer the closest subject it does well, and never fake a shape. `reference/spec.md` keeps the full, current list.
+
+## Workflow
+
+1. **Understand the subject.** Pick one real, named object ("the turbofan of an airliner", "a hand-held hair dryer", "a countertop blender"). Decide whether it lies down or stands up (`orientation`). Find how it works in 4 to 6 steps: what comes in, what happens to it, what leaves, what turns what.
+2. **Find proportions** from cutaway or section drawings (`reference/authoring.md` sections 1 and 2).
+3. **Research the side material.** The card and the two side boxes need real sources: a page you have read, its address and the sentence on it that supports your words. **The card is never empty**: look for one to three fun facts (small true stories with a surprise); if a real search finds none, give a sourced fact that is useful to know (`"kind": "info"`, shown as "Good to know"). **Every box teaches something an adult did not know** (see below), and **every box and every fact has a picture** (`bookPicture`) of the very thing it tells. Only when you truly have no web access: `"facts": "offline"`, and no `boxes` unless you are certain of every caption. Never invent a source, a quote or a number.
+4. **Plan the body and the cut.** List what holds what (motor on a shelf, shelf on the housing, housing on its feet), then where the wedge opens. Cases are a `housing`, pipes and outlets a `port`, feet under a lying machine a `stand`; the knob, handle and outlet sit on the wall that stays or on the edge of the cut. A cut machine is still one body: the build refuses anything that hangs free.
+5. **Write the subject file** in this order: `meta`, `walls`, `cut`, `materials`, `parts`, `spools` and `motion`, `flows`, `steps` (each close-up only a caption: `"lens": {"caption": "The toothed coupling"}`), `labels`, `lens`, `boxes`, `facts`. Leave out `view`, label `slot`, label `anchors` unless you want a particular point, `thumb`, lens cameras and hand detail: the build does them, and measures every close-up for readability. Give each step its moment with `hold` when its subject needs one (a glowing element, a boiling liquid); name a small shape you want a close-up of (`"name": "plug"`, then `"look": ["plug"]`); use `motion.events`, `move` and a `switch` control for a machine that acts on its own (a kettle switching itself off).
+6. **Run the writing checklist** below.
+7. **Build.** `py scripts/build.py subject.json -o subject.html` on Windows, `python3 scripts/build.py subject.json -o subject.html` elsewhere. It validates first and writes nothing when a check fails. It prints the framing it chose, how much of the stage the drawing fills, the detail and thumbnails it added, and warnings.
+8. **Fix what it reports.** Each message gives the place (a JSON path), what is wrong and what to do; `reference/spec.md` ends with the common ones. Treat warnings as things to fix. Do not work round a limit by squeezing text.
+9. **Look at it** whenever you have a browser tool: open the page with `#check` after its address (the page checks every step, cut and throttle on the real image and shows the result in a banner, which a reader never sees), then step through, look at each close-up, each side picture and each fact, turn the drawing to both limits and zoom in on the cut.
+10. **Hand over** the HTML file (without `#check`), saying in a sentence or two what it shows and anything left out.
+
+## Writing like the book
+
+The approved jet page is the model. Its words, as examples:
+
+- **Intro**: what the thing is, then the one idea of how it works, warm and direct. "An airliner's jet engine is a turbofan. It burns fuel to spin a big fan, and throwing air backward pushes the engine, and the plane, forward."
+- **Labels**: the name, then what it does, with a concrete verb. "Fan. Its big blades pull air in and push most of it around the core." "Turbines. The hot gas rushes through their blades and spins them." Never a bare name, never the name again in other words ("Fan. The fan of the engine."), never a list of specifications.
+- **Steps**: one continuous story, each caption one plain sentence that follows from the one before. "The spinning fan pulls air in at the front." then "Rows of compressor blades pack the core air into a small space." then "Fuel is sprayed into the squeezed air and burns non-stop."
+- **Comparisons, not raw numbers**: "so hot it could melt the blades", not "1,500 degrees". The validator warns on figures with units.
+- **A real, named example** where it helps, with a fact or two about it, as the book does.
+- **Say what it does, then name it**: "This flap turns the plane left or right. It is called the rudder." A hard word never comes first.
+- **Side boxes** are neighbouring topics, never a repeat of a step, and they inform: how a related thing works differently, why something is the way it is, where the idea came from, what happens at the extreme.
+  - Good: "Wet or dry? A blender needs some liquid, so that its whirlpool can feed the blades. A food processor chops food that is almost dry." "Why deep wells push: Suction lifts water only a few metres, so deep pumps push from the bottom." "Tea on a mountain: High up, the air is thin, so water boils before it is really hot."
+  - Bad: "Milkshakes: Cafes blend ice cream, milk and sauces into milkshakes." Everybody knows it; it only says that a thing is used.
+- **Fun facts** are small stories with a reason or a surprise: "To make sure engines keep working in thunderstorms, engineers shoot hail into the fans of test engines." Not a size, a speed or a record.
+- **Pictures** show the thing the words tell, not the place it is in: one object, or a tight group, large on the bare paper, seen a little from above and to one side, with a fat arrow where something moves and two or three words beside a part. When the point is what a person does, show hands doing it.
+- Plain words a curious 10-year-old follows; any hard word is explained where it appears.
+
+## Writing checklist (run it before building)
+
+- Would a curious ten-year-old follow every sentence without help?
+- Does the intro say what the thing is, then how it works, in under 35 words?
+- Does every label say what the part does, with a verb? Does any label only name the part?
+- Do the step captions tell one story in order, each following from the one before?
+- Is there a raw number that a comparison would say better?
+- Does any box repeat a step? Is every box caption and fact backed by a quote you read?
+- Would an adult learn something from this box? If it only says that a thing exists or is used, find out why or how, or pick another topic.
+- Is there a fact on the card, and does every box and fact have a picture in which the thing the words tell is the first thing you see?
+- With the cutaway open, what holds each part? Nothing may hang in the air.
+
+## Content rules
+
+- Limits: intro 35 words; label (name and text) 16 words; one sentence per step caption; lens caption 6 words; box caption 14 words; fact 18 words. The validator enforces them.
+- No invented numbers anywhere, and no unsourced magnitudes either ("thousands of times a minute"): compare with something familiar, or put the number in a sourced fun fact. Gauges show percent of full.
+- Side pictures (`bookPicture`) are drawn from library props (or `made` from simple solids), floating on the paper with no setting. Never draw a real, named person or a brand.
+- No emoji, no long dashes, no HTML in text.
+
+## Do not
+
+- Write or edit anything in `assets/` or `scripts/`.
+- Write drawing code, SVG or HTML.
+- Skip the build's validation or hand over a page built from data that failed it.
+- Exceed limits to fit more text in; say less instead.
+- Copy text or art from books, sites or other pages. Quotes live only in the `source` fields, as evidence.
+- Hand-place what the build places (framing, label slots, lens cameras, detail, thumbnails) unless words cannot say it.
+
+## Files
+
+- `reference/spec.md`: the format, complete, with the field tables written from `scripts/fields.py`.
+- `reference/authoring.md`: describing a real machine with the primitives, and writing like the book.
+- `reference/library.md`: the props of the side pictures; `reference/library-sheet.html` draws them all.
+- `scripts/build.py`, `scripts/validate.py` and their helpers (Python 3, standard library only).
+- `examples/`: `jet-engine` (canonical), `water-pump` (a port and a stand), `blender` (an upright housing with shelves), `kettle` (events), `hair-dryer`, `ducted-fan`, each as JSON with its built page.
+- `tests/run_tests.py` (validator cases and the spec coverage check), `tests/fuzz.py` and `tests/fuzz-harness.html` (mutation tests), `tests/parity-harness.html` (every built page must agree with the build).

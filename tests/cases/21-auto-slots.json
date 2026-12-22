@@ -1,0 +1,27 @@
+{
+ "about": "labels without slots: the build places them",
+ "expect": "pass",
+ "patch": [
+  {
+   "delete": "labels/0/slot"
+  },
+  {
+   "delete": "labels/1/slot"
+  },
+  {
+   "delete": "labels/2/slot"
+  },
+  {
+   "delete": "labels/3/slot"
+  },
+  {
+   "delete": "labels/4/slot"
+  },
+  {
+   "delete": "labels/5/slot"
+  },
+  {
+   "delete": "labels/6/slot"
+  }
+ ]
+}

@@ -1,0 +1,1 @@
+{"base": "blender", "about": "contents that reach above the wall holding them are refused", "expect": "outside the wall", "patch": [{"set": "parts/7/shapes/0/level", "value": 245.0}]}

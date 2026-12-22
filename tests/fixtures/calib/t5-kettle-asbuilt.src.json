@@ -1,0 +1,948 @@
+{
+ "format": "illustrate/1",
+ "orientation": "upright",
+ "meta": {
+  "title": "Electric kettle",
+  "language": "en",
+  "intro": "An electric kettle is a jug with its own heater in the floor. Electricity makes the heater hot, the water boils, and steam tells the kettle to switch itself off.",
+  "offCaption": "Switched off: press the switch down to start heating the water.",
+  "drawingLabel": "Cutaway drawing of a glass electric kettle on its power base, with the heating element under the metal floor, the water inside, the steam pipe, the bimetal disc and the switch under the handle"
+ },
+ "walls": {
+  "bodyIn": [
+   [
+    3.0,
+    5.6
+   ],
+   [
+    12,
+    5.3
+   ],
+   [
+    20,
+    4.6
+   ],
+   [
+    21.6,
+    4.4
+   ]
+  ]
+ },
+ "cut": {
+  "layers": {
+   "shell": [
+    -85,
+    30
+   ],
+   "body": [
+    -80,
+    25
+   ],
+   "core": [
+    -70,
+    15
+   ]
+  }
+ },
+ "materials": {
+  "steel": {
+   "role": "metal-brushed"
+  }
+ },
+ "motion": {
+  "drive": {
+   "name": "Switch",
+   "idle": 0.5,
+   "start": 0.8,
+   "labels": [
+    "Off",
+    "On",
+    "Full"
+   ]
+  },
+  "quantities": {
+   "target": {
+    "type": "table",
+    "of": "drive",
+    "points": [
+     [
+      0,
+      0
+     ],
+     [
+      0.24,
+      0
+     ],
+     [
+      0.25,
+      0.6
+     ],
+     [
+      1,
+      1
+     ]
+    ]
+   },
+   "power": {
+    "type": "lag",
+    "target": "target",
+    "up": 0.2,
+    "down": 0.2
+   },
+   "heat": {
+    "type": "lag",
+    "target": "target",
+    "up": 6,
+    "down": 14,
+    "off": 14
+   },
+   "boil": {
+    "type": "table",
+    "of": "heat",
+    "points": [
+     [
+      0,
+      0
+     ],
+     [
+      0.6,
+      0
+     ],
+     [
+      1,
+      1
+     ]
+    ]
+   }
+  },
+  "running": "power",
+  "glow": {
+   "by": "heat",
+   "s": [
+    2.2,
+    2.5,
+    3.0,
+    3.4
+   ],
+   "r": [
+    5.8,
+    3.0
+   ]
+  },
+  "gauges": [
+   {
+    "name": "Water heat",
+    "of": "heat"
+   },
+   {
+    "name": "Steam",
+    "of": "boil"
+   }
+  ]
+ },
+ "parts": [
+  {
+   "id": "base",
+   "name": "Power base",
+   "shapes": [
+    {
+     "type": "revolve",
+     "profile": [
+      [
+       0,
+       0,
+       0
+      ],
+      [
+       6.2,
+       0,
+       1
+      ],
+      [
+       6.45,
+       0.4,
+       1
+      ],
+      [
+       6.15,
+       0.8,
+       1
+      ],
+      [
+       0,
+       0.8,
+       0
+      ]
+     ],
+     "material": "plastic-black",
+     "layer": "shell"
+    },
+    {
+     "type": "cylinder",
+     "at": [
+      0,
+      0.8,
+      0
+     ],
+     "anchor": "base",
+     "radius": 0.9,
+     "length": 0.5,
+     "material": "fitting-metal"
+    },
+    {
+     "type": "array",
+     "count": 4,
+     "from": 45,
+     "material": "rubber",
+     "shapes": [
+      {
+       "shape": "cone",
+       "at": [
+        4.8,
+        -0.2,
+        0
+       ],
+       "radius": [
+        0.45,
+        0.6
+       ],
+       "length": 0.4
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "jug",
+   "name": "Glass jug",
+   "shapes": [
+    {
+     "type": "revolve",
+     "profile": [
+      [
+       5.85,
+       3.0,
+       0
+      ],
+      [
+       5.55,
+       12,
+       1
+      ],
+      [
+       4.85,
+       20,
+       1
+      ],
+      [
+       4.65,
+       21.6,
+       0
+      ],
+      [
+       4.4,
+       21.6,
+       0
+      ],
+      [
+       4.6,
+       20,
+       1
+      ],
+      [
+       5.3,
+       12,
+       1
+      ],
+      [
+       5.6,
+       3.0,
+       0
+      ]
+     ],
+     "material": "glass",
+     "layer": "body"
+    },
+    {
+     "type": "revolve",
+     "profile": [
+      [
+       1.3,
+       0.9,
+       0
+      ],
+      [
+       5.9,
+       0.9,
+       1
+      ],
+      [
+       6.15,
+       1.4,
+       1
+      ],
+      [
+       6.15,
+       3.5,
+       1
+      ],
+      [
+       5.9,
+       3.6,
+       0
+      ],
+      [
+       5.9,
+       1.3,
+       0
+      ],
+      [
+       1.3,
+       1.3,
+       0
+      ]
+     ],
+     "material": "plastic-black",
+     "outer": true,
+     "layer": "shell"
+    },
+    {
+     "type": "spout",
+     "at": [
+      4.7,
+      21.2,
+      -90
+     ],
+     "length": 1.6,
+     "width": 2.2,
+     "tilt": 25,
+     "material": "plastic-black"
+    }
+   ]
+  },
+  {
+   "id": "handle",
+   "name": "Handle",
+   "shapes": [
+    {
+     "type": "handle",
+     "path": [
+      [
+       4.8,
+       20.6,
+       90
+      ],
+      [
+       7.6,
+       20.0,
+       90
+      ],
+      [
+       8.5,
+       17.5,
+       90
+      ],
+      [
+       8.5,
+       9.0,
+       90
+      ],
+      [
+       8.0,
+       6.0,
+       90
+      ],
+      [
+       6.2,
+       4.6,
+       90
+      ]
+     ],
+     "width": 1.2,
+     "depth": 0.9,
+     "material": "plastic-black"
+    }
+   ]
+  },
+  {
+   "id": "switch",
+   "name": "Switch",
+   "shapes": [
+    {
+     "type": "box",
+     "at": [
+      7.2,
+      5.2,
+      90
+     ],
+     "size": [
+      0.9,
+      0.8,
+      0.6
+     ],
+     "tilt": -30,
+     "material": "plastic-red"
+    }
+   ]
+  },
+  {
+   "id": "lid",
+   "name": "Lid",
+   "shapes": [
+    {
+     "type": "revolve",
+     "profile": [
+      [
+       4.9,
+       21.5,
+       1
+      ],
+      [
+       4.9,
+       22.2,
+       1
+      ],
+      [
+       1.0,
+       22.6,
+       0
+      ],
+      [
+       0,
+       22.6,
+       0
+      ],
+      [
+       0,
+       22.3,
+       0
+      ],
+      [
+       4.4,
+       21.9,
+       0
+      ],
+      [
+       4.4,
+       21.5,
+       0
+      ]
+     ],
+     "material": "plastic-black",
+     "layer": "body"
+    },
+    {
+     "type": "revolve",
+     "profile": [
+      [
+       0,
+       22.6,
+       0
+      ],
+      [
+       0.8,
+       22.6,
+       1
+      ],
+      [
+       0.6,
+       23.3,
+       1
+      ],
+      [
+       0,
+       23.4,
+       0
+      ]
+     ],
+     "material": "plastic-black",
+     "whole": true
+    }
+   ]
+  },
+  {
+   "id": "element",
+   "name": "Heating element",
+   "shapes": [
+    {
+     "type": "revolve",
+     "profile": [
+      [
+       0,
+       3.0,
+       0
+      ],
+      [
+       5.65,
+       3.0,
+       0
+      ],
+      [
+       5.65,
+       3.3,
+       0
+      ],
+      [
+       0,
+       3.3,
+       0
+      ]
+     ],
+     "material": "steel",
+     "layer": "core"
+    },
+    {
+     "type": "ring",
+     "r": 3.6,
+     "s": 2.75,
+     "thickness": 0.35,
+     "material": "hot-wire"
+    },
+    {
+     "type": "ring",
+     "r": 2.2,
+     "s": 2.75,
+     "thickness": 0.3,
+     "material": "hot-wire"
+    }
+   ]
+  },
+  {
+   "id": "water",
+   "name": "Water",
+   "shapes": [
+    {
+     "type": "contents",
+     "wall": "bodyIn",
+     "from": 3.3,
+     "level": 17,
+     "liquid": "water",
+     "motion": [
+      "circulate",
+      "boil"
+     ],
+     "by": "heat",
+     "layer": "body"
+    }
+   ]
+  },
+  {
+   "id": "pipe",
+   "name": "Steam pipe",
+   "shapes": [
+    {
+     "type": "tube",
+     "path": [
+      [
+       4.1,
+       21.0,
+       80
+      ],
+      [
+       4.25,
+       20,
+       80
+      ],
+      [
+       4.8,
+       14,
+       80
+      ],
+      [
+       5.05,
+       8,
+       80
+      ],
+      [
+       5.2,
+       4.4,
+       80
+      ],
+      [
+       6.2,
+       3.4,
+       88
+      ]
+     ],
+     "radius": 0.3,
+     "material": "plastic-white"
+    }
+   ]
+  },
+  {
+   "id": "disc",
+   "name": "Bimetal disc",
+   "shapes": [
+    {
+     "type": "cylinder",
+     "at": [
+      6.45,
+      3.4,
+      90
+     ],
+     "radius": 0.7,
+     "length": 0.15,
+     "axis": "radial",
+     "material": "polished"
+    }
+   ]
+  }
+ ],
+ "flows": [
+  {
+   "id": "power",
+   "kind": "electric",
+   "rate": "power",
+   "path": [
+    [
+     0.6,
+     0.9,
+     -28
+    ],
+    [
+     0.9,
+     1.6,
+     -28
+    ],
+    [
+     2.4,
+     2.3,
+     -28
+    ],
+    [
+     3.6,
+     2.6,
+     -28
+    ]
+   ]
+  },
+  {
+   "id": "steam",
+   "kind": "hot",
+   "rate": "boil",
+   "path": [
+    [
+     4.1,
+     21.0,
+     80
+    ],
+    [
+     4.25,
+     20,
+     80
+    ],
+    [
+     4.8,
+     14,
+     80
+    ],
+    [
+     5.05,
+     8,
+     80
+    ],
+    [
+     5.2,
+     4.4,
+     80
+    ],
+    [
+     6.2,
+     3.4,
+     88
+    ]
+   ]
+  }
+ ],
+ "labels": [
+  {
+   "part": "base",
+   "text": "Electricity comes up through the round plug in its middle."
+  },
+  {
+   "part": "switch",
+   "text": "Pressing it down lets electricity through to the element."
+  },
+  {
+   "part": "element",
+   "text": "Electricity makes it very hot, and it heats the metal floor."
+  },
+  {
+   "part": "water",
+   "text": "Warmed from below, it rises, sinks back and at last bubbles.",
+   "anchors": [
+    [
+     4.8,
+     12,
+     -28
+    ],
+    [
+     4.0,
+     10,
+     -50
+    ],
+    [
+     4.5,
+     14,
+     20
+    ]
+   ]
+  },
+  {
+   "part": "pipe",
+   "text": "Carries steam from the top of the jug down to the switch."
+  },
+  {
+   "part": "disc",
+   "text": "Two metals stuck together: steam heat makes it snap and switch off."
+  },
+  {
+   "part": "jug",
+   "text": "Holds the water and lets you watch it boil."
+  }
+ ],
+ "steps": [
+  {
+   "name": "Switch on",
+   "caption": "Pressing the switch lets electricity flow up from the base into the kettle.",
+   "zone": [
+    "switch",
+    "base"
+   ],
+   "flows": [
+    {
+     "flow": "power"
+    }
+   ],
+   "lens": {
+    "caption": "The plug in the base",
+    "look": [
+     "base"
+    ],
+    "recipe": "section"
+   }
+  },
+  {
+   "name": "Heat",
+   "caption": "The electricity makes the hidden element under the metal floor very hot.",
+   "zone": [
+    "element"
+   ],
+   "flows": [
+    {
+     "flow": "power"
+    }
+   ],
+   "lens": {
+    "caption": "The hot element under the floor",
+    "recipe": "inside",
+    "hide": [
+     "water"
+    ]
+   }
+  },
+  {
+   "name": "Warm",
+   "caption": "The hot floor warms the water above it, and the warm water rises.",
+   "zone": [
+    "water"
+   ],
+   "lens": {
+    "caption": "Warm water rising"
+   }
+  },
+  {
+   "name": "Boil",
+   "caption": "Soon all the water is hot enough to boil, and bubbles of steam burst at the top.",
+   "zone": [
+    "water"
+   ],
+   "lens": {
+    "caption": "Bubbles of steam"
+   }
+  },
+  {
+   "name": "Steam",
+   "caption": "The steam rushes down a little pipe to a metal disc beside the switch.",
+   "zone": [
+    "pipe"
+   ],
+   "flows": [
+    {
+     "flow": "steam"
+    }
+   ],
+   "lens": {
+    "caption": "Steam in the pipe"
+   }
+  },
+  {
+   "name": "Click",
+   "caption": "Heated by the steam, the disc snaps into a new shape and flips the switch off.",
+   "zone": [
+    "disc",
+    "switch"
+   ],
+   "lens": {
+    "caption": "The disc that clicks off"
+   }
+  }
+ ],
+ "lens": {
+  "opening": {
+   "step": 4,
+   "caption": "Water boiling, close up"
+  },
+  "off": {
+   "step": 2,
+   "caption": "The element, switched off"
+  }
+ },
+ "boxes": [
+  {
+   "title": "Kettles and TV",
+   "kind": "related object",
+   "captions": [
+    "When a big TV show stops for adverts, millions of people switch kettles on."
+   ],
+   "picture": {
+    "view": [
+     0,
+     0,
+     216,
+     132
+    ],
+    "items": [
+     {
+      "piece": "oldTV",
+      "x": 80,
+      "y": 126,
+      "size": 70
+     },
+     {
+      "piece": "person",
+      "x": 30,
+      "y": 126,
+      "h": 80,
+      "pose": "sit"
+     },
+     {
+      "piece": "kettle",
+      "x": 172,
+      "y": 126,
+      "size": 52,
+      "steam": true
+     }
+    ]
+   },
+   "sources": [
+    {
+     "name": "Wikipedia, TV pickup",
+     "url": "https://en.wikipedia.org/wiki/TV_pickup",
+     "quote": [
+      "TV pickup occurs when viewers take advantage of commercial breaks in programming to operate electrical appliances at the same time",
+      "a surge in demand caused by the switching on of millions of electric kettles to brew cups of tea or coffee"
+     ]
+    }
+   ]
+  },
+  {
+   "title": "Tea time",
+   "kind": "another use",
+   "captions": [
+    "Boiling water from a kettle brews a cup of tea or coffee."
+   ],
+   "picture": {
+    "view": [
+     0,
+     0,
+     300,
+     100
+    ],
+    "items": [
+     {
+      "piece": "barCounter",
+      "x": 4,
+      "y": 80,
+      "w": 292,
+      "h": 20
+     },
+     {
+      "piece": "kettle",
+      "x": 90,
+      "y": 80,
+      "size": 60,
+      "steam": true
+     },
+     {
+      "piece": "cup",
+      "x": 150,
+      "y": 80,
+      "size": 26,
+      "steam": true
+     },
+     {
+      "piece": "cup",
+      "x": 184,
+      "y": 80,
+      "size": 26,
+      "color": "red"
+     },
+     {
+      "piece": "person",
+      "x": 250,
+      "y": 100,
+      "h": 92,
+      "pose": "hold",
+      "flip": true
+     }
+    ]
+   },
+   "sources": [
+    {
+     "name": "Wikipedia, TV pickup",
+     "url": "https://en.wikipedia.org/wiki/TV_pickup",
+     "quote": "a surge in demand caused by the switching on of millions of electric kettles to brew cups of tea or coffee"
+    }
+   ]
+  }
+ ],
+ "facts": [
+  {
+   "part": "disc",
+   "text": "The first kettle to switch itself off used a steam pipe and a bending strip, like this one.",
+   "source": {
+    "name": "Wikipedia, Kettle",
+    "url": "https://en.wikipedia.org/wiki/Kettle",
+    "quote": [
+     "brought out its stainless steel K1 model as the first fully automatic kettle",
+     "A bimetallic strip, heated through a pipe by the steam produced as the water comes to the boil, flexes"
+    ]
+   }
+  },
+  {
+   "part": "water",
+   "text": "Nobody fully understood how a whistling kettle whistles until a university student worked it out.",
+   "source": {
+    "name": "Wikipedia, Kettle",
+    "url": "https://en.wikipedia.org/wiki/Kettle",
+    "quote": [
+     "The exact mechanism by which this occurs was not fully understood until a paper",
+     "a fourth-year engineering undergraduate"
+    ]
+   }
+  },
+  {
+   "part": "base",
+   "text": "After a World Cup penalty shootout, so many kettles went on that the power grid had to rush.",
+   "source": {
+    "name": "Wikipedia, TV pickup",
+    "url": "https://en.wikipedia.org/wiki/TV_pickup",
+    "quote": [
+     "The largest ever pickup occurred on 4 July 1990, when a 2800 megawatt demand was imposed by the ending of the penalty shootout in the England v West Germany FIFA World Cup semi-final.",
+     "Short-term supply is often obtained from pumped storage reservoirs, which can be quickly brought online"
+    ]
+   }
+  }
+ ]
+}

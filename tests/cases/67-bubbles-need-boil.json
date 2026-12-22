@@ -1,0 +1,11 @@
+{
+ "base": "kettle",
+ "about": "bubbles go with the boil motion",
+ "expect": "bubbles go with the boil motion",
+ "patch": [
+  {
+   "set": "parts/6/shapes/0/motion",
+   "value": "circulate"
+  }
+ ]
+}

@@ -1,0 +1,974 @@
+{
+ "format": "illustrate/1",
+ "orientation": "upright",
+ "meta": {
+  "title": "Blender",
+  "language": "en",
+  "intro": "A blender is a jar with sharp blades at the bottom and a motor underneath. The spinning blades stir the food into a whirlpool and chop it smooth.",
+  "offCaption": "Switched off: turn the speed knob up to start the motor.",
+  "drawingLabel": "Cutaway drawing of a kitchen blender standing on its base, with the motor, the toothed coupling, the blades, the clear jar and a fruit smoothie that swirls as the blades turn"
+ },
+ "walls": {
+  "jarIn": [
+   [
+    11.6,
+    3.2
+   ],
+   [
+    12.2,
+    3.75
+   ],
+   [
+    31.5,
+    5.3
+   ]
+  ]
+ },
+ "cut": {
+  "layers": {
+   "shell": [
+    -85,
+    30
+   ],
+   "core": [
+    -70,
+    15
+   ],
+   "jar": [
+    -80,
+    25
+   ]
+  }
+ },
+ "spools": {
+  "rotor": {
+   "speed": "spin",
+   "max": 3,
+   "dir": 1
+  }
+ },
+ "motion": {
+  "drive": {
+   "name": "Speed",
+   "idle": 0.5,
+   "start": 0.6,
+   "labels": [
+    "Off",
+    "Low",
+    "High"
+   ]
+  },
+  "quantities": {
+   "target": {
+    "type": "table",
+    "of": "drive",
+    "points": [
+     [
+      0,
+      0
+     ],
+     [
+      0.24,
+      0
+     ],
+     [
+      0.25,
+      0.5
+     ],
+     [
+      1,
+      1
+     ]
+    ]
+   },
+   "spin": {
+    "type": "lag",
+    "target": "target",
+    "up": 0.6,
+    "down": 0.8,
+    "off": 0.8,
+    "coast": 1.5,
+    "snap": 0.002
+   },
+   "speed": {
+    "type": "abs",
+    "of": "spin"
+   },
+   "chop": {
+    "type": "lag",
+    "target": "target",
+    "up": 9,
+    "down": 30,
+    "off": 30,
+    "snap": 0.002
+   }
+  },
+  "running": "speed",
+  "gauges": [
+   {
+    "name": "Blade speed",
+    "of": "speed"
+   },
+   {
+    "name": "Chopped",
+    "of": "chop"
+   }
+  ],
+  "hand": {
+   "spool": "rotor",
+   "parts": [
+    "blades"
+   ],
+   "plane": 12.6,
+   "max": 0.2
+  }
+ },
+ "parts": [
+  {
+   "id": "base",
+   "name": "Base",
+   "shapes": [
+    {
+     "type": "revolve",
+     "profile": [
+      [
+       4.6,
+       0,
+       1
+      ],
+      [
+       5.0,
+       0.6,
+       1
+      ],
+      [
+       4.8,
+       8.5,
+       1
+      ],
+      [
+       4.0,
+       10.2,
+       1
+      ],
+      [
+       1.2,
+       10.4,
+       0
+      ],
+      [
+       1.2,
+       10.0,
+       0
+      ],
+      [
+       3.7,
+       9.8,
+       1
+      ],
+      [
+       4.4,
+       8.4,
+       1
+      ],
+      [
+       4.6,
+       0.8,
+       1
+      ],
+      [
+       4.2,
+       0.4,
+       0
+      ]
+     ],
+     "material": "plastic-red",
+     "outer": true,
+     "layer": "shell"
+    },
+    {
+     "type": "array",
+     "count": 4,
+     "from": 45,
+     "material": "rubber",
+     "shapes": [
+      {
+       "shape": "cone",
+       "at": [
+        3.9,
+        -0.2,
+        0
+       ],
+       "radius": [
+        0.45,
+        0.6
+       ],
+       "length": 0.45
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "knob",
+   "name": "Speed knob",
+   "shapes": [
+    {
+     "type": "knob",
+     "at": [
+      5.15,
+      4.6,
+      -28
+     ],
+     "radius": 1.05,
+     "length": 0.8,
+     "notches": 12,
+     "material": "plastic-white"
+    }
+   ]
+  },
+  {
+   "id": "motor",
+   "name": "Motor",
+   "shapes": [
+    {
+     "type": "revolve",
+     "profile": [
+      [
+       0.4,
+       2.0,
+       0
+      ],
+      [
+       2.6,
+       2.0,
+       1
+      ],
+      [
+       2.6,
+       7.8,
+       1
+      ],
+      [
+       0.4,
+       7.8,
+       0
+      ],
+      [
+       0.4,
+       7.4,
+       0
+      ],
+      [
+       2.3,
+       7.4,
+       0
+      ],
+      [
+       2.3,
+       2.4,
+       0
+      ],
+      [
+       0.4,
+       2.4,
+       0
+      ]
+     ],
+     "material": "metal-brushed",
+     "layer": "core"
+    },
+    {
+     "type": "lathe",
+     "profile": [
+      [
+       1.95,
+       3.0
+      ],
+      [
+       1.95,
+       7.0
+      ]
+     ],
+     "material": "drum-dark",
+     "spool": "rotor",
+     "paint": {
+      "count": 8,
+      "share": 0.5,
+      "material": "copper"
+     }
+    },
+    {
+     "type": "lathe",
+     "profile": [
+      [
+       0.18,
+       2.2
+      ],
+      [
+       0.18,
+       12.4
+      ]
+     ],
+     "material": "shaft-light",
+     "spool": "rotor"
+    }
+   ]
+  },
+  {
+   "id": "coupling",
+   "name": "Coupling",
+   "shapes": [
+    {
+     "type": "toothed",
+     "s": 10.7,
+     "r": 1.15,
+     "inner": 0.25,
+     "teeth": 8,
+     "depth": 0.35,
+     "thickness": 0.55,
+     "material": "plastic-black",
+     "spool": "rotor"
+    },
+    {
+     "type": "toothed",
+     "s": 11.35,
+     "r": 1.15,
+     "inner": 0.25,
+     "teeth": 8,
+     "depth": 0.35,
+     "thickness": 0.5,
+     "material": "plastic-grey",
+     "spool": "rotor"
+    }
+   ]
+  },
+  {
+   "id": "jar",
+   "name": "Jar",
+   "shapes": [
+    {
+     "type": "revolve",
+     "profile": [
+      [
+       3.2,
+       11.0,
+       0
+      ],
+      [
+       3.95,
+       11.0,
+       1
+      ],
+      [
+       4.05,
+       12.0,
+       1
+      ],
+      [
+       5.55,
+       31.5,
+       0
+      ],
+      [
+       5.3,
+       31.5,
+       0
+      ],
+      [
+       3.75,
+       12.2,
+       1
+      ],
+      [
+       3.2,
+       11.6,
+       0
+      ]
+     ],
+     "material": "glass",
+     "layer": "jar"
+    },
+    {
+     "type": "revolve",
+     "profile": [
+      [
+       1.3,
+       10.5,
+       0
+      ],
+      [
+       4.25,
+       10.5,
+       1
+      ],
+      [
+       4.25,
+       12.0,
+       1
+      ],
+      [
+       3.95,
+       12.2,
+       0
+      ],
+      [
+       3.95,
+       11.0,
+       0
+      ],
+      [
+       1.3,
+       11.0,
+       0
+      ]
+     ],
+     "material": "plastic-black",
+     "layer": "jar"
+    },
+    {
+     "type": "handle",
+     "path": [
+      [
+       5.1,
+       27.5,
+       90
+      ],
+      [
+       7.3,
+       26.8,
+       90
+      ],
+      [
+       8.0,
+       24.0,
+       90
+      ],
+      [
+       7.9,
+       18.0,
+       90
+      ],
+      [
+       7.1,
+       15.2,
+       90
+      ],
+      [
+       4.4,
+       14.4,
+       90
+      ]
+     ],
+     "width": 1.0,
+     "depth": 0.75,
+     "material": "plastic-black"
+    },
+    {
+     "type": "spout",
+     "at": [
+      5.5,
+      31.0,
+      -110
+     ],
+     "length": 1.3,
+     "width": 1.6,
+     "tilt": 25,
+     "material": "glass"
+    }
+   ]
+  },
+  {
+   "id": "lid",
+   "name": "Lid",
+   "shapes": [
+    {
+     "type": "revolve",
+     "profile": [
+      [
+       5.6,
+       31.4,
+       1
+      ],
+      [
+       5.85,
+       32.3,
+       1
+      ],
+      [
+       1.4,
+       32.6,
+       0
+      ],
+      [
+       1.4,
+       32.2,
+       0
+      ],
+      [
+       5.3,
+       31.9,
+       0
+      ],
+      [
+       5.25,
+       31.4,
+       0
+      ]
+     ],
+     "material": "plastic-black",
+     "layer": "jar"
+    },
+    {
+     "type": "revolve",
+     "profile": [
+      [
+       0,
+       32.3,
+       0
+      ],
+      [
+       1.3,
+       32.3,
+       1
+      ],
+      [
+       1.4,
+       33.4,
+       1
+      ],
+      [
+       0,
+       33.6,
+       0
+      ]
+     ],
+     "material": "plastic-clear",
+     "whole": true
+    }
+   ]
+  },
+  {
+   "id": "blades",
+   "name": "Blades",
+   "shapes": [
+    {
+     "type": "knife",
+     "at": 12.65,
+     "count": 4,
+     "length": 2.9,
+     "chord": 0.6,
+     "thickness": 0.07,
+     "hub": 0.35,
+     "dihedral": [
+      24,
+      -16,
+      24,
+      -16
+     ],
+     "pitch": 14,
+     "material": "polished",
+     "spool": "rotor"
+    },
+    {
+     "type": "lathe",
+     "profile": [
+      [
+       0,
+       12.3
+      ],
+      [
+       0.5,
+       12.4
+      ],
+      [
+       0.42,
+       12.95
+      ],
+      [
+       0,
+       13.05
+      ]
+     ],
+     "material": "polished",
+     "spool": "rotor"
+    }
+   ]
+  },
+  {
+   "id": "smoothie",
+   "name": "Smoothie",
+   "shapes": [
+    {
+     "type": "contents",
+     "wall": "jarIn",
+     "from": 12.25,
+     "level": 24.5,
+     "liquid": "smoothie",
+     "motion": "vortex",
+     "by": "speed",
+     "layer": "jar",
+     "pieces": {
+      "kind": "fruit",
+      "count": 26,
+      "size": 0.55,
+      "chop": "chop"
+     }
+    }
+   ]
+  }
+ ],
+ "labels": [
+  {
+   "part": "knob",
+   "text": "Turn it to send electricity to the motor, slow or fast.",
+   "anchors": [
+    [
+     5.9,
+     4.6,
+     -28
+    ],
+    [
+     5.2,
+     4.0,
+     -40
+    ]
+   ]
+  },
+  {
+   "part": "motor",
+   "text": "Hidden in the base, it spins its shaft very fast.",
+   "anchors": [
+    [
+     2.6,
+     5.0,
+     -28
+    ],
+    [
+     2.6,
+     4.0,
+     -50
+    ],
+    [
+     2.0,
+     6.0,
+     -10
+    ]
+   ]
+  },
+  {
+   "part": "coupling",
+   "text": "Its teeth grip the jar's teeth and pass the turning up to the blades.",
+   "anchors": [
+    [
+     1.15,
+     10.9,
+     -28
+    ],
+    [
+     1.1,
+     11.3,
+     -50
+    ]
+   ]
+  },
+  {
+   "part": "blades",
+   "text": "Sharp arms bent up and down, so they cut at two heights.",
+   "anchors": [
+    [
+     2.6,
+     12.9,
+     -28
+    ],
+    [
+     2.0,
+     12.7,
+     -60
+    ]
+   ]
+  },
+  {
+   "part": "smoothie",
+   "text": "Spun round so fast that it dips into a whirlpool in the middle.",
+   "anchors": [
+    [
+     4.4,
+     22.0,
+     -28
+    ],
+    [
+     3.5,
+     20.0,
+     -50
+    ]
+   ]
+  },
+  {
+   "part": "jar",
+   "text": "Holds the food and lets you watch it turn smooth.",
+   "anchors": [
+    [
+     5.3,
+     28.0,
+     -28
+    ],
+    [
+     5.2,
+     27.0,
+     40
+    ],
+    [
+     5.0,
+     26.0,
+     -60
+    ]
+   ]
+  }
+ ],
+ "steps": [
+  {
+   "name": "Switch on",
+   "caption": "Turning the knob sends electricity to the motor in the base.",
+   "zone": [
+    "knob",
+    "motor"
+   ],
+   "lens": {
+    "caption": "The motor inside the base"
+   }
+  },
+  {
+   "name": "Grip",
+   "caption": "The motor's shaft turns a toothed coupling that grips the bottom of the jar.",
+   "zone": [
+    "coupling"
+   ],
+   "lens": {
+    "caption": "The toothed coupling"
+   }
+  },
+  {
+   "name": "Whirl",
+   "caption": "The blades whirl round, and the drink starts to spin with them.",
+   "zone": [
+    "blades"
+   ],
+   "lens": {
+    "caption": "Blades whirling round"
+   }
+  },
+  {
+   "name": "Swirl",
+   "caption": "The spinning drink dips into a whirlpool that pulls the fruit down onto the blades.",
+   "zone": [
+    "smoothie"
+   ],
+   "lens": {
+    "caption": "The drink swirling down"
+   }
+  },
+  {
+   "name": "Chop",
+   "caption": "Hit again and again, the fruit is chopped finer until the drink is smooth.",
+   "zone": [
+    "blades",
+    "smoothie"
+   ],
+   "lens": {
+    "caption": "Fruit chopped into bits"
+   }
+  }
+ ],
+ "lens": {
+  "opening": {
+   "step": 4,
+   "caption": "The drink swirling, close up"
+  },
+  "off": {
+   "step": 3,
+   "caption": "The blades, standing still"
+  }
+ },
+ "boxes": [
+  {
+   "title": "Hand blender",
+   "kind": "related object",
+   "captions": [
+    "A hand blender has no jar: you dip its blades into the pot."
+   ],
+   "picture": {
+    "view": [
+     0,
+     0,
+     216,
+     120
+    ],
+    "items": [
+     {
+      "piece": "barCounter",
+      "x": 0,
+      "y": 98,
+      "w": 216,
+      "h": 26
+     },
+     {
+      "piece": "bowl",
+      "x": 108,
+      "y": 98,
+      "size": 76,
+      "food": "juice"
+     },
+     {
+      "piece": "handBlender",
+      "x": 112,
+      "y": 88,
+      "size": 76
+     },
+     {
+      "piece": "cook",
+      "x": 186,
+      "y": 98,
+      "h": 92,
+      "pose": "hold",
+      "flip": true
+     }
+    ]
+   },
+   "sources": [
+    {
+     "name": "Wikipedia, Blender (appliance)",
+     "url": "https://en.wikipedia.org/wiki/Blender_(appliance)",
+     "quote": "has no container of its own, but instead has a mixing head with rotating blades that can be immersed in a container"
+    }
+   ]
+  },
+  {
+   "title": "Milkshakes",
+   "kind": "another use",
+   "captions": [
+    "Cafes blend ice cream, milk and sauces into milkshakes."
+   ],
+   "picture": {
+    "view": [
+     0,
+     0,
+     242,
+     104
+    ],
+    "items": [
+     {
+      "piece": "barCounter",
+      "x": 4,
+      "y": 80,
+      "w": 234,
+      "h": 24
+     },
+     {
+      "piece": "blender",
+      "x": 70,
+      "y": 80,
+      "size": 74,
+      "drink": "milk",
+      "fill": 0.55
+     },
+     {
+      "piece": "drinkGlass",
+      "x": 128,
+      "y": 80,
+      "size": 44,
+      "drink": "milk"
+     },
+     {
+      "piece": "drinkGlass",
+      "x": 152,
+      "y": 80,
+      "size": 40,
+      "drink": "smoothie"
+     },
+     {
+      "piece": "fruit",
+      "x": 186,
+      "y": 80,
+      "size": 18,
+      "kind": "strawberry"
+     },
+     {
+      "piece": "fruit",
+      "x": 206,
+      "y": 80,
+      "size": 24,
+      "kind": "banana"
+     }
+    ]
+   },
+   "sources": [
+    {
+     "name": "Wikipedia, Blender (appliance)",
+     "url": "https://en.wikipedia.org/wiki/Blender_(appliance)",
+     "quote": "Blend ice cream, milk, and sweet sauces to make milkshakes"
+    }
+   ]
+  }
+ ],
+ "facts": [
+  {
+   "part": "motor",
+   "text": "The first blender was built to mix malted milkshakes at soda fountains.",
+   "picture": {
+    "view": [
+     0,
+     0,
+     216,
+     112
+    ],
+    "items": [
+     {
+      "piece": "barCounter",
+      "x": 0,
+      "y": 86,
+      "w": 216,
+      "h": 26
+     },
+     {
+      "piece": "blender",
+      "x": 60,
+      "y": 86,
+      "size": 70,
+      "drink": "milk",
+      "fill": 0.5
+     },
+     {
+      "piece": "drinkGlass",
+      "x": 112,
+      "y": 86,
+      "size": 40,
+      "drink": "milk"
+     },
+     {
+      "piece": "cook",
+      "x": 170,
+      "y": 86,
+      "h": 80,
+      "pose": "point",
+      "flip": true
+     }
+    ]
+   },
+   "source": {
+    "name": "Wikipedia, Blender (appliance)",
+    "url": "https://en.wikipedia.org/wiki/Blender_(appliance)",
+    "quote": "had been designed to make Horlicks malted milkshakes at soda fountains"
+   }
+  },
+  {
+   "part": "jar",
+   "text": "A popular band leader paid for and promoted one of the first blenders.",
+   "source": {
+    "name": "Wikipedia, Blender (appliance)",
+    "url": "https://en.wikipedia.org/wiki/Blender_(appliance)",
+    "quote": "a popular musician, who financed and promoted the 'Miracle Mixer'"
+   }
+  }
+ ]
+}

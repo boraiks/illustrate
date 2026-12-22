@@ -1,0 +1,23 @@
+{
+ "base": "blender",
+ "about": "a foot placed by its base end (anchor base) is accepted",
+ "expect": "pass",
+ "patch": [
+  {
+   "append": "parts/0/shapes",
+   "value": {
+    "type": "cylinder",
+    "at": [
+     3.0,
+     -0.6,
+     40
+    ],
+    "radius": 0.5,
+    "length": 0.6,
+    "axis": "axial",
+    "anchor": "base",
+    "material": "rubber"
+   }
+  }
+ ]
+}

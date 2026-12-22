@@ -1,0 +1,11 @@
+{
+ "base": "kettle",
+ "about": "a piece both cut through and taken away",
+ "expect": "either cut through",
+ "patch": [
+  {
+   "set": "parts/0/shapes/3/clip",
+   "value": "shell"
+  }
+ ]
+}

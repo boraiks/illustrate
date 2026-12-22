@@ -1,0 +1,135 @@
+{
+ "base": "kettle",
+ "about": "a thing the library lacks, put together from solids",
+ "expect": "pass",
+ "patch": [
+  {
+   "set": "facts/0/picture",
+   "value": {
+    "set": "table",
+    "items": [
+     {
+      "prop": "made",
+      "at": [
+       0,
+       0
+      ],
+      "solids": [
+       {
+        "shape": "box",
+        "size": [
+         0.3,
+         0.2,
+         0.2
+        ],
+        "at": [
+         0,
+         0.1,
+         0
+        ],
+        "color": "red"
+       },
+       {
+        "shape": "cylinder",
+        "size": [
+         0.05,
+         0.1
+        ],
+        "at": [
+         0,
+         0.2,
+         0
+        ],
+        "color": "steel",
+        "surface": "metal"
+       },
+       {
+        "shape": "turned",
+        "profile": [
+         [
+          0.02,
+          0
+         ],
+         [
+          0.04,
+          0.05
+         ]
+        ],
+        "at": [
+         0.1,
+         0.2,
+         0
+        ]
+       },
+       {
+        "shape": "limb",
+        "points": [
+         [
+          0,
+          0.3,
+          0
+         ],
+         [
+          0.1,
+          0.35,
+          0
+         ]
+        ],
+        "radii": [
+         0.01,
+         0.01
+        ]
+       },
+       {
+        "shape": "plate",
+        "outline": [
+         [
+          0,
+          0
+         ],
+         [
+          0.1,
+          0
+         ],
+         [
+          0,
+          0.1
+         ]
+        ],
+        "thickness": 0.02,
+        "at": [
+         0.2,
+         0,
+         0
+        ]
+       },
+       {
+        "shape": "ring",
+        "size": [
+         0.05,
+         0.01
+        ],
+        "at": [
+         0,
+         0.1,
+         0.1
+        ]
+       },
+       {
+        "shape": "ball",
+        "size": [
+         0.03
+        ],
+        "at": [
+         0.25,
+         0.03,
+         0.1
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  }
+ ]
+}

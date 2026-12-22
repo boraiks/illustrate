@@ -1,0 +1,22 @@
+{
+ "base": "kettle",
+ "about": "a piece that is apart on purpose, with its reason",
+ "expect": "pass",
+ "patch": [
+  {
+   "append": "parts/0/shapes",
+   "value": {
+    "type": "cylinder",
+    "at": [
+     2,
+     26.5,
+     0
+    ],
+    "radius": 0.8,
+    "length": 0.3,
+    "material": "plastic-black",
+    "loose": "the cap is shown lifted off"
+   }
+  }
+ ]
+}

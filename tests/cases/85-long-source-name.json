@@ -1,0 +1,11 @@
+{
+ "base": "kettle",
+ "about": "a source name too long for the card",
+ "expect": "does not fit on one line",
+ "patch": [
+  {
+   "set": "facts/0/source/name",
+   "value": "Wikipedia, the history of the automatic electric kettle"
+  }
+ ]
+}

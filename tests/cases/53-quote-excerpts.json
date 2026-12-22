@@ -1,0 +1,13 @@
+{
+ "about": "two separate excerpts of one page, written as a list, are accepted",
+ "expect": "pass",
+ "patch": [
+  {
+   "set": "facts/1/source/quote",
+   "value": [
+    "The purpose of this pattern is to provide ground personnel",
+    "the engine is actually turning."
+   ]
+  }
+ ]
+}

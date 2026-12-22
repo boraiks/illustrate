@@ -1,0 +1,12 @@
+{
+ "about": "a close-up given only its caption: the build chooses and checks the view",
+ "expect": "pass",
+ "patch": [
+  {
+   "set": "steps/0/lens",
+   "value": {
+    "caption": "The fan, close up"
+   }
+  }
+ ]
+}

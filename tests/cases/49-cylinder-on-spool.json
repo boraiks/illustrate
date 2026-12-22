@@ -1,0 +1,21 @@
+{
+ "about": "a cylinder may now turn with a spool",
+ "expect": "pass",
+ "patch": [
+  {
+   "append": "parts/1/shapes",
+   "value": {
+    "type": "cylinder",
+    "at": [
+     1,
+     3,
+     0
+    ],
+    "radius": 0.2,
+    "length": 0.4,
+    "material": "bolt",
+    "spool": "lp"
+   }
+  }
+ ]
+}

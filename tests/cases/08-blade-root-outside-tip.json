@@ -1,0 +1,10 @@
+{
+ "about": "a compressor row whose root is outside its tip",
+ "expect": "is not inside its tip",
+ "patch": [
+  {
+   "set": "parts/3/shapes/3/hub/add",
+   "value": 3
+  }
+ ]
+}

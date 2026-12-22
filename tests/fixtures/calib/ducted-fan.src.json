@@ -1,0 +1,768 @@
+{
+ "format": "illustrate/1",
+ "meta": {
+  "title": "Ducted fan",
+  "language": "en",
+  "intro": "A ducted fan is a small fan inside a ring. An electric motor spins it, and the air it throws backward pushes the fan forward.",
+  "opening": "Press play to see how it works, one step at a time.",
+  "offCaption": "Switched off: push the power up to start it, or turn the fan by hand.",
+  "drawingLabel": "Cutaway drawing of an electric ducted fan that you can turn, run with the power control, and spin by hand when it is off"
+ },
+ "walls": {
+  "hub": [
+   [
+    2.3,
+    1.02
+   ],
+   [
+    3.0,
+    1.1
+   ],
+   [
+    8.0,
+    1.1
+   ],
+   [
+    10.0,
+    0.9
+   ]
+  ],
+  "ductIn": [
+   [
+    0.9,
+    3.42
+   ],
+   [
+    1.4,
+    3.26
+   ],
+   [
+    2.2,
+    3.2
+   ],
+   [
+    10.0,
+    3.25
+   ]
+  ]
+ },
+ "cut": {
+  "layers": {
+   "duct": [
+    -130,
+    40
+   ],
+   "core": [
+    -100,
+    10
+   ]
+  }
+ },
+ "materials": {
+  "ductPaint": {
+   "role": "paint-red",
+   "seams": [
+    5.5
+   ]
+  },
+  "hubMetal": {
+   "role": "casing",
+   "ribs": [
+    3.4,
+    7.6,
+    0.35,
+    0.5
+   ]
+  }
+ },
+ "spools": {
+  "fan": {
+   "speed": "spin",
+   "max": 0.5,
+   "dir": 1
+  }
+ },
+ "motion": {
+  "drive": {
+   "name": "Power",
+   "idle": 0.12,
+   "start": 0.6,
+   "labels": [
+    "Off",
+    "Low",
+    "Full"
+   ]
+  },
+  "quantities": {
+   "target": {
+    "type": "table",
+    "of": "drive",
+    "points": [
+     [
+      0,
+      0
+     ],
+     [
+      0.0599,
+      0
+     ],
+     [
+      0.06,
+      0.3
+     ],
+     [
+      0.12,
+      0.3
+     ],
+     [
+      1,
+      1
+     ]
+    ]
+   },
+   "spin": {
+    "type": "lag",
+    "target": "target",
+    "up": 0.8,
+    "down": 0.8,
+    "off": 0.8,
+    "coast": 2.5,
+    "snap": 0.002
+   },
+   "flow": {
+    "type": "pos",
+    "of": "spin"
+   },
+   "speed": {
+    "type": "abs",
+    "of": "spin"
+   },
+   "thrust": {
+    "type": "pow",
+    "of": "flow",
+    "exp": 2
+   }
+  },
+  "running": "flow",
+  "gauges": [
+   {
+    "name": "Fan speed",
+    "of": "speed"
+   },
+   {
+    "name": "Thrust",
+    "of": "thrust"
+   }
+  ],
+  "hand": {
+   "spool": "fan",
+   "parts": [
+    "rotor"
+   ],
+   "plane": 2.6,
+   "max": 0.15
+  }
+ },
+ "parts": [
+  {
+   "id": "duct",
+   "name": "Duct",
+   "shapes": [
+    {
+     "type": "revolve",
+     "name": "duct",
+     "profile": [
+      [
+       3.6,
+       1.0,
+       1
+      ],
+      [
+       3.95,
+       1.4,
+       1
+      ],
+      [
+       3.85,
+       3.0,
+       1
+      ],
+      [
+       3.6,
+       10.0,
+       0
+      ],
+      [
+       3.25,
+       10.0,
+       0
+      ],
+      [
+       3.2,
+       3.0,
+       1
+      ],
+      [
+       3.26,
+       1.4,
+       1
+      ],
+      [
+       3.42,
+       0.95,
+       1
+      ]
+     ],
+     "material": "ductPaint",
+     "outer": true,
+     "layer": "duct",
+     "segments": 140
+    }
+   ]
+  },
+  {
+   "id": "motor",
+   "name": "Motor",
+   "shapes": [
+    {
+     "type": "revolve",
+     "name": "hub",
+     "profile": [
+      [
+       0.4,
+       2.4,
+       0
+      ],
+      [
+       1.02,
+       2.4,
+       0
+      ],
+      [
+       1.1,
+       3.0,
+       1
+      ],
+      [
+       1.1,
+       8.0,
+       0
+      ],
+      [
+       0.9,
+       10.0,
+       1
+      ],
+      [
+       0.5,
+       10.8,
+       1
+      ],
+      [
+       0.0,
+       11.1,
+       0
+      ],
+      [
+       0.0,
+       9.0,
+       0
+      ],
+      [
+       0.8,
+       8.0,
+       0
+      ],
+      [
+       0.8,
+       3.0,
+       0
+      ],
+      [
+       0.4,
+       3.0,
+       0
+      ]
+     ],
+     "material": "hubMetal",
+     "outer": true,
+     "layer": "core",
+     "segments": 90
+    },
+    {
+     "type": "array",
+     "name": "coils",
+     "count": 12,
+     "material": "copper",
+     "shapes": [
+      {
+       "shape": "box",
+       "size": [
+        0.28,
+        2.6,
+        0.22
+       ],
+       "at": [
+        0.6,
+        5.6
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "rotor",
+   "name": "Fan",
+   "shapes": [
+    {
+     "type": "lathe",
+     "name": "spinner",
+     "profile": [
+      [
+       0,
+       1.2
+      ],
+      [
+       0.55,
+       1.35
+      ],
+      [
+       0.85,
+       1.75
+      ],
+      [
+       1.0,
+       2.15
+      ],
+      [
+       1.02,
+       2.4
+      ]
+     ],
+     "spline": true,
+     "segments": [
+      96,
+      24
+     ],
+     "material": "polished",
+     "spool": "fan",
+     "paint": {
+      "count": 1,
+      "turns": 0.6,
+      "share": 0.18,
+      "until": 2.1,
+      "material": "marking"
+     }
+    },
+    {
+     "type": "blades",
+     "name": "fanRow",
+     "at": 2.75,
+     "count": 7,
+     "chord": [
+      1.5,
+      1.0
+     ],
+     "stagger": [
+      32,
+      62
+     ],
+     "thickness": [
+      0.12,
+      0.05
+     ],
+     "camber": 0.18,
+     "mesh": [
+      6,
+      5
+     ],
+     "foil": true,
+     "hub": {
+      "wall": "hub",
+      "add": -0.02
+     },
+     "tip": {
+      "wall": "ductIn",
+      "add": -0.05
+     },
+     "material": "fan-blade",
+     "spool": "fan"
+    }
+   ]
+  },
+  {
+   "id": "vanes",
+   "name": "Straightening vanes",
+   "shapes": [
+    {
+     "type": "blades",
+     "name": "vaneRow",
+     "at": 6.2,
+     "count": 9,
+     "chord": 1.8,
+     "taper": 1,
+     "thickness": 0.08,
+     "thicknessRatio": 1,
+     "stagger": [
+      -12,
+      -12
+     ],
+     "camber": -0.3,
+     "mesh": [
+      5,
+      2
+     ],
+     "foil": true,
+     "hub": {
+      "wall": "hub",
+      "add": -0.02
+     },
+     "tip": {
+      "wall": "ductIn",
+      "add": 0.02
+     },
+     "material": "vane",
+     "cutWith": "duct"
+    }
+   ]
+  },
+  {
+   "id": "shaft",
+   "name": "Shaft",
+   "shapes": [
+    {
+     "type": "lathe",
+     "name": "shaft",
+     "profile": [
+      [
+       0.25,
+       2.2
+      ],
+      [
+       0.25,
+       8.6
+      ]
+     ],
+     "segments": [
+      40,
+      1
+     ],
+     "material": "shaft-light",
+     "spool": "fan",
+     "paint": {
+      "count": 3,
+      "share": 0.25,
+      "material": "shaft-light-stripe"
+     }
+    },
+    {
+     "type": "lathe",
+     "name": "rotorCore",
+     "profile": [
+      [
+       0.42,
+       4.3
+      ],
+      [
+       0.42,
+       7.0
+      ]
+     ],
+     "segments": [
+      40,
+      1
+     ],
+     "material": "drum-dark",
+     "spool": "fan",
+     "paint": {
+      "count": 6,
+      "share": 0.5,
+      "material": "copper"
+     }
+    }
+   ]
+  }
+ ],
+ "flows": [
+  {
+   "id": "air",
+   "kind": "cold",
+   "rate": "flow",
+   "from": -3,
+   "to": 13.5,
+   "count": 160,
+   "entry": 0.9,
+   "inner": [
+    [
+     -3,
+     0.2
+    ],
+    [
+     1.2,
+     0.3
+    ],
+    [
+     2.4,
+     1.2
+    ],
+    [
+     10,
+     1.05
+    ],
+    [
+     12,
+     0.6
+    ],
+    [
+     13.5,
+     0.5
+    ]
+   ],
+   "outer": [
+    [
+     -3,
+     3.9
+    ],
+    [
+     0.9,
+     3.25
+    ],
+    [
+     10,
+     3.1
+    ],
+    [
+     13.5,
+     3.2
+    ]
+   ],
+   "speed": [
+    [
+     -3,
+     0.6
+    ],
+    [
+     2,
+     1
+    ],
+    [
+     10,
+     1.4
+    ],
+    [
+     15,
+     1.6
+    ]
+   ],
+   "parts": [
+    {
+     "part": "rotor"
+    }
+   ]
+  }
+ ],
+ "labels": [
+  {
+   "part": "rotor",
+   "text": "Its twisted blades push the air back through the duct.",
+   "anchors": [
+    [
+     2.6,
+     2.75,
+     -40
+    ],
+    [
+     2.2,
+     2.75,
+     -60
+    ],
+    [
+     1.8,
+     2.75,
+     -20
+    ]
+   ]
+  },
+  {
+   "part": "duct",
+   "text": "A smooth ring that guides the air and keeps it off the blade tips.",
+   "anchors": [
+    [
+     3.9,
+     5.0,
+     -50
+    ],
+    [
+     3.8,
+     7.0,
+     -40
+    ]
+   ]
+  },
+  {
+   "part": "motor",
+   "text": "Electric coils inside turn the shaft.",
+   "anchors": [
+    [
+     0.7,
+     5.6,
+     -20
+    ],
+    [
+     1.1,
+     8.5,
+     -40
+    ]
+   ]
+  },
+  {
+   "part": "vanes",
+   "text": "They turn the swirling air so it streams straight out.",
+   "anchors": [
+    [
+     2.4,
+     6.2,
+     -35
+    ],
+    [
+     2.8,
+     6.2,
+     -55
+    ]
+   ]
+  }
+ ],
+ "steps": [
+  {
+   "name": "Spin",
+   "caption": "Electric current in the coils makes the motor spin the shaft.",
+   "zone": [
+    "motor",
+    "shaft"
+   ],
+   "camera": [
+    6,
+    3
+   ],
+   "pan": 0.5,
+   "cut": {
+    "core": [
+     -110,
+     20
+    ]
+   },
+   "flows": [
+    {
+     "flow": "air",
+     "from": 2,
+     "to": 9
+    }
+   ],
+   "mark": "turn",
+   "lens": {
+    "caption": "Coils round the spinning core"
+   }
+  },
+  {
+   "name": "Suck",
+   "caption": "The spinning blades pull air into the front of the duct.",
+   "zone": [
+    "rotor"
+   ],
+   "camera": [
+    -6,
+    2
+   ],
+   "pan": -0.4,
+   "flows": [
+    {
+     "flow": "air",
+     "from": -3,
+     "to": 4
+    }
+   ],
+   "mark": "in",
+   "lens": {
+    "caption": "Fan blades pulling air in"
+   }
+  },
+  {
+   "name": "Straighten",
+   "caption": "Fixed vanes turn the swirling air so it flows straight back.",
+   "zone": [
+    "vanes"
+   ],
+   "camera": [
+    6,
+    4
+   ],
+   "pan": 0.3,
+   "cut": {
+    "duct": [
+     -120,
+     40
+    ]
+   },
+   "flows": [
+    {
+     "flow": "air",
+     "from": 4,
+     "to": 9
+    }
+   ],
+   "mark": "squeeze",
+   "lens": {
+    "caption": "Vanes straightening the air"
+   }
+  },
+  {
+   "name": "Push",
+   "caption": "Fast air rushes out the back, and the fan is pushed forward.",
+   "zone": [
+    "duct"
+   ],
+   "camera": [
+    14,
+    0
+   ],
+   "pan": 1.0,
+   "flows": [
+    {
+     "flow": "air",
+     "from": 8,
+     "to": 16
+    }
+   ],
+   "marks": [
+    {
+     "type": "push",
+     "from": [
+      0,
+      0.6,
+      0
+     ],
+     "to": [
+      0,
+      -1.0,
+      0
+     ]
+    }
+   ],
+   "mark": "out",
+   "lens": {
+    "caption": "Fast air leaving the duct"
+   }
+  }
+ ],
+ "lens": {
+  "opening": {
+   "step": 1,
+   "caption": "The motor, close up"
+  },
+  "off": {
+   "step": 1,
+   "caption": "The motor, switched off"
+  }
+ }
+}

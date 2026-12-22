@@ -1,0 +1,1265 @@
+{
+ "format": "illustrate/1",
+ "meta": {
+  "title": "Hair dryer",
+  "intro": "A hair dryer is a fan and a heater inside one tube. A small motor blows room air past hot wires, and the warm air dries wet hair much faster.",
+  "drawingLabel": "A cutaway hand-held hair dryer seen from the front left, showing the back grille, the fan and motor, the heating coil on its mica frame, the heat switch, the flat nozzle and the handle with its switch and cord.",
+  "opening": "Press play to see how it works, one step at a time.",
+  "offCaption": "The dryer is switched off. Slide the switch to start the fan and heater.",
+  "language": "en"
+ },
+ "walls": {
+  "inner": [
+   [
+    0,
+    3.75
+   ],
+   [
+    1.4,
+    4.0
+   ],
+   [
+    15.2,
+    4.0
+   ],
+   [
+    16.6,
+    3.78
+   ]
+  ],
+  "hub": [
+   [
+    1.6,
+    0.5
+   ],
+   [
+    2.0,
+    0.9
+   ],
+   [
+    2.6,
+    1.0
+   ],
+   [
+    3.0,
+    1.3
+   ],
+   [
+    6.6,
+    1.3
+   ],
+   [
+    7.0,
+    0.4
+   ]
+  ]
+ },
+ "cut": {
+  "layers": {
+   "shell": [
+    -130,
+    40
+   ],
+   "liner": [
+    -110,
+    30
+   ],
+   "motor": [
+    -90,
+    10
+   ]
+  }
+ },
+ "materials": {
+  "body": {
+   "role": "paint-blue",
+   "seams": [
+    1.4,
+    15.2
+   ]
+  },
+  "grip": {
+   "role": "paint-blue"
+  },
+  "dark": {
+   "role": "plastic-dark"
+  },
+  "light": {
+   "role": "plastic-light"
+  },
+  "motorCan": {
+   "role": "housing",
+   "ribs": [
+    3.4,
+    6.2,
+    0.5,
+    0.4
+   ]
+  },
+  "coilWire": {
+   "role": "hot-wire"
+  },
+  "micaSheet": {
+   "role": "mica"
+  }
+ },
+ "spools": {
+  "fan": {
+   "speed": "spin",
+   "max": 4,
+   "dir": 1
+  }
+ },
+ "motion": {
+  "drive": {
+   "name": "Switch",
+   "idle": 0.5,
+   "start": 0.9,
+   "off": 0.25,
+   "labels": [
+    "Off",
+    "Low",
+    "High"
+   ]
+  },
+  "quantities": {
+   "target": {
+    "type": "table",
+    "of": "drive",
+    "points": [
+     [
+      0,
+      0
+     ],
+     [
+      0.24,
+      0
+     ],
+     [
+      0.26,
+      0.55
+     ],
+     [
+      1,
+      1
+     ]
+    ]
+   },
+   "on": {
+    "type": "table",
+    "of": "drive",
+    "points": [
+     [
+      0,
+      0
+     ],
+     [
+      0.24,
+      0
+     ],
+     [
+      0.26,
+      1
+     ],
+     [
+      1,
+      1
+     ]
+    ]
+   },
+   "spin": {
+    "type": "lag",
+    "target": "target",
+    "up": 0.6,
+    "down": 0.8,
+    "off": 1.5,
+    "coast": 2.0
+   },
+   "heat": {
+    "type": "lag",
+    "target": "target",
+    "up": 2.5,
+    "down": 2.0,
+    "off": 3.0
+   }
+  },
+  "running": "spin",
+  "gauges": [
+   {
+    "name": "Fan speed",
+    "of": "spin"
+   },
+   {
+    "name": "Heat",
+    "of": "heat"
+   }
+  ],
+  "hand": {
+   "spool": "fan",
+   "parts": [
+    "fan"
+   ],
+   "plane": 2.2,
+   "max": 1
+  },
+  "glow": {
+   "by": "heat",
+   "s": [
+    7.0,
+    8.0,
+    14.5,
+    16.0
+   ],
+   "r": [
+    4.0,
+    2.0
+   ]
+  }
+ },
+ "parts": [
+  {
+   "id": "body",
+   "name": "Barrel",
+   "shapes": [
+    {
+     "type": "revolve",
+     "profile": [
+      [
+       3.62,
+       0.3,
+       0
+      ],
+      [
+       4.25,
+       1.2,
+       1
+      ],
+      [
+       4.25,
+       15.2,
+       1
+      ],
+      [
+       4.0,
+       16.6,
+       0
+      ],
+      [
+       3.78,
+       16.6,
+       0
+      ],
+      [
+       4.0,
+       15.2,
+       0
+      ],
+      [
+       4.0,
+       1.4,
+       0
+      ],
+      [
+       3.5,
+       0.3,
+       0
+      ]
+     ],
+     "material": "body",
+     "layer": "shell",
+     "outer": true
+    },
+    {
+     "type": "revolve",
+     "profile": [
+      [
+       3.55,
+       7.0,
+       0
+      ],
+      [
+       3.65,
+       7.0,
+       0
+      ],
+      [
+       3.65,
+       15.4,
+       0
+      ],
+      [
+       3.55,
+       15.4,
+       0
+      ]
+     ],
+     "material": "micaSheet",
+     "layer": "liner",
+     "name": "heat-shield"
+    }
+   ]
+  },
+  {
+   "id": "grille",
+   "name": "Back grille",
+   "shapes": [
+    {
+     "type": "revolve",
+     "profile": [
+      [
+       3.0,
+       0.0,
+       0
+      ],
+      [
+       3.62,
+       0.0,
+       1
+      ],
+      [
+       3.62,
+       0.5,
+       0
+      ],
+      [
+       3.0,
+       0.5,
+       0
+      ]
+     ],
+     "material": "dark",
+     "layer": "shell"
+    },
+    {
+     "type": "array",
+     "count": 12,
+     "from": 0,
+     "to": 360,
+     "phase": 15,
+     "material": "dark",
+     "shapes": [
+      {
+       "shape": "box",
+       "at": [
+        1.9,
+        0.25,
+        0
+       ],
+       "size": [
+        0.18,
+        0.3,
+        2.3
+       ]
+      }
+     ]
+    },
+    {
+     "type": "cylinder",
+     "at": [
+      0,
+      0.25,
+      0
+     ],
+     "radius": 0.8,
+     "length": 0.5,
+     "axis": "axial",
+     "material": "dark"
+    }
+   ]
+  },
+  {
+   "id": "fan",
+   "name": "Fan",
+   "shapes": [
+    {
+     "type": "blades",
+     "at": 2.2,
+     "count": 7,
+     "chord": [
+      1.2,
+      1.5
+     ],
+     "thickness": [
+      0.1,
+      0.05
+     ],
+     "stagger": [
+      30,
+      58
+     ],
+     "camber": 0.18,
+     "foil": true,
+     "hub": {
+      "wall": "hub",
+      "add": -0.02
+     },
+     "tip": {
+      "wall": "inner",
+      "add": -0.15
+     },
+     "spool": "fan",
+     "material": "dark"
+    },
+    {
+     "type": "lathe",
+     "profile": [
+      [
+       0.0,
+       1.5
+      ],
+      [
+       0.5,
+       1.6
+      ],
+      [
+       0.9,
+       2.0
+      ],
+      [
+       1.0,
+       2.6
+      ],
+      [
+       0.0,
+       2.6
+      ]
+     ],
+     "spline": true,
+     "spool": "fan",
+     "material": "dark"
+    }
+   ]
+  },
+  {
+   "id": "motor",
+   "name": "Motor",
+   "shapes": [
+    {
+     "type": "revolve",
+     "profile": [
+      [
+       0.3,
+       3.0,
+       0
+      ],
+      [
+       1.3,
+       3.0,
+       1
+      ],
+      [
+       1.3,
+       6.6,
+       1
+      ],
+      [
+       0.3,
+       6.6,
+       0
+      ]
+     ],
+     "material": "motorCan",
+     "layer": "motor"
+    },
+    {
+     "type": "lathe",
+     "profile": [
+      [
+       0.12,
+       2.4
+      ],
+      [
+       0.12,
+       7.0
+      ]
+     ],
+     "spool": "fan",
+     "material": "shaft-light"
+    },
+    {
+     "type": "array",
+     "count": 3,
+     "from": 0,
+     "to": 360,
+     "phase": 30,
+     "material": "dark",
+     "shapes": [
+      {
+       "shape": "box",
+       "at": [
+        2.65,
+        5.4,
+        0
+       ],
+       "size": [
+        0.25,
+        0.6,
+        2.7
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "heater",
+   "name": "Heating coil",
+   "shapes": [
+    {
+     "type": "coil",
+     "r": 2.5,
+     "from": 7.6,
+     "to": 14.4,
+     "turns": 18,
+     "wire": 0.06,
+     "sides": 8,
+     "material": "coilWire",
+     "former": {
+      "kind": "cross",
+      "material": "micaSheet",
+      "thickness": 0.08,
+      "margin": 0.3
+     }
+    }
+   ]
+  },
+  {
+   "id": "cutout",
+   "name": "Heat switch",
+   "shapes": [
+    {
+     "type": "box",
+     "at": [
+      2.7,
+      14.9,
+      -45
+     ],
+     "size": [
+      0.9,
+      0.7,
+      0.35
+     ],
+     "material": "fitting-metal"
+    }
+   ]
+  },
+  {
+   "id": "nozzle",
+   "name": "Nozzle",
+   "shapes": [
+    {
+     "type": "loft",
+     "sections": [
+      {
+       "s": 16.4,
+       "w": 4.0,
+       "h": 4.0,
+       "round": 1
+      },
+      {
+       "s": 18.6,
+       "w": 3.8,
+       "h": 2.8,
+       "round": 0.7
+      },
+      {
+       "s": 21.6,
+       "w": 3.4,
+       "h": 1.1,
+       "round": 0.3
+      }
+     ],
+     "thickness": 0.2,
+     "material": "body",
+     "clip": "shell"
+    }
+   ]
+  },
+  {
+   "id": "handle",
+   "name": "Handle",
+   "shapes": [
+    {
+     "type": "plate",
+     "plane": "side",
+     "phi": 90,
+     "outline": [
+      [
+       5.8,
+       4.0
+      ],
+      [
+       11.2,
+       4.0
+      ],
+      [
+       10.2,
+       6.0
+      ],
+      [
+       8.4,
+       12.8
+      ],
+      [
+       7.6,
+       13.4
+      ],
+      [
+       5.0,
+       13.4
+      ],
+      [
+       4.4,
+       12.8
+      ],
+      [
+       5.6,
+       6.0
+      ]
+     ],
+     "thickness": 2.4,
+     "bevel": 0.8,
+     "material": "grip"
+    }
+   ]
+  },
+  {
+   "id": "switch",
+   "name": "Switch",
+   "shapes": [
+    {
+     "type": "box",
+     "at": [
+      7.2,
+      8.9,
+      78
+     ],
+     "size": [
+      0.5,
+      0.9,
+      1.8
+     ],
+     "tilt": -15,
+     "material": "light"
+    }
+   ]
+  },
+  {
+   "id": "cord",
+   "name": "Cord",
+   "shapes": [
+    {
+     "type": "cone",
+     "at": [
+      13.9,
+      6.15,
+      90
+     ],
+     "radius": [
+      0.6,
+      0.4
+     ],
+     "length": 1.6,
+     "axis": "radial",
+     "material": "dark"
+    },
+    {
+     "type": "tube",
+     "path": [
+      [
+       13.0,
+       6.2,
+       90
+      ],
+      [
+       14.6,
+       6.0,
+       90
+      ],
+      [
+       16.2,
+       5.4,
+       90
+      ]
+     ],
+     "radius": 0.33,
+     "material": "rubber"
+    }
+   ]
+  }
+ ],
+ "flows": [
+  {
+   "id": "air",
+   "kind": "gas",
+   "rate": "spin",
+   "count": 120,
+   "from": -3,
+   "to": 26,
+   "inner": [
+    [
+     -3,
+     0
+    ],
+    [
+     0,
+     0.4
+    ],
+    [
+     1.5,
+     0.9
+    ],
+    [
+     2.5,
+     1.4
+    ],
+    [
+     6.8,
+     1.4
+    ],
+    [
+     7.5,
+     0.4
+    ],
+    [
+     16,
+     0.3
+    ],
+    [
+     26,
+     0
+    ]
+   ],
+   "outer": [
+    [
+     -3,
+     3.6
+    ],
+    [
+     0,
+     3.6
+    ],
+    [
+     1.4,
+     3.8
+    ],
+    [
+     16,
+     3.8
+    ],
+    [
+     21.6,
+     1.0
+    ],
+    [
+     26,
+     1.0
+    ]
+   ],
+   "speed": [
+    [
+     -3,
+     0.6
+    ],
+    [
+     0,
+     0.8
+    ],
+    [
+     16,
+     1.0
+    ],
+    [
+     21.6,
+     2.0
+    ],
+    [
+     26,
+     1.6
+    ]
+   ],
+   "heat": {
+    "by": "heat",
+    "along": [
+     [
+      7.5,
+      0
+     ],
+     [
+      14.5,
+      1
+     ],
+     [
+      26,
+      0.9
+     ]
+    ]
+   }
+  },
+  {
+   "id": "power",
+   "kind": "electric",
+   "rate": "on",
+   "count": 30,
+   "path": [
+    [
+     16.2,
+     5.4,
+     90
+    ],
+    [
+     13.0,
+     6.2,
+     90
+    ],
+    [
+     9.5,
+     7.6,
+     80
+    ],
+    [
+     7.2,
+     8.8,
+     80
+    ],
+    [
+     5.0,
+     9.5,
+     75
+    ],
+    [
+     3.8,
+     9.5,
+     50
+    ],
+    [
+     2.6,
+     10.0,
+     0
+    ]
+   ],
+   "speed": [
+    [
+     -100,
+     1
+    ],
+    [
+     100,
+     1
+    ]
+   ]
+  }
+ ],
+ "steps": [
+  {
+   "name": "Switch on",
+   "caption": "Sliding the switch lets electricity run up the cord to the motor and the heating coil.",
+   "zone": [
+    "switch",
+    "cord",
+    "handle"
+   ],
+   "flows": [
+    {
+     "flow": "power"
+    }
+   ],
+   "mark": "in",
+   "lens": {
+    "look": [
+     "switch",
+     "handle"
+    ],
+    "section": false,
+    "caption": "The switch on the handle"
+   }
+  },
+  {
+   "name": "Fan",
+   "caption": "The motor spins the fan, which sucks room air in through the back grille.",
+   "zone": [
+    "fan",
+    "motor",
+    "grille"
+   ],
+   "flows": [
+    {
+     "flow": "air",
+     "from": -3,
+     "to": 7
+    }
+   ],
+   "marks": [
+    {
+     "type": "turn",
+     "r": 4.6,
+     "s": 2.2,
+     "from": -150,
+     "to": -40
+    }
+   ],
+   "mark": "turn",
+   "lens": {
+    "look": [
+     "fan",
+     "motor"
+    ],
+    "caption": "Motor turning the fan"
+   }
+  },
+  {
+   "name": "Heating",
+   "caption": "The air rushes past a coil of thin wire that glows hot and warms it.",
+   "zone": [
+    "heater"
+   ],
+   "cut": {
+    "shell": [
+     -150,
+     60
+    ]
+   },
+   "flows": [
+    {
+     "flow": "air",
+     "from": 4,
+     "to": 16
+    }
+   ],
+   "mark": "heat",
+   "lens": {
+    "look": [
+     "heater"
+    ],
+    "section": false,
+    "zoom": 1.4,
+    "caption": "Red-hot wire on its frame"
+   }
+  },
+  {
+   "name": "Safety",
+   "caption": "If the back gets blocked and the coil gets too hot, a small heat switch cuts the power.",
+   "zone": [
+    "cutout",
+    "heater"
+   ],
+   "flows": [
+    {
+     "flow": "air",
+     "from": 7,
+     "to": 16
+    }
+   ],
+   "mark": "heat",
+   "lens": {
+    "look": [
+     "cutout",
+     "heater"
+    ],
+    "section": false,
+    "zoom": 1.3,
+    "caption": "Heat switch beside the coil"
+   }
+  },
+  {
+   "name": "Warm air",
+   "caption": "The flat nozzle squeezes the warm air into a fast, narrow stream for your hair.",
+   "zone": [
+    "nozzle"
+   ],
+   "flows": [
+    {
+     "flow": "air",
+     "from": 14,
+     "to": 26
+    }
+   ],
+   "marks": [
+    {
+     "type": "push",
+     "from": [
+      0,
+      22.5,
+      0
+     ],
+     "to": [
+      0,
+      25.5,
+      0
+     ]
+    }
+   ],
+   "mark": "out",
+   "lens": {
+    "look": [
+     "nozzle"
+    ],
+    "section": false,
+    "from": "side",
+    "caption": "Round tube squeezed to a slot"
+   }
+  }
+ ],
+ "labels": [
+  {
+   "part": "grille",
+   "text": "Lets air in and keeps hair out of the fan.",
+   "anchors": [
+    [
+     3.0,
+     0.2,
+     -40
+    ],
+    [
+     2.0,
+     0.2,
+     -20
+    ]
+   ]
+  },
+  {
+   "part": "fan",
+   "text": "Pulls air in at the back and pushes it forward.",
+   "anchors": [
+    [
+     3.0,
+     2.2,
+     -40
+    ],
+    [
+     2.5,
+     2.2,
+     -60
+    ]
+   ]
+  },
+  {
+   "part": "motor",
+   "text": "Turns the fan many times every second.",
+   "anchors": [
+    [
+     1.3,
+     5.0,
+     -40
+    ],
+    [
+     1.3,
+     4.0,
+     -20
+    ]
+   ]
+  },
+  {
+   "part": "heater",
+   "text": "Thin wire that gets hot when electricity flows through it.",
+   "anchors": [
+    [
+     2.5,
+     11.0,
+     -40
+    ],
+    [
+     2.5,
+     10.0,
+     -20
+    ]
+   ]
+  },
+  {
+   "part": "cutout",
+   "text": "Cuts the power if the inside gets too hot.",
+   "anchors": [
+    [
+     2.7,
+     14.9,
+     -45
+    ]
+   ]
+  },
+  {
+   "part": "nozzle",
+   "text": "Squeezes the warm air into a narrow stream.",
+   "anchors": [
+    [
+     2.5,
+     20.0,
+     -50
+    ],
+    [
+     3.0,
+     19.0,
+     -30
+    ]
+   ]
+  },
+  {
+   "part": "switch",
+   "text": "Chooses off, low or high.",
+   "anchors": [
+    [
+     7.2,
+     8.9,
+     78
+    ]
+   ]
+  }
+ ],
+ "lens": {
+  "opening": {
+   "step": 3,
+   "caption": "The heating coil, close up"
+  },
+  "off": {
+   "step": 2,
+   "caption": "The fan and motor, switched off"
+  }
+ },
+ "boxes": [
+  {
+   "title": "Heat gun",
+   "kind": "related object",
+   "captions": [
+    "Built like a hair dryer, but it blows far hotter air.",
+    "Used to strip paint and shrink plastic tubing."
+   ],
+   "picture": {
+    "view": [
+     0,
+     0,
+     216,
+     132
+    ],
+    "items": [
+     {
+      "piece": "person",
+      "x": 60,
+      "y": 128,
+      "h": 110,
+      "pose": "hold",
+      "shirt": "green"
+     },
+     {
+      "piece": "hairDryer",
+      "x": 80,
+      "y": 76,
+      "size": 64,
+      "kind": "heatGun",
+      "color": "yellow"
+     },
+     {
+      "piece": "arrow",
+      "points": [
+       [
+        148,
+        62
+       ],
+       [
+        175,
+        62
+       ],
+       [
+        200,
+        62
+       ]
+      ],
+      "w0": 8,
+      "w1": 12,
+      "head": [
+       10,
+       16
+      ],
+      "kind": "hot"
+     }
+    ]
+   },
+   "sources": [
+    {
+     "name": "Wikipedia: Heat gun",
+     "url": "https://en.wikipedia.org/wiki/Heat_gun",
+     "quote": "a concentrated element and nozzle, along with higher temperatures"
+    },
+    {
+     "name": "Wikipedia: Heat gun",
+     "url": "https://en.wikipedia.org/wiki/Heat_gun",
+     "quote": "shrink heat shrink tubing"
+    }
+   ]
+  },
+  {
+   "title": "Hand dryer",
+   "kind": "another use",
+   "captions": [
+    "A hand dryer on a washroom wall blows warm air onto washed hands.",
+    "Many start by themselves when a sensor sees your hands."
+   ],
+   "picture": {
+    "view": [
+     0,
+     0,
+     300,
+     100
+    ],
+    "items": [
+     {
+      "piece": "handDryer",
+      "x": 150,
+      "y": 4,
+      "size": 60,
+      "blowing": true
+     },
+     {
+      "piece": "hand",
+      "x": 104,
+      "y": 84,
+      "size": 40
+     },
+     {
+      "piece": "hand",
+      "x": 196,
+      "y": 84,
+      "size": 40,
+      "flip": true
+     }
+    ]
+   },
+   "sources": [
+    {
+     "name": "Wikipedia: Hand dryer",
+     "url": "https://en.wikipedia.org/wiki/Hand_dryer",
+     "quote": "an electric machine designed to blow hot air onto freshly washed hands in order to dry them"
+    },
+    {
+     "name": "Wikipedia: Hand dryer",
+     "url": "https://en.wikipedia.org/wiki/Hand_dryer",
+     "quote": "They may operate with the push of a button or automatically, using a sensor."
+    }
+   ]
+  }
+ ],
+ "facts": [
+  {
+   "text": "Before hair dryers, people fixed a hose to the back of their vacuum cleaner to dry their hair.",
+   "source": {
+    "name": "Mental Floss: facts about the history of the vacuum cleaner",
+    "url": "https://www.mentalfloss.com/history/get-sucked-these-11-facts-about-history-vacuum-cleaner",
+    "quote": "many owners of early portable vacuums would attach extensions not just to their vacuum's fronts (the sucking end) but also to their rears, where suction-driven air was expelled. This switch enabled them to dry their 'dos."
+   }
+  },
+  {
+   "text": "The first German electric hair dryers were named after the föhn, a warm wind from the Alps.",
+   "source": {
+    "name": "Google Arts and Culture: Hairdryer, Sanitas",
+    "url": "https://artsandculture.google.com/asset/hairdryer-sanitas/EgFfeaObexvp0g",
+    "quote": "named after the warm Alpine wind known as the föhn"
+   }
+  },
+  {
+   "text": "Early adverts claimed a hair dryer could also thaw frozen pipes and fluff up feather boas.",
+   "source": {
+    "name": "Google Arts and Culture: Hairdryer, Sanitas",
+    "url": "https://artsandculture.google.com/asset/hairdryer-sanitas/EgFfeaObexvp0g",
+    "quote": "Advertisements even claimed that they could be used not only to dry hair, but also ease rheumatism, thaw pipes, and puff up feather boas."
+   }
+  }
+ ]
+}

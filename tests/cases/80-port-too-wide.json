@@ -1,0 +1,11 @@
+{
+ "base": "water-pump",
+ "about": "a pipe wider than the wall it grows from",
+ "expect": "wider than the wall",
+ "patch": [
+  {
+   "set": "parts/2/shapes/0/radius",
+   "value": 2.4
+  }
+ ]
+}

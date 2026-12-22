@@ -1,0 +1,15 @@
+{
+ "base": "water-pump",
+ "about": "two walls whose surfaces lie in one place",
+ "warn": "so the two flicker there",
+ "patch": [
+  {
+   "set": "parts/1/shapes/0/profile/0/0",
+   "value": 1.6
+  },
+  {
+   "set": "parts/1/shapes/0/profile/33/0",
+   "value": 1.6
+  }
+ ]
+}

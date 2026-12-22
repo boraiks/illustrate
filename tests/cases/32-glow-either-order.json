@@ -1,0 +1,13 @@
+{
+ "about": "glow radii given outer first are accepted",
+ "expect": "pass",
+ "patch": [
+  {
+   "set": "motion/glow/r",
+   "value": [
+    3.0,
+    5.5
+   ]
+  }
+ ]
+}

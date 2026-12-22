@@ -1,0 +1,123 @@
+[
+ {
+  "name": "t1-dryer-asbuilt",
+  "labels": [
+   1,
+   1,
+   0,
+   0,
+   1
+  ]
+ },
+ {
+  "name": "t2-dryer-asbuilt",
+  "labels": [
+   1,
+   0,
+   1,
+   0,
+   0
+  ]
+ },
+ {
+  "name": "t3-blender-asbuilt",
+  "labels": [
+   0,
+   0,
+   1,
+   0,
+   0
+  ]
+ },
+ {
+  "name": "t4-blender-asbuilt",
+  "labels": [
+   0,
+   1,
+   0,
+   1,
+   0
+  ]
+ },
+ {
+  "name": "t5-kettle-asbuilt",
+  "labels": [
+   0,
+   0,
+   0,
+   0,
+   1,
+   0
+  ]
+ },
+ {
+  "name": "jet-engine",
+  "labels": [
+   1,
+   1,
+   1,
+   1,
+   1
+  ]
+ },
+ {
+  "name": "ducted-fan",
+  "labels": [
+   1,
+   1,
+   1,
+   0
+  ]
+ },
+ {
+  "name": "hair-dryer",
+  "labels": [
+   1,
+   1,
+   1,
+   1,
+   1
+  ]
+ },
+ {
+  "name": "water-pump",
+  "labels": [
+   1,
+   1,
+   1,
+   1,
+   1
+  ]
+ },
+ {
+  "name": "blender",
+  "labels": [
+   1,
+   1,
+   1,
+   1,
+   1
+  ]
+ },
+ {
+  "name": "kettle",
+  "labels": [
+   1,
+   1,
+   1,
+   1,
+   1,
+   1
+  ]
+ },
+ {
+  "name": "t4-blender-bare",
+  "labels": [
+   1,
+   1,
+   1,
+   1,
+   1
+  ]
+ }
+]

@@ -1,0 +1,129 @@
+# Describing a real machine, and writing like the book
+
+Two things make a page good: a machine with believable proportions, and words that read like a children's reference book. This guide covers both. It names the examples (`examples/jet-engine.json`, the canonical page the owner approved; `water-pump.json`, written with defaults only; `hair-dryer.json`; `ducted-fan.json`) as illustrations, but everything you need is here and in `spec.md`.
+
+## 1. Pick one real, named object and find its proportions
+
+- Choose a typical real example ("a high-bypass turbofan of an airliner", "a hand-held hair dryer", "a centrifugal water pump"), not a generic idea.
+- Write down a handful of ratios before any numbers: overall length to largest diameter, where each section starts and ends, how the passage narrows. Measure cutaway and section drawings as fractions of the length.
+- Pick a unit so the whole machine is about 10 to 40 long. `s` = 0 where the air or water comes in, rising toward the outlet; `r` from the axis; `phi` 0 faces the reader, -90 up, 90 down.
+
+## 2. Walls first
+
+Walls are radius tables `[[s, r], ...]` shared by blades, flows and pipes, so they fit the casings exactly. Trace each at the corners where its slope changes (6 to 20 pairs). Blade rows then say `"hub": {"wall": "hub"}, "tip": {"wall": "tip", "add": -0.04}`.
+
+## 3. Turned shapes
+
+- A `revolve` profile is the part's section in the (r, s) half plane, traced once round. A thin wall is a closed band: out along the outer surface, across the end, back along the inner surface. Mark rounded corners with a third number 1.
+- Every cut shape names a `layer`. Layers are wedges cut toward the reader: an outer skin wide (`[-130, 40]`), inner casings narrower (`[-100, 10]`), so the drawing opens in depth like a book cutaway. `whole: true` for a part never cut. `outer: true` on skins that turn see-through with the slider.
+- A nozzle that flattens is a `loft`: sections from `{"s": 16.5, "w": 4, "h": 4, "round": 1}` to `{"s": 22.4, "w": 3.3, "h": 1, "round": 0.25}`; `w` across toward the reader, `h` up and down.
+- A shaft or hub that turns is a `lathe` on a spool.
+
+## 4. Blade rows
+
+| row | count | chord | stagger (root, tip) | thickness | notes |
+|---|---|---|---|---|---|
+| big fan | 22 | 2.6 to 4.2 | 16, 64 | 0.24 to 0.06 | sweep -0.4, camber 0.2 |
+| compressor rotor | 52 to 56 | about 0.5 | 36, 56 | 0.04 to 0.05 | one row per `at` |
+| stator | 64 to 72 | about 0.33 | -18, -26 | 0.03 | `cutWith` the casing |
+| turbine rotor | 64 to 76 | about 0.63 | -36, -56 | 0.09 to 0.14 | camber 0.24 to 0.3 |
+| small fan | 5 | 1.3 to 1.5 | 30, 58 | 0.1 to 0.05 | camber 0.18 |
+| pump impeller vanes | 6 to 8 | the vane's axial width | 0 to 10 | about 0.04 of its radius | straight radial plates between two discs |
+
+Rotors get a `spool`; fixed rows get `cutWith`. Rows alternate rotor and stator about one and a half chords apart. `foil: true` and a light `camber` read as real aerofoils.
+
+## 5. Parts off the axis, coils and small pieces
+
+- **One body.** Before any detail, list what holds what: motor on a shelf, shelf on the housing, housing on its feet. Then plan the cut: put the knob, the handle and the outlet on the wall that stays, or on the edge of the wedge. The build refuses anything that hangs free, closed or cut (spec, One body).
+- Cases, bases and tanks are a `housing`: trace the outside only; the wall, the floor, shelves, feet and vents come with it. The blender's base: `{"type": "housing", "outline": [[4.6, 0, 1], [5, 0.6, 1], [4.85, 8.3, 1], [4.2, 10, 1], [3.7, 10.4]], "thickness": 0.4, "top": true, "hole": 1.2, "shelves": [{"s": 1.6, "inner": 0.6}], "feet": {...}}`.
+- An inlet, outlet or boss is a `port` on its wall. A machine that lies down stands on a `stand`.
+- A handle, bracket or fin is a `plate` in the side plane at the `phi` it points to (90 hangs down). Write its outline in `[s, r]` as you would draw it beside the axis, starting at the body's radius so it touches; lean it to angle it.
+- A heating element is a `coil` of `hot-wire` on a `former`; drive `motion.glow.by` with a heat quantity that lags behind the switch.
+- Leave the small things to the build: seams, rivets, ribs, bolt circles on flanges, vents and screws on plastic housings, a rubber grip on a plastic handle, clamps on pipes, a lip on a nozzle, stripes on shafts. Choose roles that say what things are made of (`plastic-red` for a moulded body, `casing` for cast metal, `metal-brushed` for a motor can, `brass` for an impeller) and the detail follows. Add your own only where it tells the story.
+- Pieces stay whole unless they name `clip` (cut through) or `with` (taken away with the wall they sit on). Never clip coils or wires.
+
+## 5b. Upright machines and what is inside them
+
+- `"orientation": "upright"` stands the axis up: `s` is the height from the bottom of the base, `phi` -28 faces the reader, -90 is left and 90 right. Cut wedges toward the reader are about `[-85, 30]`. Labels go in two columns either side; anchors face the reader (phi about -28).
+- A jar is a glass `revolve` band; trace its inside as a wall too (`jarIn`), so `contents` can fill up to it. Give the jar a `handle` (a path from the wall out and back) and a `spout` on its rim, and a lid as a small revolve.
+- `contents`: `{"wall": "jarIn", "from": 12.25, "level": 24.5, "liquid": "smoothie", "motion": "vortex", "by": "speed", "layer": "jar", "pieces": {"kind": "fruit", "chop": "chop"}}`. A `chop` quantity that lags slowly behind the control makes the pieces shrink while it runs.
+- Blender blades are a `knife` (bend them up and down with `dihedral`); the drive between base and jar is a pair of `toothed` rings; the speed control is a `knob`, on the part of the base that is not cut away; the feet come with the `housing`.
+- In the close-up, `"recipe": "inside"` cuts the jar open and shows the liquid whole; glass never hides what is behind it. Lens marks may be `liquid`.
+
+## 6. Motion
+
+One control (`drive`), a target from a table, a `lag` toward it, a few derived quantities (`pos` for running forward, `pow` for something that rises with speed squared), and the spools reading them. A heavy rotor gets a slow lag and a long `coast`. Gauges show percent of full.
+
+## 7. Steps and the lens
+
+- Four to six steps, each one idea in one sentence. Name the parts in `zone`; the rest ghosts. Open a layer wider (`cut`) where the part hides behind a casing. Small camera nudges (`camera`, `pan`) are optional; the default view works.
+- Write only the close-up's caption, naming the subject plainly: `"lens": {"caption": "The toothed coupling"}`. The build searches about fifty views of the step's parts and keeps the one a reader can read (subject big, unobstructed, seen from its face, with a little context, housings cut open, a turn arrow or flow dots on it), then measures it; if no view reads, the error says why and gives a fix it has tried. Steer only when needed (`look`, `hide`, `recipe`, `from`, `zoom`); write `eye`, `at`, `fov` only as a last resort.
+- The top-level `lens` picks which step's close-up the opening page and the switched-off page show.
+
+## 8. Framing and labels
+
+Leave `view` out: the build finds the largest drawing that fits every step and reports how much of the stage it fills. Seven labels at most, one per part the steps talk about, each with two or three anchors facing the reader (phi between -70 and -20 is the upper front; through the cut, inner parts show at phi near -40; on a part at phi 90, its side is at about phi 80). Leave `slot` out. Leaders are routed for you: straight when nothing is in the way, else with one calm bend; the build adds further points of the part they may go to.
+
+## 9. Writing like the book
+
+The jet page's own words are the model; the bad versions show what to avoid.
+
+| part | like the book | not like this |
+|---|---|---|
+| intro | "An airliner's jet engine is a turbofan. It burns fuel to spin a big fan, and throwing air backward pushes the engine, and the plane, forward." | "The turbofan is a high-bypass gas turbine with a two-spool architecture." |
+| label | "Compressor. Rows of blades squeeze the core air into less and less space." | "Compressor. The compressor section." / "Compressor. 10 stages, pressure ratio 40." |
+| label | "Combustion chamber. Fuel sprays in and burns non-stop, making the gas very hot." | "Combustor. Annular, lean-burn, 1,700 K." |
+| step | "The hot gas spins the turbines, which drive the compressor and the fan through the shafts." | "Turbine stage: enthalpy extraction." |
+| steps in order | Suck, Squeeze, Burn, Turn, Push: each caption follows from the one before | steps that jump between parts with no thread |
+| box | "Slowing down. After landing, the engine blows its fan air forward." | a box that explains the fan again |
+| box | "Wet or dry? A blender needs some liquid, so that its whirlpool can feed the blades. A food processor chops food that is almost dry." | "Milkshakes. Cafes blend ice cream, milk and sauces into milkshakes." (everybody knows this) |
+| box | "Water towers. Pumps fill it at night; by day the water's own weight feeds the taps. So the taps keep running even in a power cut." | "On the farm. Farmers use pumps to carry water to their fields." |
+| box | "Tea on a mountain. High up, the air is thin, so water boils before it is really hot. Too cool for the leaves: the tea tastes of nothing." | "Tea time. Boiling water from a kettle brews a cup of tea." |
+| fact | "To make sure engines keep working in thunderstorms, engineers shoot hail into the fans of test engines." | "The fan is 3 metres across." (a property, not a story) |
+
+Rules behind the table:
+
+- The intro says what the thing is, then the one idea of how it works, in a warm, direct voice.
+- A label is the name, then what the part does, with a concrete verb (pulls, squeezes, burns, spins, carries, flings).
+- Steps tell one continuous story in order; each caption is one plain sentence.
+- Prefer a real, named example of the object, with a fact or two about it.
+- Compare with familiar things instead of giving raw numbers. Where a sourced fact needs its number, write it as the books do: the number, the other unit in brackets, then what it is like ("about as heavy as four family cars").
+- Say what a thing does, then give its name: "This rod joins the back wheels. It is called an axle."
+- Speak to the reader now and then: "you can see", "you can feel this if you rub your hands together".
+- Boxes are neighbouring topics (another use, a related object, kinds side by side). **Each must teach something a curious adult did not know**: how a related thing works differently (a blender needs liquid, a food processor does not), why something is the way it is (deep wells push because suction only lifts a few metres), where the idea came from (the hovercraft was tried out with two tins and a hair dryer), or what happens at the extreme (tea on a mountain). "People use it for X" is not information. If the first sentence you find only says that a thing exists, keep reading until the page tells you why or how.
+- Where the books find their neighbouring topics: the first ones ever made; today's most extreme one; another way to do the same job; how it is tested or built; what goes wrong and how it is kept safe; what happens to it when it is worn out; the same idea in a very different thing; something to try with hands and a ruler, a book or a glass of water.
+- A box title is short and may be a question or a small joke ("Wet or dry?").
+- The card under the first box is never empty. First look for a fun fact: a small, true story with a reason or a surprise. If there is none after a real search, give a fact that is useful to know and mark it `"kind": "info"`; the card then says "Good to know". Both are sourced, with the quote that supports them, and both have a picture.
+- Explain any hard word where it appears, or use a plain one.
+
+## 10. Side pictures
+
+Boxes and facts are pictures first: the reader looks, then reads. Each is a small pen and wash drawing on the bare paper, `bookPicture` (spec, Pictures). The books show **the thing, not the place**. Five compositions cover nearly all of their small pictures; pick one before choosing props:
+
+| composition | when | how |
+|---|---|---|
+| the thing alone | the words name one object | one prop in a three-quarter view, as large as the frame, one or two captions |
+| how it works | the words say what flows, turns or pushes | the machine and one to three `flowArrow`s, each colour one meaning (spec, Pictures); cut open if the library has it so |
+| the pair or row | kinds side by side, before and after, slow and fast | two to four things level with each other, all from the same side, one caption under each |
+| hands doing it | something a person does, or can try at home | hands cropped at the sleeve and the thing they hold; no face, no room |
+| the slice | something under the ground, in water or in a wall | a block cut straight through (`groundBlock`, `wellSection`), arrows inside it |
+
+- Leave people out where the picture works without them: hands, or the tools they used, say it as well. A whole figure only when the person is the story.
+- Things of like size in one picture. A mug beside a water tower disappears; a pump made large (`scale`) reads as the foreground.
+- Plain, strong colours: one main colour for the thing (red, blue, yellow, green), steel and white for the rest. A cut edge is red.
+- The subject of the page can appear in its own side pictures (the library has blenders, kettles, pumps, dryers, engines).
+- One or two captions of two words name what the words under the picture talk about; the sentence itself stays under the picture.
+- Look at it in a browser when you can: is the thing in the words the first thing you see?
+
+## 11. Checking the result in a browser
+
+Open the page with `#check` after its address: it checks every step, cut and throttle against the 16 px rule and that the page agrees with the model, and shows the result in a banner. The banner shows only there; a reader never sees it. Then step through and look: the close-ups, the anchors, the pictures, and the drawing from both turning limits and zoomed in. Does the cut machine still look like one body?
+
+## Pitfalls
+
+- A profile or plate outline that crosses itself, or is traced as a line: rejected.
+- Walls that cross (a tip inside its hub): blades vanish or invert.
+- A cut wedge given as `[40, -130]`: it runs from the smaller angle to the larger.
+- A tube with few points winding round the axis: use `coil` instead.
+- A long, thin part far from the body (a cord, a long pipe) makes the whole drawing small: keep it short.
+- Long labels: each slot has room for two or three lines.

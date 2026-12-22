@@ -1,0 +1,11 @@
+{
+ "about": "a style of side pictures that does not exist",
+ "base": "blender",
+ "expect": "sidePictures is \"book\" (the default) or \"scene\"",
+ "patch": [
+  {
+   "set": "sidePictures",
+   "value": "photo"
+  }
+ ]
+}

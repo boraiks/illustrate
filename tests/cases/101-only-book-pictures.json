@@ -1,0 +1,19 @@
+{
+ "about": "a page written the plain way: book pictures, no scenes at all",
+ "base": "water-pump",
+ "expect": "pass",
+ "patch": [
+  {
+   "delete": "boxes/0/picture"
+  },
+  {
+   "delete": "boxes/1/picture"
+  },
+  {
+   "delete": "facts/0/picture"
+  },
+  {
+   "delete": "facts/1/picture"
+  }
+ ]
+}

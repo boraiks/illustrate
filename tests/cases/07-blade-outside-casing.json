@@ -1,0 +1,10 @@
+{
+ "about": "a fan row whose tips reach past the cowl",
+ "expect": "outside the machine's largest radius",
+ "patch": [
+  {
+   "set": "parts/8/shapes/0/tip/add",
+   "value": 3
+  }
+ ]
+}
