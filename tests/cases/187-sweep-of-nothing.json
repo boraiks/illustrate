@@ -1,0 +1,15 @@
+{
+ "about": "a step that sweeps an unknown quantity",
+ "base": "kettle",
+ "expect": "unknown quantity",
+ "patch": [
+  {
+   "set": "steps/0/sweep",
+   "value": {
+    "of": "nope",
+    "from": 0,
+    "to": 1
+   }
+  }
+ ]
+}

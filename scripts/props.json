@@ -1547,6 +1547,7 @@
     "hide": "parts",
     "move": "partMoves",
     "crank": "angle",
+    "level": "unit",
     "fill": "fills",
     "arrows": "machineArrows"
    },

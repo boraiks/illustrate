@@ -811,11 +811,17 @@ def _deps(q):
     return []
 
 
+def holds(step):
+    """what a step sets by itself: what it holds, and the middle of what it sweeps"""
+    w = (step or {}).get("sweep")
+    return dict((step or {}).get("hold") or {}, **({w["of"]: (w["from"] + w["to"]) / 2} if w else {}))
+
+
 def step_state(d, step):
     """the quantities at a step's moment, settled: the step's hold, else the drive at its starting setting"""
     mo = d.get("motion") or {}
     qs = mo.get("quantities") or {}
-    hold = (step or {}).get("hold") or {}
+    hold = holds(step)
     Q = {"drive": hold.get("drive", (mo.get("drive") or {}).get("start", 1.0))}
     for _ in range(2):   # a lag may follow a later target: a second pass settles it
         for k, q in qs.items():
@@ -975,7 +981,7 @@ def subject_shapes(d, look):
 def moment_checks(d, step, look, state, cap=""):
     """what the circle cannot show at this step's moment: a glowing part that is cold, a liquid that is still"""
     out = []
-    held = set(((step or {}).get("hold") or {}).keys())
+    held = set(holds(step))
     mo = d.get("motion") or {}
     shapes = subject_shapes(d, look)
     gby = (mo.get("glow") or {}).get("by")
@@ -1184,7 +1190,7 @@ def judge(src, built):
         reasons += more_checks(src, sst, look, cap, view, m, built)
         if prev is not None and same_picture(view, prev[0]):
             reasons.append(("same", "the same picture as the step before"))
-        prev = (view, sst.get("hold") or {})
+        prev = (view, holds(sst))
         out.append((reasons, m))
     return out
 

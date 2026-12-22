@@ -13,7 +13,7 @@ the page was opened out of sight and shown later.
 <div id="log"></div><div id="frame"></div>
 <script>
 'use strict';
-const PAGES = ['jet-engine', 'ducted-fan', 'hair-dryer', 'water-pump', 'blender', 'kettle', 'petrol-engine'].map(n => '../examples/' + n + '.html');
+const PAGES = ['jet-engine', 'ducted-fan', 'hair-dryer', 'water-pump', 'blender', 'kettle', 'petrol-engine', 'submarine'].map(n => '../examples/' + n + '.html');
 const SIZES = [[1024, 768], [1280, 800], [1920, 1080], [900, 620]];
 const PARITY = [];
 const fresh = (url, hash) => url + (url.includes('?') ? '&' : '?') + 't=' + Date.now() + (hash || '');
@@ -55,6 +55,9 @@ async function checkPage(url, snaps, w, h, noLines){
       if (!(off < 1e-4) || cnt < 100) out.bad.push('the page moves the engine otherwise than the build: off by ' + off); out.poses = [cnt, off];
       const step = (win.document.querySelectorAll('.thumb').length ? 2 : 0); A.setLever(1); A.goStep(step); let from = A.theta(), seen = 0, back = 0; for (let i=0;i<500;i++){ A.advance(16); const t = A.theta(), dd = ((t - from) % 720 + 720) % 720; if (dd > 360) back++; seen += dd > 360 ? 0 : dd; from = t; }
       if (back) out.bad.push('the crank turned backward ' + back + ' times'); if (seen < 720) out.bad.push('in 8 seconds of a step the engine did not go once through its cycle'); }
+    if (A.gone('skin', 0, 0) !== null){ const F = await (await fetch('fixtures/window-points.json', {cache:'no-store'})).json(); A.setCut(1); A.advance(600);      // windows: the page opens what the build says
+      Object.keys(F.gone).forEach(n => { const off = F.points.filter(([s, ph], i) => A.gone(n, s, ph) !== (F.gone[n][i] === '1')).length; if (off) out.bad.push('the windows of ' + n + ' differ from the build\'s at ' + off + ' of ' + F.points.length + ' places'); }); out.gone = F.points.length; }
+    if (A.pools().length){ const n = win.document.querySelectorAll('.thumb').length; let lo = 1, hi = 0; A.goStep(1); for (let i=0;i<90;i++){ A.advance(100); A.pools().forEach(p => { lo = Math.min(lo, p.level); hi = Math.max(hi, p.level); if (p.high - p.low > 1e-4) out.bad.push('the water in a tank does not lie level'); }); } if (lo > 0.2 || hi < 0.95) out.bad.push('the tanks do not fill in step 2 (from ' + lo.toFixed(2) + ' to ' + hi.toFixed(2) + ')'); }
     A.agree().bad.forEach(b => out.bad.push(b));
     if (A.selfCheck().seen.length || win.document.getElementById('checkBanner').classList.contains('show')) out.bad.push('a check ran or showed for a reader');
   } catch (e) { out.failed = 'harness: ' + (e && e.message); }

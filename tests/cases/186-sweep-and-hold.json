@@ -1,0 +1,11 @@
+{
+ "about": "a step that holds what it sweeps",
+ "base": "submarine",
+ "expect": "holds water still and sweeps it",
+ "patch": [
+  {
+   "set": "steps/1/hold/water",
+   "value": 1
+  }
+ ]
+}

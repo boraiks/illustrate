@@ -65,6 +65,17 @@ An engine with one cylinder is built from the crank outward. Read `reference/spe
 9. **Steps** are the strokes, in a child's words: suck, squeeze, bang, blow. Give each its `crank` stretch and a `moment` in which its valve is well open or its flame is burning.
 10. **Say what is left out**: the intro or a box tells that most cars have several cylinders.
 
+## 5d. A body with rooms
+
+A submarine, a rocket or an airship is a skin with rooms in it. `reference/spec.md`, Windows, has the keys and sizes; this is the order that works.
+
+1. **The skin** as one `revolve` with a wall thickness, then the inner hull if there is one, then bulkheads (cross `plate`s with a doorway cut out) and decks (thin cross plates or boxes that touch the hull on both sides).
+2. **The windows**, one for each room, their edges over the strips that hide the bulkheads.
+3. **Furnish each room with four to seven things that say what it is**: bunks, a table with a chart, a wheel, an engine with its row of heads, bottles, a ladder. A bare box says nothing. Things of human size (a door, a ladder, a chair) tell how big the boat is. Leave the floor clear between them.
+4. **Upright things beside the axis** are cross `plate`s at `"phi": -90`: their outline is then [depth toward the reader, height], their thickness the length along the body. Pipes, rails, ladders and wheels are `tube`s through points.
+5. **Colour**: the body dark, rooms in their own light paint, and one colour for each system wherever it runs: water blue, squeezed air pale blue, power yellow and copper.
+6. **The story is what the spaces do**, not the furniture: fill and empty the tanks where the reader can see it.
+
 ## 6. Motion
 
 One control (`drive`), a target from a table, a `lag` toward it, a few derived quantities (`pos` for running forward, `pow` for something that rises with speed squared), and the spools reading them. A heavy rotor gets a slow lag and a long `coast`. Gauges show percent of full.

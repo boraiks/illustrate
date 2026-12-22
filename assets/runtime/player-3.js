@@ -349,7 +349,7 @@ const LENS = STEPS.every(S => S.lens) ? (function(){
   return {
     el:lensEl, box, captionOf:capOf,
     circle:[L.cx, L.cy, r], key:() => viewOf(cur) + '|' + cap.textContent, path:() => path,
-    target:() => ({spot:VIEWS[viewOf(cur)].spot, zone:STEPS[viewOf(cur)].zone, points:VIEWS[viewOf(cur)].points || []}), captionRect:() => textRect(cap),
+    target:() => ({only:VIEWS[viewOf(cur)].line === 'spot', spot:VIEWS[viewOf(cur)].spot, zone:STEPS[viewOf(cur)].zone, points:VIEWS[viewOf(cur)].points || []}), captionRect:() => textRect(cap),
     route(P){ path = P; line.setAttribute('d', P ? pathOf(P) : ''); line.style.display = P ? '' : 'none'; },
     step:() => cur, caption:() => cap.textContent, busy:() => phase === 'out' || fade < 1,
     setStep(i){ want = i; if (RM){ cur = i; fade = 1; phase = 'in'; setCap(); } else if (want !== cur) phase = 'out'; },
@@ -643,6 +643,10 @@ window.__illustrate = {
   setTheta:th => { if (!MECH) return; MECH.set(th); SPOOLS[MECH.driver].angle = MECH.theta()*D2R*SPOOLS[MECH.driver].dir; settleQuantities(); updateModel(0); engine.updateMatrixWorld(true); rideLines(); },
   pose:(k, th) => MECH.pose(k, th).elements.slice(),
   mech:() => MECH,
+  // a skin's openings and the water in the tanks (for the checks)
+  gone:(name, s, ph) => { const S = shells.find(S => S.name === name && S.win); return S ? inWindow(S.win, s, ph*D2R) : null; },
+  pools:() => POOLS.map(G => { const p = G.meshes[1].geometry.attributes.position.array, h = []; for (let i=0;i<p.length;i+=3) if (Math.abs(p[i+2]) > 1e-3) h.push(-p[i]);      // (where the tank is lower than the water, the surface has no width)
+    return {by:G.sh.by, level:G.level(), low:Math.min(...h), high:Math.max(...h)}; }),
   names:()=>NAMES.map((N, i) => { const R = DATA.routes && DATA.routes[stateKey()]; return {name:N.name, part:N.id, shown:N.shown, planned:!!(R && R.names && R.names[i]), box:N.r, paths:N.paths, el:N.el}; }),
   frames:()=>FRAMES.map(F => ({el:F.el, step:F.f.step, drive:F.f.drive, on:F.on})), press:i=>pressFrame(FRAMES[i]),
   fact:()=>({shown:factShown, sel:cardSel(), ret:factReturn}), showFact,

@@ -1,0 +1,11 @@
+{
+ "about": "water that follows no quantity",
+ "base": "submarine",
+ "expect": "unknown quantity",
+ "patch": [
+  {
+   "set": "parts/2/shapes/0/by",
+   "value": "nope"
+  }
+ ]
+}

@@ -29,6 +29,7 @@ A material names a `role` and may add `seams`, `ribs`, `rivets`; a shape may als
 - Plastic (moulded, soft highlights): `plastic-red`, `plastic-blue`, `plastic-white`, `plastic-grey`, `plastic-black`, `plastic-yellow`, `plastic-green`, `plastic-light`, `plastic-dark`.
 - Paint on metal: `paint`, `paint-cowl`, `paint-inner`, `paint-red`, `paint-blue`, `paint-yellow`, `paint-white`, `paint-green`.
 - Metal: `casing`, `housing`, `frame`, `metal-brushed`, `polished`, `drum-light`, `drum-dark`, `shaft-light`, `shaft-light-stripe`, `shaft-dark`, `shaft-dark-stripe`, `fitting-metal`, `bolt`, `bracket`, `pipe`, `pipe-dark`, `pipe-warm`, `copper`, `wire`, `brass`, `fitting-brass`, `clamp-red`, `acoustic-panel`, `marking`.
+- Ships and vehicles: `hull-dark` (deep blue-grey steel with bands of light, for a round body), `hull-plate` (the same paint on flat pieces), `hull-light`, and the paint of rooms: `room-ochre`, `room-green`, `room-blue`.
 - Blades: `fan-blade`, `blade-light`, `blade-dark`, `blade-hot`, `blade-warm`, `vane`, `vane-hot`, `vane-light`.
 - Hot metal in an engine: `liner`, `disc-warm`, `disc-hot`, `plug` (and the `-hot`, `-warm` blades) warm up inside the `motion.glow` region.
 - See-through: `glass` and `plastic-clear` are truly transparent, tinted, brighter at the rim, with a tinted cut face; what is inside shows through them and they hide nothing in a close-up.
@@ -39,6 +40,7 @@ A material names a `role` and may add `seams`, `ribs`, `rivets`; a shape may als
 - Bodies: `housing` (give its outside, a thickness and a layer: it comes with a floor, and takes shelves, feet and vents) for every case, base or tank of a machine; `port` (a pipe or boss that grows out of a wall with a rounded joint, opens into it and is cut in half with it) for every inlet, outlet and stub; `stand` (feet shaped to the body, on a plate) under a machine that lies down. Use these before tracing your own.
 - Turned shapes: `revolve` (a closed profile turned round the axis, cut by its `layer`), `lathe` (an open profile turned whole), `blades` (rows), `loft` (a hollow shell whose section goes from round to a flat slot; whole unless it names a `layer`).
 - Placed pieces: `box`, `cylinder`, `cone`, `sphere` (each may lean with `tilt`, `turn`, `offset`, and turn with a `spool`), `plate` (a flat outline with a thickness: a bracket, a fin), `array` (copies round the axis), `tube`, `ring`, `coil`, `flame`, `spray`.
+- Water in a tank of a machine that lies down: `pool`.
 - Parts of links (only in a machine with `axes`): `cam`, `roller`, `gear`, `charge`, `spark`.
 - Kitchen and household pieces: `knife` (flat blades from a hub, each bent up or down: a blender's blades), `toothed` (a toothed or lobed ring across the axis: a drive coupling), `knob` (with grip notches and a pointer), `spout` (a pouring lip on a rim), `handle` (an oval grip that follows a path: a jug handle). A lid is a `revolve` with a `plate` or small `revolve` on top.
 - Contents: `contents` fills a jar or tank up to a wall with a liquid (`water`, `milk`, `juice`, `smoothie`, `soup`, `oil`, `coffee`) and loose `pieces` (`ice`, `fruit`, `berries`, `beans`, `grains`, `nuts`). Its `motion` (`vortex`, `circulate`, `boil`, `drain`, `still`) follows a quantity; pieces get smaller as a `chop` quantity rises; the level can follow a quantity (filling, draining). It shows through glass and moves in the close-ups too.
@@ -125,11 +127,25 @@ A machine that has been cut open is still one body. The build checks that every 
 - Two walls never share one surface (the validator warns: they would flicker). Let one end inside the other's wall.
 - `"loose": "the lid is shown lifted off"` is only for a thing that really is apart.
 
+## Windows: a skin opened in several places
+
+A wedge takes one slice out of a whole layer, so everything inside shows along its full length. A round body with rooms (a submarine, a rocket, an airship, a tank wagon) is better opened as books open it: several openings with stepped edges, strips of skin left between them. Give the outer `revolve` `windows` instead of a `layer`. `examples/submarine.json` is the worked example.
+
+- **Wedge or windows?** A wedge for a machine whose parts follow one another along the axis and share one flow (an engine, a pump, a dryer): the reader has to see the whole way. Windows for a body with separate rooms, or when the outside itself matters (a hull with its sail and fins). A skin has one or the other.
+- **An outline** is a loop of `[s, phi]` points on the skin: s along it, phi round it (horizontal: -90 is the top, about -14 faces the reader, 60 is as low as anything is seen). Straight steps of half a unit to a unit read as torn plating; `round` takes the sharpness off the corners.
+- **Size**: one window for each room, a little shorter than the room, reaching from the roof (`-110`) or from under what stands on the roof (`-60`) down to where the floor and what lies under it can be seen (`50` to `60`). Leave 1 to 2 units of skin between windows, over the bulkheads. The skin must keep 160 degrees everywhere.
+- **What stands on the skin** (a sail, a hatch, a fin) needs skin under it: the build refuses a part that sits on a piece taken away. Lead the outline round it.
+- **Two skins**: a pressure hull or an inner tank inside the outer skin is a second `revolve` with `"inner": true` and its own, smaller windows, set in by about half a unit on every side, so that its rim shows inside the outer one.
+- **The edge** is pale by itself and as thick as the wall: a wall of 4 to 6 percent of the radius reads well. Where a window crosses the top of the body, the line of the missing roof stays as a hair line.
+- **Inside**: paint each room its own colour (`room-ochre`, `room-green`, `room-blue`), the body dark (`hull-dark`, flat pieces of it `hull-plate`), the inner hull light. The reader looks in from the front and a little from the left end, so what stands against a room's left wall is hidden by the skin: put the thing the room is about in its middle or toward its right.
+
+**Water in a tank** of a machine that lies down is a `pool`: the space between two walls, filled from below to a level that a quantity sets. The surface stays level. A step shows it filling or emptying with `sweep`, which runs a quantity from one value to the other again and again. (In a standing machine a liquid is `contents`.)
+
 ## What this skill can and cannot draw today
 
 Kept current each round.
 
-- Draws well: machines built round one axis that something flows through or turns round, lying down (jet and rocket engines, turbines, fans, pumps, motors, hair dryers, drills, heaters) or standing up (blenders, kettles, mixers, coffee grinders, juicers, water heaters); see-through jars and tanks with liquid and loose pieces inside.
+- Draws well: machines built round one axis that something flows through or turns round, lying down (jet and rocket engines, turbines, fans, pumps, motors, hair dryers, drills, heaters) or standing up (blenders, kettles, mixers, coffee grinders, juicers, water heaters); see-through jars and tanks with liquid and loose pieces inside; round hulls with rooms, opened by windows (a submarine).
 - Draws with `axes` and `links` (see Machines with more than one axis): one crank, rod and piston in one upright cylinder; cams with valves that slide along the cylinder; pairs of plain gears on parallel shafts; a belt or chain only when it is hidden behind a cover. So: a petrol, diesel or gas engine with one cylinder.
 - Draws roughly: parts off the axis (handles, feet, knobs, spouts, brackets) as plates, paths and small shapes; flattened nozzles; boxes and housings that are not round (only as plates and boxes).
 - Not supported yet, and refused by the build: several cylinders; engines with a swinging rotor; belts and chains in view; bevel, worm, planetary and shifting gears; clockwork (escapements, pendulums, balance wheels); the bodies of cars and other vehicles.
@@ -656,7 +672,8 @@ Before the book style the side pictures were small lit scenes: props in a settin
 | `segments` | 8..360 | 120 | steps round |
 | `spool` | spool name | none | tags it as turning |
 | `vents` | object | none | slots pressed into the wall |
-| `windows` | list of 1 to 4 | none | openings with an outline, instead of layer: the skin stays whole round them |
+| `windows` | list of 1 to 6 | none | openings with an outline, instead of layer: the skin stays whole round them |
+| `inner` | true | false | a skin inside another (a pressure hull): its missing pieces leave no hair line |
 | `loose` | a reason in words | none | only for a thing that really is apart (a lid shown lifted off); everything else must touch the machine |
 | `about` | axis name | the main axis | stands on this axis: every r, s and phi is then measured about it |
 | `rides` | slider link, its ".rod", or follower link | none | moves with the piston (s = 0 is its pin), the rod (its axis is the crank's, r and phi from the crankpin, phi 0 toward the piston) or the valve (as it stands when shut) |
@@ -1120,6 +1137,25 @@ Before the book style the side pictures were small lit scenes: props in a settin
 {"type": "charge", "link": "piston", "r": 2.48, "crown": 1.46, "top": 17, "clip": "block", "states": [[0, "mixture", 0.25], [335, "squeezed", 0.95], [360, "fire", 1], [520, "burnt", 0.5]]}
 ```
 
+### shape: pool (water in a tank of a machine that lies down)
+
+| key | type and range | default | meaning |
+|---|---|---|---|
+| `type` | "pool" | required |  |
+| `name` | text | partid-N |  |
+| `outer` | wall name or radius | required | the tank's outside |
+| `inner` | wall name or radius | 0 | what stands in its middle: the hull, a tube |
+| `from` | s | required |  |
+| `to` | s | required |  |
+| `by` | quantity name | required | how full: 0 empty, 1 full; the surface stays level |
+| `liquid` | water, oil, milk... | "water" |  |
+| `low` | height above the axis | the tank's bottom | the surface when empty |
+| `high` | height above the axis | the tank's top | the surface when full |
+
+```json
+{"type": "pool", "outer": "tankOut", "inner": "hullEnd", "from": 1.2, "to": 7, "by": "water"}
+```
+
 ### shape: spark
 
 | key | type and range | default | meaning |
@@ -1555,10 +1591,24 @@ Before the book style the side pictures were small lit scenes: props in a settin
 | `thumb` | flat picture (view about 102 by 52) | drawn by the build | your own thumbnail |
 | `hold` | {quantity or drive: value} | none | the step's moment: these quantities are held while it shows (until the reader moves the control); events are looked at afresh |
 | `crank` | [from, to] crank degrees | none | the stretch of the turn this step tells: the crank goes through it slowly, rests, and comes round again quickly |
+| `sweep` | {of, from, to, seconds} | none | a quantity that goes from one value to the other while the step shows, rests, and does it again: a tank that fills |
 | `moment` | crank degrees inside crank | the middle | the angle the thumbnail, the close-up check and the still page (reduced motion) show |
 
 ```json
 {"name": "Heat", "caption": "The air rushes over a coil of wire that electricity makes glowing hot.", "zone": ["heater"], "flows": [{"flow": "air", "from": 7, "to": 17}], "lens": {"look": ["heater"], "recipe": "whole", "caption": "Glowing coil warming the air"}}
+```
+
+### steps[].sweep
+
+| key | type and range | default | meaning |
+|---|---|---|---|
+| `of` | quantity name | required | not one that the step holds |
+| `from` | number | required |  |
+| `to` | number | required |  |
+| `seconds` | 1..12 | 4 | how long it takes |
+
+```json
+{"of": "water", "from": 0, "to": 1, "seconds": 5}
 ```
 
 ### steps[].flows[]
@@ -1667,6 +1717,7 @@ Before the book style the side pictures were small lit scenes: props in a settin
 | `caption` | up to 6 words | required |  |
 | `show` | list | required | what the lens draws |
 | `marks` | list | none |  |
+| `line` | "spot" | any part of the step | the magnifier's line ends at the spot and nowhere else |
 
 ```json
 {"eye": [10, -5, -30], "at": [2.4, 1.8, -48], "fov": 46, "spot": [2.6, 1.8, -45], "caption": "Fan blades", "show": [{"use": "fan"}]}

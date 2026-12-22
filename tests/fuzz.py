@@ -21,7 +21,7 @@ ROOT = HERE.parent
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(ROOT / "scripts"))
 
-EXAMPLES = ["ducted-fan", "hair-dryer", "water-pump", "blender", "jet-engine", "kettle", "petrol-engine"]
+EXAMPLES = ["ducted-fan", "hair-dryer", "water-pump", "blender", "jet-engine", "kettle", "petrol-engine", "submarine"]
 OTHER = [None, True, False, 0, -1, 1e6, 0.5, -3.7, "", "x", "word " * 60, [], {}, [1, 2], [[0, 0]], [[0, 0, 0]], {"a": 1}, "\u2603\U0001F600", "<b>x</b>"]
 
 
@@ -270,8 +270,39 @@ def link_variant(d, rnd):
     return "%s %s -> %r" % (sh.get("name"), k, sh[k])
 
 
+def window_variant(d, rnd):
+    """a skin whose windows move, grow, overlap or turn into nonsense; a tank with other walls or levels; other sweeps"""
+    shapes = [s for p in d["parts"] for s in p["shapes"]]
+    c = rnd.random()
+    if c < 0.65:
+        sh = rnd.choice([s for s in shapes if s.get("windows")])
+        w = rnd.choice(sh["windows"])
+        k = rnd.random()
+        if k < 0.5:
+            a, b = rnd.choice([(0, 0), (0.4, 0), (-0.6, 0), (0, 8), (0, -15), (2.5, 0), (9, 0), (0, 90)])
+            w["outline"] = [[q[0] + a, q[1] + b] for q in w["outline"]]
+        elif k < 0.7:
+            i = rnd.randrange(len(w["outline"]))
+            w["outline"][i] = rnd.choice([[w["outline"][i][0] + rnd.uniform(-3, 3), w["outline"][i][1] + rnd.uniform(-40, 40)], [1e9, 0], ["x", 1], [], None])
+        elif k < 0.85:
+            w["round"] = rnd.choice([0, 0.05, 0.6, 3, -1, "x"])
+        else:
+            sh["windows"] = rnd.choice([sh["windows"] * 2, [], [w], [{"outline": [[8, -100], [12, -100], [12, 0], [8, 0]]}], "x"])
+        return "windows of %s -> %s" % (sh.get("name"), json.dumps(sh["windows"])[:60])
+    if c < 0.85:
+        sh = rnd.choice([s for s in shapes if s.get("type") == "pool"])
+        k = rnd.choice(["from", "to", "low", "high", "outer", "inner", "by", "liquid"])
+        sh[k] = rnd.choice([0, 3, 7, -3, 40, "tankOut", "hullOut", "nope", "water", "oil", None])
+        return "pool %s -> %r" % (k, sh[k])
+    st = rnd.choice(d["steps"])
+    st["sweep"] = rnd.choice([{"of": "water", "from": 0, "to": 1}, {"of": "depth", "from": 1, "to": 0, "seconds": 2}, {"of": "nope", "from": 0, "to": 1}, {"of": "water"}, "x", {"of": "water", "from": 0, "to": 1, "seconds": 99}])
+    return "sweep -> %s" % json.dumps(st["sweep"])
+
+
 def mutate(base, rnd):
     d = copy.deepcopy(base)
+    if any(isinstance(s, dict) and s.get("windows") for p in d.get("parts", []) for s in p.get("shapes", [])) and rnd.random() < 0.6:
+        return d, window_variant(d, rnd)
     if "links" in d and rnd.random() < 0.6:
         return d, link_variant(d, rnd)
     if rnd.random() < 0.15:
@@ -345,7 +376,7 @@ def main(argv):
     tasks = []
     for name in EXAMPLES:
         base = json.loads((ROOT / "examples" / (name + ".json")).read_text(encoding="utf-8"))
-        n = per // 2 if name in ("jet-engine", "petrol-engine") else per
+        n = per // 2 if name in ("jet-engine", "petrol-engine", "submarine") else per
         for i in range(n):
             m, desc = mutate(base, rnd)
             tasks.append((name, i, m, desc))

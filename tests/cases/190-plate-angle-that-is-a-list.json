@@ -1,0 +1,14 @@
+{
+ "about": "a plate whose angle is a list",
+ "base": "submarine",
+ "expect": "shapes/0/phi",
+ "patch": [
+  {
+   "set": "parts/10/shapes/0/phi",
+   "value": [
+    1,
+    2
+   ]
+  }
+ ]
+}

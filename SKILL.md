@@ -1,6 +1,6 @@
 ---
 name: illustrate
-description: Make one self-contained, offline HTML page that explains how a machine works, in the manner of a children's reference book cutaway, a turnable 3D drawing with labels, 4 to 6 steps with a spotlight and a magnifier, a cutaway slider, a working control, and sourced side boxes and facts with small pen and wash drawings. Use it when someone asks to illustrate, explain visually or make an interactive cutaway of a machine or device that works round a main axis (jet engine, turbine, fan, pump, electric motor, hair dryer, blender, drill, rocket engine) or of a one-cylinder engine with its piston, crank and valves. The agent writes only a declarative JSON file; a fixed, tested runtime draws it.
+description: Make one self-contained, offline HTML page that explains how a machine works, in the manner of a children's reference book cutaway, a turnable 3D drawing with labels, 4 to 6 steps with a spotlight and a magnifier, a cutaway slider, a working control, and sourced side boxes and facts with small pen and wash drawings. Use it when someone asks to illustrate, explain visually or make an interactive cutaway of a machine or device that works round a main axis (jet engine, turbine, fan, pump, electric motor, hair dryer, blender, drill, rocket engine) or of a one-cylinder engine with its piston, crank and valves, or a submarine with its rooms and tanks. The agent writes only a declarative JSON file; a fixed, tested runtime draws it.
 ---
 
 # illustrate
@@ -13,6 +13,7 @@ Read `reference/spec.md` (the complete format: every key, type, range and defaul
 
 - Draws well: machines built round one axis that something flows through or turns round, lying down (jet engine, turbine, fan, pump, motor, hair dryer, drill) or standing up with `"orientation": "upright"` (blender, kettle, mixer, coffee grinder, juicer), including see-through jars and tanks with liquid and pieces moving inside.
 - Draws roughly: handles, feet, knobs, spouts and brackets off the axis; boxy housings.
+- Draws round bodies with rooms (a submarine): an outer skin opened by several stepped `windows`, a second hull inside, furnished rooms, tanks that fill and empty. See `reference/spec.md`, Windows, and `examples/submarine.json`.
 - Draws with linked axes: an upright engine with **one** cylinder (petrol, diesel, gas): crank, rod, piston, cams, valves, plain gears on parallel shafts. See `reference/spec.md`, Machines with more than one axis, and start from `examples/petrol-engine.json`.
 - Not supported yet, and refused by the build in plain words: engines with several cylinders, belts and chains in view, bevel, worm and planetary gears, clockwork (escapements, pendulums), the bodies of cars and other vehicles.
 - Cannot draw: levers and other linkages, locks, printers, washing machines, living things, maps, timelines, abstract processes.

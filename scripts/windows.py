@@ -77,8 +77,8 @@ def check(R, path, sh, check_keys, is_num):
             R.err(path + "/" + k, why, "Remove %s, or remove windows." % k)
     if not sh.get("outer"):
         R.err(path + "/outer", "windows are cut in an outer skin", "Write \"outer\": true.")
-    if not isinstance(W, list) or not 1 <= len(W) <= 4:
-        return R.err(path + "/windows", "a skin takes 1 to 4 windows", "\"windows\": [{\"outline\": [[s, phi], ...], \"round\": 0.3}].")
+    if not isinstance(W, list) or not 1 <= len(W) <= 6:
+        return R.err(path + "/windows", "a skin takes 1 to 6 windows", "\"windows\": [{\"outline\": [[s, phi], ...], \"round\": 0.3}].")
     for i, w in enumerate(W):
         p = "%s/windows/%d" % (path, i)
         if not check_keys(R, p, w, *KEYS):

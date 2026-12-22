@@ -36,9 +36,9 @@ ROLES = ["paint", "paint-cowl", "paint-inner", "acoustic-panel", "casing", "fram
          "bolt", "bracket", "clamp-red", "fitting-brass", "copper", "rubber", "glass", "plastic-dark", "paint-red", "paint-blue", "paint-yellow",
          "paint-white", "paint-green", "plastic-light", "hot-wire", "mica", "wire",
          "plastic-red", "plastic-blue", "plastic-white", "plastic-grey", "plastic-black", "plastic-yellow", "plastic-green",
-         "metal-brushed", "brass", "ceramic", "wood", "plastic-clear", "forged"]
+         "metal-brushed", "brass", "ceramic", "wood", "plastic-clear", "forged", "hull-dark", "hull-plate", "hull-light", "room-ochre", "room-green", "room-blue"]
 SHAPE_TYPES = ["revolve", "lathe", "blades", "array", "tube", "coil", "ring", "box", "cylinder", "cone", "sphere", "plate", "loft", "flame", "spray",
-               "contents", "knife", "toothed", "knob", "spout", "handle", "housing", "stand", "port", "cam", "roller", "gear", "charge", "spark"]
+               "contents", "knife", "toothed", "knob", "spout", "handle", "housing", "stand", "port", "cam", "roller", "gear", "charge", "spark", "pool"]
 QTYPES = ["table", "lag", "sum", "pow", "abs", "pos", "mul", "latch", "state", "cycle"]
 MOVE_SHAPES = {"box", "cylinder", "cone", "sphere", "knob", "spout", "handle", "plate", "tube", "ring", "lathe", "array", "knife", "toothed"}
 FLOW_KINDS = ["cold", "gas", "hot", "liquid", "electric", "oil", "smoke"]
@@ -343,7 +343,7 @@ def mat_ok(R, C, path, m):
 
 
 SHAPE_KEYS = {
-    "revolve": ({"type", "name", "profile", "holes", "material", "materials", "faces", "outer", "layer", "segments", "spool", "whole", "vents", "windows"}, {"type", "profile"}),
+    "revolve": ({"type", "name", "profile", "holes", "material", "materials", "faces", "outer", "layer", "segments", "spool", "whole", "vents", "windows", "inner"}, {"type", "profile"}),
     "lathe": ({"type", "name", "profile", "spline", "segments", "material", "paint", "spool"}, {"type", "profile", "material"}),
     "blades": ({"type", "name", "at", "count", "chord", "chordStep", "taper", "thickness", "thicknessRatio", "stagger", "camber", "sweep", "mesh", "foil",
                 "hub", "tip", "follow", "phase", "spool", "cutWith", "material"}, {"type", "at", "count", "chord", "thickness", "stagger", "hub", "tip", "material"}),
@@ -372,13 +372,14 @@ SHAPE_KEYS["cam"] = ({"type", "name", "link", "s", "thickness", "material"}, {"t
 SHAPE_KEYS["roller"] = ({"type", "name", "link", "length", "material"}, {"type", "link", "length", "material"})
 SHAPE_KEYS["gear"] = ({"type", "name", "link", "end", "s", "thickness", "inner", "material"}, {"type", "link", "end", "s", "thickness", "material"})
 SHAPE_KEYS["charge"] = ({"type", "name", "link", "r", "crown", "top", "states", "by", "clip"}, {"type", "link", "r", "crown", "top", "states"})
+SHAPE_KEYS["pool"] = ({"type", "name", "outer", "inner", "from", "to", "by", "liquid", "low", "high"}, {"type", "outer", "from", "to", "by"})
 SHAPE_KEYS["spark"] = ({"type", "name", "at", "size", "by"}, {"type", "at", "size", "by"})
 for k_ in MX.FRAMED[:12]:       # these may stand about another axis or ride a link
     SHAPE_KEYS[k_] = (SHAPE_KEYS[k_][0] | {"about", "rides"}, SHAPE_KEYS[k_][1])
 for k_, more_ in (("revolve", {"clip"}), ("tube", {"bore"}), ("plate", {"holes"}), ("coil", {"squeeze"})):
     SHAPE_KEYS[k_] = (SHAPE_KEYS[k_][0] | more_, SHAPE_KEYS[k_][1])
 for k_ in SHAPE_KEYS:
-    if k_ not in ("contents", "flame", "spray", "charge", "spark"):
+    if k_ not in ("contents", "flame", "spray", "charge", "spark", "pool"):
         SHAPE_KEYS[k_] = (SHAPE_KEYS[k_][0] | {"loose"}, SHAPE_KEYS[k_][1])
 LIQUID_LOOKS = ["water", "milk", "juice", "smoothie", "soup", "oil", "coffee", "none"]
 MOTIONS = ["still", "vortex", "circulate", "boil", "drain"]
@@ -394,6 +395,9 @@ def check_shape(R, C, path, sh, pid, extents):
     check_keys(R, path, sh, allowed, req)
     if any(k in sh for k in ("about", "rides")) or isinstance(sh.get("spool"), str) and isinstance(C.d.get("spools"), dict) and isinstance(C.d["spools"].get(sh["spool"]), dict) and "axis" in C.d["spools"][sh["spool"]]:
         extents = []        # measured about its own axis: the machine's size is taken when everything stands in its place
+    if t == "pool":
+        pool(R, C, path, sh)
+        return
     if t in ("cam", "gear", "roller", "charge", "spark"):
         off_axis(R, C, path, sh, t)
         return
@@ -687,6 +691,9 @@ def check_shape(R, C, path, sh, pid, extents):
             elif any(seg_cross(o[i], o[(i + 1) % len(o)], o[j], o[(j + 1) % len(o)]) for i in range(len(o)) for j in range(i + 2, len(o)) if not (i == 0 and j == len(o) - 1)):
                 R.err(path + "/outline", "the outline crosses itself", "Trace the plate's edge once round without crossing.")
         num(R, path + "/thickness", sh.get("thickness"), 0.001)
+        for k in ("phi", "s"):
+            if k in sh:
+                num(R, path + "/" + k, sh[k])
         if sh.get("plane", "side") not in ("side", "cross"):
             R.err(path + "/plane", "plane is side or cross", "side: drawn in (s, r) through the axis; cross: drawn across the axis at s.")
         for j, h in enumerate(sh["holes"] if isinstance(sh.get("holes"), list) else [None] if "holes" in sh else []):
@@ -722,6 +729,34 @@ def check_shape(R, C, path, sh, pid, extents):
             num(R, path + "/" + k, sh[k], -180, 180)
     if t in ("flame", "spray") and "by" in sh and sh["by"] not in C.quantities:
         R.err(path + "/by", "unknown quantity '%s'" % sh["by"], "Name a quantity from motion.quantities.")
+
+
+def pool(R, C, path, sh):
+    """water in a tank of a machine that lies down"""
+    if C.d.get("orientation") == "upright":
+        R.err(path + "/type", "a pool lies in a machine that lies down", "In a standing machine a liquid is \"contents\".")
+    ok = num(R, path + "/from", sh.get("from")) & num(R, path + "/to", sh.get("to"))
+    if ok and not sh["from"] < sh["to"]:
+        R.err(path + "/to", "the tank ends before it starts", "from is the smaller s.")
+        ok = False
+    for k in ("outer", "inner"):
+        if k in sh and not (isinstance(sh[k], str) and sh[k] in C.walls or is_num(sh[k]) and sh[k] >= 0):
+            R.err("%s/%s" % (path, k), "should be a wall's name or a radius, not %r" % (sh[k],), "outer is the tank's outside, inner what stands in its middle (a hull, a tube): names from walls.")
+            ok = False
+    for k in ("low", "high"):
+        if k in sh:
+            ok = num(R, path + "/" + k, sh[k]) and ok
+    if ok and not sh.get("low", -1e9) < sh.get("high", 1e9):
+        R.err(path + "/high", "the full level is below the empty one", "Heights above the axis: low when empty, high when full.")
+    if ok:
+        F = OL.Frame({"walls": C.d.get("walls"), "parts": []})
+        rad = lambda x, s: 0.0 if x is None else F.radius(x if not isinstance(x, str) else {"wall": x}, s)
+        if any(rad(sh["outer"], s) <= rad(sh.get("inner"), s) for s in [sh["from"] + (sh["to"] - sh["from"]) * (i + 0.5) / 12 for i in range(12)]):
+            R.err(path + "/inner", "the tank has no room: its inner wall reaches its outer one", "Keep inner below outer all along.")
+    if sh.get("by") not in C.quantities:
+        R.err(path + "/by", "unknown quantity %r" % (sh.get("by"),), "A quantity that is 0 when the tank is empty and 1 when it is full.")
+    if sh.get("liquid", "water") not in LIQUID_LOOKS or sh.get("liquid") == "none":
+        R.err(path + "/liquid", "unknown liquid %r" % (sh.get("liquid"),), "One of: %s." % ", ".join(q for q in LIQUID_LOOKS if q != "none"))
 
 
 def off_axis(R, C, path, sh, t):
@@ -1064,6 +1099,7 @@ def _sample(d, ext, dist, fine):
     step_len = gap / px
     n_round = int(min(240, max(24, 2 * math.pi * ext[2] * px / gap)))
     parts = OL.sample_parts(d, step_len, n_round, sweep=True)
+    parts = parts + OL.moved(d, parts)        # a lid that opens takes room when it stands open
     if not fine and len(parts) > 4000:   # the coarse search needs only one point per small cell of the outline
         cell = max(ext[1] - ext[0], 2 * ext[2]) / 85
         keep, seen_ = [], set()
@@ -1915,9 +1951,7 @@ class Sight:
                     t = t0 + (t1 - t0) * i / k
                     x = (p[0] + back[0] * t, p[1] + back[1] * t, p[2] + back[2] * t)
                     path.append((math.hypot(x[0], x[2]), x[1], SO.deg(x)))
-                for A, B in zip(path, path[1:]):
-                    if n.win and WN.inside(n.sh, A[1], A[2]) and WN.inside(n.sh, B[1], B[2]):
-                        continue        # through a window
+                for step_, (A, B) in enumerate(zip(path, path[1:])):
                     if w and SO.in_wedge(A[2], w) and SO.in_wedge(B[2], w):
                         continue
                     lo2, hi2 = min(A[0], B[0]), max(A[0], B[0])
@@ -1928,6 +1962,14 @@ class Sight:
                             if (u[0] < lo2 and v[0] < lo2) or (u[0] > hi2 and v[0] > hi2) or (u[1] < lo3 and v[1] < lo3) or (u[1] > hi3 and v[1] > hi3):
                                 continue
                             if SO.cross(A, B, u, v):
+                                if n.win:           # exactly where the line of sight meets the skin: is that a window?
+                                    e = (v[0] - u[0], v[1] - u[1])
+                                    den = (B[0] - A[0]) * e[1] - (B[1] - A[1]) * e[0]
+                                    f = ((u[0] - A[0]) * e[1] - (u[1] - A[1]) * e[0]) / den if abs(den) > 1e-12 else 0.5
+                                    t = t0 + (t1 - t0) * (step_ + min(1.0, max(0.0, f))) / k
+                                    x = (p[0] + back[0] * t, p[1] + back[1] * t, p[2] + back[2] * t)
+                                    if WN.inside(n.sh, x[1], SO.deg(x)):
+                                        continue
                                 return False
                 continue
             for i in range(m):
@@ -2092,6 +2134,8 @@ def route_lines(R, d, ext, center, dist, off, slots):
         if L and L.get("spot"):
             zone = steps[li].get("zone") or []
             e = [{"p": cam.project([OL.loc(*F.point(L["spot"]))])[0], "k": 0}]
+            if L.get("line") == "spot":
+                zone = []
             for l in labels:
                 if l["part"] in zone:
                     e += ends(l["part"], l.get("anchors"), k_["otherAnchor"])
@@ -2823,7 +2867,7 @@ def _validate(d):
     names_known = set(C.names)
     for i, s in enumerate(steps):
         sp = "steps/%d" % i
-        if not check_keys(R, sp, s, {"name", "caption", "zone", "camera", "pan", "cut", "flows", "marks", "mark", "lens", "thumb", "hold", "crank", "moment"}, {"name", "caption", "zone"}):
+        if not check_keys(R, sp, s, {"name", "caption", "zone", "camera", "pan", "cut", "flows", "marks", "mark", "lens", "thumb", "hold", "crank", "moment", "sweep"}, {"name", "caption", "zone"}):
             continue
         if "crank" in s:
             if "cycle" not in d:
@@ -2883,6 +2927,16 @@ def _validate(d):
             R.err(sp + "/mark", "unknown thumbnail mark %r" % s["mark"], "Use one of: %s." % ", ".join(MARKS))
         if "thumb" in s:
             check_picture(R, sp + "/thumb", s["thumb"], (140, 80))
+        sw = s.get("sweep")
+        if sw is not None and check_keys(R, sp + "/sweep", sw, {"of", "from", "to", "seconds"}, {"of", "from", "to"}):
+            if sw.get("of") not in C.quantities:
+                R.err(sp + "/sweep/of", "unknown quantity %r" % (sw.get("of"),), "A quantity from motion.quantities: a level that rises, a depth.")
+            elif sw["of"] in (s.get("hold") or {}) if isinstance(s.get("hold"), dict) else False:
+                R.err(sp + "/sweep/of", "this step holds %s still and sweeps it" % sw["of"], "Do one of them.")
+            num(R, sp + "/sweep/from", sw.get("from"), -10, 10)
+            num(R, sp + "/sweep/to", sw.get("to"), -10, 10)
+            if "seconds" in sw:
+                num(R, sp + "/sweep/seconds", sw["seconds"], 1, 12)
         hd = s.get("hold")
         if hd is not None:
             if not isinstance(hd, dict) or not hd:
@@ -2930,7 +2984,9 @@ def _validate(d):
                 L.pop("look"); L.pop("from", None); L.pop("section", None); L.pop("zoom", None); L.pop("hide", None); L.pop("recipe", None)
             else:
                 continue
-        if L is not None and check_keys(R, sp + "/lens", L, {"eye", "at", "fov", "spot", "caption", "show", "marks"}, {"eye", "at", "fov", "spot", "caption", "show"}):
+        if L is not None and check_keys(R, sp + "/lens", L, {"eye", "at", "fov", "spot", "caption", "show", "marks", "line"}, {"eye", "at", "fov", "spot", "caption", "show"}):
+            if L.get("line", "spot") != "spot":
+                R.err(sp + "/lens/line", "line is \"spot\" or left out", "spot: the magnifier's line ends at the spot and nowhere else on the step's parts.")
             for k in ("eye", "at", "spot"):
                 point3(R, C, sp + "/lens/" + k, L.get(k))
             num(R, sp + "/lens/fov", L.get("fov"), 5, 90)

@@ -224,7 +224,7 @@ Every prop also takes `at`, `turn`, `tip`, `scale` and `floor` (spec, scene.item
 
 | prop | what it is | size | its own keys |
 |---|---|---|---|
-| `machine` | the page's own machine, cut open as on the opening page: white, with only the parts you name in colour | 1 x 0.6 x 0.6 | `size` (number); `paint` ({part id: colour}); `hide` ([part ids]); `move` ({part id: 0 to 1}); `crank` (crank angle 0 to 720, for a machine with links); `fill` ([{from, to, outer, inner, layer, color}], [s, r] in the machine's units); `arrows` ([{points: [[r, s, phi], ...], width, color}]) |
+| `machine` | the page's own machine, cut open as on the opening page: white, with only the parts you name in colour | 1 x 0.6 x 0.6 | `size` (number); `paint` ({part id: colour}); `hide` ([part ids]); `move` ({part id: 0 to 1}); `crank` (crank angle 0 to 720, for a machine with links); `level` (0 to 1); `fill` ([{from, to, outer, inner, layer, color}], [s, r] in the machine's units); `arrows` ([{points: [[r, s, phi], ...], width, color}]) |
 | `snapDisc` | a snap disc cut in half: two metals in one shallow dome; bend -1 domes down, 1 up; hot 0 to 1; pin: a rod on it this long | 0.03 x 0.011 x 0.015 | `bend` (-1 to 1); `hot` (0 to 1); `pin` (number) |
 | `contacts` | two springy electric contacts: open 0 touching, 1 apart | 0.045 x 0.013 x 0.0069 | `open` (0 to 1); `color` (colour) |
 | `bimetal` | a strip of two metals held at one end: bend 0 straight, 1 up, -1 down; hot 0 to 1 | 0.15 x 0.1 x 0.034 | `bend` (-1 to 1); `hot` (0 to 1) |

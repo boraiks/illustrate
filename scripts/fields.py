@@ -183,7 +183,7 @@ SECTIONS = [
   ("layer", "cut layer", "required unless whole", "the wedge that opens it"),
   ("whole", "true", "false", "never cut"), ("segments", "8..360", "120", "steps round"), ("spool", "spool name", "none", "tags it as turning"),
   ("vents", "object", "none", "slots pressed into the wall"),
-  ("windows", "list of 1 to 4", "none", "openings with an outline, instead of layer: the skin stays whole round them"),
+  ("windows", "list of 1 to 6", "none", "openings with an outline, instead of layer: the skin stays whole round them"), ("inner", "true", "false", "a skin inside another (a pressure hull): its missing pieces leave no hair line"),
   ("loose", "a reason in words", "none", "only for a thing that really is apart (a lid shown lifted off); everything else must touch the machine"),
  ], '{"type": "revolve", "profile": [[3.7, 0, 1], [4.2, 4, 1], [3.9, 16, 0], [3.5, 16, 0], [3.8, 4, 1], [3.4, 0.2, 1]], "material": "plastic-red", "outer": true, "layer": "shell"}'),
  ("shape:housing", "shape: housing (a hollow body with a floor)", [
@@ -325,6 +325,11 @@ SECTIONS = [
   ("crown", N, "required", "the piston's top above its pin"), ("top", "s", "required", "the underside of the head"), ("by", Q, "always", "shown while this is above 0"), ("clip", "cut layer", "none", "the cylinder's"),
   ("states", "[[crank degrees, what, 0..1], ...], rising", "required", "what: none, air, mixture, squeezed, fire, burnt; then how dense. Colour and density change smoothly from one to the next"),
  ], '{"type": "charge", "link": "piston", "r": 2.48, "crown": 1.46, "top": 17, "clip": "block", "states": [[0, "mixture", 0.25], [335, "squeezed", 0.95], [360, "fire", 1], [520, "burnt", 0.5]]}'),
+ ("shape:pool", "shape: pool (water in a tank of a machine that lies down)", [
+  ("type", "\"pool\"", "required", ""), ("name", "text", "partid-N", ""), ("outer", "wall name or radius", "required", "the tank's outside"), ("inner", "wall name or radius", "0", "what stands in its middle: the hull, a tube"),
+  ("from", "s", "required", ""), ("to", "s", "required", ""), ("by", Q, "required", "how full: 0 empty, 1 full; the surface stays level"), ("liquid", "water, oil, milk...", "\"water\"", ""),
+  ("low", "height above the axis", "the tank's bottom", "the surface when empty"), ("high", "height above the axis", "the tank's top", "the surface when full"),
+ ], '{"type": "pool", "outer": "tankOut", "inner": "hullEnd", "from": 1.2, "to": 7, "by": "water"}'),
  ("shape:spark", "shape: spark", [
   ("type", "\"spark\"", "required", ""), ("name", "text", "partid-N", ""), ("at", P3, "required", "between the plug's points"), ("size", N, "required", "radius of the star"), ("by", Q, "required", "a cycle quantity that is 1 while it fires"),
  ], '{"type": "spark", "at": [0, 16.8, 0], "size": 0.95, "by": "spark"}'),
@@ -450,8 +455,9 @@ SECTIONS = [
   ("mark", "in, squeeze, heat, turn, out", "inferred", "the key mark of the automatic thumbnail"),
   ("lens", "object or \"previous\"", "the build's own close-up of the zone", "usually only a caption: the build chooses the view"), ("thumb", "flat picture (view about 102 by 52)", "drawn by the build", "your own thumbnail"),
   ("hold", "{quantity or drive: value}", "none", "the step's moment: these quantities are held while it shows (until the reader moves the control); events are looked at afresh"),
-  ("crank", "[from, to] crank degrees", "none", "the stretch of the turn this step tells: the crank goes through it slowly, rests, and comes round again quickly"), ("moment", "crank degrees inside crank", "the middle", "the angle the thumbnail, the close-up check and the still page (reduced motion) show"),
+  ("crank", "[from, to] crank degrees", "none", "the stretch of the turn this step tells: the crank goes through it slowly, rests, and comes round again quickly"), ("sweep", "{of, from, to, seconds}", "none", "a quantity that goes from one value to the other while the step shows, rests, and does it again: a tank that fills"), ("moment", "crank degrees inside crank", "the middle", "the angle the thumbnail, the close-up check and the still page (reduced motion) show"),
  ], '{"name": "Heat", "caption": "The air rushes over a coil of wire that electricity makes glowing hot.", "zone": ["heater"], "flows": [{"flow": "air", "from": 7, "to": 17}], "lens": {"look": ["heater"], "recipe": "whole", "caption": "Glowing coil warming the air"}}'),
+ ("sweep", "steps[].sweep", [("of", Q, "required", "not one that the step holds"), ("from", N, "required", ""), ("to", N, "required", ""), ("seconds", "1..12", "4", "how long it takes")], '{"of": "water", "from": 0, "to": 1, "seconds": 5}'),
  ("step-flow", "steps[].flows[]", [("flow", "flow id", "required", ""), ("from", "s", "whole flow", ""), ("to", "s", "whole flow", "")], '{"flow": "air", "from": 1, "to": 7}'),
  ("mark-turn", "steps[].marks[] turn", [("type", "\"turn\"", "required", ""), ("r", N, "required", ""), ("s", N, "required", ""), ("from", "degrees", "required", ""), ("to", "degrees", "required", ""), ("by", Q, "always", "shown while this is above 0"), ("about", "axis name", "the main axis", "turns round this axis: r, s and the degrees are its own")], '{"type": "turn", "r": 4, "s": 1.8, "from": -40, "to": -150}'),
  ("mark-push", "steps[].marks[] push", [("type", "\"push\"", "required", ""), ("from", "point", "required", ""), ("to", "point", "required", ""), ("by", Q, "always", "shown while this is above 0")], '{"type": "push", "from": [0, 30, 0], "to": [0, 24, 0]}'),
@@ -474,6 +480,7 @@ SECTIONS = [
   ("eye", "point", "required", "where the eye is"), ("at", "point", "required", "where it looks"), ("fov", "degrees 5..90", "required", ""),
   ("spot", "point", "required", "where the leader meets the drawing"), ("caption", "up to 6 words", "required", ""),
   ("show", "list", "required", "what the lens draws"), ("marks", "list", "none", ""),
+  ("line", "\"spot\"", "any part of the step", "the magnifier's line ends at the spot and nowhere else"),
  ], '{"eye": [10, -5, -30], "at": [2.4, 1.8, -48], "fov": 46, "spot": [2.6, 1.8, -45], "caption": "Fan blades", "show": [{"use": "fan"}]}'),
  ("show", "lens.show[]", [
   ("use", "part id or shape name", "required", ""), ("section", "true", "false", "a half section of a turned shape"),

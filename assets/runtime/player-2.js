@@ -316,7 +316,7 @@ function endSet(id, anchors, more){
   return {own, rest, list:deep => own.map(e => ({p:e.p, k:e.k, e})).concat(deep ? rest.map(e => own.length ? farther(e, own[0].p) : {p:e.p, k:e.k, e}) : [])};
 }
 function lensSet(sets){      // (never a point of a part that moves away: this line stands still)
-  const t = LENS.target(), spot = endPoint(t.spot, t.zone, 0), near = LABELS.map((L, i) => t.zone.includes(L.id) ? sets[i].own.filter(e => !e.a[3]) : []).flat(), rest = t.points.filter(a => !a[3]).map(a => endPoint(a, t.zone, LINE.cost.morePoint)); spot.always = true;
+  const t = LENS.target(), spot = endPoint(t.spot, t.zone, 0), near = LABELS.map((L, i) => !t.only && t.zone.includes(L.id) ? sets[i].own.filter(e => !e.a[3]) : []).flat(), rest = (t.only ? [] : t.points).filter(a => !a[3]).map(a => endPoint(a, t.zone, LINE.cost.morePoint)); spot.always = true;
   return {own:[spot].concat(near), rest, list:deep => [{p:spot.p, k:spot.known() === false ? LINE.cost.hiddenAnchor : 0, e:spot}].concat(near.map(e => ({p:e.p, k:e.k + LINE.cost.otherAnchor, e})), deep ? rest.map(e => farther(e, spot.p)) : [])};
 }
 // which of the states the build has routed is on the page now, if any (the plain views, not turned, cut fully open)
@@ -512,13 +512,16 @@ function fineArrow(pts, col, op, w, hl, hw){
 }
 // the step's force and motion marks over the hero, in red: turning arcs and a push
 // where a window crosses the outline of the hull, that outline stays as one thin line: the edge of the skin taken away
+let goneKey = '', goneNow = '';
 function goneLines(){
-  let out = ''; const e = camera.position.clone().applyMatrix4(engine.matrixWorld.clone().invert()), A = Math.hypot(e.x, e.z), pe = Math.atan2(e.x, e.z);
-  WINDOWED.forEach(S => { const W = S.win, f = W.open.value.x, op = smooth((f - 0.5)/0.5)*(overview || opening || stepIdx < 0 ? 0.8 : 0.5); if (op < 0.02) return;
-    W.list.forEach(w => [1, -1].forEach(sg => { let run = []; const flush = () => { if (run.length > 1) out += '<path d="' + pathOf(run) + '" fill="none" stroke="#33363f" stroke-width="0.9" stroke-opacity="' + op.toFixed(2) + '"/>'; run = []; }, N = 48, h = 1e-3*(w.s1 - w.s0);
+  const key = [az, el, pan, ZM.z, ZM.fx, ZM.fy, WINDOWED.map(S => S.win.open.value.x), overview || opening || stepIdx < 0].join(); if (key === goneKey) return goneNow; goneKey = key;
+  let out = ''; const inv = engine.matrixWorld.clone().invert(), e = camera.position.clone().applyMatrix4(inv), A = Math.hypot(e.x, e.z), pe = Math.atan2(e.x, e.z), near = pickables.filter(o => !o.isInstancedMesh && !shells.some(S => S.mesh === o || S.cap === o) && !(o.material.userData && o.material.userData.clear));
+  const free = p => { const w = p.clone().applyMatrix4(engine.matrixWorld), d = w.clone().sub(camera.position), L = d.length(); ray.set(camera.position, d.normalize()); ray.near = 0; ray.far = L - 0.02; return !ray.intersectObjects(near, false).length; };
+  WINDOWED.forEach(S => { const W = S.win, f = W.open.value.x, op = smooth((f - 0.5)/0.5)*(overview || opening || stepIdx < 0 ? 0.8 : 0.5); if (op < 0.02 || S.inner) return;
+    W.list.forEach(w => [1, -1].forEach(sg => { let run = []; const flush = () => { if (run.length > 1) out += '<path d="' + pathOf(run) + '" fill="none" stroke="#33363f" stroke-width="0.9" stroke-opacity="' + op.toFixed(2) + '"/>'; run = []; }, N = 40, h = 1e-3*(w.s1 - w.s0);
       for (let i=0;i<=N;i++){ const s = w.s0 + (w.s1 - w.s0)*i/N, r = wallPair(W.loop, s)[0], k = (wallPair(W.loop, s + h)[0] - wallPair(W.loop, s - h)[0])/(2*h), c = (r + k*(e.y - s))/A; if (Math.abs(c) >= 1){ flush(); continue; }
-        const ph = pe + sg*Math.acos(c); if (inWindow(W, s, ph)) run.push(projE(r, s, ph)); else flush(); } flush(); })); });
-  return out;
+        const ph = pe + sg*Math.acos(c); if (inWindow(W, s, ph) && free(eLocal(r, s, ph))) run.push(projE(r, s, ph)); else flush(); } flush(); })); });
+  return goneNow = out;
 }
 function drawArrows(){
   if (STREAKS) STREAKS.draw();
@@ -720,7 +723,7 @@ function updateGauges(){
 /* ---------------- player ---------------- */
 function setStepUI(i){
   if (i !== stepIdx){ prevStep = stepIdx; stepT0 = clock(); stepBlend = RM ? 1 : 0; if (uiReady) setStepCut(overview ? -1 : i); if (LENS) LENS.setStep(i);
-    HOLD = (i >= 0 && !opening && STEPS[i].hold) ? STEPS[i].hold : null;
+    const sw = i >= 0 && !opening && STEPS[i].sweep; HOLD = (i >= 0 && !opening && (STEPS[i].hold || sw)) ? (sw ? Object.assign({}, STEPS[i].hold, {[sw.of]:sw.from}) : STEPS[i].hold) : null; SWEEP = sw ? {w:sw, t:0} : null;
     EVENTS.forEach(e => { if (HOLD && HOLD[e.when] !== undefined) e.on = false; });   // a step that holds what an event watches looks at it afresh: it fires if its condition holds
     if (HOLD && HOLD.drive !== undefined) eng.leverAnim = {from:eng.lever, to:HOLD.drive, t0:clock(), dur:RM ? 0 : 380, keep:true}; }
   stepIdx = i;
@@ -909,6 +912,7 @@ canvas.addEventListener('pointercancel', endPan, true);
 let tSec = 0;
 function updateModel(dt){
   Object.values(SPOOLS).forEach(S => { if (!S.linked) S.group.rotation.y = S.angle; });
+  POOLS.forEach(G => G.set(Q[G.sh.by] || 0));
   if (MECH){ MECH.place(); CHARGES.forEach(G => { const b = G.dense*(G.sh.by ? clamp(Q[G.sh.by] || 0, 0, 1) : 1); G.g.visible = b > 0.02; G.m.uniforms.body.value = 0.72*b + 0.2*Math.max(0, b - 0.7)/0.3; }); }
   const flick = RM ? 1 : 1 + 0.06*Math.sin(tSec*23.0)*Math.sin(tSec*7.3) + 0.03*Math.sin(tSec*41.0);
   glows.forEach(G => {

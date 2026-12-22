@@ -9,7 +9,7 @@ import mech as MX
 import outline as OL
 import windows as WN
 
-SKIP = {"contents", "flame", "spray", "charge", "spark"}
+SKIP = {"contents", "flame", "spray", "charge", "spark", "pool"}
 TOUCH = 0.006      # solids must come this close, as a share of the machine's length (about 3 px on the page)
 RUN = 0.035        # a turning part may keep this much running clearance from what carries it
 

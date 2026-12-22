@@ -86,6 +86,13 @@ const ROLES = {
   'plastic-light':{c:'#eceaf2', val:0.95, off:0.06, env:0.45, gloss:0.5, spec:0.35},
   // a heating element: it glows red hot as a whole while motion.glow's quantity is up
   'hot-wire':{c:'#e2d6d0', val:0.9, off:0.02, env:0.7, gloss:0.6, spec:0.5, emit:1},
+  // the painted steel of a ship: deep blue-grey, with the bands of light a round hull shows; and the paint of its rooms
+  'hull-dark':{c:'#8fa0b8', val:0.74, off:0.02, env:0.86, gloss:0.66, spec:0.6},
+  'hull-plate':{c:'#8496b2', val:0.92, off:0.03, env:0.2, gloss:0.5, spec:0.4},
+  'hull-light':{c:'#dfe5ec', val:0.96, off:0.05, env:0.62, gloss:0.5, spec:0.4},
+  'room-ochre':{c:'#e9c283', val:0.95, off:0.14, env:0.22, gloss:0.3, spec:0.15},
+  'room-green':{c:'#a9c8ae', val:0.95, off:0.12, env:0.22, gloss:0.3, spec:0.15},
+  'room-blue':{c:'#9db9dc', val:0.95, off:0.12, env:0.24, gloss:0.3, spec:0.15},
   'forged':{c:'#c4957a', val:0.86, off:0.16, env:0.5, gloss:0.5, spec:0.4},
   'mica':{c:'#f2e8cf', val:0.98, off:0.08, env:0.35, gloss:0.4, spec:0.25},
   'wire':{c:'#f0b48a', val:0.85, off:0.0, env:0.8, gloss:0.7, spec:0.6}
@@ -587,6 +594,7 @@ function shell(id, loops, mats, matOf, o){
   if (S.outer && !MECH){ S.rim = new T.Mesh(S.mesh.geometry, rimMat); S.mesh.add(S.rim); }   // (a finned cylinder's rims, one behind another, would turn black)
   S.cap = new T.Mesh(new T.BufferGeometry(), P(id).capMat); S.cap.userData.part = id; S.cap.userData.outer = S.outer; if (o.spool) S.cap.userData.spool = o.spool;
   S.mesh.add(S.cap); pickables.push(S.cap);
+  S.inner = !!o.inner;
   if (o.windows){      // the skin stays whole; its windows open from their middles as the cutaway opens
     const W = S.win = o.windows; S.lensMats = o.lensMats; S.ra = S.rb = 0; S.mesh.geometry = revolveGeo(S.loops, 0, TAU, S.segs, matOf); if (S.rim) S.rim.geometry = S.mesh.geometry; WINDOWED.push(S);
     S.build = function(cf){ if (cf === S.cut) return; S.cut = cf; W.open.value.x = cf; S.cap.geometry.dispose(); S.cap.visible = cf > 0.002; S.cap.geometry = S.cap.visible ? rimGeo(W) : new T.BufferGeometry(); if (S.rim) S.rim.visible = !S.cap.visible; };
@@ -992,7 +1000,7 @@ function buildShape(part, sh){
       const m = solid(id, revolveGeo(loops, 0, TAU, sh.segments || 64, matOf), mats.length > 1 ? mats : mats[0], parent === engine ? engine : parent, {spool:sh.spool});
       N.meshes.push(m); return;
     }
-    const S = shell(id, loops, mats, matOf, {outer:sh.outer, spool:sh.spool, layer:sh.layer, segs:sh.segments || 120, name:sh.name, windows, lensMats:windows && (sh.materials || [sh.material]).map(m => M(id, m))});
+    const S = shell(id, loops, mats, matOf, {outer:sh.outer, spool:sh.spool, layer:sh.layer, segs:sh.segments || 120, name:sh.name, inner:sh.inner, windows, lensMats:windows && (sh.materials || [sh.material]).map(m => M(id, m))});
     if (sh.outer) outerParts.add(id);
     N.shells.push(S); return;
   }
@@ -1134,6 +1142,7 @@ function buildShape(part, sh){
     g.translate(0, 0, -(sh.thickness - 2*bev)/2); g.applyMatrix4(new T.Matrix4().set(1, 0, 0, 0,  0, 0, -1, sh.s,  0, 1, 0, 0,  0, 0, 0, 1)); g.computeVertexNormals(); put(g, sh.material); return;
   }
   if (sh.type === 'roller'){ const q = MECH.roller(sh.link); put(shapeGeo({shape:'cylinder', at:[0, q.s, q.phi], radius:q.radius, length:sh.length, axis:'radial', sides:36}), sh.material); return; }
+  if (sh.type === 'pool'){ makePool(part, sh, N); return; }
   if (sh.type === 'charge'){ makeCharge(part, sh, N, C); return; }
   if (sh.type === 'spark'){ makeSpark(part, sh, N); return; }
   if (sh.type === 'knob'){ put(shapeGeo(Object.assign({}, sh, {shape:'custom', geo:knobGeo(sh), axis:sh.axis || 'radial'})), sh.material); return; }
@@ -1270,6 +1279,26 @@ function makeSpark(part, sh, N){
   [[e, 1.0, 3], [m, 0.62, 4]].forEach(([mt, k, z]) => { const o = new T.Mesh(new T.ShapeGeometry(new T.Shape(pts)), mt); o.scale.setScalar(k); o.renderOrder = z; o.userData.part = part.id; o.userData.noInk = true; G.g.add(o); N.meshes.push(o); o.userData.face = true; });
   glows.push(G);
 }
+/* water lying in a tank of a machine that lies down: the tank is the room between two walls from s to s, the water fills
+   it from below up to a level that a quantity sets (0 empty, 1 full). Its corners are moved as the level changes */
+const POOLS = [];
+function makePool(part, sh, N){
+  const R = (x, s) => x === undefined ? 0 : typeof x === 'number' ? x : wallAt(x, s), NS = 26, NA = 44, Lq = LIQUIDS[sh.liquid || 'water'], S = []; for (let i=0;i<=NS;i++){ const s = sh.from + (sh.to - sh.from)*i/NS; S.push([s, R(sh.outer, s), Math.max(0, R(sh.inner, s))]); }
+  const top = Math.max(...S.map(q => q[1])), low = sh.low ?? -top, high = sh.high ?? top, made = (nv, idx, c, body) => { const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(new Float32Array(nv*3), 3)); g.setAttribute('normal', new T.BufferAttribute(new Float32Array(nv*3), 3)); g.setIndex(idx);
+    const m = clearMat(part.id, {c, body, rim:0.12}), o = new T.Mesh(g, m); m.userData.pool = true; o.userData.part = part.id; o.userData.noInk = true; o.frustumCulled = false; o.renderOrder = 1; engine.add(o); pickables.push(o); N.meshes.push(o); return o; };
+  const w = NA + 1, si = [], ti = []; for (let i=0;i<NS;i++) for (let j=0;j<NA;j++){ const a = i*w + j; si.push(a, a + 1, a + w, a + 1, a + w + 1, a + w); }
+  const e0 = (NS + 1)*w; [0, 1].forEach(e => { for (let j=0;j<NA;j++){ const a = e0 + e*2*w + 2*j; if (e) si.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); else si.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } });
+  for (let i=0;i<NS;i++) [0, 2].forEach(k => { const a = i*4 + k; ti.push(a, a + 4, a + 1, a + 1, a + 4, a + 5); });
+  const deep = sh.liquid && sh.liquid !== 'water' ? Lq.c : '#4b93c9', side = made(e0 + 4*w, si, deep, 0.74), face = made((NS + 1)*4, ti, sh.liquid && sh.liquid !== 'water' ? Lq.c : '#a6d6f2', 0.86); let was = -1;
+  const set = v => { v = clamp(v, 0, 1); if (Math.abs(v - was) < 1e-4) return; was = v; const h = v > 0.004 ? low + (high - low)*v : -2*top, P = side.geometry.attributes.position.array, Q = side.geometry.attributes.normal.array, U = face.geometry.attributes.position.array, V = face.geometry.attributes.normal.array;
+    side.visible = face.visible = v > 0.004; const arc = r => r < 1e-4 ? 0 : Math.acos(clamp(-h/r, -1, 1));
+    S.forEach(([s, ro, ri], i) => { const a = arc(ro), b = arc(ri); for (let j=0;j<=NA;j++){ const t = a*(2*j/NA - 1), k = 3*(i*w + j), c = Math.cos(t), z = -Math.sin(t); P[k] = ro*c; P[k+1] = s; P[k+2] = ro*z; Q[k] = c; Q[k+1] = 0; Q[k+2] = z; }
+      const zo = ro > Math.abs(h) ? Math.sqrt(ro*ro - h*h) : 0, zi = Math.min(zo, ri > Math.abs(h) ? Math.sqrt(ri*ri - h*h) : 0); [zo, zi, -zi, -zo].forEach((z, j) => { const k = 3*(i*4 + j); U[k] = -clamp(h, -ro, ro); U[k+1] = s; U[k+2] = z; V[k] = -1; V[k+1] = V[k+2] = 0; });
+      const e = i === 0 ? 0 : i === NS ? 1 : -1; if (e >= 0) for (let j=0;j<=NA;j++){ const u = 2*j/NA - 1, t = a*u, t2 = b*u, k = 3*(e0 + e*2*w + 2*j); [[ro, t], [ri, t2]].forEach(([r, q], m) => { P[k+3*m] = r*Math.cos(q); P[k+3*m+1] = s; P[k+3*m+2] = -r*Math.sin(q); Q[k+3*m] = 0; Q[k+3*m+1] = e ? 1 : -1; Q[k+3*m+2] = 0; }); } });
+    [side, face].forEach(o => { o.geometry.attributes.position.needsUpdate = o.geometry.attributes.normal.needsUpdate = true; o.geometry.boundingSphere = null; }); };
+  const G = {sh, set, meshes:[side, face], level:() => was}; set(Q0(sh.by)); POOLS.push(G);
+}
+const Q0 = k => { const d = (DATA.motion.quantities || {})[k]; return d && typeof d.start === 'number' ? d.start : 0; };
 // flame tongues and spray: soft glowing shapes
 const FLAME_VS = `varying vec3 vN; varying vec3 vV;
 void main(){ vec4 mv = modelViewMatrix*vec4(position,1.0); vN = normalMatrix*normal; vV = -mv.xyz; gl_Position = projectionMatrix*mv; }`;
@@ -1372,6 +1401,8 @@ const Q = {}, QDEF = MO.quantities || {}, QORDER = Object.keys(QDEF);
 QORDER.forEach(k => { if (QDEF[k] && (QDEF[k].type === 'latch' || QDEF[k].type === 'state')) QDEF[k].__name = k; });
 const EVENTS = (MO.events || []).map(e => Object.assign({on:null}, e));
 let HOLD = null;   // the quantities the shown step holds for its moment, until the reader moves the control
+let SWEEP = null;  // a step that shows something filling or emptying: its quantity rests at one value, goes to the other, rests there, and does it again
+function sweepOn(dt){ if (!SWEEP || !HOLD) return; SWEEP.t += dt; const w = SWEEP.w, T1 = w.seconds || 4, u = RM ? 0.5 : clamp((SWEEP.t % (T1 + 2.7) - 1.1)/T1, 0, 1); HOLD[w.of] = w.from + (w.to - w.from)*u; }
 const eng = {lever:START_L, fuelOn:true, leverAnim:null};
 function qInput(name){ return name === 'drive' ? eng.lever : Q[name] || 0; }
 function qTarget(d){
@@ -1395,6 +1426,7 @@ function motionStep(dt){
     const a = eng.leverAnim, k = RM ? 1 : clamp((clock() - a.t0)/a.dur, 0, 1);
     setLever(a.from + (a.to - a.from)*ease(k), false, a.keep); if (k >= 1) eng.leverAnim = null;
   }
+  sweepOn(dt);
   QORDER.forEach(k => {
     const d = QDEF[k];
     if (HOLD && HOLD[k] !== undefined){ const h = HOLD[k], v = Q[k] ?? h; Q[k] = v + (h - v)*(RM ? 1 : 1 - Math.exp(-dt/0.3)); return; }

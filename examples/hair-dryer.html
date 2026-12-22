@@ -2396,6 +2396,13 @@ const ROLES = {
   'plastic-light':{c:'#eceaf2', val:0.95, off:0.06, env:0.45, gloss:0.5, spec:0.35},
   // a heating element: it glows red hot as a whole while motion.glow's quantity is up
   'hot-wire':{c:'#e2d6d0', val:0.9, off:0.02, env:0.7, gloss:0.6, spec:0.5, emit:1},
+  // the painted steel of a ship: deep blue-grey, with the bands of light a round hull shows; and the paint of its rooms
+  'hull-dark':{c:'#8fa0b8', val:0.74, off:0.02, env:0.86, gloss:0.66, spec:0.6},
+  'hull-plate':{c:'#8496b2', val:0.92, off:0.03, env:0.2, gloss:0.5, spec:0.4},
+  'hull-light':{c:'#dfe5ec', val:0.96, off:0.05, env:0.62, gloss:0.5, spec:0.4},
+  'room-ochre':{c:'#e9c283', val:0.95, off:0.14, env:0.22, gloss:0.3, spec:0.15},
+  'room-green':{c:'#a9c8ae', val:0.95, off:0.12, env:0.22, gloss:0.3, spec:0.15},
+  'room-blue':{c:'#9db9dc', val:0.95, off:0.12, env:0.24, gloss:0.3, spec:0.15},
   'forged':{c:'#c4957a', val:0.86, off:0.16, env:0.5, gloss:0.5, spec:0.4},
   'mica':{c:'#f2e8cf', val:0.98, off:0.08, env:0.35, gloss:0.4, spec:0.25},
   'wire':{c:'#f0b48a', val:0.85, off:0.0, env:0.8, gloss:0.7, spec:0.6}
@@ -2897,6 +2904,7 @@ function shell(id, loops, mats, matOf, o){
   if (S.outer && !MECH){ S.rim = new T.Mesh(S.mesh.geometry, rimMat); S.mesh.add(S.rim); }   // (a finned cylinder's rims, one behind another, would turn black)
   S.cap = new T.Mesh(new T.BufferGeometry(), P(id).capMat); S.cap.userData.part = id; S.cap.userData.outer = S.outer; if (o.spool) S.cap.userData.spool = o.spool;
   S.mesh.add(S.cap); pickables.push(S.cap);
+  S.inner = !!o.inner;
   if (o.windows){      // the skin stays whole; its windows open from their middles as the cutaway opens
     const W = S.win = o.windows; S.lensMats = o.lensMats; S.ra = S.rb = 0; S.mesh.geometry = revolveGeo(S.loops, 0, TAU, S.segs, matOf); if (S.rim) S.rim.geometry = S.mesh.geometry; WINDOWED.push(S);
     S.build = function(cf){ if (cf === S.cut) return; S.cut = cf; W.open.value.x = cf; S.cap.geometry.dispose(); S.cap.visible = cf > 0.002; S.cap.geometry = S.cap.visible ? rimGeo(W) : new T.BufferGeometry(); if (S.rim) S.rim.visible = !S.cap.visible; };
@@ -3302,7 +3310,7 @@ function buildShape(part, sh){
       const m = solid(id, revolveGeo(loops, 0, TAU, sh.segments || 64, matOf), mats.length > 1 ? mats : mats[0], parent === engine ? engine : parent, {spool:sh.spool});
       N.meshes.push(m); return;
     }
-    const S = shell(id, loops, mats, matOf, {outer:sh.outer, spool:sh.spool, layer:sh.layer, segs:sh.segments || 120, name:sh.name, windows, lensMats:windows && (sh.materials || [sh.material]).map(m => M(id, m))});
+    const S = shell(id, loops, mats, matOf, {outer:sh.outer, spool:sh.spool, layer:sh.layer, segs:sh.segments || 120, name:sh.name, inner:sh.inner, windows, lensMats:windows && (sh.materials || [sh.material]).map(m => M(id, m))});
     if (sh.outer) outerParts.add(id);
     N.shells.push(S); return;
   }
@@ -3444,6 +3452,7 @@ function buildShape(part, sh){
     g.translate(0, 0, -(sh.thickness - 2*bev)/2); g.applyMatrix4(new T.Matrix4().set(1, 0, 0, 0,  0, 0, -1, sh.s,  0, 1, 0, 0,  0, 0, 0, 1)); g.computeVertexNormals(); put(g, sh.material); return;
   }
   if (sh.type === 'roller'){ const q = MECH.roller(sh.link); put(shapeGeo({shape:'cylinder', at:[0, q.s, q.phi], radius:q.radius, length:sh.length, axis:'radial', sides:36}), sh.material); return; }
+  if (sh.type === 'pool'){ makePool(part, sh, N); return; }
   if (sh.type === 'charge'){ makeCharge(part, sh, N, C); return; }
   if (sh.type === 'spark'){ makeSpark(part, sh, N); return; }
   if (sh.type === 'knob'){ put(shapeGeo(Object.assign({}, sh, {shape:'custom', geo:knobGeo(sh), axis:sh.axis || 'radial'})), sh.material); return; }
@@ -3580,6 +3589,26 @@ function makeSpark(part, sh, N){
   [[e, 1.0, 3], [m, 0.62, 4]].forEach(([mt, k, z]) => { const o = new T.Mesh(new T.ShapeGeometry(new T.Shape(pts)), mt); o.scale.setScalar(k); o.renderOrder = z; o.userData.part = part.id; o.userData.noInk = true; G.g.add(o); N.meshes.push(o); o.userData.face = true; });
   glows.push(G);
 }
+/* water lying in a tank of a machine that lies down: the tank is the room between two walls from s to s, the water fills
+   it from below up to a level that a quantity sets (0 empty, 1 full). Its corners are moved as the level changes */
+const POOLS = [];
+function makePool(part, sh, N){
+  const R = (x, s) => x === undefined ? 0 : typeof x === 'number' ? x : wallAt(x, s), NS = 26, NA = 44, Lq = LIQUIDS[sh.liquid || 'water'], S = []; for (let i=0;i<=NS;i++){ const s = sh.from + (sh.to - sh.from)*i/NS; S.push([s, R(sh.outer, s), Math.max(0, R(sh.inner, s))]); }
+  const top = Math.max(...S.map(q => q[1])), low = sh.low ?? -top, high = sh.high ?? top, made = (nv, idx, c, body) => { const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(new Float32Array(nv*3), 3)); g.setAttribute('normal', new T.BufferAttribute(new Float32Array(nv*3), 3)); g.setIndex(idx);
+    const m = clearMat(part.id, {c, body, rim:0.12}), o = new T.Mesh(g, m); m.userData.pool = true; o.userData.part = part.id; o.userData.noInk = true; o.frustumCulled = false; o.renderOrder = 1; engine.add(o); pickables.push(o); N.meshes.push(o); return o; };
+  const w = NA + 1, si = [], ti = []; for (let i=0;i<NS;i++) for (let j=0;j<NA;j++){ const a = i*w + j; si.push(a, a + 1, a + w, a + 1, a + w + 1, a + w); }
+  const e0 = (NS + 1)*w; [0, 1].forEach(e => { for (let j=0;j<NA;j++){ const a = e0 + e*2*w + 2*j; if (e) si.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); else si.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } });
+  for (let i=0;i<NS;i++) [0, 2].forEach(k => { const a = i*4 + k; ti.push(a, a + 4, a + 1, a + 1, a + 4, a + 5); });
+  const deep = sh.liquid && sh.liquid !== 'water' ? Lq.c : '#4b93c9', side = made(e0 + 4*w, si, deep, 0.74), face = made((NS + 1)*4, ti, sh.liquid && sh.liquid !== 'water' ? Lq.c : '#a6d6f2', 0.86); let was = -1;
+  const set = v => { v = clamp(v, 0, 1); if (Math.abs(v - was) < 1e-4) return; was = v; const h = v > 0.004 ? low + (high - low)*v : -2*top, P = side.geometry.attributes.position.array, Q = side.geometry.attributes.normal.array, U = face.geometry.attributes.position.array, V = face.geometry.attributes.normal.array;
+    side.visible = face.visible = v > 0.004; const arc = r => r < 1e-4 ? 0 : Math.acos(clamp(-h/r, -1, 1));
+    S.forEach(([s, ro, ri], i) => { const a = arc(ro), b = arc(ri); for (let j=0;j<=NA;j++){ const t = a*(2*j/NA - 1), k = 3*(i*w + j), c = Math.cos(t), z = -Math.sin(t); P[k] = ro*c; P[k+1] = s; P[k+2] = ro*z; Q[k] = c; Q[k+1] = 0; Q[k+2] = z; }
+      const zo = ro > Math.abs(h) ? Math.sqrt(ro*ro - h*h) : 0, zi = Math.min(zo, ri > Math.abs(h) ? Math.sqrt(ri*ri - h*h) : 0); [zo, zi, -zi, -zo].forEach((z, j) => { const k = 3*(i*4 + j); U[k] = -clamp(h, -ro, ro); U[k+1] = s; U[k+2] = z; V[k] = -1; V[k+1] = V[k+2] = 0; });
+      const e = i === 0 ? 0 : i === NS ? 1 : -1; if (e >= 0) for (let j=0;j<=NA;j++){ const u = 2*j/NA - 1, t = a*u, t2 = b*u, k = 3*(e0 + e*2*w + 2*j); [[ro, t], [ri, t2]].forEach(([r, q], m) => { P[k+3*m] = r*Math.cos(q); P[k+3*m+1] = s; P[k+3*m+2] = -r*Math.sin(q); Q[k+3*m] = 0; Q[k+3*m+1] = e ? 1 : -1; Q[k+3*m+2] = 0; }); } });
+    [side, face].forEach(o => { o.geometry.attributes.position.needsUpdate = o.geometry.attributes.normal.needsUpdate = true; o.geometry.boundingSphere = null; }); };
+  const G = {sh, set, meshes:[side, face], level:() => was}; set(Q0(sh.by)); POOLS.push(G);
+}
+const Q0 = k => { const d = (DATA.motion.quantities || {})[k]; return d && typeof d.start === 'number' ? d.start : 0; };
 // flame tongues and spray: soft glowing shapes
 const FLAME_VS = `varying vec3 vN; varying vec3 vV;
 void main(){ vec4 mv = modelViewMatrix*vec4(position,1.0); vN = normalMatrix*normal; vV = -mv.xyz; gl_Position = projectionMatrix*mv; }`;
@@ -3682,6 +3711,8 @@ const Q = {}, QDEF = MO.quantities || {}, QORDER = Object.keys(QDEF);
 QORDER.forEach(k => { if (QDEF[k] && (QDEF[k].type === 'latch' || QDEF[k].type === 'state')) QDEF[k].__name = k; });
 const EVENTS = (MO.events || []).map(e => Object.assign({on:null}, e));
 let HOLD = null;   // the quantities the shown step holds for its moment, until the reader moves the control
+let SWEEP = null;  // a step that shows something filling or emptying: its quantity rests at one value, goes to the other, rests there, and does it again
+function sweepOn(dt){ if (!SWEEP || !HOLD) return; SWEEP.t += dt; const w = SWEEP.w, T1 = w.seconds || 4, u = RM ? 0.5 : clamp((SWEEP.t % (T1 + 2.7) - 1.1)/T1, 0, 1); HOLD[w.of] = w.from + (w.to - w.from)*u; }
 const eng = {lever:START_L, fuelOn:true, leverAnim:null};
 function qInput(name){ return name === 'drive' ? eng.lever : Q[name] || 0; }
 function qTarget(d){
@@ -3705,6 +3736,7 @@ function motionStep(dt){
     const a = eng.leverAnim, k = RM ? 1 : clamp((clock() - a.t0)/a.dur, 0, 1);
     setLever(a.from + (a.to - a.from)*ease(k), false, a.keep); if (k >= 1) eng.leverAnim = null;
   }
+  sweepOn(dt);
   QORDER.forEach(k => {
     const d = QDEF[k];
     if (HOLD && HOLD[k] !== undefined){ const h = HOLD[k], v = Q[k] ?? h; Q[k] = v + (h - v)*(RM ? 1 : 1 - Math.exp(-dt/0.3)); return; }
@@ -3790,7 +3822,7 @@ const MACHINE = (function(){
     out.pos = A; out.nor = B;
   }
   function bake(m, toWorld, planes, out){
-    if (MECH && (!planes || planes.length < 2)){ carry(m, toWorld, out); return; }
+    if (FAST && (!planes || planes.length < 2)){ carry(m, toWorld, out); return; }
     const src = m.geometry, g = src.index ? src.toNonIndexed() : src; if (!g.attributes.position || !g.attributes.position.count) return; if (!g.attributes.normal) g.computeVertexNormals();
     const p = g.attributes.position, n = g.attributes.normal, nm = new T.Matrix3().getNormalMatrix(toWorld), a = new T.Vector3(), b = new T.Vector3(), flip = toWorld.determinant() < 0;
     const vert = i => { a.fromBufferAttribute(p, i).applyMatrix4(toWorld); b.fromBufferAttribute(n, i).applyMatrix3(nm).normalize(); return [a.x, a.y, a.z, b.x, b.y, b.z]; };
@@ -3801,11 +3833,23 @@ const MACHINE = (function(){
   }
   // a machine with a crank is taken at the crank angle the picture asks for (its opening angle unless told), one drawing for each
   const kept = new Map(), done = new Map();      // done: what stands still, cut once and for all
-  function get(th, hide){
-    if (!MECH) return take(); const t = th === undefined ? MECH.start : th, key = t + '|' + [...hide].sort().join();
+  const FAST = !!MECH || WINDOWED.length > 0 || POOLS.length > 0;      // drawn in several states: each part cut once, kept as plain arrays
+  // a skin with windows for a picture: fine pieces along the outlines, large ones elsewhere
+  function skinOf(S, toWorld, out){
+    const pos = [], put = (s0, s1, a, b, deep) => { const n = [[s0, a], [s1, a], [s0, b], [s1, b], [(s0 + s1)/2, (a + b)/2]].filter(q => inWindow(S.win, q[0], q[1])).length; if (n === 5) return; if (deep && (n || deep > 2)){ const m = (s0 + s1)/2, c = (a + b)/2; put(s0, m, a, c, deep - 1); put(m, s1, a, c, deep - 1); put(s0, m, c, b, deep - 1); put(m, s1, c, b, deep - 1); return; } if (n > 2) return;
+      [0, 1].forEach(k => { const r0 = wallPair(S.win.loop, s0)[k], r1 = wallPair(S.win.loop, s1)[k], A = [r0, s0, a], B = [r1, s1, a], C = [r0, s0, b], D = [r1, s1, b]; (k ? [A, B, C, C, B, D] : [A, C, B, C, D, B]).forEach(q => { const v = eLocal(q[0], q[1], q[2]); pos.push(v.x, v.y, v.z); }); }); };
+    const all = S.win.loop.map(p => p[1]), s0 = Math.min(...all) + 1e-3, s1 = Math.max(...all) - 1e-3; for (let i=0;i<24;i++) for (let j=0;j<30;j++) put(s0 + (s1 - s0)*i/24, s0 + (s1 - s0)*(i + 1)/24, TAU*j/30, TAU*(j + 1)/30, 3);
+    const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); const m = mergeSmooth(g, S); carry({geometry:m}, toWorld, out);
+  }
+  // round normals for those pieces
+  function mergeSmooth(g){ const p = g.attributes.position, n = new Float32Array(p.count*3); for (let i=0;i<p.count;i+=3){ const a = new T.Vector3().fromBufferAttribute(p, i), b = new T.Vector3().fromBufferAttribute(p, i+1), c = new T.Vector3().fromBufferAttribute(p, i+2), f = b.clone().sub(a).cross(c.clone().sub(a)).normalize(); [a, b, c].forEach((v, k) => { const l = Math.hypot(v.x, v.z) || 1, sg = f.x*v.x + f.z*v.z > 0 ? 1 : -1; const q = new T.Vector3(sg*v.x/l, f.y, sg*v.z/l).normalize(); n.set([q.x, q.y, q.z], 3*(i + k)); }); } g.setAttribute('normal', new T.BufferAttribute(n, 3)); return g; }
+  function get(th, hide, level){
+    if (!FAST) return take(); if (!MECH) return state(level, hide); const t = th === undefined ? MECH.start : th, key = t + '|' + [...hide].sort().join();
     if (!kept.has(key)){ const now = MECH.theta(); MECH.set(t); MECH.place(); made = null; kept.set(key, take(hide)); MECH.set(now); MECH.place(); engine.updateMatrixWorld(true); }
     return kept.get(key);
   }
+  // a machine with tanks, at one level of its water
+  function state(level, hide){ const key = (level === undefined ? 'now' : level) + '|' + [...hide].sort().join(); if (!kept.has(key)){ const was = POOLS.map(G => G.level()); if (level !== undefined) POOLS.forEach(G => G.set(level)); made = null; kept.set(key, take(hide)); POOLS.forEach((G, i) => G.set(was[i])); } return kept.get(key); }
   function take(hide){
     if (made) return made; engine.updateMatrixWorld(true); const sets = new Map(), tmp = M4(), world = engine.matrixWorld;
     const seen = o => { for (let q = o; q && q !== engine; q = q.parent) if (!q.visible) return false; return true; };
@@ -3815,10 +3859,10 @@ const MACHINE = (function(){
       const kind = mt === P(id).capMat || mt.userData.voids ? 'cut' : mt.userData.gas ? 'gas' : mt.userData.glass ? 'glass' : mt.userData.clear ? 'liquid' : 'body', mv = MOVERS[id], key = id + '|' + kind, S = sets.get(key) || sets.set(key, {id, kind, pos:[], nor:[]}).get(key), planes = mt.clippingPlanes;
       // a part that moves is taken in the pose it has at rest, and put into place when it is drawn
       const base = mv ? world.clone().multiply(mv.g.matrixWorld.clone().invert()).multiply(o.matrixWorld) : o.matrixWorld;
-      if (MECH){ let Q = MECH.still(o) && done.get(o); if (!Q){ Q = []; for (let i=0;i<(o.isInstancedMesh ? o.count : 1);i++){ if (o.isInstancedMesh) o.getMatrixAt(i, tmp); else tmp.identity(); const q = {pos:[], nor:[]}; bake(o, base.clone().multiply(tmp), planes, q); Q.push(q); } if (MECH.still(o)) done.set(o, Q); }
+      if (FAST){ const calm = MECH ? MECH.still(o) : !mt.userData.pool; let Q = calm && done.get(o); const W = mt.userData.windows && shells.find(S => S.mesh === o); if (!Q){ Q = []; for (let i=0;i<(o.isInstancedMesh ? o.count : 1);i++){ if (o.isInstancedMesh) o.getMatrixAt(i, tmp); else tmp.identity(); const q = {pos:[], nor:[]}; if (W) skinOf(W, base, q); else bake(o, base.clone().multiply(tmp), planes, q); Q.push(q); } if (calm) done.set(o, Q); }
         (S.bits || (S.bits = [])).push(...Q); return; }
       if (o.isInstancedMesh) for (let i=0;i<o.count;i++){ o.getMatrixAt(i, tmp); bake(o, base.clone().multiply(tmp), planes, S); } else bake(o, base, planes, S); });
-    if (MECH) sets.forEach(S => { let n = 0; S.bits.forEach(q => { n += q.pos.length; }); S.pos = new Float32Array(n); S.nor = new Float32Array(n); n = 0; S.bits.forEach(q => { S.pos.set(q.pos, n); S.nor.set(q.nor, n); n += q.pos.length; }); });
+    if (FAST) sets.forEach(S => { let n = 0; S.bits.forEach(q => { n += q.pos.length; }); S.pos = new Float32Array(n); S.nor = new Float32Array(n); n = 0; S.bits.forEach(q => { S.pos.set(q.pos, n); S.nor.set(q.nor, n); n += q.pos.length; }); });
     const box = new T.Box3(), v = new T.Vector3(), L = [...sets.values()].filter(S => S.pos.length);
     L.forEach(S => { for (let i=0;i<S.pos.length;i+=3) box.expandByPoint(v.set(S.pos[i], S.pos[i+1], S.pos[i+2])); });
     const sz = box.getSize(new T.Vector3()); return made = {sets:L, box, long:Math.max(sz.x, sz.y, sz.z, 1e-6)};
@@ -3836,7 +3880,7 @@ const MACHINE = (function(){
 })();
 Object.assign(PROPS, {
   machine(P, o){
-    const hide = new Set(o.hide || []), M = MACHINE.get(o.crank, hide), k = (o.size || 1)/M.long, c = M.box.getCenter(new T.Vector3()), paint = o.paint || {}, W = engine.matrixWorld, moved = o.move || {};
+    const hide = new Set(o.hide || []), M = MACHINE.get(o.crank, hide, o.level), k = (o.size || 1)/M.long, c = M.box.getCenter(new T.Vector3()), paint = o.paint || {}, W = engine.matrixWorld, moved = o.move || {};
     P.in({at:[-c.x*k, -M.box.min.y*k, -c.z*k], sc:k}, P => {
       M.sets.forEach(S => { if (hide.has(S.id) || S.kind === 'gas' && !paint[S.id]) return; const col = paint[S.id], g = MACHINE.geoOf(S.pos, S.nor), mv = MOVERS[S.id];
         if (mv){ const m = moverPose(mv.mv, clamp(moved[S.id] ?? 0, 0, 1)); g.applyMatrix4(W.clone().multiply(m).multiply(W.clone().invert())); }
@@ -4180,7 +4224,7 @@ function endSet(id, anchors, more){
   return {own, rest, list:deep => own.map(e => ({p:e.p, k:e.k, e})).concat(deep ? rest.map(e => own.length ? farther(e, own[0].p) : {p:e.p, k:e.k, e}) : [])};
 }
 function lensSet(sets){      // (never a point of a part that moves away: this line stands still)
-  const t = LENS.target(), spot = endPoint(t.spot, t.zone, 0), near = LABELS.map((L, i) => t.zone.includes(L.id) ? sets[i].own.filter(e => !e.a[3]) : []).flat(), rest = t.points.filter(a => !a[3]).map(a => endPoint(a, t.zone, LINE.cost.morePoint)); spot.always = true;
+  const t = LENS.target(), spot = endPoint(t.spot, t.zone, 0), near = LABELS.map((L, i) => !t.only && t.zone.includes(L.id) ? sets[i].own.filter(e => !e.a[3]) : []).flat(), rest = (t.only ? [] : t.points).filter(a => !a[3]).map(a => endPoint(a, t.zone, LINE.cost.morePoint)); spot.always = true;
   return {own:[spot].concat(near), rest, list:deep => [{p:spot.p, k:spot.known() === false ? LINE.cost.hiddenAnchor : 0, e:spot}].concat(near.map(e => ({p:e.p, k:e.k + LINE.cost.otherAnchor, e})), deep ? rest.map(e => farther(e, spot.p)) : [])};
 }
 // which of the states the build has routed is on the page now, if any (the plain views, not turned, cut fully open)
@@ -4376,13 +4420,16 @@ function fineArrow(pts, col, op, w, hl, hw){
 }
 // the step's force and motion marks over the hero, in red: turning arcs and a push
 // where a window crosses the outline of the hull, that outline stays as one thin line: the edge of the skin taken away
+let goneKey = '', goneNow = '';
 function goneLines(){
-  let out = ''; const e = camera.position.clone().applyMatrix4(engine.matrixWorld.clone().invert()), A = Math.hypot(e.x, e.z), pe = Math.atan2(e.x, e.z);
-  WINDOWED.forEach(S => { const W = S.win, f = W.open.value.x, op = smooth((f - 0.5)/0.5)*(overview || opening || stepIdx < 0 ? 0.8 : 0.5); if (op < 0.02) return;
-    W.list.forEach(w => [1, -1].forEach(sg => { let run = []; const flush = () => { if (run.length > 1) out += '<path d="' + pathOf(run) + '" fill="none" stroke="#33363f" stroke-width="0.9" stroke-opacity="' + op.toFixed(2) + '"/>'; run = []; }, N = 48, h = 1e-3*(w.s1 - w.s0);
+  const key = [az, el, pan, ZM.z, ZM.fx, ZM.fy, WINDOWED.map(S => S.win.open.value.x), overview || opening || stepIdx < 0].join(); if (key === goneKey) return goneNow; goneKey = key;
+  let out = ''; const inv = engine.matrixWorld.clone().invert(), e = camera.position.clone().applyMatrix4(inv), A = Math.hypot(e.x, e.z), pe = Math.atan2(e.x, e.z), near = pickables.filter(o => !o.isInstancedMesh && !shells.some(S => S.mesh === o || S.cap === o) && !(o.material.userData && o.material.userData.clear));
+  const free = p => { const w = p.clone().applyMatrix4(engine.matrixWorld), d = w.clone().sub(camera.position), L = d.length(); ray.set(camera.position, d.normalize()); ray.near = 0; ray.far = L - 0.02; return !ray.intersectObjects(near, false).length; };
+  WINDOWED.forEach(S => { const W = S.win, f = W.open.value.x, op = smooth((f - 0.5)/0.5)*(overview || opening || stepIdx < 0 ? 0.8 : 0.5); if (op < 0.02 || S.inner) return;
+    W.list.forEach(w => [1, -1].forEach(sg => { let run = []; const flush = () => { if (run.length > 1) out += '<path d="' + pathOf(run) + '" fill="none" stroke="#33363f" stroke-width="0.9" stroke-opacity="' + op.toFixed(2) + '"/>'; run = []; }, N = 40, h = 1e-3*(w.s1 - w.s0);
       for (let i=0;i<=N;i++){ const s = w.s0 + (w.s1 - w.s0)*i/N, r = wallPair(W.loop, s)[0], k = (wallPair(W.loop, s + h)[0] - wallPair(W.loop, s - h)[0])/(2*h), c = (r + k*(e.y - s))/A; if (Math.abs(c) >= 1){ flush(); continue; }
-        const ph = pe + sg*Math.acos(c); if (inWindow(W, s, ph)) run.push(projE(r, s, ph)); else flush(); } flush(); })); });
-  return out;
+        const ph = pe + sg*Math.acos(c); if (inWindow(W, s, ph) && free(eLocal(r, s, ph))) run.push(projE(r, s, ph)); else flush(); } flush(); })); });
+  return goneNow = out;
 }
 function drawArrows(){
   if (STREAKS) STREAKS.draw();
@@ -4584,7 +4631,7 @@ function updateGauges(){
 /* ---------------- player ---------------- */
 function setStepUI(i){
   if (i !== stepIdx){ prevStep = stepIdx; stepT0 = clock(); stepBlend = RM ? 1 : 0; if (uiReady) setStepCut(overview ? -1 : i); if (LENS) LENS.setStep(i);
-    HOLD = (i >= 0 && !opening && STEPS[i].hold) ? STEPS[i].hold : null;
+    const sw = i >= 0 && !opening && STEPS[i].sweep; HOLD = (i >= 0 && !opening && (STEPS[i].hold || sw)) ? (sw ? Object.assign({}, STEPS[i].hold, {[sw.of]:sw.from}) : STEPS[i].hold) : null; SWEEP = sw ? {w:sw, t:0} : null;
     EVENTS.forEach(e => { if (HOLD && HOLD[e.when] !== undefined) e.on = false; });   // a step that holds what an event watches looks at it afresh: it fires if its condition holds
     if (HOLD && HOLD.drive !== undefined) eng.leverAnim = {from:eng.lever, to:HOLD.drive, t0:clock(), dur:RM ? 0 : 380, keep:true}; }
   stepIdx = i;
@@ -4773,6 +4820,7 @@ canvas.addEventListener('pointercancel', endPan, true);
 let tSec = 0;
 function updateModel(dt){
   Object.values(SPOOLS).forEach(S => { if (!S.linked) S.group.rotation.y = S.angle; });
+  POOLS.forEach(G => G.set(Q[G.sh.by] || 0));
   if (MECH){ MECH.place(); CHARGES.forEach(G => { const b = G.dense*(G.sh.by ? clamp(Q[G.sh.by] || 0, 0, 1) : 1); G.g.visible = b > 0.02; G.m.uniforms.body.value = 0.72*b + 0.2*Math.max(0, b - 0.7)/0.3; }); }
   const flick = RM ? 1 : 1 + 0.06*Math.sin(tSec*23.0)*Math.sin(tSec*7.3) + 0.03*Math.sin(tSec*41.0);
   glows.forEach(G => {
@@ -5140,7 +5188,7 @@ const LENS = STEPS.every(S => S.lens) ? (function(){
   return {
     el:lensEl, box, captionOf:capOf,
     circle:[L.cx, L.cy, r], key:() => viewOf(cur) + '|' + cap.textContent, path:() => path,
-    target:() => ({spot:VIEWS[viewOf(cur)].spot, zone:STEPS[viewOf(cur)].zone, points:VIEWS[viewOf(cur)].points || []}), captionRect:() => textRect(cap),
+    target:() => ({only:VIEWS[viewOf(cur)].line === 'spot', spot:VIEWS[viewOf(cur)].spot, zone:STEPS[viewOf(cur)].zone, points:VIEWS[viewOf(cur)].points || []}), captionRect:() => textRect(cap),
     route(P){ path = P; line.setAttribute('d', P ? pathOf(P) : ''); line.style.display = P ? '' : 'none'; },
     step:() => cur, caption:() => cap.textContent, busy:() => phase === 'out' || fade < 1,
     setStep(i){ want = i; if (RM){ cur = i; fade = 1; phase = 'in'; setCap(); } else if (want !== cur) phase = 'out'; },
@@ -5434,6 +5482,10 @@ window.__illustrate = {
   setTheta:th => { if (!MECH) return; MECH.set(th); SPOOLS[MECH.driver].angle = MECH.theta()*D2R*SPOOLS[MECH.driver].dir; settleQuantities(); updateModel(0); engine.updateMatrixWorld(true); rideLines(); },
   pose:(k, th) => MECH.pose(k, th).elements.slice(),
   mech:() => MECH,
+  // a skin's openings and the water in the tanks (for the checks)
+  gone:(name, s, ph) => { const S = shells.find(S => S.name === name && S.win); return S ? inWindow(S.win, s, ph*D2R) : null; },
+  pools:() => POOLS.map(G => { const p = G.meshes[1].geometry.attributes.position.array, h = []; for (let i=0;i<p.length;i+=3) if (Math.abs(p[i+2]) > 1e-3) h.push(-p[i]);      // (where the tank is lower than the water, the surface has no width)
+    return {by:G.sh.by, level:G.level(), low:Math.min(...h), high:Math.max(...h)}; }),
   names:()=>NAMES.map((N, i) => { const R = DATA.routes && DATA.routes[stateKey()]; return {name:N.name, part:N.id, shown:N.shown, planned:!!(R && R.names && R.names[i]), box:N.r, paths:N.paths, el:N.el}; }),
   frames:()=>FRAMES.map(F => ({el:F.el, step:F.f.step, drive:F.f.drive, on:F.on})), press:i=>pressFrame(FRAMES[i]),
   fact:()=>({shown:factShown, sel:cardSel(), ret:factReturn}), showFact,

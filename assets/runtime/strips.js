@@ -22,7 +22,7 @@ const MACHINE = (function(){
     out.pos = A; out.nor = B;
   }
   function bake(m, toWorld, planes, out){
-    if (MECH && (!planes || planes.length < 2)){ carry(m, toWorld, out); return; }
+    if (FAST && (!planes || planes.length < 2)){ carry(m, toWorld, out); return; }
     const src = m.geometry, g = src.index ? src.toNonIndexed() : src; if (!g.attributes.position || !g.attributes.position.count) return; if (!g.attributes.normal) g.computeVertexNormals();
     const p = g.attributes.position, n = g.attributes.normal, nm = new T.Matrix3().getNormalMatrix(toWorld), a = new T.Vector3(), b = new T.Vector3(), flip = toWorld.determinant() < 0;
     const vert = i => { a.fromBufferAttribute(p, i).applyMatrix4(toWorld); b.fromBufferAttribute(n, i).applyMatrix3(nm).normalize(); return [a.x, a.y, a.z, b.x, b.y, b.z]; };
@@ -33,11 +33,23 @@ const MACHINE = (function(){
   }
   // a machine with a crank is taken at the crank angle the picture asks for (its opening angle unless told), one drawing for each
   const kept = new Map(), done = new Map();      // done: what stands still, cut once and for all
-  function get(th, hide){
-    if (!MECH) return take(); const t = th === undefined ? MECH.start : th, key = t + '|' + [...hide].sort().join();
+  const FAST = !!MECH || WINDOWED.length > 0 || POOLS.length > 0;      // drawn in several states: each part cut once, kept as plain arrays
+  // a skin with windows for a picture: fine pieces along the outlines, large ones elsewhere
+  function skinOf(S, toWorld, out){
+    const pos = [], put = (s0, s1, a, b, deep) => { const n = [[s0, a], [s1, a], [s0, b], [s1, b], [(s0 + s1)/2, (a + b)/2]].filter(q => inWindow(S.win, q[0], q[1])).length; if (n === 5) return; if (deep && (n || deep > 2)){ const m = (s0 + s1)/2, c = (a + b)/2; put(s0, m, a, c, deep - 1); put(m, s1, a, c, deep - 1); put(s0, m, c, b, deep - 1); put(m, s1, c, b, deep - 1); return; } if (n > 2) return;
+      [0, 1].forEach(k => { const r0 = wallPair(S.win.loop, s0)[k], r1 = wallPair(S.win.loop, s1)[k], A = [r0, s0, a], B = [r1, s1, a], C = [r0, s0, b], D = [r1, s1, b]; (k ? [A, B, C, C, B, D] : [A, C, B, C, D, B]).forEach(q => { const v = eLocal(q[0], q[1], q[2]); pos.push(v.x, v.y, v.z); }); }); };
+    const all = S.win.loop.map(p => p[1]), s0 = Math.min(...all) + 1e-3, s1 = Math.max(...all) - 1e-3; for (let i=0;i<24;i++) for (let j=0;j<30;j++) put(s0 + (s1 - s0)*i/24, s0 + (s1 - s0)*(i + 1)/24, TAU*j/30, TAU*(j + 1)/30, 3);
+    const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); const m = mergeSmooth(g, S); carry({geometry:m}, toWorld, out);
+  }
+  // round normals for those pieces
+  function mergeSmooth(g){ const p = g.attributes.position, n = new Float32Array(p.count*3); for (let i=0;i<p.count;i+=3){ const a = new T.Vector3().fromBufferAttribute(p, i), b = new T.Vector3().fromBufferAttribute(p, i+1), c = new T.Vector3().fromBufferAttribute(p, i+2), f = b.clone().sub(a).cross(c.clone().sub(a)).normalize(); [a, b, c].forEach((v, k) => { const l = Math.hypot(v.x, v.z) || 1, sg = f.x*v.x + f.z*v.z > 0 ? 1 : -1; const q = new T.Vector3(sg*v.x/l, f.y, sg*v.z/l).normalize(); n.set([q.x, q.y, q.z], 3*(i + k)); }); } g.setAttribute('normal', new T.BufferAttribute(n, 3)); return g; }
+  function get(th, hide, level){
+    if (!FAST) return take(); if (!MECH) return state(level, hide); const t = th === undefined ? MECH.start : th, key = t + '|' + [...hide].sort().join();
     if (!kept.has(key)){ const now = MECH.theta(); MECH.set(t); MECH.place(); made = null; kept.set(key, take(hide)); MECH.set(now); MECH.place(); engine.updateMatrixWorld(true); }
     return kept.get(key);
   }
+  // a machine with tanks, at one level of its water
+  function state(level, hide){ const key = (level === undefined ? 'now' : level) + '|' + [...hide].sort().join(); if (!kept.has(key)){ const was = POOLS.map(G => G.level()); if (level !== undefined) POOLS.forEach(G => G.set(level)); made = null; kept.set(key, take(hide)); POOLS.forEach((G, i) => G.set(was[i])); } return kept.get(key); }
   function take(hide){
     if (made) return made; engine.updateMatrixWorld(true); const sets = new Map(), tmp = M4(), world = engine.matrixWorld;
     const seen = o => { for (let q = o; q && q !== engine; q = q.parent) if (!q.visible) return false; return true; };
@@ -47,10 +59,10 @@ const MACHINE = (function(){
       const kind = mt === P(id).capMat || mt.userData.voids ? 'cut' : mt.userData.gas ? 'gas' : mt.userData.glass ? 'glass' : mt.userData.clear ? 'liquid' : 'body', mv = MOVERS[id], key = id + '|' + kind, S = sets.get(key) || sets.set(key, {id, kind, pos:[], nor:[]}).get(key), planes = mt.clippingPlanes;
       // a part that moves is taken in the pose it has at rest, and put into place when it is drawn
       const base = mv ? world.clone().multiply(mv.g.matrixWorld.clone().invert()).multiply(o.matrixWorld) : o.matrixWorld;
-      if (MECH){ let Q = MECH.still(o) && done.get(o); if (!Q){ Q = []; for (let i=0;i<(o.isInstancedMesh ? o.count : 1);i++){ if (o.isInstancedMesh) o.getMatrixAt(i, tmp); else tmp.identity(); const q = {pos:[], nor:[]}; bake(o, base.clone().multiply(tmp), planes, q); Q.push(q); } if (MECH.still(o)) done.set(o, Q); }
+      if (FAST){ const calm = MECH ? MECH.still(o) : !mt.userData.pool; let Q = calm && done.get(o); const W = mt.userData.windows && shells.find(S => S.mesh === o); if (!Q){ Q = []; for (let i=0;i<(o.isInstancedMesh ? o.count : 1);i++){ if (o.isInstancedMesh) o.getMatrixAt(i, tmp); else tmp.identity(); const q = {pos:[], nor:[]}; if (W) skinOf(W, base, q); else bake(o, base.clone().multiply(tmp), planes, q); Q.push(q); } if (calm) done.set(o, Q); }
         (S.bits || (S.bits = [])).push(...Q); return; }
       if (o.isInstancedMesh) for (let i=0;i<o.count;i++){ o.getMatrixAt(i, tmp); bake(o, base.clone().multiply(tmp), planes, S); } else bake(o, base, planes, S); });
-    if (MECH) sets.forEach(S => { let n = 0; S.bits.forEach(q => { n += q.pos.length; }); S.pos = new Float32Array(n); S.nor = new Float32Array(n); n = 0; S.bits.forEach(q => { S.pos.set(q.pos, n); S.nor.set(q.nor, n); n += q.pos.length; }); });
+    if (FAST) sets.forEach(S => { let n = 0; S.bits.forEach(q => { n += q.pos.length; }); S.pos = new Float32Array(n); S.nor = new Float32Array(n); n = 0; S.bits.forEach(q => { S.pos.set(q.pos, n); S.nor.set(q.nor, n); n += q.pos.length; }); });
     const box = new T.Box3(), v = new T.Vector3(), L = [...sets.values()].filter(S => S.pos.length);
     L.forEach(S => { for (let i=0;i<S.pos.length;i+=3) box.expandByPoint(v.set(S.pos[i], S.pos[i+1], S.pos[i+2])); });
     const sz = box.getSize(new T.Vector3()); return made = {sets:L, box, long:Math.max(sz.x, sz.y, sz.z, 1e-6)};
@@ -68,7 +80,7 @@ const MACHINE = (function(){
 })();
 Object.assign(PROPS, {
   machine(P, o){
-    const hide = new Set(o.hide || []), M = MACHINE.get(o.crank, hide), k = (o.size || 1)/M.long, c = M.box.getCenter(new T.Vector3()), paint = o.paint || {}, W = engine.matrixWorld, moved = o.move || {};
+    const hide = new Set(o.hide || []), M = MACHINE.get(o.crank, hide, o.level), k = (o.size || 1)/M.long, c = M.box.getCenter(new T.Vector3()), paint = o.paint || {}, W = engine.matrixWorld, moved = o.move || {};
     P.in({at:[-c.x*k, -M.box.min.y*k, -c.z*k], sc:k}, P => {
       M.sets.forEach(S => { if (hide.has(S.id) || S.kind === 'gas' && !paint[S.id]) return; const col = paint[S.id], g = MACHINE.geoOf(S.pos, S.nor), mv = MOVERS[S.id];
         if (mv){ const m = moverPose(mv.mv, clamp(moved[S.id] ?? 0, 0, 1)); g.applyMatrix4(W.clone().multiply(m).multiply(W.clone().invert())); }

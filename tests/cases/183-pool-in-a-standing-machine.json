@@ -1,0 +1,17 @@
+{
+ "about": "water lying in a tank of a machine that stands",
+ "base": "blender",
+ "expect": "a pool lies in a machine that lies down",
+ "patch": [
+  {
+   "append": "parts/0/shapes",
+   "value": {
+    "type": "pool",
+    "outer": 2,
+    "from": 1,
+    "to": 3,
+    "by": "speed"
+   }
+  }
+ ]
+}

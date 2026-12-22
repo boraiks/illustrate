@@ -102,6 +102,30 @@ def auto_distance(ext):
     return 4.023 * max(s1 - s0, 3.4 * R)
 
 
+def moved(d, pts):
+    """the same points of every part that moves, where it stands at the end of its move (the page's moverPose)"""
+    F, out = Frame(d), []
+    for p in d.get("parts", []):
+        mv = p.get("move")
+        if not isinstance(mv, dict):
+            continue
+        r, s, ph = F.point(mv.get("pivot") or [0, 0, 0])
+        o, a = loc(r, s, ph), math.radians(ph)
+        ax = {"axial": (0.0, 1.0, 0.0), "radial": (math.sin(a), 0.0, math.cos(a))}.get(mv.get("axis"), (math.cos(a), 0.0, -math.sin(a)))
+        t = math.radians(mv.get("turn") or 0)
+        c, n = math.cos(t), math.sin(t)
+        up, along = mv.get("shift") or (0, 0)
+        for q in pts:
+            if q[3] != p["id"]:
+                continue
+            v = [q[k] - o[k] for k in range(3)]
+            w = MX.cross(ax, v)
+            d_ = sum(ax[k] * v[k] for k in range(3))
+            e = [v[k] * c + w[k] * n + ax[k] * d_ * (1 - c) + o[k] for k in range(3)]
+            out.append((e[0] + up * math.sin(a), e[1] + along, e[2] + up * math.cos(a), q[3]))
+    return out
+
+
 def sample_parts(d, step_len, n_round, solid=False, sweep=False):
     """Points of every drawing primitive: [(x, y, z, part id), ...]. step_len: the largest gap along a line (in the
     subject's units); n_round: samples round the axis for turned surfaces. sweep: a part that a crank moves is sampled
@@ -172,7 +196,26 @@ def sample_parts(d, step_len, n_round, solid=False, sweep=False):
         for sh in part.get("shapes", []):
             t = sh.get("type")
             n_before = len(out)
-            if t in ("gear", "cam", "roller", "charge", "spark"):
+            if t == "pool":          # water in a tank, half full: its outer side and its surface
+                up = lambda r, h: math.acos(max(-1.0, min(1.0, -h / r))) if r > 1e-6 else 0.0
+                rad = lambda x, s: 0.0 if x is None else F.radius(x if not isinstance(x, str) else {"wall": x}, s)
+                n = max(3, int((sh["to"] - sh["from"]) / step_len))
+                ss = [sh["from"] + (sh["to"] - sh["from"]) * i / n for i in range(n + 1)]
+                big = max(rad(sh["outer"], s) for s in ss)
+                h = (sh.get("low", -big) + sh.get("high", big)) / 2
+                for s in ss:
+                    ro, ri = rad(sh["outer"], s), rad(sh.get("inner"), s)
+                    a = up(ro, h)
+                    for j in range(25):
+                        q = a * (j / 12 - 1)
+                        add((ro * math.cos(q), s, -ro * math.sin(q), pid))
+                    zo = math.sqrt(max(0.0, ro * ro - h * h)) if ro > abs(h) else 0.0
+                    zi = min(zo, math.sqrt(max(0.0, ri * ri - h * h)) if ri > abs(h) else 0.0)
+                    for j in range(7):
+                        z = zi + (zo - zi) * j / 6
+                        for sg in (1, -1):
+                            add((-h, s, sg * z, pid))
+            elif t in ("gear", "cam", "roller", "charge", "spark"):
                 m, key = sh["_mech"]
                 if t in ("gear", "cam"):
                     rim = MX.rim_of(m, sh, 72)

@@ -198,7 +198,7 @@ def line_tests(engine):
     crossing = [[(400, 580), (500, 600)], [(400, 600), (500, 580)]]
     bad += say(any("text" in p for p in validate.line_problems(dict(none, lens=old), gate)) and any("touches" in p for p in validate.line_problems(dict(none, labels=crossing), {"rects": [], "circle": None}))
                and not validate.line_problems(step, gate, ()), "the build's own check refuses that old line and two crossing lines, and passes the new ones")
-    for n in ("blender", "kettle", "jet-engine", "water-pump", "hair-dryer", "ducted-fan", "petrol-engine"):
+    for n in ("blender", "kettle", "jet-engine", "water-pump", "hair-dryer", "ducted-fan", "petrol-engine", "submarine"):
         o = {"blender": out, "petrol-engine": engine}.get(n) or validate.validate(load(n))[1]
         w = check_page(o)
         bad += say(w >= 5.9, "%s: every line in every plain view is %.1f px or more from all text" % (n, w))
@@ -319,6 +319,7 @@ def mech_tests(engine):
 
 def window_tests():
     """windows in a round skin: what is taken away, what the build takes for visible, and what stays as it was"""
+    import math
     import windows as WN
     bad = 0
 
@@ -344,6 +345,23 @@ def window_tests():
     see = lambda r, s, ph: sight.sees(OL.loc(r, s, ph), "nothing", cam, {})
     bad += say(see(1.9, 24, -40) and see(3.3, 8.6, -60), "a part in an opening is seen")
     bad += say(not see(3.3, 11.0, -20) and not see(3.3, 24, 80), "one behind the skin that is left is not")
+    # the page opens the same places: tests/parity-harness.html compares it with this file
+    sub = json.loads((ROOT / "examples" / "submarine.json").read_text(encoding="utf-8"))
+    out = validate.validate(copy.deepcopy(sub))[1]
+    grid = [(round(1.5 + 0.83 * i, 2), -130.3 + 11 * j) for i in range(40) for j in range(19)]
+    want = {n: "".join("1" if WN.inside(next(s for p in out["parts"] for s in p["shapes"] if s.get("name") == n), s_, a) else "0" for s_, a in grid) for n in ("skin", "inner")}
+    kept = HERE / "fixtures" / "window-points.json"
+    if "--fixtures" in sys.argv:
+        kept.write_text(json.dumps({"points": grid, "gone": want}) + "\n", encoding="utf-8", newline="\n")
+    bad += say(kept.exists() and json.loads(kept.read_text(encoding="utf-8")) == json.loads(json.dumps({"points": grid, "gone": want})), "tests/fixtures/window-points.json is what the build works out today (else: run with --fixtures)")
+    # a tank half full: its surface is level, inside the tank, and halfway up
+    pool = next(s for p in out["parts"] for s in p["shapes"] if s["type"] == "pool")
+    pts = OL.sample_parts({"walls": out["walls"], "parts": [{"id": "x", "shapes": [pool]}]}, 0.3, 24)
+    top, F = max(-q[0] for q in pts), OL.Frame(out)
+    bad += say(abs(top - (pool["low"] + pool["high"]) / 2) < 1e-6 and sum(abs(-q[0] - top) < 1e-6 for q in pts) > 60 and all(math.hypot(q[0], q[2]) <= F.radius({"wall": pool["outer"]}, q[1]) + 1e-6 for q in pts), "water in a half-full tank stands level and inside it")
+    import lens as LN
+    st = [LN.step_state(out, s)["water"] for s in out["steps"]]
+    bad += say(st[0] < 0.1 and 0.4 < st[1] < 0.6 and st[2] == 1 and 0.4 < st[5] < 0.6, "the steps show the tanks empty, filling, full and emptying (%s)" % ", ".join("%.2f" % v for v in st))
     return bad
 
 

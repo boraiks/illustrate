@@ -1,0 +1,11 @@
+{
+ "about": "a magnifier's line that should go to a part",
+ "base": "submarine",
+ "expect": "line is \"spot\" or left out",
+ "patch": [
+  {
+   "set": "steps/0/lens/line",
+   "value": "motor"
+  }
+ ]
+}
