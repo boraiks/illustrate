@@ -24,6 +24,9 @@ varying vec3 vN; varying float vId; varying vec3 vP;
 #ifdef BORE
 uniform vec4 bore[BORE];
 #endif
+#ifdef WIN_N
+${WIN_GLSL}
+#endif
 #ifdef VOIDS
 uniform vec4 voidA[VOIDS]; uniform vec4 voidB[VOIDS];${VOID_GLSL}
 #endif
@@ -36,6 +39,9 @@ void main(){
   for (int i=0; i<BORE; i++){ float sb = sin(bore[i].x), cb = cos(bore[i].x), tb = vP.x*cb - vP.z*sb; if (vP.x*sb + vP.z*cb > bore[i].w && tb*tb + (vP.y - bore[i].y)*(vP.y - bore[i].y) < bore[i].z*bore[i].z) discard; }
   #endif
   vec3 n = normalize(vN); if (!gl_FrontFacing) n = -n; float id = vId;
+  #ifdef WIN_N
+  if (winO.x > 0.002){ float wd = winD(vP); if (wd < 0.0) discard; if (wd < winO.z) id += 0.23; }      // an ink line where the pale edge meets the paint
+  #endif
   #ifdef FILLED
   if (!gl_FrontFacing){ n = vec3(0.0, 0.0, 1.0); id += 0.37; }
   #endif
@@ -100,6 +106,7 @@ void main(){
       const m = new T.ShaderMaterial({uniforms:{oid:{value:(++oid*0.1372549) % 1}}, vertexShader:NVS, fragmentShader:NFS, clipping:clip, side:m0 ? m0.side : T.FrontSide});
       if (clip){ m.clippingPlanes = m0.clippingPlanes; m.clipIntersection = m0.clipIntersection; }
       if (m0 && m0.userData.bores){ m.defines = {BORE:m0.userData.bores.length}; m.uniforms.bore = m0.uniforms.bore; } if (m0 && m0.userData.filled) m.defines = Object.assign({FILLED:''}, m.defines);
+      if (m0 && m0.userData.windows){ m.defines = {WIN_N:m0.defines.WIN_N, WIN_C:m0.defines.WIN_C}; ['winP', 'winI', 'winB', 'winO'].forEach(k => { m.uniforms[k] = m0.uniforms[k]; }); }
       if (m0 && m0.userData.voids){ m.defines = {VOIDS:m0.userData.voids.A.length}; m.uniforms.voidA = {value:m0.userData.voids.A}; m.uniforms.voidB = {value:m0.userData.voids.B}; m.side = T.DoubleSide; }
       o.userData.nmat = m;
     }
@@ -217,7 +224,7 @@ const LENS = STEPS.every(S => S.lens) ? (function(){
     if (wedge) wedge = wedgeFor(S.ports);
     const open = !!wedge, a0 = open ? wedge[0]*D2R : 0, a1 = open ? wedge[1]*D2R : 0;
     const phi0 = open ? a1 : 0, dphi = open ? TAU - (a1 - a0) : TAU;
-    const m = new T.Mesh(revolveGeo(S.loops, phi0, dphi, Math.max(24, Math.ceil(S.segs*1.5*dphi/TAU)), S.matOf), S.mats); m.userData.part = S.id;
+    const m = new T.Mesh(revolveGeo(S.loops, phi0, dphi, Math.max(24, Math.ceil(S.segs*1.5*dphi/TAU)), S.matOf), S.lensMats || S.mats); m.userData.part = S.id;
     own(m, engine, vi);
     if (open){ const c = new T.Mesh(capGeo(S.loops, phi0, phi0 + dphi, S.ports), capM); c.userData.part = S.id; own(c, engine, vi); }
     return m;

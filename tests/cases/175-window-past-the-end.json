@@ -1,0 +1,15 @@
+{
+ "about": "a window that runs off the bow",
+ "base": "../tests/fixtures/submarine-hull",
+ "expect": "past the end of the skin",
+ "patch": [
+  {
+   "set": "parts/0/shapes/0/windows/0/outline/0/0",
+   "value": -1
+  },
+  {
+   "set": "parts/0/shapes/0/windows/0/outline/11/0",
+   "value": -1
+  }
+ ]
+}

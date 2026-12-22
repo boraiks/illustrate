@@ -1,0 +1,60 @@
+{
+ "about": "a window in a body without an inside",
+ "base": "../tests/fixtures/submarine-hull",
+ "expect": "solid somewhere",
+ "patch": [
+  {
+   "set": "parts/0/shapes/0/profile",
+   "value": [
+    [
+     0,
+     0
+    ],
+    [
+     2,
+     1
+    ],
+    [
+     3.7,
+     5
+    ],
+    [
+     3.7,
+     28
+    ],
+    [
+     0,
+     33
+    ]
+   ]
+  },
+  {
+   "delete": "parts/0/shapes/0/faces"
+  },
+  {
+   "set": "parts/0/shapes/0/windows",
+   "value": [
+    {
+     "outline": [
+      [
+       8,
+       -100
+      ],
+      [
+       14,
+       -100
+      ],
+      [
+       14,
+       10
+      ],
+      [
+       8,
+       10
+      ]
+     ]
+    }
+   ]
+  }
+ ]
+}

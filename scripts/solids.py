@@ -7,6 +7,7 @@ import math
 import expand as EX
 import mech as MX
 import outline as OL
+import windows as WN
 
 SKIP = {"contents", "flame", "spray", "charge", "spark"}
 TOUCH = 0.006      # solids must come this close, as a share of the machine's length (about 3 px on the page)
@@ -69,6 +70,7 @@ class Node:
         self.pid, self.sh, self.k = pid, sh, k
         self.layer = sh.get("layer") if sh.get("type") == "revolve" and not sh.get("whole") else None
         self.clip = sh.get("clip") or (sh.get("layer") if sh.get("type") == "loft" else None) or sh.get("cutWith")
+        self.win = sh.get("windows")        # openings with an outline, in a skin that is not cut by a wedge
         self.gone = sh.get("with")          # taken away whole when its layer's cut reaches it
         self.spool = sh.get("spool")
         self.key = sh["_mech"][1] if sh.get("_mech") else None
@@ -531,7 +533,7 @@ def analyse(d, ext):
                 gone.add(i)
         edges = []
         for i, j, c in pairs:
-            if i in gone or j in gone:
+            if i in gone or j in gone or not beside(N[i], N[j], tol) or not beside(N[j], N[i], tol):
                 continue
             wa, wb = [cuts.get(n.layer or n.clip) if (n.layer or n.clip) else None for n in (N[i], N[j])]
             # two turned solids touch all round: some angle must be left on both
@@ -543,6 +545,14 @@ def analyse(d, ext):
         live = [i for i in range(len(N)) if i not in gone and id(N[i]) not in closed_bad]
         report(groups(live, [(i, j) for i, j in edges if id(N[i]) not in closed_bad and id(N[j]) not in closed_bad]), name, cuts)
     return problems, autos, N
+
+
+def beside(skin, n, tol):
+    """does n touch this skin anywhere outside its windows? (true for a skin without any)"""
+    if not skin.win:
+        return True
+    near = [p for p in n.pts if skin.dist(p) <= tol] or [p for p in skin.pts if n.dist(p) <= tol]
+    return any(not WN.inside(skin.sh, p[1], deg(p)) for p in near) or not near
 
 
 def fix_for(p):
@@ -557,6 +567,8 @@ def fix_for(p):
         if t in ("revolve", "lathe", "loft", "housing"):
             return "Something must carry it: extend it by %s to meet %s, or give the housing a shelf or a floor there (\"housing\" with \"shelves\"), or add a ring or plate between them." % (g, near)
         return "Close the gap of %s to %s: a part of a machine is always held by something." % (g, near)
+    if p["near"] and p["near"].win:
+        return "It sits on skin that a window takes away. Move it, or draw the window's outline round it."
     w = p["cuts"].get((p["near"].layer or p["near"].clip) if p["near"] else None)
     where = " (%g to %g)" % tuple(w) if w else ""
     if t == "array":

@@ -1,0 +1,32 @@
+{
+ "about": "an outline traced in the wrong order",
+ "base": "../tests/fixtures/submarine-hull",
+ "expect": "crosses itself",
+ "patch": [
+  {
+   "set": "parts/0/shapes/0/windows",
+   "value": [
+    {
+     "outline": [
+      [
+       6,
+       -100
+      ],
+      [
+       12,
+       10
+      ],
+      [
+       12,
+       -100
+      ],
+      [
+       6,
+       10
+      ]
+     ]
+    }
+   ]
+  }
+ ]
+}

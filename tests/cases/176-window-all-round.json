@@ -1,0 +1,32 @@
+{
+ "about": "a window that leaves nothing to hold the hull together",
+ "base": "../tests/fixtures/submarine-hull",
+ "expect": "degrees round the skin",
+ "patch": [
+  {
+   "set": "parts/0/shapes/0/windows",
+   "value": [
+    {
+     "outline": [
+      [
+       8,
+       -170
+      ],
+      [
+       12,
+       -170
+      ],
+      [
+       12,
+       100
+      ],
+      [
+       8,
+       100
+      ]
+     ]
+    }
+   ]
+  }
+ ]
+}

@@ -656,6 +656,7 @@ Before the book style the side pictures were small lit scenes: props in a settin
 | `segments` | 8..360 | 120 | steps round |
 | `spool` | spool name | none | tags it as turning |
 | `vents` | object | none | slots pressed into the wall |
+| `windows` | list of 1 to 4 | none | openings with an outline, instead of layer: the skin stays whole round them |
 | `loose` | a reason in words | none | only for a thing that really is apart (a lid shown lifted off); everything else must touch the machine |
 | `about` | axis name | the main axis | stands on this axis: every r, s and phi is then measured about it |
 | `rides` | slider link, its ".rod", or follower link | none | moves with the piston (s = 0 is its pin), the rod (its axis is the crank's, r and phi from the crankpin, phi 0 toward the piston) or the valve (as it stands when shut) |
@@ -687,6 +688,17 @@ Before the book style the side pictures were small lit scenes: props in a settin
 
 ```json
 {"type": "housing", "name": "body", "outline": [[4.6, 0, 1], [5, 0.6, 1], [4.8, 8.3, 1], [3.7, 10.4]], "thickness": 0.4, "top": true, "hole": 1.2, "shelves": [{"s": 1.6, "inner": 0.6, "thick": 0.4}], "feet": {"count": 4, "r": 3.8, "radius": 0.5, "height": 0.45}, "material": "plastic-red", "layer": "shell"}
+```
+
+### revolve.windows[]
+
+| key | type and range | default | meaning |
+|---|---|---|---|
+| `outline` | 3 to 40 points [s, phi] | required | traced once round the opening, on the skin; under 200 degrees round, clear of the skin's ends and of the other windows |
+| `round` | length | 0 | rounds the corners |
+
+```json
+{"outline": [[6, -120], [13, -120], [13, 10], [6, 10]], "round": 0.5}
 ```
 
 ### housing.feet

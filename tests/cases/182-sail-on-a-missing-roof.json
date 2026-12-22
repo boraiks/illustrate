@@ -1,0 +1,41 @@
+{
+ "about": "a sail that stands on skin the window takes away",
+ "base": "../tests/fixtures/submarine-hull",
+ "expect": "skin that a window takes away",
+ "patch": [
+  {
+   "set": "parts/0/shapes/0/windows",
+   "value": [
+    {
+     "outline": [
+      [
+       11.5,
+       -140
+      ],
+      [
+       20,
+       -140
+      ],
+      [
+       20,
+       10
+      ],
+      [
+       11.5,
+       10
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "delete": "parts/1/shapes/2"
+  },
+  {
+   "delete": "parts/1/shapes/1"
+  },
+  {
+   "delete": "parts/4/shapes/1"
+  }
+ ]
+}

@@ -1,0 +1,52 @@
+{
+ "about": "two windows with a sliver of skin between them",
+ "base": "../tests/fixtures/submarine-hull",
+ "expect": "strip of skin",
+ "patch": [
+  {
+   "set": "parts/0/shapes/0/windows",
+   "value": [
+    {
+     "outline": [
+      [
+       6,
+       -100
+      ],
+      [
+       12,
+       -100
+      ],
+      [
+       12,
+       10
+      ],
+      [
+       6,
+       10
+      ]
+     ]
+    },
+    {
+     "outline": [
+      [
+       12.1,
+       -80
+      ],
+      [
+       18,
+       -80
+      ],
+      [
+       18,
+       10
+      ],
+      [
+       12.1,
+       10
+      ]
+     ]
+    }
+   ]
+  }
+ ]
+}

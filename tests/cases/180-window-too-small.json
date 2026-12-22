@@ -1,0 +1,32 @@
+{
+ "about": "a window nobody could look through",
+ "base": "../tests/fixtures/submarine-hull",
+ "expect": "across",
+ "patch": [
+  {
+   "set": "parts/0/shapes/0/windows",
+   "value": [
+    {
+     "outline": [
+      [
+       6,
+       -40
+      ],
+      [
+       6.3,
+       -40
+      ],
+      [
+       6.3,
+       -30
+      ],
+      [
+       6,
+       -30
+      ]
+     ]
+    }
+   ]
+  }
+ ]
+}

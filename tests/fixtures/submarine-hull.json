@@ -1,0 +1,1147 @@
+{
+ "format": "illustrate/1",
+ "facts": "offline",
+ "boxes": [],
+ "meta": {
+  "title": "Submarine",
+  "intro": "A submarine is a ship that can sink on purpose and come up again. It takes water into its tanks to dive, and blows it out to rise.",
+  "drawingLabel": "Cutaway drawing of a submarine with three openings in its hull"
+ },
+ "spools": {
+  "screw": {
+   "speed": "spin",
+   "max": 1.2,
+   "dir": 1
+  }
+ },
+ "motion": {
+  "drive": {
+   "name": "Motor",
+   "idle": 0.2,
+   "start": 0.5,
+   "labels": [
+    "Off",
+    "Slow",
+    "Fast"
+   ]
+  },
+  "quantities": {
+   "target": {
+    "type": "table",
+    "of": "drive",
+    "points": [
+     [
+      0,
+      0
+     ],
+     [
+      0.1,
+      0.1
+     ],
+     [
+      1,
+      1
+     ]
+    ]
+   },
+   "spin": {
+    "type": "lag",
+    "target": "target",
+    "up": 0.8,
+    "down": 1.2
+   }
+  },
+  "running": "spin",
+  "gauges": [
+   {
+    "name": "Propeller",
+    "of": "spin"
+   }
+  ]
+ },
+ "parts": [
+  {
+   "id": "hull",
+   "name": "Hull",
+   "shapes": [
+    {
+     "type": "revolve",
+     "name": "skin",
+     "outer": true,
+     "materials": [
+      "paint-yellow",
+      "paint-white"
+     ],
+     "faces": [
+      [
+       0,
+       20,
+       41,
+       1
+      ]
+     ],
+     "segments": 160,
+     "profile": [
+      [
+       0.0,
+       0.0,
+       1
+      ],
+      [
+       0.483,
+       0.053,
+       1
+      ],
+      [
+       0.958,
+       0.211,
+       1
+      ],
+      [
+       1.416,
+       0.472,
+       1
+      ],
+      [
+       1.85,
+       0.831,
+       1
+      ],
+      [
+       2.252,
+       1.281,
+       1
+      ],
+      [
+       2.616,
+       1.816,
+       1
+      ],
+      [
+       2.935,
+       2.426,
+       1
+      ],
+      [
+       3.204,
+       3.1,
+       1
+      ],
+      [
+       3.418,
+       3.827,
+       1
+      ],
+      [
+       3.574,
+       4.595,
+       1
+      ],
+      [
+       3.668,
+       5.391,
+       1
+      ],
+      [
+       3.7,
+       6.2,
+       1
+      ],
+      [
+       3.7,
+       12,
+       1
+      ],
+      [
+       3.7,
+       20,
+       1
+      ],
+      [
+       3.645,
+       22.5,
+       1
+      ],
+      [
+       3.404,
+       25,
+       1
+      ],
+      [
+       2.923,
+       27.5,
+       1
+      ],
+      [
+       2.146,
+       30,
+       1
+      ],
+      [
+       1.406,
+       32,
+       1
+      ],
+      [
+       0.95,
+       33.2,
+       1
+      ],
+      [
+       0.5,
+       33.2
+      ],
+      [
+       1.146,
+       32,
+       1
+      ],
+      [
+       1.886,
+       30,
+       1
+      ],
+      [
+       2.663,
+       27.5,
+       1
+      ],
+      [
+       3.144,
+       25,
+       1
+      ],
+      [
+       3.385,
+       22.5,
+       1
+      ],
+      [
+       3.44,
+       20,
+       1
+      ],
+      [
+       3.44,
+       12,
+       1
+      ],
+      [
+       3.44,
+       6.2,
+       1
+      ],
+      [
+       3.411,
+       5.425,
+       1
+      ],
+      [
+       3.323,
+       4.663,
+       1
+      ],
+      [
+       3.178,
+       3.927,
+       1
+      ],
+      [
+       2.979,
+       3.23,
+       1
+      ],
+      [
+       2.729,
+       2.584,
+       1
+      ],
+      [
+       2.432,
+       2.0,
+       1
+      ],
+      [
+       2.094,
+       1.487,
+       1
+      ],
+      [
+       1.72,
+       1.056,
+       1
+      ],
+      [
+       1.316,
+       0.712,
+       1
+      ],
+      [
+       0.89,
+       0.462,
+       1
+      ],
+      [
+       0.449,
+       0.311,
+       1
+      ],
+      [
+       0.0,
+       0.26,
+       1
+      ]
+     ],
+     "windows": [
+      {
+       "round": 0.35,
+       "outline": [
+        [
+         3.0,
+         -118
+        ],
+        [
+         5.4,
+         -118
+        ],
+        [
+         5.4,
+         -134
+        ],
+        [
+         9.6,
+         -134
+        ],
+        [
+         9.6,
+         -100
+        ],
+        [
+         10.4,
+         -100
+        ],
+        [
+         10.4,
+         16
+        ],
+        [
+         7.6,
+         16
+        ],
+        [
+         7.6,
+         34
+        ],
+        [
+         4.4,
+         34
+        ],
+        [
+         4.4,
+         8
+        ],
+        [
+         3.0,
+         8
+        ]
+       ]
+      },
+      {
+       "round": 0.35,
+       "outline": [
+        [
+         11.9,
+         -128
+        ],
+        [
+         13.0,
+         -128
+        ],
+        [
+         13.0,
+         -62
+        ],
+        [
+         18.6,
+         -62
+        ],
+        [
+         18.6,
+         -122
+        ],
+        [
+         20.2,
+         -122
+        ],
+        [
+         20.2,
+         24
+        ],
+        [
+         17.4,
+         24
+        ],
+        [
+         17.4,
+         40
+        ],
+        [
+         12.8,
+         40
+        ],
+        [
+         12.8,
+         20
+        ],
+        [
+         11.9,
+         20
+        ]
+       ]
+      },
+      {
+       "round": 0.35,
+       "outline": [
+        [
+         21.6,
+         -116
+        ],
+        [
+         23.2,
+         -116
+        ],
+        [
+         23.2,
+         -130
+        ],
+        [
+         27.4,
+         -130
+        ],
+        [
+         27.4,
+         -30
+        ],
+        [
+         28.4,
+         -30
+        ],
+        [
+         28.4,
+         14
+        ],
+        [
+         25.2,
+         14
+        ],
+        [
+         25.2,
+         34
+        ],
+        [
+         22.4,
+         34
+        ],
+        [
+         22.4,
+         4
+        ],
+        [
+         21.6,
+         4
+        ]
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "sail",
+   "name": "Sail",
+   "detail": "off",
+   "shapes": [
+    {
+     "type": "plate",
+     "name": "sailBody",
+     "phi": -90,
+     "outline": [
+      [
+       13.6,
+       3.3
+      ],
+      [
+       13.9,
+       6.6
+      ],
+      [
+       14.3,
+       6.95
+      ],
+      [
+       17.0,
+       6.95
+      ],
+      [
+       17.6,
+       6.6
+      ],
+      [
+       18.2,
+       3.3
+      ]
+     ],
+     "thickness": 1.5,
+     "bevel": 0.45,
+     "material": "paint-yellow"
+    },
+    {
+     "type": "cylinder",
+     "name": "periscope",
+     "at": [
+      2.6,
+      15.0,
+      -90
+     ],
+     "radius": 0.16,
+     "length": 11.6,
+     "axis": "radial",
+     "sides": 20,
+     "material": "polished"
+    },
+    {
+     "type": "cylinder",
+     "name": "periscopeHead",
+     "at": [
+      8.5,
+      14.95,
+      -90
+     ],
+     "radius": 0.26,
+     "length": 0.5,
+     "axis": "radial",
+     "sides": 20,
+     "material": "shaft-dark"
+    }
+   ]
+  },
+  {
+   "id": "fins",
+   "name": "Rudder and fins",
+   "detail": "off",
+   "shapes": [
+    {
+     "type": "plate",
+     "name": "rudderTop",
+     "phi": -90,
+     "outline": [
+      [
+       29.2,
+       2.0
+      ],
+      [
+       30.0,
+       4.4
+      ],
+      [
+       31.8,
+       4.4
+      ],
+      [
+       31.8,
+       1.2
+      ]
+     ],
+     "thickness": 0.36,
+     "bevel": 0.12,
+     "material": "paint-yellow"
+    },
+    {
+     "type": "plate",
+     "name": "rudderLow",
+     "phi": 90,
+     "outline": [
+      [
+       29.2,
+       2.0
+      ],
+      [
+       30.0,
+       4.1
+      ],
+      [
+       31.8,
+       4.1
+      ],
+      [
+       31.8,
+       1.2
+      ]
+     ],
+     "thickness": 0.36,
+     "bevel": 0.12,
+     "material": "paint-yellow"
+    },
+    {
+     "type": "plate",
+     "name": "finNear",
+     "phi": 0,
+     "outline": [
+      [
+       29.2,
+       2.0
+      ],
+      [
+       30.2,
+       4.6
+      ],
+      [
+       31.8,
+       4.6
+      ],
+      [
+       31.8,
+       1.2
+      ]
+     ],
+     "thickness": 0.36,
+     "bevel": 0.12,
+     "material": "paint-yellow"
+    },
+    {
+     "type": "plate",
+     "name": "finFar",
+     "phi": 180,
+     "outline": [
+      [
+       29.2,
+       2.0
+      ],
+      [
+       30.2,
+       4.6
+      ],
+      [
+       31.8,
+       4.6
+      ],
+      [
+       31.8,
+       1.2
+      ]
+     ],
+     "thickness": 0.36,
+     "bevel": 0.12,
+     "material": "paint-yellow"
+    }
+   ]
+  },
+  {
+   "id": "walls",
+   "name": "Bulkheads",
+   "shapes": [
+    {
+     "type": "revolve",
+     "name": "wall1",
+     "whole": true,
+     "material": "paint-white",
+     "segments": 72,
+     "profile": [
+      [
+       0,
+       5.0
+      ],
+      [
+       3.5,
+       5.0
+      ],
+      [
+       3.5,
+       5.18
+      ],
+      [
+       0,
+       5.18
+      ]
+     ]
+    },
+    {
+     "type": "revolve",
+     "name": "wall2",
+     "whole": true,
+     "material": "paint-white",
+     "segments": 72,
+     "profile": [
+      [
+       0,
+       11.1
+      ],
+      [
+       3.52,
+       11.1
+      ],
+      [
+       3.52,
+       11.28
+      ],
+      [
+       0,
+       11.28
+      ]
+     ]
+    },
+    {
+     "type": "revolve",
+     "name": "wall3",
+     "whole": true,
+     "material": "paint-white",
+     "segments": 72,
+     "profile": [
+      [
+       0,
+       20.8
+      ],
+      [
+       3.52,
+       20.8
+      ],
+      [
+       3.52,
+       20.98
+      ],
+      [
+       0,
+       20.98
+      ]
+     ]
+    },
+    {
+     "type": "revolve",
+     "name": "wall4",
+     "whole": true,
+     "material": "paint-white",
+     "segments": 72,
+     "profile": [
+      [
+       0,
+       28.4
+      ],
+      [
+       2.5,
+       28.4
+      ],
+      [
+       2.5,
+       28.58
+      ],
+      [
+       0,
+       28.58
+      ]
+     ]
+    },
+    {
+     "type": "box",
+     "at": [
+      1.55,
+      13.0,
+      90
+     ],
+     "size": [
+      6.1,
+      16.0,
+      0.16
+     ],
+     "material": "wood",
+     "name": "floor"
+    }
+   ]
+  },
+  {
+   "id": "tanks",
+   "name": "Ballast tanks",
+   "shapes": [
+    {
+     "type": "revolve",
+     "name": "tankBow",
+     "whole": true,
+     "material": "pipe",
+     "segments": 72,
+     "profile": [
+      [
+       0,
+       2.6
+      ],
+      [
+       1.9,
+       2.6,
+       1
+      ],
+      [
+       2.9,
+       3.2,
+       1
+      ],
+      [
+       3.1,
+       4.2,
+       1
+      ],
+      [
+       3.1,
+       5.05
+      ],
+      [
+       0,
+       5.05
+      ]
+     ]
+    },
+    {
+     "type": "tube",
+     "name": "airPipe",
+     "path": [
+      [
+       3.2,
+       4.4,
+       -90
+      ],
+      [
+       3.3,
+       6,
+       -92
+      ],
+      [
+       3.3,
+       9,
+       -96
+      ],
+      [
+       3.3,
+       12.5,
+       -100
+      ],
+      [
+       3.3,
+       20.9,
+       -100
+      ]
+     ],
+     "radius": 0.13,
+     "material": "pipe-dark"
+    }
+   ]
+  },
+  {
+   "id": "battery",
+   "name": "Batteries",
+   "shapes": [
+    {
+     "type": "box",
+     "at": [
+      2.35,
+      6.1,
+      90
+     ],
+     "size": [
+      3.4,
+      0.98,
+      1.5
+     ],
+     "material": "drum-dark",
+     "name": "cell0"
+    },
+    {
+     "type": "box",
+     "at": [
+      2.35,
+      7.22,
+      90
+     ],
+     "size": [
+      3.4,
+      0.98,
+      1.5
+     ],
+     "material": "drum-dark",
+     "name": "cell1"
+    },
+    {
+     "type": "box",
+     "at": [
+      2.35,
+      8.34,
+      90
+     ],
+     "size": [
+      3.4,
+      0.98,
+      1.5
+     ],
+     "material": "drum-dark",
+     "name": "cell2"
+    },
+    {
+     "type": "box",
+     "at": [
+      2.35,
+      9.46,
+      90
+     ],
+     "size": [
+      3.4,
+      0.98,
+      1.5
+     ],
+     "material": "drum-dark",
+     "name": "cell3"
+    },
+    {
+     "type": "box",
+     "at": [
+      1.2,
+      7.4,
+      62
+     ],
+     "size": [
+      1.3,
+      3.0,
+      1.3
+     ],
+     "material": "paint-green",
+     "name": "bunk"
+    }
+   ]
+  },
+  {
+   "id": "control",
+   "name": "Control room",
+   "shapes": [
+    {
+     "type": "box",
+     "at": [
+      0.7,
+      12.4,
+      58
+     ],
+     "size": [
+      2.6,
+      1.0,
+      1.9
+     ],
+     "material": "housing",
+     "name": "console"
+    },
+    {
+     "type": "box",
+     "at": [
+      0.9,
+      18.6,
+      60
+     ],
+     "size": [
+      2.4,
+      1.5,
+      1.7
+     ],
+     "material": "housing",
+     "name": "panel"
+    },
+    {
+     "type": "box",
+     "at": [
+      1.05,
+      16.6,
+      72
+     ],
+     "size": [
+      0.9,
+      0.9,
+      1.0
+     ],
+     "material": "plastic-red",
+     "name": "seat"
+    }
+   ]
+  },
+  {
+   "id": "motor",
+   "name": "Electric motor",
+   "shapes": [
+    {
+     "type": "revolve",
+     "name": "motorBody",
+     "whole": true,
+     "material": "paint-green",
+     "segments": 80,
+     "profile": [
+      [
+       0,
+       22.2
+      ],
+      [
+       1.25,
+       22.2,
+       1
+      ],
+      [
+       1.55,
+       22.6,
+       1
+      ],
+      [
+       1.55,
+       26.0,
+       1
+      ],
+      [
+       1.25,
+       26.4,
+       1
+      ],
+      [
+       0,
+       26.4
+      ]
+     ]
+    },
+    {
+     "type": "box",
+     "at": [
+      1.95,
+      24.3,
+      90
+     ],
+     "size": [
+      2.2,
+      3.0,
+      1.3
+     ],
+     "material": "casing",
+     "name": "motorFoot"
+    }
+   ]
+  },
+  {
+   "id": "screw",
+   "name": "Propeller",
+   "shapes": [
+    {
+     "type": "lathe",
+     "name": "shaft",
+     "spool": "screw",
+     "material": "shaft-light-stripe",
+     "profile": [
+      [
+       0,
+       26.2
+      ],
+      [
+       0.3,
+       26.2
+      ],
+      [
+       0.3,
+       33.0
+      ],
+      [
+       0.75,
+       33.25
+      ],
+      [
+       0.72,
+       34.6
+      ],
+      [
+       0.3,
+       35.3
+      ],
+      [
+       0,
+       35.4
+      ]
+     ]
+    },
+    {
+     "type": "blades",
+     "name": "blades",
+     "spool": "screw",
+     "at": 34.0,
+     "count": 5,
+     "chord": [
+      1.2,
+      2.0
+     ],
+     "thickness": [
+      0.2,
+      0.08
+     ],
+     "stagger": [
+      35,
+      60
+     ],
+     "hub": 0.6,
+     "tip": 3.3,
+     "camber": 0.15,
+     "material": "brass"
+    }
+   ]
+  }
+ ],
+ "labels": [
+  {
+   "part": "tanks",
+   "text": "Fill with water to dive, and with air to rise."
+  },
+  {
+   "part": "motor",
+   "text": "Turns the propeller."
+  },
+  {
+   "part": "battery",
+   "text": "They store the power that turns the motor."
+  }
+ ],
+ "steps": [
+  {
+   "name": "Tanks",
+   "caption": "Water flows into the tanks and makes the ship heavy.",
+   "zone": [
+    "tanks"
+   ],
+   "lens": {
+    "caption": "The bow tank"
+   }
+  },
+  {
+   "name": "Power",
+   "caption": "Batteries feed the motor.",
+   "zone": [
+    "battery"
+   ],
+   "lens": {
+    "caption": "The batteries"
+   }
+  },
+  {
+   "name": "Push",
+   "caption": "The motor turns the shaft.",
+   "zone": [
+    "motor"
+   ],
+   "lens": {
+    "caption": "The electric motor"
+   }
+  },
+  {
+   "name": "Drive",
+   "caption": "The propeller pushes the water back.",
+   "zone": [
+    "screw"
+   ],
+   "lens": {
+    "caption": "The propeller"
+   }
+  }
+ ]
+}

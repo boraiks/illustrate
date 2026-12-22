@@ -262,7 +262,7 @@ function wallHit(S, o, d, far){   // how far along the ray (o + t*d, in the mach
   for (let i=1;i<=N;i++){ const t = t0 + (t1 - t0)*i/N, Q1 = at(t + (i === N ? 1e-6 : 0)), x0 = Math.min(P[0], Q1[0]), x1 = Math.max(P[0], Q1[0]), y0 = Math.min(P[1], Q1[1]), y1 = Math.max(P[1], Q1[1]); let best = Infinity;
     for (const [u, v] of S.edges){ if ((u[0] < x0 && v[0] < x0) || (u[0] > x1 && v[0] > x1) || (u[1] < y0 && v[1] < y0) || (u[1] > y1 && v[1] > y1)) continue;
       const ex = v[0] - u[0], ey = v[1] - u[1], fx = Q1[0] - P[0], fy = Q1[1] - P[1], k = fx*ey - fy*ex; if (Math.abs(k) < 1e-14) continue; const m = ((u[0] - P[0])*ey - (u[1] - P[1])*ex)/k, n = ((u[0] - P[0])*fy - (u[1] - P[1])*fx)/k; if (m < 0 || m > 1 || n < 0 || n > 1) continue;
-      const th = t0 + (t1 - t0)*(i - 1 + m)/N; if (open && Math.abs(angDiff(Math.atan2(o.x + d.x*th, o.z + d.z*th), mid)) < half) continue; if (th < best) best = th; }
+      const th = t0 + (t1 - t0)*(i - 1 + m)/N; if (open && Math.abs(angDiff(Math.atan2(o.x + d.x*th, o.z + d.z*th), mid)) < half) continue; if (S.win && inWindow(S.win, o.y + d.y*th, Math.atan2(o.x + d.x*th, o.z + d.z*th))) continue; if (th < best) best = th; }
     if (best < Infinity) return best; P = Q1; }
   return Infinity;
 }
@@ -300,7 +300,7 @@ function lineWorld(){
 // the points a line may go to: the part's own anchors, then (only when those do not do) other points of the part. Whether
 // the reader can see a point costs a ray through the whole machine, so it is asked late and remembered
 // is this hit in the part of a solid that the cut has taken away? (rays know nothing of clipping planes)
-function cutAway(h){ if (!MECH) return false; const m = Array.isArray(h.object.material) ? h.object.material[0] : h.object.material, C = m && m.clippingPlanes, v = m && m.userData.voids; if (v){ const p = h.object.worldToLocal(h.point.clone()); return v.A.some((a, i) => { const b = v.B[i], d = new T.Vector3(b.x - a.x, b.y - a.y, b.z - a.z), t = p.clone().sub(a).dot(d)/d.dot(d); return !(b.w > 0.5 && (t < 0 || t > 1)) && p.distanceTo(d.multiplyScalar(clamp(t, 0, 1)).add(a)) < a.w; }); } return !!(C && C.length && C.every(q => q.distanceToPoint(h.point) < 1e-4)); }
+function cutAway(h){ const m = Array.isArray(h.object.material) ? h.object.material[0] : h.object.material; if (m && m.userData.windows){ const p = h.object.worldToLocal(h.point.clone()); return inWindow(m.userData.windows, p.y, Math.atan2(p.x, p.z)); } if (!MECH) return false; const C = m && m.clippingPlanes, v = m && m.userData.voids; if (v){ const p = h.object.worldToLocal(h.point.clone()); return v.A.some((a, i) => { const b = v.B[i], d = new T.Vector3(b.x - a.x, b.y - a.y, b.z - a.z), t = p.clone().sub(a).dot(d)/d.dot(d); return !(b.w > 0.5 && (t < 0 || t > 1)) && p.distanceTo(d.multiplyScalar(clamp(t, 0, 1)).add(a)) < a.w; }); } return !!(C && C.length && C.every(q => q.distanceToPoint(h.point) < 1e-4)); }
 // where a point on a moving part is now, and where it is at the crank angle this view was planned for
 const mechPoint = (a, th) => { const q = pointOf(a); return MECH.carry(a[3], eLocal(q[0], q[1], q[2]*D2R), th).applyMatrix4(engine.matrixWorld); };
 const planned = () => MECH.ref(opening || overview || stepIdx < 0 ? null : STEPS[stepIdx]);
@@ -511,9 +511,18 @@ function fineArrow(pts, col, op, w, hl, hw){
     + '<path d="M'+f(tip)+'L'+f([base[0]-dy*hw/2, base[1]+dx*hw/2])+'L'+f([base[0]+dx*hl*0.18, base[1]+dy*hl*0.18])+'L'+f([base[0]+dy*hw/2, base[1]-dx*hw/2])+'Z" fill="'+col+'" opacity="'+op.toFixed(2)+'"/>';
 }
 // the step's force and motion marks over the hero, in red: turning arcs and a push
+// where a window crosses the outline of the hull, that outline stays as one thin line: the edge of the skin taken away
+function goneLines(){
+  let out = ''; const e = camera.position.clone().applyMatrix4(engine.matrixWorld.clone().invert()), A = Math.hypot(e.x, e.z), pe = Math.atan2(e.x, e.z);
+  WINDOWED.forEach(S => { const W = S.win, f = W.open.value.x, op = smooth((f - 0.5)/0.5)*(overview || opening || stepIdx < 0 ? 0.8 : 0.5); if (op < 0.02) return;
+    W.list.forEach(w => [1, -1].forEach(sg => { let run = []; const flush = () => { if (run.length > 1) out += '<path d="' + pathOf(run) + '" fill="none" stroke="#33363f" stroke-width="0.9" stroke-opacity="' + op.toFixed(2) + '"/>'; run = []; }, N = 48, h = 1e-3*(w.s1 - w.s0);
+      for (let i=0;i<=N;i++){ const s = w.s0 + (w.s1 - w.s0)*i/N, r = wallPair(W.loop, s)[0], k = (wallPair(W.loop, s + h)[0] - wallPair(W.loop, s - h)[0])/(2*h), c = (r + k*(e.y - s))/A; if (Math.abs(c) >= 1){ flush(); continue; }
+        const ph = pe + sg*Math.acos(c); if (inWindow(W, s, ph)) run.push(projE(r, s, ph)); else flush(); } flush(); })); });
+  return out;
+}
 function drawArrows(){
   if (STREAKS) STREAKS.draw();
-  let html = '';
+  let html = WINDOWED.length ? goneLines() : '';
   const TU = LOOK.turn, run = smooth(runningQ()*10);
   STEPS.forEach((S, k) => {
     if (!S.marks || !S.marks.length) return;

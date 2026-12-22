@@ -1,0 +1,10 @@
+{
+ "about": "windows in something that is no outer skin",
+ "base": "../tests/fixtures/submarine-hull",
+ "expect": "cut in an outer skin",
+ "patch": [
+  {
+   "delete": "parts/0/shapes/0/outer"
+  }
+ ]
+}

@@ -87,6 +87,7 @@ def main():
     engine = validate.validate(json.loads((ROOT / "examples" / "petrol-engine.json").read_text(encoding="utf-8")))[1]
     failed += line_tests(engine)
     failed += mech_tests(engine)
+    failed += window_tests()
     failed += name_tests()
     failed += lens_gate_tests()
     sys.path.insert(0, str(HERE))
@@ -313,6 +314,36 @@ def mech_tests(engine):
     bad += say(kept.exists() and json.loads(kept.read_text(encoding="utf-8")) == want, "tests/fixtures/engine-poses.json, by which the page is checked, is what the build works out today (else: run with --fixtures)")
     n = sum(1 for r in engine["routes"].values() for P in r["labels"] if P)
     bad += say(n >= 6 * 7, "nearly every label keeps its line in every view (%d lines in %d views)" % (n, len(engine["routes"])))
+    return bad
+
+
+def window_tests():
+    """windows in a round skin: what is taken away, what the build takes for visible, and what stays as it was"""
+    import windows as WN
+    bad = 0
+
+    def say(ok, what):
+        print(("PASS" if ok else "FAIL") + "  windows: " + what)
+        return not ok
+    d = json.loads((HERE / "fixtures" / "submarine-hull.json").read_text(encoding="utf-8"))
+    authored = copy.deepcopy(d["parts"][0]["shapes"][0])
+    R, out = validate.validate(d)
+    bad += say(out is not None, "a hull with three stepped windows builds%s" % ("" if out else " (%s)" % R.errors[0]))
+    if out is None:
+        return 1
+    sh = next(s for s in out["parts"][0]["shapes"] if s.get("windows"))
+    spots = [((8, -60), True), ((8, 60), False), ((11.2, -60), False), ((15.8, -30), True), ((15.8, -90), False), ((12.4, -100), True), ((25, 0), True), ((25, 170), False), ((25, -60 + 360), True)]
+    wrong = [q for q, want in spots if WN.inside(sh, *q) is not want or WN.inside(authored, *q) is not want]
+    bad += say(not wrong, "skin is gone inside the outlines and nowhere else, rounded or not%s" % (" (wrong at %s)" % wrong if wrong else ""))
+    corner = authored["windows"][0]["outline"][0]
+    bad += say(len(sh["windows"][0]["outline"]) > 30 and not WN.inside(sh, corner[0] + 0.02, corner[1] + 0.3) and WN.inside(authored, corner[0] + 0.02, corner[1] + 0.3), "corners are rounded")
+    OL = validate.OL
+    OL.set_orientation(out)
+    v = out["view"]
+    cam, sight = OL.Camera(v["center"], v["distance"], off=v.get("offset", (0, 0))), validate.Sight(out, OL.extent(out))
+    see = lambda r, s, ph: sight.sees(OL.loc(r, s, ph), "nothing", cam, {})
+    bad += say(see(1.9, 24, -40) and see(3.3, 8.6, -60), "a part in an opening is seen")
+    bad += say(not see(3.3, 11.0, -20) and not see(3.3, 24, 80), "one behind the skin that is left is not")
     return bad
 
 

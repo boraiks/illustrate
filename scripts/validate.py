@@ -27,6 +27,7 @@ import names as NM  # noqa: E402
 import expand as EX  # noqa: E402
 import mech as MX  # noqa: E402
 import solids as SO  # noqa: E402
+import windows as WN  # noqa: E402
 import route as RO  # noqa: E402
 
 ROLES = ["paint", "paint-cowl", "paint-inner", "acoustic-panel", "casing", "frame", "liner", "drum-light", "drum-dark", "disc-warm", "disc-hot",
@@ -342,7 +343,7 @@ def mat_ok(R, C, path, m):
 
 
 SHAPE_KEYS = {
-    "revolve": ({"type", "name", "profile", "holes", "material", "materials", "faces", "outer", "layer", "segments", "spool", "whole", "vents"}, {"type", "profile"}),
+    "revolve": ({"type", "name", "profile", "holes", "material", "materials", "faces", "outer", "layer", "segments", "spool", "whole", "vents", "windows"}, {"type", "profile"}),
     "lathe": ({"type", "name", "profile", "spline", "segments", "material", "paint", "spool"}, {"type", "profile", "material"}),
     "blades": ({"type", "name", "at", "count", "chord", "chordStep", "taper", "thickness", "thicknessRatio", "stagger", "camber", "sweep", "mesh", "foil",
                 "hub", "tip", "follow", "phase", "spool", "cutWith", "material"}, {"type", "at", "count", "chord", "thickness", "stagger", "hub", "tip", "material"}),
@@ -452,7 +453,9 @@ def check_shape(R, C, path, sh, pid, extents):
             num(R, path + "/segments", sh["segments"], 8, 360, True)
         if sh.get("whole") and sh.get("layer"):
             R.err(path, "a whole revolve is not cut, so it takes no layer", "Remove layer or whole.")
-        if not sh.get("whole") and not sh.get("layer"):
+        if "windows" in sh:
+            WN.check(R, path, sh, lambda R_, p_, o_, a_, b_: check_keys(R_, p_, o_, a_, b_), is_num)
+        elif not sh.get("whole") and not sh.get("layer"):
             R.err(path + "/layer", "a revolve is cut open by a layer", "Name its cut layer, or set whole:true for a part that is never cut.")
     elif t == "lathe":
         if loop_ok(R, path + "/profile", [p[:2] if isinstance(p, list) else p for p in sh.get("profile", [])] if isinstance(sh.get("profile"), list) else None, closed=False):
@@ -1902,7 +1905,7 @@ class Sight:
             return True
         skip = 0.018 * self.L
         for n, t0, t1 in near:
-            t0 = max(t0, skip)
+            t0 = max(t0, 0.002 * self.L if n.win else skip)       # what lies right behind a skin with windows is hidden by it
             m = max(3, int((t1 - t0) / (0.02 * self.L)) + 1)
             w = cuts.get(n.layer or n.clip or n.gone or "")
             if n.loop:          # a turned wall may be thin: follow the line of sight through its section, edge by edge
@@ -1913,6 +1916,8 @@ class Sight:
                     x = (p[0] + back[0] * t, p[1] + back[1] * t, p[2] + back[2] * t)
                     path.append((math.hypot(x[0], x[2]), x[1], SO.deg(x)))
                 for A, B in zip(path, path[1:]):
+                    if n.win and WN.inside(n.sh, A[1], A[2]) and WN.inside(n.sh, B[1], B[2]):
+                        continue        # through a window
                     if w and SO.in_wedge(A[2], w) and SO.in_wedge(B[2], w):
                         continue
                     lo2, hi2 = min(A[0], B[0]), max(A[0], B[0])
@@ -1957,7 +1962,7 @@ def more_points(d, pid, cam, sight, cuts, want=8):
             [q for q in OL.sample_parts({"walls": d.get("walls"), "parts": d["parts"]}, sight.L / 26, 24) if q[3] == pid]
         for q in pts[:: max(1, len(pts) // 500)]:
             ph = SO.deg(q)
-            if wedge and wedge[0] - 2 <= ph <= wedge[1] + 2:
+            if wedge and wedge[0] - 2 <= ph <= wedge[1] + 2 or sh.get("windows") and WN.inside(sh, q[1], ph):
                 continue
             pr = cam.project([q])[0]
             if pr and 30 < pr[0] < 1250 and 30 < pr[1] < 606:

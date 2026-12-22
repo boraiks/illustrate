@@ -2527,6 +2527,19 @@ void main(){
 const VOID_GLSL = `
 bool inVoid(vec3 p){ for (int i=0; i<VOIDS; i++){ vec3 a = voidA[i].xyz, d = voidB[i].xyz - a; float t = dot(p - a, d)/dot(d, d); if (voidB[i].w > 0.5 && (t < 0.0 || t > 1.0)) continue; if (distance(p, a + d*clamp(t, 0.0, 1.0)) < voidA[i].w) return true; } return false; }
 `;
+// windows: openings with an outline in a turned skin. Each is a loop of points round its own centre on the unrolled skin
+// (along it, and round it times the skin's largest radius); winO: how far they stand open, that radius, the pale edge's width
+const WIN_GLSL = `
+uniform vec2 winP[WIN_N]; uniform vec4 winI[WIN_C]; uniform vec2 winB[WIN_C]; uniform vec3 winO;
+float winD(vec3 p){ float best = 1e6, ph = atan(p.x, p.z);
+  for (int w=0; w<WIN_C; w++){ vec4 I = winI[w]; vec2 q = vec2(p.y - I.z, (mod(ph - I.w + 3.14159265, 6.2831853) - 3.14159265)*winO.y)/max(winO.x, 1e-3);
+    vec2 far = abs(q) - winB[w]; if (max(far.x, far.y)*winO.x > 2.0*winO.z){ best = min(best, max(far.x, far.y)*winO.x); continue; }      // well clear of this one
+    float d = 1e9, sg = 1.0; int a = int(I.x), n = int(I.y);
+    for (int i=a; i<a+n; i++){ vec2 A = winP[i], B = winP[i == a ? a + n - 1 : i - 1], e = B - A, v = q - A, b = v - e*clamp(dot(v, e)/dot(e, e), 0.0, 1.0);
+      d = min(d, dot(b, b)); bvec3 c = bvec3(q.y >= A.y, q.y < B.y, e.x*v.y > e.y*v.x); if (all(c) || all(not(c))) sg = -sg; }
+    best = min(best, sg*sqrt(d)*winO.x); }
+  return best; }
+`;
 const METAL_FS = `
 #include <common>
 #include <clipping_planes_pars_fragment>
@@ -2566,9 +2579,16 @@ float chrome(vec3 r, float s){
   c = mix(c, 0.72, smoothstep(0.78 - s, 0.86 + s, y));
   return c * (0.84 + 0.3*smoothstep(-1.0, 1.0, -r.x));
 }
+#ifdef WIN_N
+uniform vec3 winCol;
+${WIN_GLSL}
+#endif
 float hair(float d, float fw){ return 1.0 - smoothstep(0.35, 1.0, d/max(fw, 1e-5)); }
 void main(){
   #include <clipping_planes_fragment>
+  #ifdef WIN_N
+  float wd = winO.x > 0.002 ? winD(vL) : 1e6; if (wd < 0.0) discard;
+  #endif
   #ifdef BORE
   for (int i=0; i<BORE; i++){ float sb = sin(bore[i].x), cb = cos(bore[i].x), tb = vL.x*cb - vL.z*sb; if (vL.x*sb + vL.z*cb > bore[i].w && tb*tb + (vL.y - bore[i].y)*(vL.y - bore[i].y) < bore[i].z*bore[i].z) discard; }
   #endif
@@ -2652,6 +2672,9 @@ void main(){
   for (int i=0; i<4; i++){ if (seam[i] > 0.0) sl = max(sl, 1.0 - smoothstep(0.25, 0.9, abs(vL.y - seam[i])/fs)); }
   col = mix(col, inkCol, sl*0.6);
   #endif
+  #ifdef WIN_N
+  { float wf = max(0.7*length(fwidth(vL)), 1e-4); col = mix(col, winCol, 1.0 - smoothstep(winO.z - wf, winO.z + wf, wd)); }
+  #endif
   col = mix(col, col*1.22 + vec3(0.015), ink.w*0.8);
   col = mix(col, paper, quiet*(1.0 - 0.8*eA));
   gl_FragColor = vec4(col, opacity);
@@ -2675,10 +2698,11 @@ function metal(id, sp, o){
   const defines = {}; if (o.blade) defines.BLADE = ''; if (sp.seams) defines.SEAMS = ''; if (sp.ribs) defines.RIBS = ''; if (sp.rivets) defines.RIVETS = ''; if (sp.tex) defines.TEX = '';
   if (o.bores && o.bores.length){ defines.BORE = o.bores.length; u.bore = {value:o.bores.map(b => new T.Vector4(...b))}; }
   if (o.vents){ const v = o.vents; defines.SLOTS = ''; u.slotA = {value:new T.Vector4(v.phi[0]*D2R, v.phi[1]*D2R, v.s[0], v.s[1])}; u.slotB = {value:new T.Vector3(v.count || 5, v.open ?? 0.5, v.run === 'axial' ? 1 : 0)}; }
+  if (o.windows){ const W = o.windows; defines.WIN_N = W.pts.length; defines.WIN_C = W.list.length; u.winP = {value:W.pts}; u.winI = {value:W.idx}; u.winB = {value:W.box}; u.winO = W.open; u.winCol = {value:CUTC.clone()}; }
   if (o.clip && !o.blade){ defines.FILLED = ''; u.cutCol = {value:CUTC.clone()}; }
   const m = new T.ShaderMaterial({uniforms:u, vertexShader:METAL_VS, fragmentShader:METAL_FS, defines,
     polygonOffset:true, polygonOffsetFactor:1, polygonOffsetUnits:1, side:o.side || (o.clip && !o.blade ? T.DoubleSide : T.FrontSide), clipping:!!o.clip});
-  m.color = u.color.value; m.userData.bores = o.bores && o.bores.length ? o.bores : null; m.userData.filled = !!(o.clip && !o.blade);
+  m.color = u.color.value; m.userData.windows = o.windows || null; m.userData.bores = o.bores && o.bores.length ? o.bores : null; m.userData.filled = !!(o.clip && !o.blade);
   Object.defineProperty(m, 'opacity', {get(){ return u.opacity.value; }, set(v){ u.opacity.value = v; }, configurable:true});
   m.userData.base = m.color.clone(); if (sp.warm || sp.emit) hotMats.push(m);
   P(id).mats.push(m); return m;
@@ -2844,6 +2868,27 @@ function solid(id, geo, mat, parent, o){
 // a turned part cut open by its layer's wedge (facing the reader); cf: how far the cut is open, 0..1
 function cutRange(layer, cf){ const L = LAYER[layer]; return [CUT_C + (L[0] - CUT_C)*cf, CUT_C + (L[1] - CUT_C)*cf]; }
 const shells = [];
+// ---- windows in a skin (scripts/windows.py is the twin of these rules)
+const WINDOWED = [];
+function windowsOf(sh, loop){
+  const K = Math.max(...sh.profile.map(p => p[0])), pts = [], idx = [];
+  const list = sh.windows.map(w => { const o = w.outline, mid = k => (Math.min(...o.map(p => p[k])) + Math.max(...o.map(p => p[k])))/2, cs = mid(0), cp = mid(1), P = o.map(p => [p[0] - cs, (p[1] - cp)*D2R*K]);
+    idx.push(new T.Vector4(pts.length, P.length, cs, cp*D2R)); P.forEach(p => pts.push(new T.Vector2(p[0], p[1]))); return {cs, cp:cp*D2R, P, s0:Math.min(...o.map(p => p[0])), s1:Math.max(...o.map(p => p[0]))}; });
+  return {K, loop, list, pts, idx, box:list.map(w => new T.Vector2(Math.max(...w.P.map(p => Math.abs(p[0]))), Math.max(...w.P.map(p => Math.abs(p[1]))))), open:{value:new T.Vector3(0, K, 0.022*Math.max(K, EXTENT.R))}};
+}
+// is this place on the skin inside an opening, as far as it stands open now?
+function inWindow(W, s, ph){ const f = W.open.value.x; if (f <= 0.002) return false;
+  return W.list.some(w => { const x = (s - w.cs)/f, y = angDiff(ph, w.cp)*W.K/f; let c = false; for (let i=0, j=w.P.length-1;i<w.P.length;j=i++){ const a = w.P[i], b = w.P[j]; if ((a[1] > y) !== (b[1] > y) && x < a[0] + (y - a[1])*(b[0] - a[0])/(b[1] - a[1])) c = !c; } return c; }); }
+// the skin's outer and inner radius at s
+function wallPair(loop, s){ const r = []; loop.forEach((a, i) => { const b = loop[(i + 1) % loop.length]; if ((a[1] > s) !== (b[1] > s)) r.push(a[0] + (s - a[1])*(b[0] - a[0])/(b[1] - a[1])); }); r.sort((a, b) => b - a); return r.length > 1 ? r : [r[0] || W0, r[0] || W0]; }
+const W0 = 1e-3;
+// the wall's thickness, seen all round the opening
+function rimGeo(W){
+  const f = W.open.value.x, pos = [], idx = [];
+  W.list.forEach(w => { const Q = [], turn = w.P.reduce((a, p, i) => { const q = w.P[(i + 1) % w.P.length]; return a + p[0]*q[1] - q[0]*p[1]; }, 0) > 0; w.P.forEach((a, i) => { const b = w.P[(i + 1) % w.P.length], n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1])*f/(0.06*W.K))); for (let k=0;k<n;k++) Q.push([w.cs + (a[0] + (b[0] - a[0])*k/n)*f, w.cp + (a[1] + (b[1] - a[1])*k/n)*f/W.K]); });
+    Q.forEach((a, i) => { const b = Q[(i + 1) % Q.length], ra = wallPair(W.loop, a[0]), rb = wallPair(W.loop, b[0]), o = pos.length/3; [[ra[0], a], [rb[0], b], [ra[1], a], [rb[1], b]].forEach(([r, q]) => pos.push(r*Math.sin(q[1]), q[0], r*Math.cos(q[1]))); if (turn) idx.push(o, o+2, o+1, o+1, o+2, o+3); else idx.push(o, o+1, o+2, o+1, o+3, o+2); }); });      // facing into the opening
+  const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); return g;
+}
 function shell(id, loops, mats, matOf, o){
   o = o || {};
   const S = {id, loops, mats, matOf, ports:o.name && PORTS[o.name] || [], cut:-1, outer:!!o.outer, spool:o.spool, layer:o.layer || 'casing', segs:o.segs || 120, name:o.name};
@@ -2852,6 +2897,11 @@ function shell(id, loops, mats, matOf, o){
   if (S.outer && !MECH){ S.rim = new T.Mesh(S.mesh.geometry, rimMat); S.mesh.add(S.rim); }   // (a finned cylinder's rims, one behind another, would turn black)
   S.cap = new T.Mesh(new T.BufferGeometry(), P(id).capMat); S.cap.userData.part = id; S.cap.userData.outer = S.outer; if (o.spool) S.cap.userData.spool = o.spool;
   S.mesh.add(S.cap); pickables.push(S.cap);
+  if (o.windows){      // the skin stays whole; its windows open from their middles as the cutaway opens
+    const W = S.win = o.windows; S.lensMats = o.lensMats; S.ra = S.rb = 0; S.mesh.geometry = revolveGeo(S.loops, 0, TAU, S.segs, matOf); if (S.rim) S.rim.geometry = S.mesh.geometry; WINDOWED.push(S);
+    S.build = function(cf){ if (cf === S.cut) return; S.cut = cf; W.open.value.x = cf; S.cap.geometry.dispose(); S.cap.visible = cf > 0.002; S.cap.geometry = S.cap.visible ? rimGeo(W) : new T.BufferGeometry(); if (S.rim) S.rim.visible = !S.cap.visible; };
+    shells.push(S); return S;
+  }
   S.build = function(cf){
     const [a0, a1] = cutRange(S.layer, cf), cut = a1 - a0;
     if (S.ra !== undefined && Math.abs(a0 - S.ra) < 1e-4 && Math.abs(a1 - S.rb) < 1e-4) return;
@@ -3247,12 +3297,12 @@ function buildShape(part, sh){
     const authored = [sh.profile].concat(sh.holes || []);
     const loops = authored.map((l, i) => orient(l, i === 0));
     const bores = sh.name && PORTS[sh.name] ? PORTS[sh.name].filter(o => o.bore !== false).map(o => [o.phi*D2R, o.s, portBore(o), portMouth(o, loops[0])]) : null;
-    const mats = (sh.materials || [sh.material]).map(m => M(id, m, {bores, vents:sh.vents})), matOf = matOfFaces(sh, loops, authored);
+    const windows = sh.windows ? windowsOf(sh, sh.profile) : undefined, mats = (sh.materials || [sh.material]).map(m => M(id, m, {bores, vents:sh.vents, windows})), matOf = matOfFaces(sh, loops, authored);
     if (sh.whole){
       const m = solid(id, revolveGeo(loops, 0, TAU, sh.segments || 64, matOf), mats.length > 1 ? mats : mats[0], parent === engine ? engine : parent, {spool:sh.spool});
       N.meshes.push(m); return;
     }
-    const S = shell(id, loops, mats, matOf, {outer:sh.outer, spool:sh.spool, layer:sh.layer, segs:sh.segments || 120, name:sh.name});
+    const S = shell(id, loops, mats, matOf, {outer:sh.outer, spool:sh.spool, layer:sh.layer, segs:sh.segments || 120, name:sh.name, windows, lensMats:windows && (sh.materials || [sh.material]).map(m => M(id, m))});
     if (sh.outer) outerParts.add(id);
     N.shells.push(S); return;
   }
@@ -4076,7 +4126,7 @@ function wallHit(S, o, d, far){   // how far along the ray (o + t*d, in the mach
   for (let i=1;i<=N;i++){ const t = t0 + (t1 - t0)*i/N, Q1 = at(t + (i === N ? 1e-6 : 0)), x0 = Math.min(P[0], Q1[0]), x1 = Math.max(P[0], Q1[0]), y0 = Math.min(P[1], Q1[1]), y1 = Math.max(P[1], Q1[1]); let best = Infinity;
     for (const [u, v] of S.edges){ if ((u[0] < x0 && v[0] < x0) || (u[0] > x1 && v[0] > x1) || (u[1] < y0 && v[1] < y0) || (u[1] > y1 && v[1] > y1)) continue;
       const ex = v[0] - u[0], ey = v[1] - u[1], fx = Q1[0] - P[0], fy = Q1[1] - P[1], k = fx*ey - fy*ex; if (Math.abs(k) < 1e-14) continue; const m = ((u[0] - P[0])*ey - (u[1] - P[1])*ex)/k, n = ((u[0] - P[0])*fy - (u[1] - P[1])*fx)/k; if (m < 0 || m > 1 || n < 0 || n > 1) continue;
-      const th = t0 + (t1 - t0)*(i - 1 + m)/N; if (open && Math.abs(angDiff(Math.atan2(o.x + d.x*th, o.z + d.z*th), mid)) < half) continue; if (th < best) best = th; }
+      const th = t0 + (t1 - t0)*(i - 1 + m)/N; if (open && Math.abs(angDiff(Math.atan2(o.x + d.x*th, o.z + d.z*th), mid)) < half) continue; if (S.win && inWindow(S.win, o.y + d.y*th, Math.atan2(o.x + d.x*th, o.z + d.z*th))) continue; if (th < best) best = th; }
     if (best < Infinity) return best; P = Q1; }
   return Infinity;
 }
@@ -4114,7 +4164,7 @@ function lineWorld(){
 // the points a line may go to: the part's own anchors, then (only when those do not do) other points of the part. Whether
 // the reader can see a point costs a ray through the whole machine, so it is asked late and remembered
 // is this hit in the part of a solid that the cut has taken away? (rays know nothing of clipping planes)
-function cutAway(h){ if (!MECH) return false; const m = Array.isArray(h.object.material) ? h.object.material[0] : h.object.material, C = m && m.clippingPlanes, v = m && m.userData.voids; if (v){ const p = h.object.worldToLocal(h.point.clone()); return v.A.some((a, i) => { const b = v.B[i], d = new T.Vector3(b.x - a.x, b.y - a.y, b.z - a.z), t = p.clone().sub(a).dot(d)/d.dot(d); return !(b.w > 0.5 && (t < 0 || t > 1)) && p.distanceTo(d.multiplyScalar(clamp(t, 0, 1)).add(a)) < a.w; }); } return !!(C && C.length && C.every(q => q.distanceToPoint(h.point) < 1e-4)); }
+function cutAway(h){ const m = Array.isArray(h.object.material) ? h.object.material[0] : h.object.material; if (m && m.userData.windows){ const p = h.object.worldToLocal(h.point.clone()); return inWindow(m.userData.windows, p.y, Math.atan2(p.x, p.z)); } if (!MECH) return false; const C = m && m.clippingPlanes, v = m && m.userData.voids; if (v){ const p = h.object.worldToLocal(h.point.clone()); return v.A.some((a, i) => { const b = v.B[i], d = new T.Vector3(b.x - a.x, b.y - a.y, b.z - a.z), t = p.clone().sub(a).dot(d)/d.dot(d); return !(b.w > 0.5 && (t < 0 || t > 1)) && p.distanceTo(d.multiplyScalar(clamp(t, 0, 1)).add(a)) < a.w; }); } return !!(C && C.length && C.every(q => q.distanceToPoint(h.point) < 1e-4)); }
 // where a point on a moving part is now, and where it is at the crank angle this view was planned for
 const mechPoint = (a, th) => { const q = pointOf(a); return MECH.carry(a[3], eLocal(q[0], q[1], q[2]*D2R), th).applyMatrix4(engine.matrixWorld); };
 const planned = () => MECH.ref(opening || overview || stepIdx < 0 ? null : STEPS[stepIdx]);
@@ -4325,9 +4375,18 @@ function fineArrow(pts, col, op, w, hl, hw){
     + '<path d="M'+f(tip)+'L'+f([base[0]-dy*hw/2, base[1]+dx*hw/2])+'L'+f([base[0]+dx*hl*0.18, base[1]+dy*hl*0.18])+'L'+f([base[0]+dy*hw/2, base[1]-dx*hw/2])+'Z" fill="'+col+'" opacity="'+op.toFixed(2)+'"/>';
 }
 // the step's force and motion marks over the hero, in red: turning arcs and a push
+// where a window crosses the outline of the hull, that outline stays as one thin line: the edge of the skin taken away
+function goneLines(){
+  let out = ''; const e = camera.position.clone().applyMatrix4(engine.matrixWorld.clone().invert()), A = Math.hypot(e.x, e.z), pe = Math.atan2(e.x, e.z);
+  WINDOWED.forEach(S => { const W = S.win, f = W.open.value.x, op = smooth((f - 0.5)/0.5)*(overview || opening || stepIdx < 0 ? 0.8 : 0.5); if (op < 0.02) return;
+    W.list.forEach(w => [1, -1].forEach(sg => { let run = []; const flush = () => { if (run.length > 1) out += '<path d="' + pathOf(run) + '" fill="none" stroke="#33363f" stroke-width="0.9" stroke-opacity="' + op.toFixed(2) + '"/>'; run = []; }, N = 48, h = 1e-3*(w.s1 - w.s0);
+      for (let i=0;i<=N;i++){ const s = w.s0 + (w.s1 - w.s0)*i/N, r = wallPair(W.loop, s)[0], k = (wallPair(W.loop, s + h)[0] - wallPair(W.loop, s - h)[0])/(2*h), c = (r + k*(e.y - s))/A; if (Math.abs(c) >= 1){ flush(); continue; }
+        const ph = pe + sg*Math.acos(c); if (inWindow(W, s, ph)) run.push(projE(r, s, ph)); else flush(); } flush(); })); });
+  return out;
+}
 function drawArrows(){
   if (STREAKS) STREAKS.draw();
-  let html = '';
+  let html = WINDOWED.length ? goneLines() : '';
   const TU = LOOK.turn, run = smooth(runningQ()*10);
   STEPS.forEach((S, k) => {
     if (!S.marks || !S.marks.length) return;
@@ -4756,6 +4815,9 @@ varying vec3 vN; varying float vId; varying vec3 vP;
 #ifdef BORE
 uniform vec4 bore[BORE];
 #endif
+#ifdef WIN_N
+${WIN_GLSL}
+#endif
 #ifdef VOIDS
 uniform vec4 voidA[VOIDS]; uniform vec4 voidB[VOIDS];${VOID_GLSL}
 #endif
@@ -4768,6 +4830,9 @@ void main(){
   for (int i=0; i<BORE; i++){ float sb = sin(bore[i].x), cb = cos(bore[i].x), tb = vP.x*cb - vP.z*sb; if (vP.x*sb + vP.z*cb > bore[i].w && tb*tb + (vP.y - bore[i].y)*(vP.y - bore[i].y) < bore[i].z*bore[i].z) discard; }
   #endif
   vec3 n = normalize(vN); if (!gl_FrontFacing) n = -n; float id = vId;
+  #ifdef WIN_N
+  if (winO.x > 0.002){ float wd = winD(vP); if (wd < 0.0) discard; if (wd < winO.z) id += 0.23; }      // an ink line where the pale edge meets the paint
+  #endif
   #ifdef FILLED
   if (!gl_FrontFacing){ n = vec3(0.0, 0.0, 1.0); id += 0.37; }
   #endif
@@ -4832,6 +4897,7 @@ void main(){
       const m = new T.ShaderMaterial({uniforms:{oid:{value:(++oid*0.1372549) % 1}}, vertexShader:NVS, fragmentShader:NFS, clipping:clip, side:m0 ? m0.side : T.FrontSide});
       if (clip){ m.clippingPlanes = m0.clippingPlanes; m.clipIntersection = m0.clipIntersection; }
       if (m0 && m0.userData.bores){ m.defines = {BORE:m0.userData.bores.length}; m.uniforms.bore = m0.uniforms.bore; } if (m0 && m0.userData.filled) m.defines = Object.assign({FILLED:''}, m.defines);
+      if (m0 && m0.userData.windows){ m.defines = {WIN_N:m0.defines.WIN_N, WIN_C:m0.defines.WIN_C}; ['winP', 'winI', 'winB', 'winO'].forEach(k => { m.uniforms[k] = m0.uniforms[k]; }); }
       if (m0 && m0.userData.voids){ m.defines = {VOIDS:m0.userData.voids.A.length}; m.uniforms.voidA = {value:m0.userData.voids.A}; m.uniforms.voidB = {value:m0.userData.voids.B}; m.side = T.DoubleSide; }
       o.userData.nmat = m;
     }
@@ -4949,7 +5015,7 @@ const LENS = STEPS.every(S => S.lens) ? (function(){
     if (wedge) wedge = wedgeFor(S.ports);
     const open = !!wedge, a0 = open ? wedge[0]*D2R : 0, a1 = open ? wedge[1]*D2R : 0;
     const phi0 = open ? a1 : 0, dphi = open ? TAU - (a1 - a0) : TAU;
-    const m = new T.Mesh(revolveGeo(S.loops, phi0, dphi, Math.max(24, Math.ceil(S.segs*1.5*dphi/TAU)), S.matOf), S.mats); m.userData.part = S.id;
+    const m = new T.Mesh(revolveGeo(S.loops, phi0, dphi, Math.max(24, Math.ceil(S.segs*1.5*dphi/TAU)), S.matOf), S.lensMats || S.mats); m.userData.part = S.id;
     own(m, engine, vi);
     if (open){ const c = new T.Mesh(capGeo(S.loops, phi0, phi0 + dphi, S.ports), capM); c.userData.part = S.id; own(c, engine, vi); }
     return m;

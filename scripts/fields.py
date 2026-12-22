@@ -183,6 +183,7 @@ SECTIONS = [
   ("layer", "cut layer", "required unless whole", "the wedge that opens it"),
   ("whole", "true", "false", "never cut"), ("segments", "8..360", "120", "steps round"), ("spool", "spool name", "none", "tags it as turning"),
   ("vents", "object", "none", "slots pressed into the wall"),
+  ("windows", "list of 1 to 4", "none", "openings with an outline, instead of layer: the skin stays whole round them"),
   ("loose", "a reason in words", "none", "only for a thing that really is apart (a lid shown lifted off); everything else must touch the machine"),
  ], '{"type": "revolve", "profile": [[3.7, 0, 1], [4.2, 4, 1], [3.9, 16, 0], [3.5, 16, 0], [3.8, 4, 1], [3.4, 0.2, 1]], "material": "plastic-red", "outer": true, "layer": "shell"}'),
  ("shape:housing", "shape: housing (a hollow body with a floor)", [
@@ -197,6 +198,10 @@ SECTIONS = [
   ("material", "role or material", "required", ""), ("layer", "cut layer", "required", "the wedge that opens it"), ("outer", "true or false", "true", "turns see-through with the cutaway slider"),
   ("segments", "whole number 8..360", "120", "smoothness"),
  ], '{"type": "housing", "name": "body", "outline": [[4.6, 0, 1], [5, 0.6, 1], [4.8, 8.3, 1], [3.7, 10.4]], "thickness": 0.4, "top": true, "hole": 1.2, "shelves": [{"s": 1.6, "inner": 0.6, "thick": 0.4}], "feet": {"count": 4, "r": 3.8, "radius": 0.5, "height": 0.45}, "material": "plastic-red", "layer": "shell"}'),
+ ("window", "revolve.windows[]", [
+  ("outline", "3 to 40 points [s, phi]", "required", "traced once round the opening, on the skin; under 200 degrees round, clear of the skin's ends and of the other windows"),
+  ("round", "length", "0", "rounds the corners"),
+ ], '{"outline": [[6, -120], [13, -120], [13, 10], [6, 10]], "round": 0.5}'),
  ("housing-feet", "housing.feet", [("count", "whole number", "required", ""), ("r", N, "required", "how far from the axis"), ("radius", N, "required", ""), ("height", N, "required", ""), ("from", "degrees", "45", "the first foot"), ("material", "role or material", "\"rubber\"", "")], '{"count": 4, "r": 3.8, "radius": 0.5, "height": 0.45}'),
  ("vents", "vents (on a revolve or housing)", [("phi", "[from, to] degrees", "required", "where round the body; on the wall that stays"), ("s", "[from, to]", "required", "where along it"), ("count", "whole number 1..24", "5", "slots"), ("open", "0.2..0.85", "0.5", "share of each pitch that is open"), ("run", "\"round\" or \"axial\"", "\"round\"", "which way the slots run")], '{"phi": [10, 42], "s": [1.2, 2.7], "count": 4}'),
  ("shape:port", "shape: port (a pipe or stub that grows out of a wall)", [

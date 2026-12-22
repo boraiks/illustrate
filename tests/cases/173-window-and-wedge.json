@@ -1,0 +1,22 @@
+{
+ "about": "a skin with windows and a wedge",
+ "base": "../tests/fixtures/submarine-hull",
+ "expect": "windows or a wedge, not both",
+ "patch": [
+  {
+   "set": "cut",
+   "value": {
+    "layers": {
+     "skin": [
+      -130,
+      40
+     ]
+    }
+   }
+  },
+  {
+   "set": "parts/0/shapes/0/layer",
+   "value": "skin"
+  }
+ ]
+}
