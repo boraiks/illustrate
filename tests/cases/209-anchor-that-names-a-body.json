@@ -1,0 +1,18 @@
+{
+ "about": "the build ties points to moving parts by itself; a fourth member in the file is refused",
+ "base": "../tests/fixtures/door-chime",
+ "expect": "anchors",
+ "patch": [
+  {
+   "set": "labels/1/anchors",
+   "value": [
+    [
+     0.36,
+     8.2,
+     0,
+     "move plunger"
+    ]
+   ]
+  }
+ ]
+}

@@ -114,7 +114,7 @@ def main():
         n = sum(x.startswith("=") for x in names) + 40
         lines, bare = [ex.submit(one, x) for x in names[:n]], [ex.submit(build_one, (x, {"names": None})) for x in NAMED]
         ready = dict([(x[1:] + "{}", r.result()[3]) for x, r in zip(names, lines) if x.startswith("=")] + [r.result() for r in bare])
-        longer = [ex.submit(aside, (t, ready)) for t in ("name_tests", "lens_gate_tests", "window_tests", "line_tests", "runtime_checks", "mech_tests", "change_tests")]
+        longer = [ex.submit(aside, (t, ready)) for t in ("name_tests", "lens_gate_tests", "window_tests", "line_tests", "runtime_checks", "mech_tests", "change_tests", "follow_tests")]
         lines += [ex.submit(one, x) for x in names[n:]]
         for line, bad, sets, _ in (r.result() for r in lines):
             print(line, flush=True)
@@ -187,6 +187,20 @@ def runtime_checks():
     return bad
 
 
+def texts(out, key):
+    """the box of every text on the page in one view"""
+    k = None if key == "open" else "off" if key == "off" else int(key[1:])
+    rects = [r for n, r in validate.page_blocks(out, k).items() if n != "the magnifier" and "of the page" not in n]
+    for l in out["labels"]:
+        S = validate.slots_of(out)[l["slot"]]
+        t = next(p.get("name", "") for p in out["parts"] if p["id"] == l["part"]) + ". " + l["text"]
+        ls = validate.wrapped(t, S["w"] * 0.985, 13.5)
+        w = max(validate.text_width(x, 13.5) for x in ls)
+        x = S["x"] + S["w"] - w if S["side"] == "L" else S["x"]
+        rects.append([x, S["y"], x + w, S["y"] + len(ls) * 17.955])
+    return rects
+
+
 def line_tests():
     """no line of the page touches a text: a reported case, a page where a straight leader would cross a label,
     and a table of small layouts; measured here point by point, not with the router's own arithmetic"""
@@ -208,18 +222,6 @@ def line_tests():
                 for r in rects:
                     g = min(g, math.hypot(max(r[0] - x, 0, x - r[2]), max(r[1] - y, 0, y - r[3])))
         return g
-
-    def texts(out, key):
-        k = None if key == "open" else "off" if key == "off" else int(key[1:])
-        rects = [r for n, r in validate.page_blocks(out, k).items() if n != "the magnifier" and "of the page" not in n]
-        for l in out["labels"]:
-            S = validate.slots_of(out)[l["slot"]]
-            t = next(p.get("name", "") for p in out["parts"] if p["id"] == l["part"]) + ". " + l["text"]
-            ls = validate.wrapped(t, S["w"] * 0.985, 13.5)
-            w = max(validate.text_width(x, 13.5) for x in ls)
-            x = S["x"] + S["w"] - w if S["side"] == "L" else S["x"]
-            rects.append([x, S["y"], x + w, S["y"] + len(ls) * 17.955])
-        return rects
 
     def check_page(out):
         worst = 1e9
@@ -402,6 +404,80 @@ def change_tests():
     pts = [q[1] for q in OL.sample_parts({"walls": {}, "parts": [p for p in out["parts"] if p["id"] in ("spring", "lever")]}, 0.5, 24, sweep=True) if q[3] == "spring"]
     bad += say(sp["held"] == "from" and sp["to"] - sp["from"] - 4.4 > 2.05 * sp["wire"] * sp["turns"] and min(pts) < sp["from"] + 0.1, "the toaster's spring is held at its lower end, and shortest it still has room for its %d turns" % sp["turns"])
     bad += say(out["materials"]["slice"] == {"role": "bread", "becomes": "toast", "by": "crust"} and "crust" in [g["of"] for g in out["motion"]["gauges"]], "the bread's colour follows a quantity that a gauge shows")
+    return bad
+
+
+def follow_tests():
+    """lines that go with a part between two positions: measured here point by point on the built data, at every position"""
+    import math
+    import moves as MV
+    import outline as OL
+    bad = 0
+
+    def say(ok, what):
+        print(("PASS" if ok else "FAIL") + "  follow: " + what)
+        return not ok
+
+    def measure(out):
+        """for every view and line of a moving part: how far its end is from its part, and from its texts and the other lines on the way"""
+        OL.set_orientation(out)
+        F, v = OL.Frame(out), out["view"]
+        m = MV.attach(out, F)
+        ids, ends, gap, apart, n = [l["part"] for l in out["labels"]], 0.0, 1e9, 1e9, 0
+        for key, r in out["routes"].items():
+            st = out["steps"][int(key[1:])] if key[0] == "s" else {}
+            cam = OL.Camera(v["center"], v["distance"], *(st.get("camera") or [0, 0]), st.get("pan", 0), v.get("offset", (0, 0)))
+            words = texts(out, key)
+            for i, P in enumerate(r["labels"]):
+                if ids[i] not in m.mv or not P:
+                    continue
+                tied = [a for a in (out["labels"][i].get("anchors") or []) + (out["labels"][i].get("more") or []) if len(a) > 3]
+                MV.use(out, r["at"])
+                a = min(tied, key=lambda a: math.dist(cam.project([OL.spot(F, a)])[0], P[-1]))
+                ends = max(ends, math.dist(cam.project([OL.spot(F, a)])[0], P[-1]))
+                lo, hi = ((r.get("spans") or {}).get("labels") or {i: None})[i] or (0.0, 1.0)
+                for k in range(41):
+                    u = lo + (hi - lo) * k / 40
+                    MV.use(out, dict(r["at"], **{q: u for q in m.like(ids[i])}))
+                    Q = P[:-1] + [cam.project([OL.spot(F, a)])[0]]
+                    n += 1
+                    for A, B in zip(Q, Q[1:]):
+                        for j in range(61):
+                            x, y = A[0] + (B[0] - A[0]) * j / 60, A[1] + (B[1] - A[1]) * j / 60
+                            gap = min([gap] + [math.hypot(max(q[0] - x, 0, x - q[2]), max(q[1] - y, 0, y - q[3])) for q in words])
+                    for j, S in enumerate(r["labels"]):
+                        if S and ids[j] not in m.mv:
+                            apart = min(apart, validate.RO.line_gap(Q, S))
+        MV.detach(out)
+        return ends, gap, apart, n
+    fixture = lambda n: json.loads((HERE / "fixtures" / (n + ".json")).read_text(encoding="utf-8"))
+    R, out = validate.validate(fixture("toaster"))
+    e, g, a, n = measure(out)
+    bad += say(n > 500 and e < 0.05 and g >= 6 and a >= 4, "the toaster: in every view the ends lie on the bread and the lever (%.2f px off at most), and at %d places of the travel no line comes nearer than %.1f px to a text or %.1f px to another line" % (e, n, g, a))
+    at_ = {k: r["at"] for k, r in out["routes"].items()}
+    bad += say(at_["open"]["lever"] == 0 and at_["off"]["lever"] == 1 and at_["off"]["bread"] == 1, "it is planned with the rack down on the opening page and up when it is switched off")
+    pop = next(s for s in out["steps"] if s["name"] == "Pop")["lens"] if any(s["name"] == "Pop" for s in out["steps"]) else None
+    bad += say(pop is None or "rack" not in pop["caption"] or any(x.get("use") == "rack" for x in pop["show"]), "a close-up keeps the moving piece that its caption names")
+    d = fixture("door-chime")
+    p = next(p for p in d["parts"] if p["id"] == "plunger")
+    p["shapes"][0].update(at=[0, 2.8, 0], length=1.9)
+    p["move"]["shift"] = [0, 2.8]
+    R, out = validate.validate(d)
+    i = [l["part"] for l in out["labels"]].index("plunger")
+    r = out["routes"]
+    bad += say(r["open"]["labels"][i] is None and r["open"]["hidden"] == [i] and r["off"]["labels"][i] and r["off"]["spans"]["labels"][i][1] < 1 and any("no line on the opening page" in q for q in R.notes),
+               "a plunger that slides into its coil: no line where it is out of sight (the build says so), elsewhere a line that fades on the way in")
+    swept = [k for k, s in enumerate(out["steps"]) if s.get("sweep")]
+    bad += say(swept and all(r["s%d" % k]["labels"][i] and r["s%d" % k]["at"]["plunger"] < 0.5 for k in swept), "a step that sweeps it in is planned where it can be seen")
+    e, g, a, n = measure(out)
+    bad += say(n > 100 and e < 0.05 and g >= 6 and a >= 4, "and those lines are as true (%.2f px off, %.1f px to a text, %.1f px to a line)" % (e, g, a))
+    bad += say(not any("at" in r for n in ("kettle", "submarine") for r in built(n)["routes"].values()), "a part that moves by about one percent of the machine (a switch, a vent) keeps its line where it was")
+    d = fixture("door-chime")
+    F = OL.Frame(d)
+    MV.attach(d, F, 10.0)
+    c = {"type": "coil", "from": 1.0, "to": 5.0, "squeeze": "plunger", "held": "from", "_drawn": (d["_move"], "plunger")}
+    MV.use(d, {"plunger": 0.5})
+    bad += say(MV.ends_of(c) == (1.7, 5.0) and MV.ends_of(dict(c, held="to")) == (1.0, 5.7) and MV.ends_of(c, 0) == (1.0, 5.0), "a spring is as long as the part that holds it leaves it")
     return bad
 
 

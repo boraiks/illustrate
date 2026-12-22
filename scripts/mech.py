@@ -10,6 +10,7 @@ import bisect
 import math
 import re
 
+import moves as MV
 import solids
 
 UNIT = ((1.0, 0.0, 0.0), (0.0, 1.0, 0.0), (0.0, 0.0, 1.0))
@@ -386,8 +387,8 @@ def roller_of(m, sh):
 
 def token(sh):
     """part of a cache key: the pose a moving shape was sampled in"""
-    q = sh.get("_mech")
-    return round(q[0].theta, 2) if q else None
+    q, w = sh.get("_mech"), sh.get("_move") or sh.get("_drawn")
+    return (round(q[0].theta, 2) if q else None, round(w[0].v[w[1]], 3)) if w else round(q[0].theta, 2) if q else None
 
 
 def frozen(sh, th=None):
@@ -397,8 +398,8 @@ def frozen(sh, th=None):
         k = m.links[sh["link"]]
         low = m.frames[m.spools[k["crank"]]["axis"]][1][1] + slide(k["throw"], k["rod"], m.theta if th is None else th) + sh["crown"]
         return low, max(low + 1e-3, sh["top"])
-    if sh["squeeze"] not in m.links:        # tied to a moving part, not to a valve: as it stands at rest
-        return sh["from"], sh["to"]
+    if sh["squeeze"] not in m.links:        # tied to a moving part, not to a valve
+        return MV.ends_of(sh)
     k = m.links[sh["squeeze"]]
     h = lift_of(k, m.theta if th is None else th, m.cyc)
     return (sh["from"], sh["to"] - h) if m.way(k) < 0 else (sh["from"] + h, sh["to"])

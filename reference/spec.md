@@ -107,6 +107,9 @@ To steer it: `look` (other parts), `hide`, `recipe` (`section`, `rotor`, `inside
 - A step's `hold` sets the scene for its moment: `{"drive": 1, "heat": 0.6}` shows the water warming in step 3 and `{"heat": 1}` boiling in step 4. Held quantities ease to their values in about a second; the reader moving the control releases them.
 - `motion.events` change the machine when a quantity passes a value: `{"when": "steam", "above": 0.85, "set": {"drive": 0, "snapped": 1}}`. Setting the drive moves the control as if pressed (the shown step stays); other names must be quantities of type `state` or `latch`. Entering a step looks at every event afresh, so a step that holds `steam` at 1 shows the kettle switching itself off.
 - A part with `move` goes between two positions with a quantity: a switch lever tips (`turn`, about a `pivot`), a disc snaps out (`shift`). Moving parts are made of small pieces (boxes, cylinders, plates, knobs, whole revolves).
+- **Lines and close-ups go with such a part** once it travels more than 1.5 percent of the machine; you set nothing for it. In every view the build places the part where it stands then (the opening page with the control at its start, the switched-off page at 0, a step at its `hold`, a `sweep` at the end where more labelled parts show) and looks for a line that stays clear of every text and line through the whole travel. Where none does, the line is right at the places of rest and fades between them. A close-up is judged where the part comes to rest: at the end of its step's sweep.
+  - Points you give on such a part (`anchors`) are written as it lies with its quantity at 0.
+  - A part that slides out of sight has no line there, and the build's notes name the views. If it is the opening page, choose another `drive.start`, a wider cut, or label a piece that stays in view.
 - **What changes colour**: a material may turn into another as a quantity rises: `{"role": "bread", "becomes": "toast", "by": "crust"}`. Choose a real change of the thing itself (browned, charred, charged), let the quantity be one the machine really has, and show it on a gauge. A tint deepens or fades; a jump to another colour, like a signal lamp, is refused. Two other changes have keys of their own: a wire that glows is a `hot-wire` with `motion.glow`, a liquid that warms has `warm`.
   - Toasting: `"brown"` lags behind the heat, `"crust": {"type": "latch", "of": "brown"}` keeps what is browned, and an event `{"when": "power", "above": 0.5, "set": {"crust": 0}}` puts in fresh bread.
 - **A spring** is a `coil` whose `squeeze` names what holds one end: a part with a straight `move` (a lever, a plunger, a button), or in a machine with a crank a valve's link. The build finds which end is held, checks that the other sits on something that stands still, and that its turns have room when it is shortest. `"at": [r, phi]` winds it round a line beside the main axis.
@@ -1633,7 +1636,7 @@ Before the book style the side pictures were small lit scenes: props in a settin
 |---|---|---|---|
 | `part` | part id | required |  |
 | `text` | text; name and text up to 16 words | required | what the part does, never a repeat of its name |
-| `anchors` | 1 to 6 points [r, s, phi] | found by the build | points on the part, best first; any inside the cut wedge are skipped, and with none left the build picks a visible point of the part |
+| `anchors` | 1 to 6 points [r, s, phi] | found by the build | points on the part, best first (on a part with move: as it lies at rest); any inside the cut wedge are skipped, and with none left the build picks a visible point of the part |
 | `slot` | top-1..top-4, right-1, bottom-1, bottom-2 | chosen by the build | leave out |
 
 ```json

@@ -8,6 +8,7 @@ import math
 
 import lens as LN
 import mech as MX
+import moves as MV
 import outline as OL
 import route as RO
 
@@ -213,6 +214,22 @@ def clear_round(d, F, st, tied, riding, box, world, thetas):
     return True
 
 
+def span(V, d, F, st, world, box, P, a, ride, sees):
+    """how far a name's line stays right as its part moves: None for all the way (or when it stands still), else [from, to]"""
+    if not a or len(a) < 4 or not str(a[3]).startswith("move "):
+        return None
+    m, plan = d["_move"], st["stand"][-1]
+    go = lambda P, a: P[:-1] + [st["cam"].project([OL.spot(F, a)])[0] or P[-1]] if a and len(a) > 3 else P
+
+    def right(v):
+        MV.use(d, dict(plan, **{k: v for k in m.like(a[3][5:])}))
+        Q = go(P, a)
+        if V.line_problems({"labels": [Q], "lens": None, "boxes": []}, world) or any(RO.line_gap(Q, go(S, b)) < 4 for S, b in ride):
+            return 0
+        return 2 if sees(a) else 1
+    return V.extent_of(plan[a[3][5:]], right)
+
+
 def place(V, R, d, center, dist, off, scene, states, sight):
     """choose the places, then route every name in every plain view; states: {key: {cam, cuts, step, world, lines}} as
     route_lines left them. d["names"] keeps only what is shown, with its place, its lines and where it must hide"""
@@ -251,12 +268,13 @@ def place(V, R, d, center, dist, off, scene, states, sight):
     def ends(j, st, key):
         """the points of name j that show in this view, as page points"""
         MX.use(d, st.get("theta"))
+        MV.use(d, (st.get("stand") or [None])[-1])
         out = []
         for group, piece in zip(goal[j], pieces[j]):
             g = []
             for k, a in enumerate(group):
                 q = st["cam"].project([OL.spot(F, a)])[0]
-                kk = (key[0] == "s" and key, j, str(a))
+                kk = (key[0] == "s" and key, j, str(a)) + ((str(st["stand"][-1]),) if st.get("stand") else ())
                 if kk not in seen_in:
                     seen_in[kk] = (sight.at(piece) if piece else sight).sees(OL.spot(F, a), names[j]["part"], st["cam"], st["cuts"])
                 if q and seen_in[kk]:
@@ -264,6 +282,7 @@ def place(V, R, d, center, dist, off, scene, states, sight):
             out.append(g)
         return out if all(out) else []
 
+    MV.use(d, (states["open"].get("stand") or [None])[-1])
     goal, pieces, others, live = [], [], [], []
     body = Field().view(base, scene.parts + rim).close()
     for j, n in enumerate(names):
@@ -382,10 +401,18 @@ def place(V, R, d, center, dist, off, scene, states, sight):
                     else:
                         riding += tied
                     MX.use(d, st.get("theta"))
+            if res and st.get("stand"):
+                end = [(P, next((e["a"] for g in E for e in g if e["p"] == P[-1]), None)) for P in res[0]]
+                w_ = [span(V, d, F, st, world, r, P, a, [q for q in end if q[0] is not P] + st["ride"], lambda b, j=j: (sight.at(pieces[j][0]) if pieces[j] and pieces[j][0] else sight).sees(OL.spot(F, b), names[j]["part"], st["cam"], st["cuts"])) for P, a in end]
+                if any(w_):
+                    routes[key].setdefault("spans", {}).setdefault("names", {})[str(len(own))] = w_
+                st["ride"] = st["ride"] + end
+                MV.use(d, st["stand"][-1])
             own.append([[[round(x, 2), round(y, 2)] for x, y in P] for P in res[0]] if res else None)
             if res:
                 got += res[0]
         MX.use(d, None)
+        MV.use(d)
         routes[key]["names"] = own
         count[key] = sum(q is not None for q in own)
     if out:

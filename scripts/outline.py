@@ -9,6 +9,7 @@ Shapes are taken closed (the page also checks the cutaway closed). Flows count w
 import math
 
 import mech as MX
+import moves as MV
 
 W, H = 1280, 800
 FOV = 16.0
@@ -73,8 +74,10 @@ def rot_y(p, deg):
 
 def spot(F, a):
     """a point [r, s, phi] in the machine's own frame; one on a moving body ([r, s, phi, body], where it is on the opening
-    page) goes with it to the crank angle in hand"""
+    page) goes with it to the crank angle in hand; one on a part that moves between two positions goes with that part"""
     p = loc(*F.point(a))
+    if len(a) > 3 and str(a[3]).startswith("move "):
+        return F.d["_move"].carry(a[3], p) if F.d.get("_move") else p
     return F.d["_mech"].carry(a[3], p) if len(a) > 3 and F.d.get("_mech") else p
 
 
@@ -336,7 +339,7 @@ def sample_parts(d, step_len, n_round, solid=False, sweep=False):
                         add((q[0], q[1], q[2], pid))
             elif t == "coil":
                 n = max(24, int(sh["turns"] * 28))
-                c0, c1 = MX.frozen(sh) if sh.get("squeeze") and sh.get("_mech") else (sh["from"], sh["to"])
+                c0, c1 = MX.frozen(sh) if sh.get("squeeze") and sh.get("_mech") else MV.ends_of(sh)
                 ways, o = [(c0, c1)], loc(sh["at"][0], 0.0, sh["at"][1]) if sh.get("at") else (0.0, 0.0, 0.0)
                 if sweep and sh.get("held"):        # tied to a moving part: also as long as that part draws it
                     by = next(p["move"]["shift"][1] for p in d["parts"] if p["id"] == sh["squeeze"])
@@ -420,6 +423,9 @@ def sample_parts(d, step_len, n_round, solid=False, sweep=False):
                     for (r, s) in ((sh["r"] + sh["radius"], sh["s"] + sh["length"]), (sh["r"], sh["s"])):
                         q = loc(r, s, ang)
                         add((q[0], q[1], q[2], pid))
+            if sh.get("_move") and sh["_move"][0].v[sh["_move"][1]]:       # its part stands somewhere else in this view
+                P = sh["_move"][0].pose(sh["_move"][1])
+                out[n_before:] = [MV.at(P, q) + tuple(q[3:]) for q in out[n_before:]]
             if sh.get("_mech") and sh["_mech"][1]:
                 m, key = sh["_mech"]
                 pts = out[n_before:]

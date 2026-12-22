@@ -377,6 +377,7 @@ const LENS = STEPS.every(S => S.lens) ? (function(){
     circle:[L.cx, L.cy, r], key:() => viewOf(cur) + '|' + cap.textContent, path:() => path,
     target:() => ({only:VIEWS[viewOf(cur)].line === 'spot', spot:VIEWS[viewOf(cur)].spot, zone:STEPS[viewOf(cur)].zone, points:VIEWS[viewOf(cur)].points || []}), captionRect:() => textRect(cap),
     route(P){ path = P; line.setAttribute('d', P ? pathOf(P) : ''); line.style.display = P ? '' : 'none'; },
+    ride:null, span:null, fader:{}, rideTo(p){ path[path.length-1] = p; line.setAttribute('d', pathOf(path)); }, fadeLine(v){ line.style.strokeOpacity = v; },
     step:() => cur, caption:() => cap.textContent, busy:() => phase === 'out' || fade < 1,
     setStep(i){ want = i; if (RM){ cur = i; fade = 1; phase = 'in'; setCap(); } else if (want !== cur) phase = 'out'; },
     jump(i){ want = cur = i; fade = 1; phase = 'in'; openShown = opening; closingOpen = false; setCap(); },
@@ -441,13 +442,13 @@ function tick(now){
     bump(); if (k >= 1) viewAnim = null;
   }
   stepCut(now); stepZoom(dt);
-  updateCamera(); updateModel(dt); rideLines(); updateContents(dt); updateEmphasis(dt); updateGauges(); updateFact(now); updateFrames();
+  updateCamera(); updateModel(dt); rideLines(dt); updateContents(dt); updateEmphasis(dt); updateGauges(); updateFact(now); updateFrames();
   if (LENS) LENS.update(now, dt);
   if (eng.leverAnim) drawLever();
   const still = now - lastMotion > 220 && !(drag && drag.moved);
   if (!still){ linesA = RM ? 0 : Math.max(0, linesA - dt/0.09); if (linesA === 0) linesReady = false; }
-  else { if (!linesReady){ linesA = 0; placeLines(); } linesA = RM ? 1 : Math.min(1, linesA + dt/0.3); }
-  if (linesReady && LENS && LENS.key() !== linesKey) placeLines();   // the magnifier shows something else: its hairline goes there
+  else if (linesReady || atRest(dt)){ if (!linesReady){ linesA = 0; placeLines(); } linesA = RM ? 1 : Math.min(1, linesA + dt/0.3); }
+  if (linesReady && LENS && LENS.key() !== linesKey && (still || !RIDERS)){ if (carried() && linesA > 0) bump(); else placeLines(); }   // the magnifier shows something else: its hairline goes there
   leadersEl.style.opacity = linesA.toFixed(3);
   drawArrows();
   renderFrame();
@@ -508,7 +509,10 @@ function sweepLines(turned){
   const saved = snapshot(), out = {states:0, straight:0, one:0, two:0, dropped:[], hidden:0, fromBuild:0, problems:[], plain:{straight:0, one:0, two:0, dropped:[]}}, pin0 = pinned;
   const look = name => { drawArrows(); placeLines(); out.states++; if (linesFrom === 'build') out.fromBuild++;
     LABELS.forEach(L => count(name, L.id, L.path, L.seen)); if (LENS) count(name, 'lens', LENS.path(), true); BOXES.forEach(B => { if (B.part && pinned === B.part) count(name, 'box ' + B.part, B.path, B.seen); });
-    lineProblems().forEach(p => out.problems.push(name + ': ' + p)); if (NAMES.length) (out.names || (out.names = {}))[name] = NAMES.filter(N => N.shown).length; if (MECH && !/turned|cutaway|picked/.test(name)) round(name); };
+    lineProblems().forEach(p => out.problems.push(name + ': ' + p)); if (NAMES.length) (out.names || (out.names = {}))[name] = NAMES.filter(N => N.shown).length; if (MECH && !/turned|cutaway|picked/.test(name)) round(name); if (RIDERS && !MECH && !/turned|cutaway|picked/.test(name)) travel(name); };
+  // and those that go with a part between two positions, all the way (a line that has faded there does not count)
+  const travel = name => { const v0 = Object.values(MOVERS).map(M0 => M0.v), put = f => { Object.values(MOVERS).forEach((M0, i) => { M0.v = f(M0, i); M0.g.matrix.copy(moverPose(M0.mv, M0.v)); M0.each.forEach(g => g(M0.v)); }); engine.updateMatrixWorld(true); rideLines(); };
+    [...new Set(Object.values(MOVERS).map(M0 => M0.mv.by))].forEach(by => { for (let u=0;u<=20;u++){ put((M0, i) => M0.mv.by === by ? u/20 : v0[i]); out.travel = (out.travel || 0) + 1; lineProblems().forEach(p => out.problems.push(name + ', ' + by + ' at ' + (u/20).toFixed(2) + ': ' + p)); } }); put((M0, i) => v0[i]); };
   // the lines that go with moving parts, all the way through the turn that this state shows
   const round = name => { const t0 = MECH.theta(), S = !opening && !overview && stepIdx >= 0 && eng.fuelOn ? STEPS[stepIdx] : null, R = S && S.crank || [0, MECH.cyc], to = th => { MECH.set(th); updateModel(0); engine.updateMatrixWorld(true); rideLines(); };
     for (let i=0;i<36;i++){ to(R[0] + (R[1] - R[0])*i/36); out.crank = (out.crank || 0) + 1; lineProblems().forEach(p => out.problems.push(name + ', crank at ' + Math.round(MECH.theta()) + ': ' + p)); } to(t0); };
@@ -522,15 +526,15 @@ function sweepLines(turned){
     opening = true; overview = true; settle(START_L); setStepUI(0); setStepCut(-1, true); applyCut(c); if (LENS) LENS.jump(0); go('opening page', stepView(-1));
     if (c === 1) Object.keys(parts).forEach(id => { pinned = id; look('opening page, picked ' + id); pinned = null; });
     opening = false;
-    STEPS.forEach((S, i) => { overview = false; setStepUI(i); setStepCut(i, true); applyCut(c); if (LENS) LENS.jump(i); go('step ' + (i + 1), stepView(i));
+    STEPS.forEach((S, i) => { overview = false; anew(i); setStepUI(i); setStepCut(i, true); applyCut(c); if (LENS) LENS.jump(i); go('step ' + (i + 1), stepView(i));
       if (c === 1){ base(); const v = stepView(i); az = v.az; el = v.el; pan = v.pan; updateCamera(); BOXES.forEach(B => { if (B.part){ pinned = B.part; look('step ' + (i + 1) + ', picked ' + B.part); pinned = null; } }); }
       overview = true; setStepCut(-1, true); applyCut(c); go('step ' + (i + 1) + ' after Pause', stepView(-1)); });
     overview = false; settle(0); setStepCut(-1, true); if (LENS) LENS.jump(-1); applyCut(c); go('off', stepView(-1)); });
   pinned = pin0; restore(saved); placeLines(); return out;
 }
-function snapshot(){ return {lever:eng.lever, fuelOn:eng.fuelOn, q:Object.assign({}, Q), step:stepIdx, cut:cutS, az, el, pan, opening, overview, crank:MECH ? MECH.theta() : 0}; }
-function restore(s){ if (MECH){ MECH.set(s.crank); SPOOLS[MECH.driver].angle = s.crank*D2R*SPOOLS[MECH.driver].dir; } opening = s.opening; overview = s.overview; eng.lever = s.lever; eng.fuelOn = s.fuelOn; Object.assign(Q, s.q); az = s.az; el = s.el; pan = s.pan; cutS = s.cut; $('cut').value = s.cut*1000; setStepUI(s.step); setStepCut(s.overview ? -1 : s.step, true); if (LENS) LENS.jump(s.step); applyCut(s.cut); drawLever(); bump(); }
-function settle(lever){ eng.leverAnim = null; setLever(lever, true); settleQuantities(); }
+function snapshot(){ return {lever:eng.lever, fuelOn:eng.fuelOn, q:Object.assign({}, Q), step:stepIdx, cut:cutS, az, el, pan, opening, overview, crank:MECH ? MECH.theta() : 0, movers:Object.values(MOVERS).map(M0 => M0.v)}; }
+function restore(s){ if (MECH){ MECH.set(s.crank); SPOOLS[MECH.driver].angle = s.crank*D2R*SPOOLS[MECH.driver].dir; } opening = s.opening; overview = s.overview; eng.lever = s.lever; eng.fuelOn = s.fuelOn; Object.assign(Q, s.q); az = s.az; el = s.el; pan = s.pan; cutS = s.cut; $('cut').value = s.cut*1000; setStepUI(s.step); setStepCut(s.overview ? -1 : s.step, true); if (LENS) LENS.jump(s.step); applyCut(s.cut); drawLever(); bump(); if (RIDERS){ Object.values(MOVERS).forEach((M0, i) => { M0.v = s.movers[i]; }); updateMovers(0); } }
+function settle(lever){ eng.leverAnim = null; setLever(lever, true); settleQuantities(); if (RIDERS){ Object.values(MOVERS).forEach(M0 => { M0.v = -1; }); updateMovers(0); engine.updateMatrixWorld(true); } }
 function checkAll(noLines){
   const saved = snapshot(), out = [];
   viewAnim = null; hover = null; pinned = null;
@@ -540,7 +544,7 @@ function checkAll(noLines){
       settle(lv);
       opening = false; overview = false;
       STEPS.forEach((S, i) => {
-        setStepUI(i); stepBlend = 1; prevStep = i; const v = stepView(i); az = v.az; el = v.el; pan = v.pan;
+        anew(i); setStepUI(i); stepBlend = 1; prevStep = i; const v = stepView(i); az = v.az; el = v.el; pan = v.pan;
         setStepCut(i, true); if (LENS) LENS.jump(i); applyCut(c);
         drawArrows();
         checkNow(16).forEach(m => { const key = (m.includes('3D') || m.includes('arrow')) ? 'cut '+c+', lever '+lv.toFixed(2)+', step '+(i+1)+': '+m : m; if (!out.includes(key)) out.push(key); });
@@ -665,7 +669,10 @@ window.__illustrate = {
   lines:()=>LABELS.map(L=>[L.id, L.path]).concat(LENS ? [['lens', LENS.path()]] : [], BOXES.filter(B=>B.part).map(B=>['box '+B.part, B.path])), linesFrom:()=>linesFrom, placeMs:()=>{ const q = placeMs.slice().sort((x, y) => x - y); return {n:q.length, median:Math.round(q[q.length >> 1]), worst:Math.round(q[q.length - 1])}; }, lineProblems, sweepLines, stateKey,
   info:()=>({calls:renderer.info.render.calls, triangles:renderer.info.render.triangles}),
   // the crank: where it stands, set to an angle, and where the bodies it moves are (for the checks)
-  theta:() => MECH ? MECH.theta() : null,
+  data:() => DATA, theta:() => MECH ? MECH.theta() : null,
+  // the lines that go with a part between two positions: where each ends, where the drawn part has that point, how much of the line shows
+  rides:() => { const on = +leadersEl.style.opacity || 0, out = [], add = (n, P, a, fa) => { const M0 = P && a && moverOf(a); if (!M0) return; const q = pointOf(a), w = projW(eLocal(q[0], q[1], q[2]*D2R).applyMatrix4(M0.g.matrixWorld)), e = P[P.length-1]; out.push({name:n, part:a[3].slice(5), v:M0.v, path:P.map(p => p.slice()), off:Math.hypot(w[0] - e[0], w[1] - e[1]), shows:on*(fa ?? 1)}); };
+    if (!RIDERS || !linesReady) return out; engine.updateMatrixWorld(true); LABELS.forEach(L => add(L.id, L.path, L.ride, L.fa)); if (LENS) add('the magnifier', LENS.path(), LENS.ride, LENS.fader.fa); NAMES.forEach(N => (N.paths || []).forEach((P, k) => add('name ' + N.name, P, N.rides && N.rides[k], N.fades && N.fades[k] && N.fades[k].fa))); return out; },
   setTheta:th => { if (!MECH) return; MECH.set(th); SPOOLS[MECH.driver].angle = MECH.theta()*D2R*SPOOLS[MECH.driver].dir; settleQuantities(); updateModel(0); engine.updateMatrixWorld(true); rideLines(); },
   pose:(k, th) => MECH.pose(k, th).elements.slice(),
   mech:() => MECH,

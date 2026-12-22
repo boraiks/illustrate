@@ -1,0 +1,26 @@
+{
+ "about": "a labelled part that slides right into a coil: no line where it cannot be seen, and the page still builds",
+ "base": "../tests/fixtures/door-chime",
+ "expect": "pass",
+ "patch": [
+  {
+   "set": "parts/2/shapes/0/at",
+   "value": [
+    0,
+    2.8,
+    0
+   ]
+  },
+  {
+   "set": "parts/2/shapes/0/length",
+   "value": 1.9
+  },
+  {
+   "set": "parts/2/move/shift",
+   "value": [
+    0,
+    2.8
+   ]
+  }
+ ]
+}

@@ -97,6 +97,8 @@ One control (`drive`), a target from a table, a `lag` toward it, a few derived q
 - One change a step, slow enough to watch: `sweep` runs a quantity from one value to the other while the step shows.
 - Colour stays calm: a role that turns into its darker or paler neighbour (`becomes`). Only what glows in life glows here.
 - What is used up or done stays done until something new comes in: a `latch`, set back by an event.
+- A labelled part that moves keeps its line: the line's end goes with it. Word the label so that it is true at both ends of the travel ("Lowers the bread", not "Sits at the bottom").
+- A close-up of a step that sweeps shows its part where the sweep ends; name in the caption what is there to see then.
 - A spring is drawn at the length it has while the machine is at rest (all `move` at 0); about 15 to 20 turns of thin wire look right and leave room to close.
 
 ## 7. Steps and the lens

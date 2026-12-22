@@ -25,6 +25,7 @@ import lens as LN  # noqa: E402
 import scenes as SC  # noqa: E402
 import names as NM  # noqa: E402
 import expand as EX  # noqa: E402
+import moves as MV  # noqa: E402
 import mech as MX  # noqa: E402
 import solids as SO  # noqa: E402
 import windows as WN  # noqa: E402
@@ -1194,7 +1195,8 @@ def _sample(d, ext, dist, fine):
     gap = 8.0 if fine else 22.0
     step_len = gap / px
     n_round = int(min(240, max(24, 2 * math.pi * ext[2] * px / gap)))
-    parts = OL.sample_parts(d, step_len, n_round, sweep=True)
+    with MV.resting(d):
+        parts = OL.sample_parts(d, step_len, n_round, sweep=True)
     parts = parts + OL.moved(d, parts, 0.1 * max(ext[1] - ext[0], 2 * ext[2]))        # a lid that opens takes room when it stands open
     if not fine and len(parts) > 4000:   # the coarse search needs only one point per small cell of the outline
         cell = max(ext[1] - ext[0], 2 * ext[2]) / 85
@@ -1536,6 +1538,7 @@ def lens_gate(R, d):
     words = d.get("_lens_words") or {}
     for i, st in enumerate(d["steps"]):
         MX.use(d, MX.ref(d, st))
+        MV.look(d, st)
         look = list((words.get(i) or {}).get("look") or st.get("zone") or [])
         cap = (st.get("lens") or {}).get("caption", "")
         bad = LN.caption_check(d, st, look, cap)
@@ -1563,6 +1566,7 @@ def lens_gate(R, d):
             continue
         zone = set(st.get("zone") or [])
         MX.use(d, MX.ref(d, st))
+        MV.look(d, st)
         m = LN.measure_view(d, st["lens"], zone)
         fails = LN.gate_fails(m)
         if not fails:
@@ -1581,6 +1585,7 @@ def lens_view_check(R, d):
     hw = d.get("_half") or [-100, 80]
     for i, st in enumerate(d["steps"]):
         MX.use(d, MX.ref(d, st))
+        MV.look(d, st)
         L = st["lens"]
         E = OL.loc(*F.point(L["eye"]))
         T = OL.loc(*F.point(L["at"]))
@@ -1838,17 +1843,24 @@ def round_of(m, stretch):
     return [a + (b - a) * i / n for i in range(n + 1)]
 
 
-def swing(d, F, cam, tied, world, thetas, lens=None, titles=None):
+def swing(d, F, cam, tied, world, thetas, lens=None, titles=None, lens_at=None, seen=None, yields=False):
     """lines that go with a moving part: [(path or None, its point or None)], one for each label, tried at every crank angle
-    of a view. The first thing that is wrong anywhere on the way: (angle, words, who is in it), or None"""
+    of a view, or at every position of the parts that move between two ({part: 0..1}). The first thing that is wrong anywhere
+    on the way: (where, words, who is in it), or None. seen(label, point): can the reader see that point there?
+    yields: the magnifier's line goes with a part too and may fade where it is in the way"""
+    yields = yields and lens_at and len(lens_at) > 3
     for th in thetas:
-        MX.use(d, th)
-        now = [P[:-1] + [cam.project([OL.spot(F, a)])[0]] if P and a and len(a) > 3 else P for P, a in tied]
-        if any(P and P[-1] is None for P in now):
+        (MV if isinstance(th, dict) else MX).use(d, th)
+        go = lambda P, a: P[:-1] + [cam.project([OL.spot(F, a)])[0]] if P and a and len(a) > 3 else P
+        now, eye = [go(P, a) for P, a in tied], go(lens, lens_at)
+        if any(P and P[-1] is None for P in now + [eye]):
             continue
-        bad = clashes({"labels": now, "lens": lens, "boxes": []}, world, (), titles)
+        bad = [b for b in clashes({"labels": now, "lens": eye, "boxes": []}, world, (), titles) if not (yields and "lens" in b[1])]
         if bad:
             return (th,) + bad[0]
+        for i, (P, a) in enumerate(tied) if seen else []:
+            if P and a and len(a) > 3 and not seen(i, a):
+                return th, "the point of the line is hidden", (i,)
     return None
 
 
@@ -1866,14 +1878,31 @@ def tie_anchors(d, nodes):
                 a += list(tie_of(n.sh))
 
 
+def tie_moving(d):
+    """a point given on a part that moves goes with it"""
+    m = d.get("_move")
+    if not m:
+        return
+    for pid, pts in [(l["part"], l.get("anchors") or []) for l in d["labels"]] + [(b.get("part"), b.get("anchors") or []) for b in d.get("boxes") or []] + \
+            [(n["part"], n.get("anchors") or [a for a in n["fork"] if isinstance(a, list)] if n.get("anchors") or isinstance(n.get("fork"), list) else []) for n in d.get("names") or []]:
+        for a in pts:
+            if pid in m.mv and len(a) == 3:
+                a.append("move " + pid)
+
+
 def visible_anchor(d, pid, cam):
     """a point on the part's surface that faces the reader and lies outside the cut wedge of its layer"""
+    with MV.short(d, pid):
+        return _visible_anchor(d, pid, cam)
+
+
+def _visible_anchor(d, pid, cam):
     part = next((p for p in d.get("parts", []) if p.get("id") == pid), None)
     if not part:
         return None
     cuts = (d.get("cut") or {}).get("layers") or {}
     R0 = LN.reader_dir()
-    best = None
+    best, mv = None, d["_move"] if d.get("_move") and pid in d["_move"].mv else None
     for sh in part.get("shapes", []):
         if sh.get("type") in ("flame", "spray"):
             continue
@@ -1904,6 +1933,10 @@ def visible_anchor(d, pid, cam):
             if not pr or not (40 < pr[0] < 1240 and 40 < pr[1] < 600):
                 continue
             if best is None or face > best[0]:
+                if mv:
+                    h = mv.home(pid, q)
+                    best = (face, [round(math.hypot(h[0], h[2]), 3), round(h[1], 3), round(SO.deg(h), 1), "move " + pid])
+                    continue
                 best = (face, [round(r, 3), round(q[1], 3), round(ph, 1)] + list(tie_of(sh)))
     return best[1] if best else None
 
@@ -2044,6 +2077,12 @@ def layout_labels(R, C, d, ext, center, dist, scene, off=(0.0, 0.0)):
 LENS_CIRCLE = (1140.0, 312.0, 100.0)
 
 
+class Through:
+    """a Sight that shows only what stays in view through a part's whole travel"""
+    def __init__(self, sight, d):
+        self.L, self.sees = sight.L, lambda p, pid, cam, cuts: sight.through(d, p, pid, cam, cuts)
+
+
 class Sight:
     """what the reader can see from a view: a point is hidden when another part's solid stands between it and the eye"""
     def __init__(self, d, ext):
@@ -2051,10 +2090,39 @@ class Sight:
         m = d.get("_mech")
         self.nodes = [n for n in SO.nodes_of(d, self.L / 30) if n.sh["type"] not in ("blades", "ring", "coil") and DT.role_of(d, (n.sh.get("materials") or [n.sh.get("material")])[0]) not in ("glass", "plastic-clear")]
 
+        for n in self.nodes:        # one that moves between two positions: asked where it stands in the view at hand
+            if n.sh.get("_move"):
+                w, pid = n.sh["_move"]
+                n.dist = lambda p, f=n.dist, w=w, pid=pid: f(w.home(pid, p))
+                q = [MV.at(w.pose(pid, v), x) for v in (0.0, 0.25, 0.5, 0.75, 1.0) for x in n.pts[:: max(1, len(n.pts) // 80)]]
+                e = 0.004 * self.L
+                n.lo, n.hi, n.loop = [min(x[k] for x in q) - e for k in range(3)], [max(x[k] for x in q) + e for k in range(3)], None
+            elif n.sh.get("_drawn") and n.sh.get("held"):       # a spring held by such a part: as long as the part leaves it
+                (a0, b0), (a1, b1) = [MV.ends_of(n.sh, v) for v in (0.0, 1.0)]
+
+                def drawn(p, f=n.dist, sh=n.sh, a0=a0, b0=b0):
+                    a, b = MV.ends_of(sh)
+                    return f((p[0], a0 + (p[1] - a) * (b0 - a0) / max(b - a, 1e-6) if a <= p[1] <= b else p[1] - a + a0 if p[1] < a else p[1] - b + b0, p[2]))
+                n.dist, n.loop = drawn, None
+                n.lo, n.hi = [n.lo[0], n.lo[1] + min(0.0, a1 - a0), n.lo[2]], [n.hi[0], n.hi[1] + max(0.0, b1 - b0), n.hi[2]]
+
         for n in self.nodes if m else []:       # a moving solid may be anywhere it goes: its box is that room
             if m.moves(n.key):
                 q = [MX.at(P, x) for P in m.poses(n.key, True) for x in n.raw[:: max(1, len(n.raw) // 60)]]
                 n.lo, n.hi = [min(x[k] for x in q) for k in range(3)], [max(x[k] for x in q) for k in range(3)]
+
+    def through(self, d, p, pid, cam, cuts):
+        """can the reader see this point of a moving part wherever the part stands?"""
+        m = d["_move"]
+        here, q = dict(m.v), m.home(pid, p)
+        try:
+            for v in (0.0, 0.2, 0.4, 0.6, 0.8, 1.0):
+                MV.use(d, dict(here, **{k: v for k in m.like(pid)}))
+                if not self.sees(m.carry("move " + pid, q), pid, cam, cuts):
+                    return False
+            return True
+        finally:
+            m.v = here
 
     def along(self, back, p):
         """the solids whose box a line through p in this direction can meet: every box is laid out once per direction on
@@ -2149,6 +2217,11 @@ class Sight:
 
 def more_points(d, pid, cam, sight, cuts, want=8):
     """further points of a part the reader sees, spread over it: a line that cannot reach the first one may go to these"""
+    with MV.short(d, pid):
+        return _more_points(d, pid, cam, sight, cuts, want)
+
+
+def _more_points(d, pid, cam, sight, cuts, want=8):
     part = next((p for p in d["parts"] if p["id"] == pid), None)
     cand = []
     for sh in (part or {}).get("shapes", []):
@@ -2198,7 +2271,9 @@ def more_points(d, pid, cam, sight, cuts, want=8):
             if all(math.dist(pr, o[0]) > 12 for o in out):
                 out.append((pr, q))
                 break
-    return [[round(math.hypot(q[0], q[2]), 3), round(q[1], 3), round(SO.deg(q), 1)] + [k for k in q[3:] if d.get("_mech")] for _, q in out]
+    if d.get("_move") and pid in d["_move"].mv:
+        out = [(pr, d["_move"].home(pid, q) + ("move " + pid,)) for pr, q in out]
+    return [[round(math.hypot(q[0], q[2]), 3), round(q[1], 3), round(SO.deg(q), 1)] + [k for k in q[3:] if d.get("_mech") or d.get("_move") and str(k).startswith("move ")] for _, q in out]
 
 
 def line_states(d):
@@ -2236,13 +2311,22 @@ def route_lines(R, d, ext, center, dist, off, slots, scene=None, free=()):
     for p in d["parts"]:
         sh = [x for x in p["shapes"] if not x.get("auto")]
         turned[p["id"]] = [x["layer"] for x in sh] if sh and all(x.get("type") == "revolve" and x.get("layer") in cuts0 for x in sh) else []
-    routes, states, bans = {}, {}, frozenset()
+    routes, states, bans, kept, unseen = {}, {}, frozenset(), frozenset(), {}
+    mv = d.get("_move")
+    MV.use(d, (MV.stands(d, None) or [None])[0])
     titles = [names.get(l["part"], l["part"]) for l in labels]
     RO.MEMO.clear()
     sight, base = Sight(d, ext), OL.Camera(center, dist, off=off)
     more, known, lost = {}, {}, []
     for pid in {l["part"] for l in labels} | {z for s in steps for z in s.get("zone") or []} | {b["part"] for b in d.get("boxes") or [] if b.get("part")}:
         more[pid] = more_points(d, pid, base, sight, cuts0)
+        if mv and pid in mv.mv:         # and those that show when it stands at the other end
+            here = dict(mv.v)
+            MV.use(d, dict(here, **{q: 0.0 if here[pid] > 0.5 else 1.0 for q in mv.like(pid)}))
+            there = more_points(d, pid, base, sight, cuts0)
+            MV.use(d, here)
+            always = more_points(d, pid, base, Through(sight, d), cuts0)        # best of all, those that show wherever it stands
+            more[pid] = always + [a for a in more[pid] + there if all(math.dist(a[:3], b[:3]) > 1e-6 for b in always)]
     for l in labels:
         l["more"] = more[l["part"]]
     for b in d.get("boxes") or []:
@@ -2259,9 +2343,12 @@ def route_lines(R, d, ext, center, dist, off, slots, scene=None, free=()):
 
         th = MX.ref(d, st if key[0] == "s" else None)
         MX.use(d, th)
+        stand = MV.stands(d, None if key == "open" else "off" if key == "off" else steps[int(key[1:])])
+        plan = stand[-1] if stand else None
+        MV.use(d, plan)
 
         def sees(part, a, th=th):
-            k = (view, part, json.dumps(a), th)
+            k = (view, part, json.dumps(a), th) + ((tuple(sorted(mv.v.items())),) if mv else ())
             if k not in known:
                 known[k] = sight.sees(OL.spot(F, a), part, cam, cuts)
             return known[k]
@@ -2302,11 +2389,20 @@ def route_lines(R, d, ext, center, dist, off, slots, scene=None, free=()):
         world["names"] = {n_ + i: "the text of the label '%s'" % titles[i] for i in range(len(own))}
         world["names"][n_ + len(own)] = "the magnifier's caption"
         near = lambda e: sorted(e, key=lambda x: x["k"])
+        if mv and len(stand) > 1:       # planned where more of the moving parts show: a line can fade as its part goes out of sight, not appear from nothing
+            shown = []
+            for S in stand:
+                MV.use(d, S)
+                shown.append(sum(bool(ends(l["part"], l.get("anchors"), 0, l["more"])) for l in labels if l["part"] in mv.mv))
+            if shown[0] > shown[-1]:
+                stand = stand[::-1]
+            plan = stand[-1]
+            MV.use(d, plan)
         jobs = [{"ends": near(ends(l["part"], l.get("anchors"), 0, l["more"])), "starts": own[i][1]} for i, l in enumerate(labels)]
         lens = None
         if L and L.get("spot"):
             zone = steps[li].get("zone") or []
-            e = [{"p": cam.project([OL.loc(*F.point(L["spot"]))])[0], "k": 0}]
+            e = [dict({"p": cam.project([OL.spot(F, L["spot"])])[0], "k": 0}, **({"a": L["spot"]} if len(L["spot"]) > 3 else {}))]
             if L.get("line") == "spot":
                 zone = []
             for l in labels:
@@ -2338,12 +2434,41 @@ def route_lines(R, d, ext, center, dist, off, slots, scene=None, free=()):
                     return swap
                 R.err("labels", "on %s, as the crank passes %d degrees, %s. The build tried other points of %s that the reader sees" % (where, round(r[0]), r[1], say), help_)
                 return states, sight
+        spans = None
+        if mv:      # first a way that serves the whole travel, then one between the places where this view rests, then those places alone
+            ask = dict(d=d, F=F, cam=cam, world=world, bx=bx, titles=titles, seen=lambda i, a: sees(labels[i]["part"], a))
+            tour, way = MV.whole(mv, plan), MV.between(stand[0], stand[-1])
+            for n, (places, most, yields) in enumerate(((tour, 14, False), (tour, 14, True), (way, 20, True), (stand, 20, True))):
+                now, held, r = turning(got, jobs, lens, kept, dict(ask, thetas=places, yields=yields), most)
+                if not r:
+                    got, kept = now, held
+                    break
+                if n == 1 and key == "open":        # would another place for a label serve the whole travel?
+                    MV.use(d, plan)
+                    swap, _, _ = way_out(d, labels, slots, free, scene, own, r, jobs, lens, dict(ask, thetas=places, yields=True))
+                    if swap:
+                        MV.use(d)
+                        return swap
+            spans = reach(got, jobs, lens, ask, mv, plan)
+            MV.use(d, plan)
         rnd = lambda P: [[round(x, 2), round(y, 2)] for x, y in P] if P else None
         routes[key] = {"labels": [rnd(P) for P in got["labels"]], "lens": rnd(got["lens"]), "boxes": [rnd(P) for P in got["boxes"]]}
+        if mv:
+            routes[key]["at"] = {k: round(v, 3) for k, v in plan.items()}
+            if any(spans["labels"]) or spans["lens"]:
+                routes[key]["spans"] = spans
+            gone = [i for i, (P, J) in enumerate(zip(got["labels"], jobs)) if not P and not J["ends"] and labels[i]["part"] in mv.mv]
+            if gone:
+                routes[key]["hidden"] = gone       # out of sight here: nothing to point at
+                for i in gone if key[0] != "o" or key == "open" else []:
+                    unseen.setdefault(titles[i], []).append("the opening page" if key == "open" else "step %d" % (int(key[1:]) + 1))
         if d.get("_mech"):
             tied = [(P, next((e.get("a") for e in J["ends"] if e["p"] == P[-1]), None)) for P, J in zip(got["labels"] + [got["lens"]] + got["boxes"], jobs + [{"ends": []}] + bx) if P]
             MX.use(d, th)
-        states[key] = {"cam": cam, "cuts": cuts, "step": vi, "theta": th, "world": world, "lines": [P for P in got["labels"] + [got["lens"]] + got["boxes"] if P]}
+        if mv:
+            at_ = lambda P, J: next((e.get("a") for e in J["ends"] if e["p"] == P[-1]), None)
+            ride = [(P, at_(P, J)) for P, J in zip(got["labels"] + [got["lens"]] + got["boxes"], jobs + [lens or {"ends": []}] + bx) if P]
+        states[key] = {"ride": ride if mv else [], "stand": stand, "cam": cam, "cuts": cuts, "step": vi, "theta": th, "world": world, "lines": [P for P in got["labels"] + [got["lens"]] + got["boxes"] if P]}
         if d.get("_mech"):
             states[key].update(tied=[q for q in tied if q[0] is not got["lens"]], lens=got["lens"])
         for i, P in enumerate(got["labels"]):
@@ -2360,9 +2485,12 @@ def route_lines(R, d, ext, center, dist, off, slots, scene=None, free=()):
         for p in line_problems(got, world, mine):
             R.err("layout", "on %s, %s" % (where, p), "This should not happen: report it as a fault of the build.")
     MX.use(d, None)
+    MV.use(d)
     d["routes"] = routes
     every = [P for r in routes.values() for P in r["labels"] + [r["lens"]] if P]
     R.notes.append("lines routed in %d views: %d straight, %d with one bend, %d with two" % (len(routes), *[sum(len(P) == n for P in every) for n in (2, 3, 4)]))
+    for t, w in unseen.items():
+        R.notes.append("the label '%s' has no line on %s: its part is out of sight there" % (t, ", ".join(w)))
     if lost:
         R.notes.append("the magnifier's line is left out on %s: another label's line lies across every way there" % ", ".join(lost))
     return states, sight
@@ -2376,19 +2504,26 @@ def turning(got, jobs, lens, bans, ask, most=36):
     who = lambda i: lens if i == "lens" else jobs[i]
 
     def look(got):
-        ends = [next((e.get("a") for e in J["ends"] if e["p"] == P[-1]), None) if P else None for P, J in zip(got["labels"], jobs)]
-        return swing(d, F, cam, list(zip(got["labels"], ends)), world, ask["thetas"], got["lens"], ask["titles"])
+        end = lambda P, J: next((e.get("a") for e in J["ends"] if e["p"] == P[-1]), None) if P else None
+        return swing(d, F, cam, [(P, end(P, J)) for P, J in zip(got["labels"], jobs)], world, ask["thetas"], got["lens"], ask["titles"], end(got["lens"], lens) if lens else None, ask.get("seen"), ask.get("yields"))
     first = r = look(got)
     if not r:
         return got, bans, None
     whole = [bool(P) for P in got["labels"]]
+    # what is left out is remembered as a point of its part when the part shifts: its place on the page is another in every view
+    mark = lambda e: tuple(e["a"]) if len(e.get("a") or ()) > 3 and str(e["a"][3]).startswith("move ") else e["p"]
     tried, queue, n = {frozenset()}, [], 0
 
     def branch(ban, got, r):
         for i in r[2]:
             P = got["lens"] if i == "lens" else got["labels"][i] if i != "box" else None
+            if P and i == "lens":       # the magnifier's line had better go to something that stands still
+                away = frozenset(("lens", mark(e)) for e in lens["ends"] if len(e.get("a") or ()) > 3)
+                if away and len(away) < len(lens["ends"]) and ban | away not in tried:
+                    tried.add(ban | away)
+                    queue.insert(0, ban | away)
             if P:
-                nxt = ban | {(i, P[-1])}
+                nxt = ban | {(i, next((mark(e) for e in who(i)["ends"] if e["p"] == P[-1]), P[-1]))}
                 if nxt not in tried:
                     tried.add(nxt)
                     queue.append(nxt)
@@ -2399,7 +2534,7 @@ def turning(got, jobs, lens, bans, ask, most=36):
     while queue and n < most:
         ban = queue.pop(0)
         n += 1
-        left = lambda J, i: dict(J, ends=[e for e in J["ends"] if (i, e["p"]) not in ban])
+        left = lambda J, i: dict(J, ends=[e for e in J["ends"] if (i, mark(e)) not in ban])
         now = RO.page([left(J, i) for i, J in enumerate(jobs)], left(lens, "lens") if lens else None, ask["bx"], world)
         if any(w and not P for w, P in zip(whole, now["labels"])) or got["lens"] and not now["lens"]:
             continue
@@ -2408,6 +2543,47 @@ def turning(got, jobs, lens, bans, ask, most=36):
             return now, ban, None
         branch(ban, now, r)
     return got, bans, first
+
+
+def extent_of(v0, right):
+    """from where to where a line stays right, looked at from v0: right(v) is 2 (right), 1 (its point is hidden) or 0 (in the way
+    of something). A point that something thin hides for a moment is not lost. None: all the way"""
+    out = []
+    for step in (-0.05, 0.05):
+        v, last, dark = v0, v0, 0
+        while 0 <= round(v + step, 3) <= 1:
+            v = round(v + step, 3)
+            k = right(v)
+            dark = dark + 1 if k == 1 else 0
+            if k == 0 or dark > 2:
+                break
+            if k == 2:
+                last = v
+        out.append(last)
+    out = [0.0 if out[0] < 0.06 else out[0], 1.0 if out[1] > 0.94 else out[1]]
+    return None if out == [0.0, 1.0] else [round(v, 3) for v in out]
+
+
+def reach(got, jobs, lens, ask, mv, plan):
+    """how far each line that goes with a moving part stays right: {labels: [None (all the way, or it stands still) or
+    [from, to]], lens: the same}. The page lets it fade beyond"""
+    d, F, cam, world = ask["d"], ask["F"], ask["cam"], ask["world"]
+    end = lambda P, J: next((e.get("a") for e in J["ends"] if e["p"] == P[-1]), None) if P else None
+    ends = [end(P, J) for P, J in zip(got["labels"], jobs)]
+    eye = end(got["lens"], lens) if lens else None
+    go = lambda P, a: P[:-1] + [cam.project([OL.spot(F, a)])[0] or P[-1]] if P and a and len(a) > 3 else P
+
+    def right(who, a, v):
+        MV.use(d, dict(plan, **{k: v for k in mv.like(a[3][5:])}))
+        bad = clashes({"labels": [go(P, b) for P, b in zip(got["labels"], ends)], "lens": go(got["lens"], eye), "boxes": []}, world)
+        gives = eye and len(eye) > 3 and who != "lens"         # the magnifier's line fades first
+        return 0 if any(who in ids and not (gives and "lens" in ids) for _, ids in bad) else 2 if who == "lens" or ask["seen"](who, a) else 1
+
+    def span(who, P, a):
+        if not P or not a or len(a) < 4 or not str(a[3]).startswith("move "):
+            return None
+        return extent_of(plan[a[3][5:]], lambda v: right(who, a, v))
+    return {"labels": [span(i, P, a) for i, (P, a) in enumerate(zip(got["labels"], ends))], "lens": span("lens", got["lens"], eye)}
 
 
 def way_out(d, labels, slots, free, scene, own, r, jobs, lens, ask):
@@ -2720,6 +2896,7 @@ def resolve(R, d, ext):
         if i in borrowed:
             continue
         MX.use(d, MX.ref(d, s_))
+        MV.look(d, s_)
         L = s_.get("lens")
         if R.errors and not (isinstance(L, dict) and "eye" in L):
             # the file has errors already: do not sample shapes that may be malformed; the build stops after this pass
@@ -2748,6 +2925,11 @@ def resolve(R, d, ext):
             view["marks"] = L.get("marks") or LN.auto_marks(d, view, set(L["look"]), s_)
             d.setdefault("_lens_metrics", {})[i] = m
             view.pop("dir", None); view.pop("mode", None)
+            m, on = d.get("_move"), {pid for pid, _ in LN.subject_shapes(d, L["look"])}
+            if m and on and all(k in m.mv for k in on):         # the close-up is of a part that moves: its line goes there too
+                pid = sorted(on)[0]
+                h = m.home(pid, OL.loc(*OL.Frame(d).point(view["spot"])))
+                view["spot"] = [round(math.hypot(h[0], h[2]), 3), round(h[1], 3), round(math.degrees(math.atan2(h[0], h[2])), 1), "move " + pid]
             s_["lens"] = L = view
         if isinstance(L, dict) and "show" in L:
             L["show"] = expand_show(d, L["show"])
@@ -3476,13 +3658,19 @@ def _validate(d):
         SO.springs(R, out, ext_t)
     check_open(R, out, ext_t)
     SO.flicker(R, out, ext_t)
+    MV.attach(out, OL.Frame(out), max(ext_t[1] - ext_t[0], 2 * ext_t[2]))
     resolve(R, out, ext_t)
+    MV.use(out)
     if R.errors:
         return R, None
     n_detail = DT.apply(out, ext_t[2])
+    MV.attach(out, OL.Frame(out), max(ext_t[1] - ext_t[0], 2 * ext_t[2]))
+    tie_moving(out)
     if n_detail:
         SO.check(Report(), out, ext_t)      # an added detail that the cut would leave hanging is left out
+    MV.use(out, (MV.stands(out, None) or [None])[0])
     fr = frame_subject(R, C, out, ext_t)
+    MV.use(out)
     if not fr:
         return R, None
     center, dist, off, scene, slots = fr
@@ -3491,6 +3679,7 @@ def _validate(d):
     check_blocks(R, out, slots)
     lens_gate(R, out)
     MX.use(out, None)
+    MV.use(out)
     free = {i for i, l in enumerate(d["labels"]) if not l.get("slot")}
     for _ in range(5):
         got = route_lines(R, out, ext_t, center, dist, off, slots, scene, free)
@@ -3514,6 +3703,7 @@ def _validate(d):
         out["view"]["offset"] = [off[0], off[1]]
     n_thumbs = TH.make(out, center, dist, off)
     out.pop("_boxy", None)
+    MV.detach(out)
     if "_ext" in out:
         out["extent"] = [round(v, 3) for v in out.pop("_ext")]
     if mech:

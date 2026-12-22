@@ -319,8 +319,30 @@ def change_variant(d, rnd):
     return "material -> %s" % json.dumps(d["materials"]["turner"])
 
 
+def follow_variant(d, rnd):
+    """parts that move farther, less, round another point or by another quantity, and points and sweeps that go with them"""
+    p = rnd.choice([p for p in d["parts"] if isinstance(p.get("move"), dict)])
+    c, mv = rnd.random(), p["move"]
+    if c < 0.45:
+        mv["shift"] = [rnd.choice([0, 0.4, -2, 6]), rnd.choice([0, 0.1, 1, 2.8, -3, 9, 60])]
+    elif c < 0.6:
+        mv.update(turn=rnd.choice([5, 40, -90, 180, 400]), pivot=[rnd.choice([0, 2, 5]), rnd.choice([1, 6]), rnd.choice([0, 90, -120])], axis=rnd.choice(["round", "radial", "axial", "up"]))
+    elif c < 0.7:
+        mv["by"] = rnd.choice(["drive", "nope", 3] + list((d.get("motion") or {}).get("quantities") or {}))
+    elif c < 0.85:
+        for l in d.get("labels") or []:
+            if l.get("part") == p["id"]:
+                l["anchors"] = [[rnd.choice([0, 0.4, 3, 30]), rnd.choice([1, 5, 8.2, 40]), rnd.choice([0, 80, 200])] + rnd.choice([[], [], ["move " + p["id"]], ["move x"], [7]])]
+    elif d.get("steps"):
+        s = rnd.choice(d["steps"])
+        s["sweep"] = {"of": mv.get("by"), "from": rnd.choice([0, 0.5, 1]), "to": rnd.choice([0, 0.2, 1, 3]), "seconds": rnd.choice([0.2, 1, 5])}
+    return "follow %s -> %s" % (p["id"], json.dumps([mv, [s.get("sweep") for s in d.get("steps") or []][-1:]])[:110])
+
+
 def mutate(base, rnd):
     d = copy.deepcopy(base)
+    if any(isinstance(p, dict) and isinstance(p.get("move"), dict) for p in d.get("parts", [])) and rnd.random() < 0.35:
+        return d, follow_variant(d, rnd)
     if any(isinstance(m, dict) and "becomes" in m for m in (d.get("materials") or {}).values()) or any(isinstance(k, dict) and "highest" in k for k in (d.get("links") or {}).values()):
         if rnd.random() < 0.6:
             return d, change_variant(d, rnd)

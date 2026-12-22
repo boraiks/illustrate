@@ -13,6 +13,7 @@ import re
 
 import expand as EX
 import mech as MX
+import moves as MV
 import outline as OL
 import solids as SO
 
@@ -599,6 +600,8 @@ def solve(d, target_ids, hints=None, prev=None, ext=None):
     # the best few, with what stands in front of the subject left out, as the book's cutaways do
     cands.sort(key=lambda x: -x[0])
     sibling = {sh2["name"] for p2, sh2 in allsh if p2 in {pid for pid, _ in target}}   # the subject's own part stays whole
+    said = set(re.findall(r"[a-z]+", str(hints.get("caption") or "").lower()))       # and so does a moving piece that the caption names
+    sibling |= {sh2["name"] for p2, sh2 in allsh if sh2.get("_move") and said & (set(re.findall(r"[a-z]+", re.sub(r"([A-Z])", r" \1", sh2["name"]).lower())) | {p2.lower()})}
     fine = []
     for sc, mode, v, E, m, items, Ta, fill, P in cands[:12]:
         m = measure(P, E, Ta)
@@ -1065,6 +1068,11 @@ def fluid_marks(d, view, shapes, state):
 
 def move_marks(d, view, parts):
     """the way a moving part goes, drawn as a red track of dots from one position to the other"""
+    with MV.resting(d):
+        return _move_marks(d, view, parts)
+
+
+def _move_marks(d, view, parts):
     marks = []
     for p in d.get("parts", []):
         mv = p.get("move")

@@ -152,10 +152,10 @@ function placeNames(world, others){
   const fixed = others.filter(P => P), hit = (P, r) => { for (let i=0;i<P.length-1;i++) if (ROUTE.hits(P[i], P[i+1], r, LINE.margin)) return true; return false; };
   NAMES.forEach((N, i) => { N.paths = null; if (!nameClear(N) || fixed.some(P => hit(P, N.r))) return;
     const rects = world.rects.concat(NAMES.filter(o => o !== N).map(o => o.r)), W2 = {rects, circle:world.circle}, own = N.r, all = N.to.map(g => g.map((a, k) => { const e = endPoint(a, [N.id], k*2); return {p:e.p, k:e.k, e}; }).filter(x => x.e.on)), at = P => all.flat().find(x => Math.hypot(x.p[0] - P[P.length-1][0], x.p[1] - P[P.length-1][1]) < 1.5);
-    const B0 = built && built.names && built.names[i], B = B0 && MECH ? B0.map(P => atPlan(P, all.flat().map(x => x.e))) : B0; let got = null;
+    const B0 = built && built.names && built.names[i], B = B0 && (MECH || RIDERS) ? B0.map(P => atPlan(P, all.flat().map(x => x.e))) : B0; let got = null;
     if (built && built.names && !B) return;   // the build left it out here: rows of blades stand before its part, or there is no way
     // the build has looked, more strictly than the page does, whether the points can be seen in this very view: no rays here
-    if (B && B.every(P => at(P) && ROUTE.legal(P, {own}, W2) && fixed.every(F => ROUTE.lineGap(P, F) >= LINE.apart - 0.5))) got = B;
+    if (B && B.every((P, k) => at(P) && ROUTE.legal(RIDERS && !MECH ? B0[k] : P, {own}, W2) && fixed.every(F => ROUTE.lineGap(P, F) >= LINE.apart - (RIDERS && !MECH ? 1.5 : 0.5)))) got = B;
     for (let n=0;!got && n<12;n++){ const targets = all.map(g => g.filter(x => x.e.known() !== false)); if (targets.some(g => !g.length)) break; const r = ROUTE.name({starts:nameStarts(own), targets, own}, W2, fixed); if (!r) break; if (r.paths.every(P => { const x = at(P); return x && x.e.seen(); })) got = r.paths; }
     if (got){ N.paths = got; N.rides = got.map(P => rideOf(P, all.flat().map(x => x.e))); fixed.push(...got); } });
   NAMES.forEach(N => N.lines.forEach((l, k) => { const P = N.paths && N.paths[k]; l.setAttribute('d', P ? pathOf(P) : ''); }));
@@ -303,36 +303,54 @@ function lineWorld(){
 // walls are clipped plates: in machines with a crank and in boxy ones, whose size the build gives (DATA.extent)
 function cutAway(h){ const m = Array.isArray(h.object.material) ? h.object.material[0] : h.object.material; if (m && m.userData.windows){ const p = h.object.worldToLocal(h.point.clone()); return inWindow(m.userData.windows, p.y, Math.atan2(p.x, p.z)); } if (!MECH && !DATA.extent) return false; const C = m && m.clippingPlanes, v = m && m.userData.voids; if (v){ const p = h.object.worldToLocal(h.point.clone()); return v.A.some((a, i) => { const b = v.B[i], d = new T.Vector3(b.x - a.x, b.y - a.y, b.z - a.z), t = p.clone().sub(a).dot(d)/d.dot(d); return !(b.w > 0.5 && (t < 0 || t > 1)) && p.distanceTo(d.multiplyScalar(clamp(t, 0, 1)).add(a)) < a.w; }); } return !!(C && C.length && C.every(q => q.distanceToPoint(h.point) < 1e-4)); }
 // where a point on a moving part is now, and where it is at the crank angle this view was planned for
-const mechPoint = (a, th) => { const q = pointOf(a); return MECH.carry(a[3], eLocal(q[0], q[1], q[2]*D2R), th).applyMatrix4(engine.matrixWorld); };
-const planned = () => MECH.ref(opening || overview || stepIdx < 0 ? null : STEPS[stepIdx]);
-const atPlan = (P, ends) => { if (!MECH || !P) return P; const e = P[P.length-1], E = ends.find(x => x.p0 && Math.hypot(x.p0[0] - e[0], x.p0[1] - e[1]) < 1.5); return E ? P.slice(0, -1).concat([E.p]) : P; };
-const rideOf = (P, ends) => { if (!MECH || !P) return null; const e = P[P.length-1], E = ends.find(x => x.p0 && Math.hypot(x.p[0] - e[0], x.p[1] - e[1]) < 1.5); return E ? E.a : null; };
+// (a point's fourth member names the body it is fixed to: one that the crank moves, or "move part", a part between two positions)
+const RIDERS = Object.values(DATA.routes || {}).some(R => R.at), moverOf = a => typeof a[3] === 'string' && a[3].startsWith('move ') ? MOVERS[a[3].slice(5)] : null;
+const mechPoint = (a, th) => { const q = pointOf(a), p = eLocal(q[0], q[1], q[2]*D2R), M0 = moverOf(a); return (M0 ? p.applyMatrix4(moverPose(M0.mv, th ? th[a[3].slice(5)] ?? 0 : Math.max(0, M0.v))) : MECH.carry(a[3], p, th)).applyMatrix4(engine.matrixWorld); };
+const planned = a => moverOf(a) ? ((DATA.routes && DATA.routes[stateKey()]) || {}).at : MECH.ref(opening || overview || stepIdx < 0 ? null : STEPS[stepIdx]);
+const atPlan = (P, ends) => { if (!P) return P; const e = P[P.length-1], E = ends.find(x => x.p0 && Math.hypot(x.p0[0] - e[0], x.p0[1] - e[1]) < 1.5); return E ? P.slice(0, -1).concat([E.p]) : P; };
+const rideOf = (P, ends) => { if (!P) return null; const e = P[P.length-1], E = ends.find(x => x.p0 && Math.hypot(x.p[0] - e[0], x.p[1] - e[1]) < 1.5); return E ? E.a : null; };
 // the line of a moving part's label goes with it: only its far end moves
-function rideLines(){ if (!MECH || !linesReady) return; const go = (P, a, l) => { P[P.length-1] = projW(mechPoint(a)); l.setAttribute('d', pathOf(P)); };
-  LABELS.forEach(L => { if (L.ride && L.path) go(L.path, L.ride, L.line); }); NAMES.forEach(N => { if (N.paths) N.paths.forEach((P, k) => { if (N.rides && N.rides[k]) go(P, N.rides[k], N.lines[k]); }); }); }
-function endPoint(a, ids, k){ const q = pointOf(a), wp = a[3] ? mechPoint(a) : eWorld(q[0], q[1], q[2]*D2R), s = projW(wp); let v; return {p:s, k, a, p0:a[3] ? projW(mechPoint(a, planned())) : null, on:s[0] > 4 && s[0] < W - 4 && s[1] > 4 && s[1] < H - 4, known:() => v, seen(){ if (v === undefined) v = this.on && ids.some(id => anchorVisible(id, wp)); return v; }}; }
+function rideLines(dt){ if (!(MECH || RIDERS) || !linesReady) return; const go = (P, a, l) => { P[P.length-1] = projW(mechPoint(a)); l.setAttribute('d', pathOf(P)); };
+  LABELS.forEach(L => { if (L.ride && L.path) go(L.path, L.ride, L.line); }); NAMES.forEach(N => { if (N.paths) N.paths.forEach((P, k) => { if (N.rides && N.rides[k]) go(P, N.rides[k], N.lines[k]); }); });
+  if (!RIDERS) return; BOXES.forEach(B => { if (B.ride && B.path) go(B.path, B.ride, B.line); }); if (LENS && LENS.ride && LENS.path()) LENS.rideTo(projW(mechPoint(LENS.ride)));
+  // where a line would run into something, or its point is out of sight, it fades and comes back; nothing is led another way
+  let stray = false; const fade = (o, a, span, set) => { const M0 = a && moverOf(a), on = !M0 || !span || (M0.v > span[0] - 0.03 && M0.v < span[1] + 0.03), was = o.fa ?? 1; o.fa = RM || dt === undefined ? (on ? 1 : 0) : clamp(was + (on ? 1 : -1)*dt/0.16, 0, 1); if (o.fa !== was) set(o.fa.toFixed(2)); if (!on) stray = true; };
+  LABELS.forEach(L => fade(L, L.ride, L.span, v => { L.line.style.opacity = v; })); NAMES.forEach(N => (N.rides || []).forEach((a, k) => { N.fades = N.fades || []; fade(N.fades[k] = N.fades[k] || {}, a, N.spans && N.spans[k], v => { N.lines[k].style.opacity = v; }); }));
+  if (LENS) fade(LENS.fader, LENS.ride, LENS.span, v => LENS.fadeLine(v));
+  // a part that has come to rest somewhere else than this view was planned for (a switch that jumped, a lever the reader moved): the lines are placed once more, as after a turn
+  const still = !SWEEP && Object.values(MOVERS).every(M0 => Math.abs(M0.v - clamp(qInput(M0.mv.by), 0, 1)) < 0.01), off = stray || (linesFrom === 'page' && Object.values(MOVERS).some(M0 => Math.abs(M0.v - M0.placed) > 0.1));
+  strayT = still && off ? strayT + (dt || 0) : 0; if (strayT > 0.5){ strayT = 0; bump(); } }
+let strayT = 0, restT = 0;
+// new lines are laid when the parts between two positions have come to rest (at most 1.5 s later); once laid they go with them
+function atRest(dt){ if (!RIDERS || !viewAnim && !cutAnim.to && (SWEEP || Object.values(MOVERS).every(M0 => M0.calm))){ restT = 0; return true; } restT += dt; return restT > 1.5; }
+const carried = () => RIDERS && Object.values(MOVERS).some(M0 => Math.abs(M0.v - M0.placed) > 0.02);
+function endPoint(a, ids, k){ const q = pointOf(a), wp = a[3] ? mechPoint(a) : eWorld(q[0], q[1], q[2]*D2R), s = projW(wp); let v; return {p:s, k, a, p0:a[3] ? projW(mechPoint(a, planned(a))) : null, on:s[0] > 4 && s[0] < W - 4 && s[1] > 4 && s[1] < H - 4, known:() => v, seen(){ if (v === undefined) v = this.on && ids.some(id => anchorVisible(id, wp)); return v; }}; }
 const farther = (e, p) => ({p:e.p, k:e.k + LINE.cost.moreFar*Math.hypot(e.p[0] - p[0], e.p[1] - p[1]), e});
 function endSet(id, anchors, more){
   const own = anchors.map((a, i) => endPoint(a, [id], i*LINE.cost.otherAnchor)), rest = more.map(a => endPoint(a, [id], LINE.cost.morePoint));
   return {own, rest, list:deep => own.map(e => ({p:e.p, k:e.k, e})).concat(deep ? rest.map(e => own.length ? farther(e, own[0].p) : {p:e.p, k:e.k, e}) : [])};
 }
 function lensSet(sets){      // (never a point of a part that moves away: this line stands still)
-  const t = LENS.target(), spot = endPoint(t.spot, t.zone, 0), near = LABELS.map((L, i) => !t.only && t.zone.includes(L.id) ? sets[i].own.filter(e => !e.a[3]) : []).flat(), rest = (t.only ? [] : t.points).filter(a => !a[3]).map(a => endPoint(a, t.zone, LINE.cost.morePoint)); spot.always = true;
+  const t = LENS.target(), spot = endPoint(t.spot, t.zone, 0), near = LABELS.map((L, i) => !t.only && t.zone.includes(L.id) ? sets[i].own.filter(e => !e.a[3] || moverOf(e.a)) : []).flat(), rest = (t.only ? [] : t.points).filter(a => !a[3] || moverOf(a)).map(a => endPoint(a, t.zone, LINE.cost.morePoint)); spot.always = true;
   return {own:[spot].concat(near), rest, list:deep => [{p:spot.p, k:spot.known() === false ? LINE.cost.hiddenAnchor : 0, e:spot}].concat(near.map(e => ({p:e.p, k:e.k + LINE.cost.otherAnchor, e})), deep ? rest.map(e => farther(e, spot.p)) : [])};
 }
 // which of the states the build has routed is on the page now, if any (the plain views, not turned, cut fully open)
 function stateKey(){
   if (cutS < 0.995 || viewAnim || cutAnim.to || ZM.z !== 1) return null;
   const v = stepView(opening || overview || stepIdx < 0 ? -1 : stepIdx); if (Math.abs(az - v.az) > 1e-3 || Math.abs(el - v.el) > 1e-3 || Math.abs(pan - v.pan) > 1e-3) return null;
-  return opening ? 'open' : stepIdx < 0 ? 'off' : (overview ? 'o' : 's') + stepIdx;
+  return opening && (!RIDERS || eng.fuelOn) ? 'open' : stepIdx < 0 ? 'off' : (overview ? 'o' : 's') + stepIdx;
 }
 // the build's own routes for this state, when the page (its real text sizes, what can really be seen) agrees with them
 function builtRoutes(jobs, world){
   const plan = DATA.routes && DATA.routes[stateKey()]; if (!plan) return null; let R = plan;      // margins are judged on the plan; with a crank the build has followed its lines through the whole turn
-  if (MECH) R = Object.assign({}, R, {labels:R.labels.map((P, i) => jobs.labels[i] ? atPlan(P, jobs.labels[i].set.own.concat(jobs.labels[i].set.rest)) : P)});
+  if (MECH || RIDERS) R = Object.assign({}, R, {labels:R.labels.map((P, i) => jobs.labels[i] ? atPlan(P, jobs.labels[i].set.own.concat(jobs.labels[i].set.rest)) : P)});
+  if (RIDERS){ if (jobs.lens) R.lens = atPlan(R.lens, jobs.lens.set.own.concat(jobs.lens.set.rest)); R.boxes = R.boxes.map((P, i) => jobs.boxes[i] ? atPlan(P, jobs.boxes[i].set.own.concat(jobs.boxes[i].set.rest)) : P);
+    // come to rest where a line of this plan is not right: the page looks for its own
+    const S = plan.spans, out = (P, J, sp) => { const a = P && sp && rideOf(P, J.set.own.concat(J.set.rest)), M0 = a && moverOf(a); return M0 && (M0.v < sp[0] - 0.03 || M0.v > sp[1] + 0.03) && Math.abs(M0.v - clamp(qInput(M0.mv.by), 0, 1)) < 0.01; };
+    if (S && !SWEEP && !HOLD && (R.labels.some((P, i) => out(P, jobs.labels[i], S.labels && S.labels[i])) || jobs.lens && out(R.lens, jobs.lens, S.lens))) return null; }
   // (whether a point can be seen changes as a crank turns: the build has judged it at this view's own crank angle)
-  const fits = (P, J, P0) => P === null || (J && ROUTE.legal(P0 || P, J, world) && (J.set.own.concat(J.set.rest)).some((E, i) => Math.hypot(E.p[0] - P[P.length-1][0], E.p[1] - P[P.length-1][1]) < 1.5 && (MECH || E.seen() || (J.lens && i === 0))));
-  if (R.labels.length !== jobs.labels.length || !R.labels.every((P, i) => P && fits(P, jobs.labels[i], plan.labels[i])) || (jobs.lens ? !fits(R.lens, jobs.lens) : R.lens !== null) || R.boxes.length !== jobs.boxes.length || !R.boxes.every((P, i) => fits(P, jobs.boxes[i]))) return null;
+  const fits = (P, J, P0) => P === null || (J && ROUTE.legal(P0 || P, J, world) && (J.set.own.concat(J.set.rest)).some((E, i) => Math.hypot(E.p[0] - P[P.length-1][0], E.p[1] - P[P.length-1][1]) < 1.5 && (MECH || E.a[3] || E.seen() || (J.lens && i === 0))));
+  if (R.labels.length !== jobs.labels.length || !R.labels.every((P, i) => P ? fits(P, jobs.labels[i], plan.labels[i]) : (plan.hidden || []).includes(i)) || (jobs.lens ? !fits(R.lens, jobs.lens, RIDERS ? plan.lens : null) : R.lens !== null) || R.boxes.length !== jobs.boxes.length || !R.boxes.every((P, i) => fits(P, jobs.boxes[i], RIDERS ? plan.boxes[i] : null))) return null;
   const all = plan.labels.concat([plan.lens], plan.boxes).filter(P => P); for (let i=0;i<all.length;i++) for (let j=i+1;j<all.length;j++) if (ROUTE.lineGap(all[i], all[j]) < LINE.apart - 0.5) return null;
   return R;
 }
@@ -366,19 +384,21 @@ function placeLines(){
   const world = lineWorld(), jobs = lineJobs(world), got = builtRoutes(jobs, world), R = got || pageRoutes(jobs, world); linesFrom = got ? 'build' : 'page';
   LABELS.forEach((L, i) => { L.path = R.labels[i]; L.ride = rideOf(L.path, jobs.labels[i].set.own.concat(jobs.labels[i].set.rest)); L.vis = !!L.path; L.seen = L.vis || (jobs.labels[i].ends || []).length > 0; L.line.setAttribute('d', L.path ? pathOf(L.path) : ''); L.line.style.display = L.vis ? '' : 'none'; L.el.classList.toggle('hid', !L.vis); });
   if (LENS) LENS.route(R.lens);
-  BOXES.forEach(B => { B.path = null; B.vis = false; }); jobs.boxes.forEach((J, i) => { const B = J.B; B.path = R.boxes[i]; B.vis = !!B.path; B.seen = B.vis || (J.ends || []).length > 0; B.line.setAttribute('d', B.path ? pathOf(B.path) : ''); });
+  if (RIDERS){ const S = got && DATA.routes[stateKey()].spans || {}; LABELS.forEach((L, i) => { L.span = S.labels ? S.labels[i] : null; }); if (LENS){ LENS.ride = jobs.lens ? rideOf(R.lens, jobs.lens.set.own.concat(jobs.lens.set.rest)) : null; LENS.span = S.lens || null; } NAMES.forEach((N, i) => { N.spans = S.names ? S.names[i] : null; }); Object.values(MOVERS).forEach(M0 => { M0.placed = M0.v; }); }
+  BOXES.forEach(B => { B.path = null; B.vis = false; }); jobs.boxes.forEach((J, i) => { const B = J.B; B.path = R.boxes[i]; B.vis = !!B.path; B.seen = B.vis || (J.ends || []).length > 0; B.line.setAttribute('d', B.path ? pathOf(B.path) : ''); if (RIDERS) B.ride = rideOf(B.path, J.set.own.concat(J.set.rest)); });
   if (NAMES.length){ placeNames(world, LABELS.map(L => L.path).concat(LENS ? [LENS.path()] : [], BOXES.map(B => B.path))); showNames(); }
   placeMs.push(performance.now() - t0); if (placeMs.length > 400) placeMs.shift();
   linesReady = true; linesKey = LENS ? LENS.key() : '';
+  if (RIDERS) rideLines();   // a line that is not right where its part stands now starts faded
 }
 // the twin of the build's rule: no line within the margin of any text, through the magnifier, or against another line
 function lineProblems(){
-  const world = lineWorld(), bad = [], all = LABELS.map(L => [L.id, L.path, null]).concat(LENS ? [['the magnifier', LENS.path(), LENS.circle]] : [], BOXES.filter(B => B.part && pinned === B.part).map(B => ['box ' + B.data.title, B.path, null, world.of[B.part]])).filter(q => q[1]);
+  const world = lineWorld(), bad = [], all = LABELS.map(L => [L.id, L.fa === 0 ? null : L.path, null]).concat(LENS ? [['the magnifier', LENS.fader.fa === 0 ? null : LENS.path(), LENS.circle]] : [], BOXES.filter(B => B.part && pinned === B.part).map(B => ['box ' + B.data.title, B.path, null, world.of[B.part]])).filter(q => q[1]);
   all.forEach(([n, P, lens, own]) => { world.rects.forEach(r => { if (r === own) return; for (let i=0;i<P.length-1;i++) if (ROUTE.hits(P[i], P[i+1], r, LINE.margin - 0.5)){ bad.push('line of ' + n + ' / text at ' + r.map(Math.round)); break; } });
     if (world.circle) for (let i=0;i<P.length-1;i++) if (ROUTE.pointSeg(world.circle, P[i], P[i+1]) < world.circle[2] + (lens ? (i ? 5 : -1) : 5)){ bad.push('line of ' + n + ' / the magnifier'); break; } });
   for (let i=0;i<all.length;i++) for (let j=i+1;j<all.length;j++) if (ROUTE.lineGap(all[i][1], all[j][1]) < LINE.apart - 1) bad.push('line of ' + all[i][0] + ' / line of ' + all[j][0]);
   // the small labels: no line over one of them, theirs over no text and no other line (the prongs of a fork leave from one point)
-  const on = NAMES.filter(N => N.shown), over = (P, r) => { for (let i=0;i<P.length-1;i++) if (ROUTE.hits(P[i], P[i+1], r, LINE.margin - 0.5)) return true; return false; };
+  const on = NAMES.filter(N => N.shown && !(N.fades || []).some(q => q.fa === 0)), over = (P, r) => { for (let i=0;i<P.length-1;i++) if (ROUTE.hits(P[i], P[i+1], r, LINE.margin - 0.5)) return true; return false; };
   on.forEach((N, i) => { all.forEach(([n, P]) => { if (over(P, N.r)) bad.push('line of ' + n + ' / the name ' + N.name); });
     N.paths.forEach(P => { if (world.rects.some(r => over(P, r)) || on.some(o => o !== N && over(P, o.r))) bad.push('line of the name ' + N.name + ' / a text'); if (world.circle && P.slice(1).some((q, k) => ROUTE.pointSeg(world.circle, P[k], q) < world.circle[2] + 5)) bad.push('line of the name ' + N.name + ' / the magnifier');
       all.forEach(([n, S]) => { if (ROUTE.lineGap(P, S) < LINE.apart - 1) bad.push('line of the name ' + N.name + ' / line of ' + n); }); on.slice(i + 1).forEach(o => o.paths.forEach(S => { if (ROUTE.lineGap(P, S) < LINE.apart - 1) bad.push('line of the name ' + N.name + ' / line of the name ' + o.name); })); }); });
@@ -725,7 +745,7 @@ function updateGauges(){
 function setStepUI(i){
   if (i !== stepIdx){ prevStep = stepIdx; stepT0 = clock(); stepBlend = RM ? 1 : 0; if (uiReady) setStepCut(overview ? -1 : i); if (LENS) LENS.setStep(i);
     const sw = i >= 0 && !opening && STEPS[i].sweep; HOLD = (i >= 0 && !opening && (STEPS[i].hold || sw)) ? (sw ? Object.assign({}, STEPS[i].hold, {[sw.of]:sw.from}) : STEPS[i].hold) : null; SWEEP = sw ? {w:sw, t:0} : null;
-    EVENTS.forEach(e => { if (HOLD && HOLD[e.when] !== undefined) e.on = false; });   // a step that holds what an event watches looks at it afresh: it fires if its condition holds
+    EVENTS.forEach(e => { if (HOLD && HOLD[e.when] !== undefined) e.on = !(e.above !== undefined ? HOLD[e.when] >= e.above : HOLD[e.when] <= e.below); });   // a step that holds what an event watches looks at it afresh: it fires if the held value meets its condition, not for what is left over from before
     if (HOLD && HOLD.drive !== undefined) eng.leverAnim = {from:eng.lever, to:HOLD.drive, t0:clock(), dur:RM ? 0 : 380, keep:true}; }
   stepIdx = i;
   const shown = (opening && i >= 0) ? -1 : i;
@@ -735,12 +755,14 @@ function setStepUI(i){
   document.querySelectorAll('.thumb').forEach((b, k) => { b.classList.toggle('on', k === shown); b.setAttribute('aria-pressed', k === shown ? 'true' : 'false'); });
   if (uiReady) updateGauges();
 }
+// the opening page stands at the first step without its moment: a step that holds or sweeps something is entered from the start
+function anew(i){ if (i === stepIdx && !HOLD && (STEPS[i].hold || STEPS[i].sweep)) stepIdx = -1; }
 function goStep(i){
   i = (i + NSTEP) % NSTEP;
   if (!eng.fuelOn) startEngine();
   hand = null;
   const back = overview; overview = false;
-  if (opening){ opening = false; if (LENS) LENS.openingDone(i); }
+  if (opening){ opening = false; if (LENS) LENS.openingDone(i); anew(i); }
   ZM.tz = 1;   // a step brings the page back
   setStepUI(i);
   if (back && uiReady) setStepCut(i);

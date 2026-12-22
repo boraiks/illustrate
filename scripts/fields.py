@@ -439,7 +439,7 @@ SECTIONS = [
  ("flow-part", "flows[].parts[]", [("part", "part id", "required", ""), ("from", "s", "whole flow", "strengthen only this stretch"), ("to", "s", "whole flow", "")], '{"part": "fan"}'),
  ("label", "labels[]", [
   ("part", "part id", "required", ""), ("text", "text; name and text up to 16 words", "required", "what the part does, never a repeat of its name"),
-  ("anchors", "1 to 6 points [r, s, phi]", "found by the build", "points on the part, best first; any inside the cut wedge are skipped, and with none left the build picks a visible point of the part"),
+  ("anchors", "1 to 6 points [r, s, phi]", "found by the build", "points on the part, best first (on a part with move: as it lies at rest); any inside the cut wedge are skipped, and with none left the build picks a visible point of the part"),
   ("slot", "top-1..top-4, right-1, bottom-1, bottom-2", "chosen by the build", "leave out"),
  ], '{"part": "fan", "text": "Its blades suck air in and push it toward the front.", "anchors": [[2.6, 1.8, -40]]}'),
  ("name", "names[]", [

@@ -1353,7 +1353,7 @@ DATA.parts.forEach(p => { if (p.move){ const g = new T.Group(); g.matrixAutoUpda
 function updateMovers(dt){
   Object.values(MOVERS).forEach(M0 => {
     const mv = M0.mv, t = clamp(qInput(mv.by), 0, 1);
-    M0.v = M0.v < 0 || RM ? t : M0.v + (t - M0.v)*(1 - Math.exp(-dt/0.07));
+    const v0 = M0.v; M0.v = M0.v < 0 || RM ? t : M0.v + (t - M0.v)*(1 - Math.exp(-dt/0.07)); M0.calm = v0 < 0 || dt <= 0 || Math.abs(M0.v - v0)/dt < 0.15;
     M0.g.matrix.copy(moverPose(mv, M0.v)); M0.g.matrixWorldNeedsUpdate = true; M0.each.forEach(f => f(M0.v));
   });
 }

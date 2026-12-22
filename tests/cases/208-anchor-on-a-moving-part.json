@@ -1,0 +1,17 @@
+{
+ "about": "a point given by hand on a part that moves: written as the part lies at rest, it goes with the part",
+ "base": "../tests/fixtures/door-chime",
+ "expect": "pass",
+ "patch": [
+  {
+   "set": "labels/1/anchors",
+   "value": [
+    [
+     0.36,
+     8.2,
+     0
+    ]
+   ]
+  }
+ ]
+}

@@ -6,6 +6,7 @@ import math
 
 import expand as EX
 import mech as MX
+import moves as MV
 import outline as OL
 import windows as WN
 
@@ -333,7 +334,7 @@ def nodes_of(d, step):
                     polyline(n, [OL.loc(*F.point(x)) for x in sh["path"]], min(sh["width"], sh.get("depth", sh["width"])) / 2, step)
                 elif t == "coil":
                     # compared as the sleeve its turns sweep, with the former it is wound on
-                    a, b, w = *(MX.frozen(sh) if sh.get("squeeze") and sh.get("_mech") else (sh["from"], sh["to"])), sh["wire"]
+                    a, b, w = *(MX.frozen(sh) if sh.get("squeeze") and sh.get("_mech") else MV.ends_of(sh)), sh["wire"]
                     Ra, Rb = F.radius(sh["r"], a), F.radius(sh["r"], b)
                     if sh.get("former"):
                         mg = sh["former"].get("margin", w * 4)
