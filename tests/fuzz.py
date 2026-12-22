@@ -21,7 +21,7 @@ ROOT = HERE.parent
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(ROOT / "scripts"))
 
-EXAMPLES = ["ducted-fan", "hair-dryer", "water-pump", "blender", "jet-engine", "kettle", "petrol-engine", "submarine"]
+EXAMPLES = ["ducted-fan", "hair-dryer", "water-pump", "blender", "jet-engine", "kettle", "petrol-engine", "submarine", "../tests/fixtures/toaster", "../tests/fixtures/steam-engine"]
 OTHER = [None, True, False, 0, -1, 1e6, 0.5, -3.7, "", "x", "word " * 60, [], {}, [1, 2], [[0, 0]], [[0, 0, 0]], {"a": 1}, "\u2603\U0001F600", "<b>x</b>"]
 
 
@@ -299,8 +299,31 @@ def window_variant(d, rnd):
     return "sweep -> %s" % json.dumps(st["sweep"])
 
 
+def change_variant(d, rnd):
+    """materials that turn into others, springs and eccentrics with other or impossible values"""
+    c = rnd.random()
+    springs = [s for p in d["parts"] for s in p["shapes"] if s.get("squeeze") or s.get("type") == "coil"]
+    ecc = [k for k in (d.get("links") or {}).values() if "rod" in k and k.get("type") == "follower"]
+    if springs and c < 0.4:
+        s = rnd.choice(springs)
+        k = rnd.choice(["squeeze", "at", "turns", "wire", "from", "to", "r"])
+        s[k] = rnd.choice([0, -2, 0.02, 3, 40, "nope", "lever", None, [1, 2], [4.5, -90], [1, 2, 3], d["parts"][0]["id"]])
+        return "spring %s -> %r" % (k, s[k])
+    if ecc and c < 0.7:
+        k = rnd.choice(["rod", "highest", "base", "lift", "opens", "roller"])
+        ecc[0][k] = rnd.choice([0, 0.4, 1.2, 3, 12, 400, -90, "x", None])
+        return "eccentric %s -> %r" % (k, ecc[0][k])
+    d.setdefault("materials", {})["turner"] = {"role": rnd.choice(["bread", "wood", "copper", "glass", "nope", 3]), "becomes": rnd.choice(["toast", "forged", "brass", "paint-blue", "hot-wire", None]), "by": rnd.choice(list(d["motion"]["quantities"]) + ["drive", "nope", 1])}
+    sh = rnd.choice([s for p in d["parts"] for s in p["shapes"] if isinstance(s.get("material"), str)] or [{}])
+    sh["material"] = "turner"
+    return "material -> %s" % json.dumps(d["materials"]["turner"])
+
+
 def mutate(base, rnd):
     d = copy.deepcopy(base)
+    if any(isinstance(m, dict) and "becomes" in m for m in (d.get("materials") or {}).values()) or any(isinstance(k, dict) and "highest" in k for k in (d.get("links") or {}).values()):
+        if rnd.random() < 0.6:
+            return d, change_variant(d, rnd)
     if any(isinstance(s, dict) and s.get("windows") for p in d.get("parts", []) for s in p.get("shapes", [])) and rnd.random() < 0.6:
         return d, window_variant(d, rnd)
     if "links" in d and rnd.random() < 0.6:

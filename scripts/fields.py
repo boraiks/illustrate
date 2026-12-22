@@ -54,6 +54,7 @@ SECTIONS = [
   ("seams", "list of up to 4 s", "none", "panel lines round the part"),
   ("ribs", "[from s, to s, spacing, strength 0..1]", "none", "a ribbed band"),
   ("rivets", "[s1, s2, count round, strength 0..1]", "none", "two rows of rivets"),
+  ("becomes", "role name", "none", "what it turns into as `by` rises from 0 to 1: colour and finish go from one role to the other"), ("by", Q, "required with becomes", "what changes it: time in the heat, charge. Not the control"),
  ], '{"bodyPaint": {"role": "plastic-red", "seams": [8.4]}}'),
  ("spool", "spools.NAME", [
   ("speed", Q, "required", "how fast it turns (0..1 of max)"),
@@ -73,11 +74,12 @@ SECTIONS = [
   ("throw", N, "required", "from the crank's axis to the crankpin; the piston travels twice this"), ("rod", N, "required", "from the crankpin to the piston's pin: at least twice the throw, three to four times is usual"),
   ("bore", "shape name", "required", "the turned shape on the main axis that is the cylinder"),
  ], '{"type": "slider", "crank": "crank", "throw": 2.1, "rod": 7.4, "bore": "cylinderWall"}'),
- ("link-follower", "links.NAME follower (a cam and its valve)", [
+ ("link-follower", "links.NAME follower (a cam or an eccentric, and its valve)", [
   ("type", "\"follower\"", "required", ""), ("cam", "spool name", "required", "the camshaft; it turns once in a cycle"), ("axis", "axis name", "required", "the line the valve slides along, \"toward\": \"along\", right under the cam"),
-  ("opens", "crank degrees", "required", "may be below 0: -12 is 12 before the cycle starts"), ("closes", "crank degrees", "required", "may run past the end of the cycle"),
-  ("lift", N, "required", "how far it opens"), ("base", N, "required", "radius of the cam's round back"), ("roller", N, "required", "radius of the roller the cam runs on; smaller than the base"),
+  ("opens", "crank degrees", "required for a cam", "may be below 0: -12 is 12 before the cycle starts"), ("closes", "crank degrees", "required for a cam", "may run past the end of the cycle"),
+  ("lift", N, "required", "how far it opens; of an eccentric, the whole way from lowest to highest"), ("base", N, "required", "radius of the cam's round back, or of the eccentric's disc"), ("roller", N, "required for a cam", "radius of the roller the cam runs on; smaller than the base"),
   ("job", "\"intake\" or \"exhaust\"", "none", "its timing is then checked"), ("pushes", "\"down\" or \"up\"", "down for a cam above the crank", "which way the cam pushes the valve"),
+  ("rod", N, "none", "makes it an eccentric, without opens, closes and roller: the length from the disc's middle to the valve's pin"), ("highest", "crank degrees", "required with rod", "when it stands furthest from the shaft"),
  ], '{"type": "follower", "cam": "cam-in", "axis": "inlet-line", "job": "intake", "opens": -12, "closes": 222, "lift": 0.6, "base": 0.78, "roller": 0.36}'),
  ("link-gears", "links.NAME gears (two plain gears that mesh)", [
   ("type", "\"gears\"", "required", ""), ("from", "spool name", "required", "the driving gear's shaft"), ("to", "spool name", "required", "the driven gear's; it turns the other way"),
@@ -103,7 +105,7 @@ SECTIONS = [
  ("event", "motion.events[]", [
   ("when", Q + " or drive", "required", "the quantity to watch"),
   ("above", N, "above or below", "fires when it rises to this value"), ("below", N, "above or below", "fires when it falls to this value"),
-  ("set", "{\"drive\": 0..1, <state quantity>: number}", "required", "what changes: the control (it moves as if pressed, the step stays) or stored states"),
+  ("set", "{\"drive\": 0..1, <state or latch>: number}", "required", "what changes: the control (it moves as if pressed, the step stays) or stored states; a latch set to 0 starts afresh (new bread)"),
  ], '{"when": "steam", "above": 0.85, "set": {"drive": 0, "snapped": 1}}'),
  ("q-state", "quantity: state", [
   ("type", "\"state\"", "required", "a stored value; only events (and a step's hold) change it"), ("start", N, "0", "its value when the page opens"),
@@ -474,7 +476,7 @@ SECTIONS = [
   ("recipe", "section, rotor, inside, whole", "chosen by the build", "limit the build's search"), ("from", "side, front, back, front-quarter, back-quarter, above, below", "chosen", ""),
   ("zoom", "0.3..4", "1", "closer above 1"), ("marks", "list of lens marks", "placed by the build", "a turn arrow, a swirl or the flow"),
  ], '{"caption": "The toothed coupling"}'),
- ("q-latch", "quantity: latch", [("type", "\"latch\"", "required", ""), ("of", Q, "required", "follows it up, never down: chopped food stays chopped")], '{"type": "latch", "of": "chopNow"}'),
+ ("q-latch", "quantity: latch", [("type", "\"latch\"", "required", ""), ("of", Q, "required", "follows it up, never down: chopped food stays chopped, toast stays brown; an event may set it back")], '{"type": "latch", "of": "chopNow"}'),
  ("lens-same", "steps[].lens borrowed", [("same", "step number from 1", "required", "use that step's close-up"), ("caption", "up to 6 words", "that step's", "")], '{"same": 2, "caption": "The same motor, faster"}'),
  ("lens-raw", "steps[].lens by hand (advanced)", [
   ("eye", "point", "required", "where the eye is"), ("at", "point", "required", "where it looks"), ("fov", "degrees 5..90", "required", ""),
@@ -549,7 +551,7 @@ for sid_, title_, rows_, snip_ in SECTIONS:
                   ("rides", "slider link, its \".rod\", or follower link", "none", "moves with the piston (s = 0 is its pin), the rod (its axis is the crank's, r and phi from the crankpin, phi 0 toward the piston) or the valve (as it stands when shut)")]
         rows_ += {"revolve": [("clip", "cut layer", "none", "with whole: cut flat through, for a shape about another axis or a piston")], "tube": [("bore", "number below radius", "solid", "a pipe with a wall, open inside, so that a flow and a valve can be seen in it")],
                   "plate": [("holes", "list of outlines", "none", "openings, each traced once round; an outline or a hole may hold [\"arc\", u, v, radius, from, to] (degrees, 0 up, 90 right)")],
-                  "coil": [("squeeze", "follower link", "none", "a valve's spring: it shortens as the valve opens")]}.get(sid_[6:], [])
+                  "coil": [("squeeze", "follower link, or a part with move", "none", "what holds one of its ends: a valve that shortens it, or a part that goes straight along s (`shift`: [0, how far]); the other end stays"), ("at", "[r, phi]", "the main axis", "wound round a line beside the axis, parallel to it")]}.get(sid_[6:], [])
 
 
 def tables():

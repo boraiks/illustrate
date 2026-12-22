@@ -225,6 +225,7 @@ const LENS = STEPS.every(S => S.lens) ? (function(){
     if (!clipMats.has(m)){
       const c = m.clone(); c.uniforms.pxr = PXR; c.clipping = true; c.clippingPlanes = [HALF_PLANE];
       if (hotMats.includes(m)){ c.uniforms.glow = m.uniforms.glow; }
+      if (m.userData.turns) ['color', 'shade', 'spec'].forEach(k => { c.uniforms[k] = m.uniforms[k]; });
       clipMats.set(m, c);
     }
     return clipMats.get(m);
@@ -668,6 +669,10 @@ window.__illustrate = {
   setTheta:th => { if (!MECH) return; MECH.set(th); SPOOLS[MECH.driver].angle = MECH.theta()*D2R*SPOOLS[MECH.driver].dir; settleQuantities(); updateModel(0); engine.updateMatrixWorld(true); rideLines(); },
   pose:(k, th) => MECH.pose(k, th).elements.slice(),
   mech:() => MECH,
+  // (for the checks) what a material has turned into, 0..1, and where the two ends of every spring tied to a moving part are now
+  turns:() => TURNS.map(K => [K.by, +K.now().toFixed(3), '#' + K.m.uniforms.color.value.getHexString()]),
+  springs:() => DATA.parts.flatMap(p => p.shapes.filter(s => s.type === 'coil' && s.held).map(s => { const o = NAMED[s.name].meshes[0], q = o.geometry.attributes.position, M0 = MOVERS[s.squeeze]; let a = 1e9, b = -1e9; for (let i=0;i<q.count;i++){ a = Math.min(a, q.getY(i)); b = Math.max(b, q.getY(i)); }
+    return {name:s.name, from:a + s.wire, to:b - s.wire, wire:s.wire, turns:s.turns, held:s.held, rest:[s.from, s.to], moved:M0.v*M0.mv.shift[1]}; })),
   // a skin's openings and the water in the tanks (for the checks)
   gone:(name, s, ph) => { const S = shells.find(S => S.name === name && S.win); return S ? inWindow(S.win, s, ph*D2R) : null; },
   pools:() => POOLS.map(G => { const p = G.meshes[1].geometry.attributes.position.array, h = []; for (let i=0;i<p.length;i+=3) if (Math.abs(p[i+2]) > 1e-3) h.push(-p[i]);      // (where the tank is lower than the water, the surface has no width)

@@ -333,7 +333,7 @@ def nodes_of(d, step):
                     polyline(n, [OL.loc(*F.point(x)) for x in sh["path"]], min(sh["width"], sh.get("depth", sh["width"])) / 2, step)
                 elif t == "coil":
                     # compared as the sleeve its turns sweep, with the former it is wound on
-                    a, b, w = *(MX.frozen(sh) if sh.get("squeeze") else (sh["from"], sh["to"])), sh["wire"]
+                    a, b, w = *(MX.frozen(sh) if sh.get("squeeze") and sh.get("_mech") else (sh["from"], sh["to"])), sh["wire"]
                     Ra, Rb = F.radius(sh["r"], a), F.radius(sh["r"], b)
                     if sh.get("former"):
                         mg = sh["former"].get("margin", w * 4)
@@ -343,6 +343,10 @@ def nodes_of(d, step):
                     n.holes = []
                     n.pts = ring_pts(line_pts(n.loop + n.loop[:1], step))
                     n.dist = turned(n.loop, [])
+                    if sh.get("at"):        # wound round a line beside the axis
+                        o = OL.loc(sh["at"][0], 0.0, sh["at"][1])
+                        n.dist = lambda p, f=n.dist, o=o: f((p[0] - o[0], p[1], p[2] - o[2]))
+                        n.pts, n.loop = [(q[0] + o[0], q[1], q[2] + o[2]) for q in n.pts], None
                 else:
                     dih = sh.get("dihedral") or [0]
                     segs = []
@@ -614,6 +618,46 @@ def fix_for(p):
     if t == "array":
         return "The cut%s takes away what these pieces sit on. Write \"with\": \"%s\" so that they go with the cut, or place them outside the wedge." % (where, (p["near"].layer if p["near"] and p["near"].layer else "layer"))
     return "The cut%s takes away what holds it. Place it outside the wedge (on the wall that stays), turn the wedge away from it, or write \"with\": \"%s\" so that it is taken away with the wall." % (where, (p["near"].layer if p["near"] and p["near"].layer else "layer"))
+
+
+def springs(R, d, ext):
+    """a spring tied to a moving part: one end sits on that part, the other on something that stands still, and at its
+    shortest its turns still have room. Writes which end is held ("from" or "to") for the page"""
+    move = {p["id"]: p["move"] for p in d["parts"] if p.get("move")}
+    todo = [(i, j, sh) for i, p in enumerate(d["parts"]) for j, sh in enumerate(p["shapes"]) if sh.get("type") == "coil" and sh.get("squeeze") in move]
+    if not todo:
+        return
+    L = max(ext[1] - ext[0], 2 * ext[2])
+    N, F, near = nodes_of(d, L / 60), OL.Frame(d), 1.5 * TOUCH * L
+    for i, j, sh in todo:
+        path, who = "parts/%d/shapes/%d" % (i, j), sh["squeeze"]
+        o = OL.loc(sh["at"][0], 0.0, sh["at"][1]) if sh.get("at") else (0.0, 0.0, 0.0)
+        ring = {e: [(o[0] + q[0], q[1], o[2] + q[2]) for q in ring_pts([(F.radius(sh["r"], sh[e]), sh[e])], 24)] for e in ("from", "to")}
+        out = {"from": -sh["wire"], "to": sh["wire"]}
+
+        def gap(e, ns):
+            """how far the end stops from the nearest thing beyond it (a rod that the turns run along holds no end)"""
+            best = 1e9
+            for n in ns:
+                for q in ring[e]:
+                    a, b = n.dist(q), n.dist((q[0], q[1] + out[e], q[2]))
+                    if b == 0 or b < a - 0.3 * sh["wire"]:
+                        best = min(best, a)
+            return max(0.0, best - sh["wire"])
+        carried, still = [n for n in N if n.pid == who], [n for n in N if n.sh is not sh and n.pid not in move and not n.spool]
+        held = min(("from", "to"), key=lambda e: gap(e, carried))
+        other = "from" if held == "to" else "to"
+        name = "the spring '%s'" % (sh.get("name") or "")
+        if gap(held, carried) > near:
+            R.err(path + "/squeeze", "%s is tied to '%s', but its nearest end does not reach it" % (name, who), "Let '%s' go up to that part (it stops %.2f short)." % (held, gap(held, carried)) if gap(held, carried) < 1e8 else "Let one end stop at a surface of that part.")
+        if gap(other, still) > near:
+            R.err(path + "/" + other, "%s has nothing to pull against: its other end (s = %g) touches nothing that stands still" % (name, sh[other]), "Let '%s' reach a wall, a floor or a bracket%s." % (other, " (%.2f further)" % gap(other, still) if gap(other, still) < 1e8 else ""))
+        by, len0 = move[who]["shift"][1], sh["to"] - sh["from"]
+        least, solid = min(len0, len0 + (by if held == "to" else -by)), 2.05 * sh["wire"] * sh["turns"]
+        if least < solid:
+            R.err(path + "/turns", "%s is only %.2f long when '%s' has pushed it together, and %g turns of wire %g thick need %.2f: its turns would run through each other" % (name, least, who, sh["turns"], 2 * sh["wire"], solid),
+                  "At most %d turns, or wire of radius %.2f." % (max(1, int(least / (2.05 * sh["wire"]))), max(0.01, 0.95 * least / (2.05 * sh["turns"]))) if least > 0 else "The part goes further than the spring is long: move less, or start with a longer spring.")
+        sh["held"] = held
 
 
 def flicker(R, d, ext):

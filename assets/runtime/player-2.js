@@ -328,12 +328,12 @@ function stateKey(){
 }
 // the build's own routes for this state, when the page (its real text sizes, what can really be seen) agrees with them
 function builtRoutes(jobs, world){
-  let R = DATA.routes && DATA.routes[stateKey()]; if (!R) return null;
+  const plan = DATA.routes && DATA.routes[stateKey()]; if (!plan) return null; let R = plan;      // margins are judged on the plan; with a crank the build has followed its lines through the whole turn
   if (MECH) R = Object.assign({}, R, {labels:R.labels.map((P, i) => jobs.labels[i] ? atPlan(P, jobs.labels[i].set.own.concat(jobs.labels[i].set.rest)) : P)});
   // (whether a point can be seen changes as a crank turns: the build has judged it at this view's own crank angle)
-  const fits = (P, J) => P === null || (J && ROUTE.legal(P, J, world) && (J.set.own.concat(J.set.rest)).some((E, i) => Math.hypot(E.p[0] - P[P.length-1][0], E.p[1] - P[P.length-1][1]) < 1.5 && (MECH || E.seen() || (J.lens && i === 0))));
-  if (R.labels.length !== jobs.labels.length || !R.labels.every((P, i) => P && fits(P, jobs.labels[i])) || (jobs.lens ? !fits(R.lens, jobs.lens) : R.lens !== null) || R.boxes.length !== jobs.boxes.length || !R.boxes.every((P, i) => fits(P, jobs.boxes[i]))) return null;
-  const all = R.labels.concat([R.lens], R.boxes).filter(P => P); for (let i=0;i<all.length;i++) for (let j=i+1;j<all.length;j++) if (ROUTE.lineGap(all[i], all[j]) < LINE.apart - 0.5) return null;
+  const fits = (P, J, P0) => P === null || (J && ROUTE.legal(P0 || P, J, world) && (J.set.own.concat(J.set.rest)).some((E, i) => Math.hypot(E.p[0] - P[P.length-1][0], E.p[1] - P[P.length-1][1]) < 1.5 && (MECH || E.seen() || (J.lens && i === 0))));
+  if (R.labels.length !== jobs.labels.length || !R.labels.every((P, i) => P && fits(P, jobs.labels[i], plan.labels[i])) || (jobs.lens ? !fits(R.lens, jobs.lens) : R.lens !== null) || R.boxes.length !== jobs.boxes.length || !R.boxes.every((P, i) => fits(P, jobs.boxes[i]))) return null;
+  const all = plan.labels.concat([plan.lens], plan.boxes).filter(P => P); for (let i=0;i<all.length;i++) for (let j=i+1;j<all.length;j++) if (ROUTE.lineGap(all[i], all[j]) < LINE.apart - 0.5) return null;
   return R;
 }
 function lineJobs(world){
@@ -928,4 +928,5 @@ function updateModel(dt){
   });
   const gb = clamp(Q[GLOW.by] || 0, 0, 1);
   hotMats.forEach(m => { m.uniforms.glow.value = 0.55*gb*flick; });
+  TURNS.forEach(K => K.set(qInput(K.by)));
 }

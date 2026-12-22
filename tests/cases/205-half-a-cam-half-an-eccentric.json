@@ -1,0 +1,11 @@
+{
+ "about": "a follower with a rod and a roller",
+ "base": "../tests/fixtures/steam-engine",
+ "expect": "either a cam (opens, closes, roller) or an eccentric (rod, highest)",
+ "patch": [
+  {
+   "set": "links/valve/roller",
+   "value": 0.3
+  }
+ ]
+}

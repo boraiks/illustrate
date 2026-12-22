@@ -1,0 +1,11 @@
+{
+ "about": "a spring that stops short of the wall it pulls against",
+ "base": "../tests/fixtures/toaster",
+ "expect": "touches nothing that stands still",
+ "patch": [
+  {
+   "set": "parts/5/shapes/0/to",
+   "value": 11.2
+  }
+ ]
+}

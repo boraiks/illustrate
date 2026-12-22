@@ -102,8 +102,9 @@ def auto_distance(ext):
     return 4.023 * max(s1 - s0, 3.4 * R)
 
 
-def moved(d, pts):
-    """the same points of every part that moves, where it stands at the end of its move (the page's moverPose)"""
+def moved(d, pts, far=None):
+    """the same points of every part that moves, where it stands at the end of its move (the page's moverPose). One that
+    shifts further than far is also looked at three times on its way: it passes what stands beside its path"""
     F, out = Frame(d), []
     for p in d.get("parts", []):
         mv = p.get("move")
@@ -112,17 +113,17 @@ def moved(d, pts):
         r, s, ph = F.point(mv.get("pivot") or [0, 0, 0])
         o, a = loc(r, s, ph), math.radians(ph)
         ax = {"axial": (0.0, 1.0, 0.0), "radial": (math.sin(a), 0.0, math.cos(a))}.get(mv.get("axis"), (math.cos(a), 0.0, -math.sin(a)))
-        t = math.radians(mv.get("turn") or 0)
-        c, n = math.cos(t), math.sin(t)
         up, along = mv.get("shift") or (0, 0)
-        for q in pts:
-            if q[3] != p["id"]:
-                continue
-            v = [q[k] - o[k] for k in range(3)]
-            w = MX.cross(ax, v)
-            d_ = sum(ax[k] * v[k] for k in range(3))
-            e = [v[k] * c + w[k] * n + ax[k] * d_ * (1 - c) + o[k] for k in range(3)]
-            out.append((e[0] + up * math.sin(a), e[1] + along, e[2] + up * math.cos(a), q[3]))
+        mine = [q for q in pts if q[3] == p["id"]]
+        for f in (0.25, 0.5, 0.75, 1.0) if far and math.hypot(up, along) > far else (1.0,):
+            t = math.radians((mv.get("turn") or 0) * f)
+            c, n = math.cos(t), math.sin(t)
+            for q in mine:
+                v = [q[k] - o[k] for k in range(3)]
+                w = MX.cross(ax, v)
+                d_ = sum(ax[k] * v[k] for k in range(3))
+                e = [v[k] * c + w[k] * n + ax[k] * d_ * (1 - c) + o[k] for k in range(3)]
+                out.append((e[0] + up * f * math.sin(a), e[1] + along * f, e[2] + up * f * math.cos(a), q[3]))
     return out
 
 
@@ -335,12 +336,17 @@ def sample_parts(d, step_len, n_round, solid=False, sweep=False):
                         add((q[0], q[1], q[2], pid))
             elif t == "coil":
                 n = max(24, int(sh["turns"] * 28))
-                c0, c1 = MX.frozen(sh) if sh.get("squeeze") else (sh["from"], sh["to"])
-                for i in range(n + 1):
-                    u = i / n
-                    s = c0 + (c1 - c0) * u
-                    q = loc(F.radius(sh["r"], s) + sh["wire"], s, sh.get("phase", 0) + 360 * sh["turns"] * u)
-                    add((q[0], q[1], q[2], pid))
+                c0, c1 = MX.frozen(sh) if sh.get("squeeze") and sh.get("_mech") else (sh["from"], sh["to"])
+                ways, o = [(c0, c1)], loc(sh["at"][0], 0.0, sh["at"][1]) if sh.get("at") else (0.0, 0.0, 0.0)
+                if sweep and sh.get("held"):        # tied to a moving part: also as long as that part draws it
+                    by = next(p["move"]["shift"][1] for p in d["parts"] if p["id"] == sh["squeeze"])
+                    ways.append((c0, c1 + by) if sh["held"] == "to" else (c0 + by, c1))
+                for c0, c1 in ways:
+                    for i in range(n + 1):
+                        u = i / n
+                        s = c0 + (c1 - c0) * u
+                        q = loc(F.radius(sh["r"], s) + sh["wire"], s, sh.get("phase", 0) + 360 * sh["turns"] * u)
+                        add((q[0] + o[0], q[1], q[2] + o[2], pid))
             elif t == "plate":
                 ph = math.radians(sh.get("phi", 0))
                 sn, cs = math.sin(ph), math.cos(ph)

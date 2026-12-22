@@ -65,7 +65,7 @@ An engine with one cylinder is built from the crank outward. Read `reference/spe
 9. **Steps** are the strokes, in a child's words: suck, squeeze, bang, blow. Give each its `crank` stretch and a `moment` in which its valve is well open or its flame is burning.
 10. **Say what is left out**: the intro or a box tells that most cars have several cylinders.
 
-**Other machines with a crank** (a steam engine, a piston pump) follow the same order without strokes and spark: `"kind": "turn"`, one `slider`, at most a cam for a slide valve. `reference/spec.md`, A second example, has the numbers.
+**Other machines with a crank** (a steam engine, a piston pump) follow the same order without strokes and spark: `"kind": "turn"`, one `slider`, at most an eccentric for a slide valve. `reference/spec.md`, A second example, has the numbers.
 
 ## 5d. A body with rooms
 
@@ -91,6 +91,13 @@ Think in plans, as an architect does: the case is one floor plan pulled up, the 
 ## 6. Motion
 
 One control (`drive`), a target from a table, a `lag` toward it, a few derived quantities (`pos` for running forward, `pow` for something that rises with speed squared), and the spools reading them. A heavy rotor gets a slow lag and a long `coast`. Gauges show percent of full.
+
+**What changes while it works** is half the story, so let the reader see it: bread browns, water warms, a spring stretches, a tank fills. Ask of every step "what is different now?" and draw that, with the quantities the machine really has.
+
+- One change a step, slow enough to watch: `sweep` runs a quantity from one value to the other while the step shows.
+- Colour stays calm: a role that turns into its darker or paler neighbour (`becomes`). Only what glows in life glows here.
+- What is used up or done stays done until something new comes in: a `latch`, set back by an event.
+- A spring is drawn at the length it has while the machine is at rest (all `move` at 0); about 15 to 20 turns of thin wire look right and leave room to close.
 
 ## 7. Steps and the lens
 

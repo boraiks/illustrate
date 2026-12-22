@@ -114,7 +114,7 @@ def main():
         n = sum(x.startswith("=") for x in names) + 40
         lines, bare = [ex.submit(one, x) for x in names[:n]], [ex.submit(build_one, (x, {"names": None})) for x in NAMED]
         ready = dict([(x[1:] + "{}", r.result()[3]) for x, r in zip(names, lines) if x.startswith("=")] + [r.result() for r in bare])
-        longer = [ex.submit(aside, (t, ready)) for t in ("name_tests", "lens_gate_tests", "window_tests", "line_tests", "runtime_checks", "mech_tests")]
+        longer = [ex.submit(aside, (t, ready)) for t in ("name_tests", "lens_gate_tests", "window_tests", "line_tests", "runtime_checks", "mech_tests", "change_tests")]
         lines += [ex.submit(one, x) for x in names[n:]]
         for line, bad, sets, _ in (r.result() for r in lines):
             print(line, flush=True)
@@ -365,6 +365,43 @@ def mech_tests():
     bad += say(kept.exists() and json.loads(kept.read_text(encoding="utf-8")) == want, "tests/fixtures/engine-poses.json, by which the page is checked, is what the build works out today (else: run with --fixtures)")
     n = sum(1 for r in engine["routes"].values() for P in r["labels"] if P)
     bad += say(n >= 6 * 7, "nearly every label keeps its line in every view (%d lines in %d views)" % (n, len(engine["routes"])))
+    return bad
+
+
+def change_tests():
+    """what changes while a machine works: an eccentric measured from its poses, a spring's room, a colour's quantity"""
+    import math
+    import mech as MX
+    import outline as OL
+    bad = 0
+
+    def say(ok, what):
+        print(("PASS" if ok else "FAIL") + "  changes: " + what)
+        return not ok
+    d = json.loads((HERE / "fixtures" / "steam-engine.json").read_text(encoding="utf-8"))
+    m, k = MX.Mech(d), d["links"]["valve"]
+    err, up = 0.0, []
+    shaft = m.frames[m.spools[k["cam"]]["axis"]]
+    line = m.frames[k["axis"]]
+    rest = MX.back(line, shaft[1])[1] + k["rod"]        # the pin's place on the valve's line in the middle of its travel
+    for th in range(360):
+        rod, valve = m.pose("valve.rod", th), m.pose("valve", th)
+        disc, pin = MX.at(rod, (0, 0, 0)), MX.at(rod, (0, 0, k["rod"]))
+        on = MX.back(m.pose("spool crank", th), disc)   # the disc's middle, seen from the turning shaft: it must stand still there
+        a = math.radians(m.nose("valve"))
+        err = max(err, math.dist(pin, MX.at(valve, (0, rest, 0))), math.dist(disc, pin) - k["rod"], abs(math.hypot(on[0], on[2]) - k["lift"] / 2),
+                  math.hypot(on[0] - k["lift"] / 2 * math.sin(a), on[2] - k["lift"] / 2 * math.cos(a)))
+        up.append(MX.lift_of(k, th, 360))
+    bad += say(err < 1e-9, "the eccentric's disc is fixed to its shaft, its rod keeps its length and ends on the valve's pin at every degree (largest error %.1e)" % err)
+    bad += say(abs(max(up) - min(up) - k["lift"]) < 1e-6 and up.index(max(up)) == k["highest"] % 360 and all(abs(up[i] - up[i - 1]) > 1e-6 or i in (70, 71, 250, 251) for i in range(360)),
+               "it gives the whole travel (%.3f), is highest at %d degrees and never rests" % (max(up) - min(up), up.index(max(up))))
+    wide = [(math.hypot(x, z), i) for i, (x, z) in enumerate(MX.rim_of(m, {"type": "cam", "link": "valve"}))]
+    bad += say(abs(max(wide)[0] - k["base"] - k["lift"] / 2) < 1e-3 and abs(min(wide)[0] - k["base"] + k["lift"] / 2) < 1e-3, "its disc is a true circle set off the shaft by half the travel")
+    out = validate.validate(json.loads((HERE / "fixtures" / "toaster.json").read_text(encoding="utf-8")))[1]
+    sp = next(s for p in out["parts"] for s in p["shapes"] if s.get("squeeze"))
+    pts = [q[1] for q in OL.sample_parts({"walls": {}, "parts": [p for p in out["parts"] if p["id"] in ("spring", "lever")]}, 0.5, 24, sweep=True) if q[3] == "spring"]
+    bad += say(sp["held"] == "from" and sp["to"] - sp["from"] - 4.4 > 2.05 * sp["wire"] * sp["turns"] and min(pts) < sp["from"] + 0.1, "the toaster's spring is held at its lower end, and shortest it still has room for its %d turns" % sp["turns"])
+    bad += say(out["materials"]["slice"] == {"role": "bread", "becomes": "toast", "by": "crust"} and "crust" in [g["of"] for g in out["motion"]["gauges"]], "the bread's colour follows a quantity that a gauge shows")
     return bad
 
 

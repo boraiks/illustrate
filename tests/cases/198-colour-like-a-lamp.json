@@ -1,0 +1,15 @@
+{
+ "about": "a material that jumps from green to red",
+ "base": "../tests/fixtures/toaster",
+ "expect": "like a signal lamp",
+ "patch": [
+  {
+   "set": "materials/slice",
+   "value": {
+    "role": "paint-green",
+    "becomes": "paint-red",
+    "by": "crust"
+   }
+  }
+ ]
+}

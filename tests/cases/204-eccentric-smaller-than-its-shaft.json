@@ -1,0 +1,11 @@
+{
+ "about": "an eccentric whose disc does not cover the shaft",
+ "base": "../tests/fixtures/steam-engine",
+ "expect": "does not cover its shaft",
+ "patch": [
+  {
+   "set": "links/valve/base",
+   "value": 0.9
+  }
+ ]
+}

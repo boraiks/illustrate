@@ -1,0 +1,11 @@
+{
+ "about": "a spring held by a part that stands still",
+ "base": "../tests/fixtures/toaster",
+ "expect": "a spring is squeezed by a part with \"move\"",
+ "patch": [
+  {
+   "set": "parts/5/shapes/0/squeeze",
+   "value": "case"
+  }
+ ]
+}

@@ -36,7 +36,7 @@ ROLES = ["paint", "paint-cowl", "paint-inner", "acoustic-panel", "casing", "fram
          "bolt", "bracket", "clamp-red", "fitting-brass", "copper", "rubber", "glass", "plastic-dark", "paint-red", "paint-blue", "paint-yellow",
          "paint-white", "paint-green", "plastic-light", "hot-wire", "mica", "wire",
          "plastic-red", "plastic-blue", "plastic-white", "plastic-grey", "plastic-black", "plastic-yellow", "plastic-green",
-         "metal-brushed", "brass", "ceramic", "wood", "plastic-clear", "forged", "hull-dark", "hull-plate", "hull-light", "room-ochre", "room-green", "room-blue"]
+         "metal-brushed", "brass", "ceramic", "wood", "plastic-clear", "forged", "hull-dark", "hull-plate", "hull-light", "room-ochre", "room-green", "room-blue", "bread", "toast"]
 SHAPE_TYPES = ["revolve", "lathe", "blades", "array", "tube", "coil", "ring", "box", "cylinder", "cone", "sphere", "plate", "loft", "flame", "spray",
                "contents", "knife", "toothed", "knob", "spout", "handle", "housing", "stand", "port", "cam", "roller", "gear", "charge", "spark", "pool"]
 QTYPES = ["table", "lag", "sum", "pow", "abs", "pos", "mul", "latch", "state", "cycle"]
@@ -172,6 +172,7 @@ class Ctx:
         self.quantities = SafeSet(self.quantities)
         self.spools = SafeSet((d.get("spools") or {}).keys())
         self.materials = SafeSet(set((d.get("materials") or {}).keys()) | set(ROLES))
+        self.moving = SafeSet({p["id"] for p in d.get("parts") or [] if isinstance(p, dict) and isinstance(p.get("id"), str) and isinstance(p.get("move"), dict)} if isinstance(d.get("parts"), list) else set())
         self.layers = SafeSet(set(((d.get("cut") or {}).get("layers") or {}).keys()) | {"none"})
 
 
@@ -376,7 +377,7 @@ SHAPE_KEYS["pool"] = ({"type", "name", "outer", "inner", "from", "to", "by", "li
 SHAPE_KEYS["spark"] = ({"type", "name", "at", "size", "by"}, {"type", "at", "size", "by"})
 for k_ in MX.FRAMED[:12]:       # these may stand about another axis or ride a link
     SHAPE_KEYS[k_] = (SHAPE_KEYS[k_][0] | {"about", "rides"}, SHAPE_KEYS[k_][1])
-for k_, more_ in (("revolve", {"clip"}), ("tube", {"bore"}), ("plate", {"holes"}), ("coil", {"squeeze"})):
+for k_, more_ in (("revolve", {"clip"}), ("tube", {"bore"}), ("plate", {"holes"}), ("coil", {"squeeze", "at"})):
     SHAPE_KEYS[k_] = (SHAPE_KEYS[k_][0] | more_, SHAPE_KEYS[k_][1])
 for k_ in SHAPE_KEYS:
     if k_ not in ("contents", "flame", "spray", "charge", "spark", "pool"):
@@ -675,6 +676,16 @@ def check_shape(R, C, path, sh, pid, extents):
             R.err(path + "/to", "a coil runs from 'from' to a larger 'to'", "Swap them.")
         num(R, path + "/turns", sh.get("turns"), 0.5, 200)
         num(R, path + "/wire", sh.get("wire"), 0.001)
+        if "at" in sh:
+            numlist(R, path + "/at", sh["at"], 2)
+            if "former" in sh:
+                R.err(path + "/former", "a coil beside the axis has no former", "Draw what it is wound on as a cylinder or a plate.")
+        if "squeeze" in sh and sh["squeeze"] in C.moving:
+            mv = next(p["move"] for p in C.d["parts"] if p.get("id") == sh["squeeze"])
+            if mv.get("turn") or not (isinstance(mv.get("shift"), list) and len(mv["shift"]) == 2 and all(is_num(v) for v in mv["shift"])) or abs(mv["shift"][0]) > 1e-9 or abs(mv["shift"][1]) < 1e-9:
+                R.err(path + "/squeeze", "'%s' does not move straight along the spring" % sh["squeeze"], "A spring follows a part whose move is a \"shift\" of [0, how far along s], without a turn.")
+        elif "squeeze" in sh and "axes" not in C.d:
+            R.err(path + "/squeeze", "a spring is squeezed by a part with \"move\"; %r is none" % (sh["squeeze"],), "Name the part that holds one of its ends.")
         if "former" in sh and check_keys(R, path + "/former", sh["former"], {"kind", "material", "thickness", "margin"}, {"kind"}):
             if sh["former"].get("kind") not in ("cross", "tube"):
                 R.err(path + "/former/kind", "a former is a cross (two flat plates) or a tube", "Pick cross or tube.")
@@ -729,6 +740,38 @@ def check_shape(R, C, path, sh, pid, extents):
             num(R, path + "/" + k, sh[k], -180, 180)
     if t in ("flame", "spray") and "by" in sh and sh["by"] not in C.quantities:
         R.err(path + "/by", "unknown quantity '%s'" % sh["by"], "Name a quantity from motion.quantities.")
+
+
+_COLOURS = {}
+
+
+def colour_of(role):
+    """(hue in degrees, saturation, lightness) of a role, read from the page's own table"""
+    if not _COLOURS:
+        import colorsys
+        js = (pathlib.Path(__file__).resolve().parent.parent / "assets" / "runtime" / "player-1.js").read_text(encoding="utf-8")
+        for k, c in re.findall(r"'([a-z-]+)':\{c:'#([0-9a-f]{6})'", js):
+            h, l, s = colorsys.rgb_to_hls(*[int(c[i:i + 2], 16) / 255 for i in (0, 2, 4)])
+            _COLOURS[k] = (360 * h, s * (1 - abs(2 * l - 1)), l)
+    return _COLOURS.get(role, (0.0, 0.0, 0.5))
+
+
+def turning_colour(R, C, path, v):
+    """a material that turns into another: a tint that deepens or fades, never a signal"""
+    a, b = v.get("role"), v.get("becomes")
+    if b not in ROLES or b == a:
+        R.err(path + "/becomes", "should be the role it turns into, not %r" % (b,), "For example \"role\": \"bread\", \"becomes\": \"toast\", \"by\": \"brown\".")
+    elif "hot-wire" in (a, b):
+        R.err(path + "/becomes", "what glows is not painted to glow", "Make it a \"hot-wire\" and name the heat in motion.glow.by.")
+    elif {a, b} & {"glass", "plastic-clear"}:
+        R.err(path + "/becomes", "a see-through material keeps its colour", "What changes is what it holds: a liquid warms with \"warm\".")
+    elif a in ROLES:
+        (h1, c1, _), (h2, c2, _) = colour_of(a), colour_of(b)
+        apart = abs((h1 - h2 + 180) % 360 - 180)
+        if min(c1, c2) > 0.12 and apart > 50:
+            R.err(path + "/becomes", "'%s' into '%s' is a jump to another colour (%d degrees round the colour circle), like a signal lamp" % (a, b, apart), "Let one colour deepen or fade: bread into toast, brass into copper, a paint into its darker or greyer neighbour.")
+    if v.get("by") not in C.quantities or v.get("by") == "drive":
+        R.err(path + "/by", "should name the quantity it follows, not %r" % (v.get("by"),), "Something that really changes the material, and that rises from 0 to 1: heat, time in the heat, charge. Show it on a gauge if you can.")
 
 
 def pool(R, C, path, sh):
@@ -1152,7 +1195,7 @@ def _sample(d, ext, dist, fine):
     step_len = gap / px
     n_round = int(min(240, max(24, 2 * math.pi * ext[2] * px / gap)))
     parts = OL.sample_parts(d, step_len, n_round, sweep=True)
-    parts = parts + OL.moved(d, parts)        # a lid that opens takes room when it stands open
+    parts = parts + OL.moved(d, parts, 0.1 * max(ext[1] - ext[0], 2 * ext[2]))        # a lid that opens takes room when it stands open
     if not fine and len(parts) > 4000:   # the coarse search needs only one point per small cell of the outline
         cell = max(ext[1] - ext[0], 2 * ext[2]) / 85
         keep, seen_ = [], set()
@@ -2280,7 +2323,13 @@ def route_lines(R, d, ext, center, dist, off, slots, scene=None, free=()):
         got = RO.page(jobs, lens, bx, world)
         if d.get("_mech"):
             ask = dict(d=d, F=F, cam=cam, world=world, bx=bx, titles=titles, thetas=round_of(d["_mech"], st.get("crank") if key[0] == "s" else None))
-            got, bans, r = turning(got, jobs, lens, bans, ask)
+            r = 1
+            if key[0] == "s" and st.get("crank"):       # between two showings of a step the crank swings through the rest of its turn: better clear all the way
+                now, held, r = turning(got, jobs, lens, bans, dict(ask, thetas=round_of(d["_mech"], None)), most=14)
+                if not r:
+                    got, bans = now, held
+            if r:
+                got, bans, r = turning(got, jobs, lens, bans, ask)
             if r:
                 MX.use(d, th)
                 swap, say, help_ = way_out(d, labels, slots, free, scene, own, r, jobs, lens, ask)
@@ -2809,9 +2858,11 @@ def _validate(d):
                 R.err("cut/layers/" + k, "a cut wedge runs from the smaller angle to the larger", "Write [from, to] with from <= to (degrees, -90 is up, 0 faces the reader).")
     for k, v in (d.get("materials") or {}).items():
         mp = "materials/" + k
-        if check_keys(R, mp, v, {"role", "seams", "ribs", "rivets"}, {"role"}):
+        if check_keys(R, mp, v, {"role", "seams", "ribs", "rivets", "becomes", "by"}, {"role"}):
             if v.get("role") not in ROLES:
                 R.err(mp + "/role", "unknown role %r" % v.get("role"), "Use one of: %s." % ", ".join(ROLES))
+            if "becomes" in v or "by" in v:
+                turning_colour(R, C, mp, v)
             if "seams" in v:
                 numlist(R, mp + "/seams", v["seams"])
                 if isinstance(v["seams"], list) and len(v["seams"]) > 4:
@@ -2887,7 +2938,7 @@ def _validate(d):
             R.err("motion/running", "unknown quantity %r" % mo.get("running"), "Name the quantity that says how fast the machine runs (0..1).")
         ev = mo.get("events")
         if ev is not None:
-            states = {k for k, q in qs.items() if isinstance(q, dict) and q.get("type") == "state"}
+            states = {k for k, q in qs.items() if isinstance(q, dict) and q.get("type") in ("state", "latch")}
             if not isinstance(ev, list) or len(ev) > 8:
                 R.err("motion/events", "events is a list of at most 8", "Each is {\"when\": quantity, \"above\" or \"below\": value, \"set\": {...}}.")
             else:
@@ -2911,7 +2962,7 @@ def _validate(d):
                             elif k_ in states:
                                 num(R, ep + "/set/" + k_, v_, -10, 10)
                             else:
-                                R.err(ep + "/set/" + str(k_), "an event sets the drive or a quantity of type state, not %r" % k_,
+                                R.err(ep + "/set/" + str(k_), "an event sets the drive or a quantity of type state or latch, not %r" % k_,
                                       "Add \"%s\": {\"type\": \"state\"} to quantities, or set the drive." % k_)
         if "glow" in mo and check_keys(R, "motion/glow", mo["glow"], {"by", "s", "r"}, {"by", "s", "r"}):
             if mo["glow"].get("by") not in C.quantities:
@@ -3421,6 +3472,8 @@ def _validate(d):
         tie_anchors(out, nodes)
         if not R.errors:
             R.notes.append("the crank was turned through a whole cycle: nothing runs through anything else")
+    if not R.errors:
+        SO.springs(R, out, ext_t)
     check_open(R, out, ext_t)
     SO.flicker(R, out, ext_t)
     resolve(R, out, ext_t)

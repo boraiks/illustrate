@@ -6,7 +6,7 @@
   "language": "en",
   "intro": "A steam engine turns heat into movement. Steam from a boiler pushes a piston up and down, and a crank turns that push into spinning.",
   "offCaption": "Off. Drag the flywheel round to go through one turn slowly, or open the steam.",
-  "drawingLabel": "Cutaway drawing of an upright steam engine with one cylinder: a piston and a slide valve above, a crank, a cam and a big flywheel below"
+  "drawingLabel": "Cutaway drawing of an upright steam engine with one cylinder: a piston and a slide valve above, a crank, an eccentric and a big flywheel below"
  },
  "cut": {
   "layers": {
@@ -62,11 +62,10 @@
    "type": "follower",
    "cam": "crank",
    "axis": "valve-line",
-   "opens": 110,
-   "closes": 380,
    "lift": 1.2,
-   "base": 0.9,
-   "roller": 0.3
+   "base": 1.2,
+   "rod": 4.6,
+   "highest": 250
   }
  },
  "cycle": {
@@ -148,31 +147,27 @@
     "points": [
      [
       0,
-      0.7
+      0.3
      ],
      [
-      15,
+      20,
       1
      ],
      [
-      145,
+      120,
       1
      ],
      [
-      165,
-      0
-     ],
-     [
-      325,
+      141,
       0
      ],
      [
       345,
-      0.5
+      0
      ],
      [
       360,
-      0.7
+      0.3
      ]
     ]
    },
@@ -184,19 +179,19 @@
       0
      ],
      [
-      190,
+      179,
       0
      ],
      [
-      210,
-      1
-     ],
-     [
-      285,
+      200,
       1
      ],
      [
       300,
+      1
+     ],
+     [
+      321,
       0
      ],
      [
@@ -213,19 +208,19 @@
       0
      ],
      [
-      180,
+      160,
       0
      ],
      [
-      200,
+      180,
       1
      ],
      [
-      300,
+      320,
       1
      ],
      [
-      315,
+      340,
       0
      ],
      [
@@ -1276,35 +1271,35 @@
      "material": "brass",
      "outline": [
       [
-       14.2,
-       -0.76
-      ],
-      [
        14.8,
        -0.76
       ],
       [
-       14.8,
-       -0.3
-      ],
-      [
-       17.0,
-       -0.3
-      ],
-      [
-       17.0,
+       15.4,
        -0.76
+      ],
+      [
+       15.4,
+       -0.3
+      ],
+      [
+       17.6,
+       -0.3
       ],
       [
        17.6,
        -0.76
       ],
       [
-       17.6,
+       18.2,
+       -0.76
+      ],
+      [
+       18.2,
        0.3
       ],
       [
-       14.2,
+       14.8,
        0.3
       ]
      ]
@@ -1317,42 +1312,105 @@
      "profile": [
       [
        0,
-       5.95
+       9.2
       ],
       [
        0.16,
-       5.95
+       9.2
       ],
       [
        0.16,
-       14.3
+       14.9
       ],
       [
        0,
-       14.3
+       14.9
       ]
      ]
     },
     {
-     "type": "roller",
-     "name": "valveRoller",
-     "link": "valve",
-     "length": 0.6,
+     "type": "cylinder",
+     "name": "valvePin",
+     "rides": "valve",
+     "at": [
+      0,
+      9.3,
+      90
+     ],
+     "axis": "radial",
+     "radius": 0.15,
+     "length": 0.8,
      "material": "polished"
     }
    ]
   },
   {
-   "id": "cam",
-   "name": "Cam",
+   "id": "eccentric",
+   "name": "Eccentric",
    "shapes": [
     {
      "type": "cam",
-     "name": "valveCam",
+     "name": "disc",
      "link": "valve",
      "s": 4.2,
      "thickness": 0.6,
      "material": "drum-dark"
+    },
+    {
+     "type": "plate",
+     "name": "ring",
+     "plane": "cross",
+     "rides": "valve.rod",
+     "s": 0,
+     "thickness": 0.42,
+     "bevel": 0.04,
+     "material": "forged",
+     "outline": [
+      [
+       "arc",
+       0,
+       0,
+       1.52,
+       11,
+       349
+      ],
+      [
+       -0.22,
+       1.8
+      ],
+      [
+       -0.15,
+       4.2
+      ],
+      [
+       "arc",
+       0,
+       4.6,
+       0.32,
+       210,
+       510
+      ],
+      [
+       0.15,
+       4.2
+      ],
+      [
+       0.22,
+       1.8
+      ]
+     ],
+     "holes": [
+      [
+       [
+        "arc",
+        0,
+        0,
+        1.22,
+        0,
+        360
+       ]
+      ]
+     ]
     }
    ]
   }
@@ -1577,8 +1635,8 @@
    "text": "So heavy that it keeps the engine turning between pushes."
   },
   {
-   "part": "cam",
-   "text": "Turns with the crank and lifts the slide valve at the right moment."
+   "part": "eccentric",
+   "text": "A disc set off its shaft's middle. It moves the slide valve."
   }
  ],
  "names": [
@@ -1700,9 +1758,9 @@
   },
   {
    "name": "Switch",
-   "caption": "The turning cam lifts the slide valve, which now lets steam in below the piston.",
+   "caption": "The eccentric pushes the slide valve up, and now the steam goes in below the piston.",
    "zone": [
-    "cam",
+    "eccentric",
     "valve",
     "chest"
    ],

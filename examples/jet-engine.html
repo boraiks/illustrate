@@ -2250,12 +2250,16 @@ const MECH = DATA.axes ? (function(){
     rate[k.to] = k.type === 'gears' ? -(alike(k.from, k.to) > 0 ? 1 : -1)*rate[k.from]*k.teeth[0]/k.teeth[1] : (k.dir || 1)*Math.abs(rate[k.from])*k.ratio; });
   const mod = (a, n) => ((a % n) + n) % n, angle = (s, th) => (rate[s] || 0)*th;
   const slide = (R, L, th) => { const a = th*RAD; return R*Math.cos(a) + Math.sqrt(Math.max(0, L*L - Math.pow(R*Math.sin(a), 2))); };
-  const lift = (k, th) => { const u = mod(th - k.opens, cyc)/(k.closes - k.opens); return u < 1 ? k.lift*Math.pow(Math.sin(Math.PI*u), 2) : 0; };
+  // (an eccentric is a follower with a rod: a round disc set off its shaft, in a ring at the end of that rod; it never rests)
+  const lift = (k, th) => { if (k.rod){ const a = 2*Math.PI*(th - k.highest)/cyc, e = k.lift/2; return e*Math.cos(a) + Math.sqrt(k.rod*k.rod - Math.pow(e*Math.sin(a), 2)) - k.rod; } const u = mod(th - k.opens, cyc)/(k.closes - k.opens); return u < 1 ? k.lift*Math.pow(Math.sin(Math.PI*u), 2) : 0; };
   const way = k => k.pushes ? (k.pushes === 'down' ? -1 : 1) : org(axisOf(k.cam)).y > org(axisOf(CY.crank)).y ? -1 : 1;
   function pose(key, th){
     if (key.startsWith('about ')) return AX[key.slice(6)].clone();
     if (key.startsWith('spool ')){ const s = key.slice(6); return axisOf(s).clone().multiply(new T.Matrix4().makeRotationY(angle(s, th)*RAD)); }
     const [name, end] = key.split('.'), k = links[name];
+    if (k.type === 'follower' && end === 'rod'){ const F = axisOf(k.cam), A = AX[k.axis], a = (nose(name) + angle(k.cam, th))*RAD, e = k.lift/2, off = org(A).applyMatrix4(F.clone().invert()).y, foot = org(F).applyMatrix4(A.clone().invert()).y;
+      const pin = V(e*Math.sin(a), off, e*Math.cos(a)).applyMatrix4(F), top = V(0, foot + way(k)*(k.rod + lift(k, th)), 0).applyMatrix4(A), y = col(F, 1), z = top.sub(pin).divideScalar(k.rod);
+      return new T.Matrix4().makeBasis(new T.Vector3().crossVectors(y, z), y, z).setPosition(pin); }
     if (k.type === 'follower'){ const m = AX[k.axis].clone(); return m.setPosition(org(m).addScaledVector(col(m, 1), lift(k, th)*way(k))); }
     const F = axisOf(k.crank), a = angle(k.crank, th)*RAD, pin = V(k.throw*Math.sin(a), 0, k.throw*Math.cos(a)).applyMatrix4(F), top = V(0, org(F).y + slide(k.throw, k.rod, th), 0);
     if (end !== 'rod') return new T.Matrix4().makeTranslation(top.x, top.y, top.z);
@@ -2264,13 +2268,14 @@ const MECH = DATA.axes ? (function(){
   }
   // ---- outlines, [x, z] about a shaft: the cam that gives its valve this lift through the roller, and a gear's teeth
   function camOutline(name, n){
-    const k = links[name], w = 360*(k.closes - k.opens)/cyc, c0 = k.base + k.roller, P = [], turn = nose(name)*RAD, ct = Math.cos(turn), st = Math.sin(turn);
+    const k = links[name]; if (k.rod){ const t = nose(name)*RAD, P = []; for (let i=0;i<n;i++){ const a = 2*Math.PI*i/n; P.push([k.lift/2*Math.sin(t) + k.base*Math.sin(a), k.lift/2*Math.cos(t) + k.base*Math.cos(a)]); } return P; }
+    const w = 360*(k.closes - k.opens)/cyc, c0 = k.base + k.roller, P = [], turn = nose(name)*RAD, ct = Math.cos(turn), st = Math.sin(turn);
     for (let i=0;i<n;i++){ const a = -180 + 360*i/n, u = (a + w/2)/w, on = u > 0 && u < 1, h = on ? k.lift*Math.pow(Math.sin(Math.PI*u), 2) : 0, dh = on ? k.lift*Math.PI/(w*RAD)*Math.sin(2*Math.PI*u) : 0;
       const s = Math.sin(a*RAD), c = Math.cos(a*RAD), r = c0 + h, tx = dh*s + r*c, tz = dh*c - r*s, L = Math.hypot(tx, tz), x = r*s + k.roller*tz/L, z = r*c - k.roller*tx/L;
       P.push([x*ct + z*st, z*ct - x*st]); }
     return P;
   }
-  function nose(name){ const k = links[name], up = col(AX[k.axis], 1).multiplyScalar(way(k)), R = axisOf(k.cam).clone().setPosition(0, 0, 0).invert(), q = up.applyMatrix4(R); return Math.atan2(q.x, q.z)/RAD - angle(k.cam, (k.opens + k.closes)/2); }
+  function nose(name){ const k = links[name], up = col(AX[k.axis], 1).multiplyScalar(way(k)), R = axisOf(k.cam).clone().setPosition(0, 0, 0).invert(), q = up.applyMatrix4(R); return Math.atan2(q.x, q.z)/RAD - angle(k.cam, k.rod ? k.highest : (k.opens + k.closes)/2); }
   function mesh(k){
     const A = axisOf(k.from), B = axisOf(k.to), dir = (F, p) => { const q = p.applyMatrix4(F.clone().invert()); return Math.atan2(q.x, q.z)/RAD; }, pa = dir(A, org(B))*k.teeth[0]/360;
     return dir(B, org(A)) - (alike(k.from, k.to) > 0 ? 0.5 - pa : pa - 0.5)*360/k.teeth[1];
@@ -2404,6 +2409,8 @@ const ROLES = {
   'room-green':{c:'#a9c8ae', val:0.95, off:0.12, env:0.22, gloss:0.3, spec:0.15},
   'room-blue':{c:'#9db9dc', val:0.95, off:0.12, env:0.24, gloss:0.3, spec:0.15},
   'forged':{c:'#c4957a', val:0.86, off:0.16, env:0.5, gloss:0.5, spec:0.4},
+  'bread':{c:'#f3e2bf', val:0.95, off:0.17, env:0.1, gloss:0.15, spec:0.04},
+  'toast':{c:'#d6a062', val:0.95, off:0.17, env:0.1, gloss:0.15, spec:0.05},
   'mica':{c:'#f2e8cf', val:0.98, off:0.08, env:0.35, gloss:0.4, spec:0.25},
   'wire':{c:'#f0b48a', val:0.85, off:0.0, env:0.8, gloss:0.7, spec:0.6}
 };
@@ -2724,7 +2731,13 @@ function M(id, name, o){
   const dm = (DATA.materials || {})[name], role = dm ? dm.role : name, sp = Object.assign({}, ROLES[role] || ROLES.casing);
   if (dm){ ['seams', 'ribs', 'rivets'].forEach(k => { if (dm[k]) sp[k] = dm[k]; }); }
   if (sp.glass){ const m = clearMat(id, {c:sp.c, body:sp.body, rim:1}); m.userData.glass = true; return m; }
-  return metal(id, sp, o);
+  const m = metal(id, sp, o); if (dm && dm.becomes) turnInto(m, sp, Object.assign({}, ROLES[dm.becomes]), dm.by); return m;
+}
+// a material that turns into another as a quantity rises (bread into toast): colour and finish go from one role to the other
+const TURNS = [];
+function turnInto(m, a, b, by){
+  const u = m.uniforms, look = r => ({c:new T.Color(r.c || '#ffffff'), s:new T.Vector4(r.val ?? 1, r.off ?? 0, r.env ?? 0.5, r.gloss ?? 0.45), p:r.spec ?? 0.25}), A = look(a), B = look(b); let was = -1;
+  m.userData.turns = true; TURNS.push({by, m, set(v){ v = clamp(v, 0, 1); if (Math.abs(v - was) < 1e-3) return; was = v; u.color.value.copy(A.c).lerp(B.c, v); u.shade.value.copy(A.s).lerp(B.s, v); u.spec.value = A.p + (B.p - A.p)*v; }, now:() => was});
 }
 function capMaterial(){ return new T.MeshBasicMaterial({color:CUTC.clone(), transparent:true, polygonOffset:true, polygonOffsetFactor:1, polygonOffsetUnits:1}); }
 const RIM_VS = `varying vec3 vN; varying vec3 vV;
@@ -3474,8 +3487,15 @@ function buildShape(part, sh){
     // a helix of wire round the axis, optionally wound on a former (a cross of two flat plates, or a thin tube)
     const n = Math.max(24, Math.round(sh.turns*28)), pts = [];
     for (let i=0;i<=n;i++){ const t = i/n; pts.push(eLocal(radius(sh.r, sh.from + (sh.to - sh.from)*t), sh.from + (sh.to - sh.from)*t, ((sh.phase || 0) + 360*sh.turns*t)*D2R)); }
+    if (sh.at){ const o = eLocal(sh.at[0], 0, sh.at[1]*D2R); pts.forEach(p => p.add(o)); }      // wound round a line beside the axis
     const wound = put(new T.TubeGeometry(new T.CatmullRomCurve3(pts, false, 'centripetal'), n*2, sh.wire, sh.sides || 8, false), sh.material);
-    if (sh.squeeze){   // a valve's spring: the end that the valve holds comes nearer as the valve opens
+    if (sh.squeeze && MOVERS[sh.squeeze]){   // a spring tied to a moving part: that end goes with the part, the other stays; the wire keeps its thickness
+      const M0 = MOVERS[sh.squeeze], L0 = sh.to - sh.from, still = sh.held === 'to' ? sh.from : sh.to, g = wound.geometry, q = g.attributes.position, q0 = q.array.slice(), row = (sh.sides || 8) + 1, mid = []; wound.userData.flex = true; wound.frustumCulled = false;
+      for (let i=0;i<q.count;i+=row){ let y = 0; for (let j=0;j<row-1;j++) y += q0[3*(i + j) + 1]; mid.push(y/(row - 1)); }
+      let was = null; const set = v => { if (was !== null && Math.abs(v - was) < 1e-4) return; was = v; const f = (L0 + (sh.held === 'to' ? 1 : -1)*M0.mv.shift[1]*v)/L0;
+        for (let i=0;i<q.count;i++){ const c = mid[Math.floor(i/row)]; q.array[3*i + 1] = still + (c - still)*f + (q0[3*i + 1] - c); } q.needsUpdate = true; g.boundingSphere = g.boundingBox = null; };
+      M0.each.push(set);
+    } else if (sh.squeeze){   // a valve's spring: the end that the valve holds comes nearer as the valve opens
       const k = MECH.links[sh.squeeze], L0 = sh.to - sh.from, down = MECH.way(k) < 0, still = down ? sh.from : sh.to, q0 = wound.geometry.attributes.position.array.slice(), set = th => { const f = 1 - MECH.lift(k, th)/L0, q = wound.geometry.attributes.position;
         for (let i=1;i<q0.length;i+=3) q.array[i] = still + (q0[i] - still)*f; q.needsUpdate = true; };
       set(MECH.theta()); MECH.each.push(set); wound.userData.flex = true;
@@ -3560,6 +3580,11 @@ function buildShape(part, sh){
     const segs = sh.segments || (sh.clamps ? Math.max(24, pts.length*8) : Math.max(28, pts.length*6)), sides = sh.sides || (sh.clamps ? 7 : 8);
     if (sh.bore){ put(boredTube(curve, segs, sh.radius, sh.bore, sh.sides || 20), sh.material); return; }
     put(DATA.detail === 'off' ? new T.TubeGeometry(curve, segs, sh.radius, sides, false) : capped(new T.TubeGeometry(curve, segs, sh.radius, sides, false), curve, sides), sh.material);
+    const hot = ROLES[((DATA.materials || {})[sh.material] || {}).role || sh.material];
+    if (hot && hot.emit){       // a bent heating wire has the same soft red haze round it as a coil
+      const A = {type:'aura', sh:{by:GLOW.by}, m:glowMat('#ff3a10', '#ff7a2a', 0.3)}; A.mesh = new T.Mesh(new T.TubeGeometry(curve, segs, sh.radius*2.6, 10, false), A.m);
+      A.mesh.userData.part = id; A.mesh.userData.noInk = true; A.mesh.renderOrder = 1; parent.add(A.mesh); glows.push(A); N.glows.push(A);
+    }
     if (sh.clamps){
       const up = new T.Vector3(0, 0, 1), q = new T.Quaternion(), m4 = new T.Matrix4(), one = new T.Vector3(1, 1, 1), rad = sh.radius;
       const L = curve.getLength(), n = Math.max(1, Math.floor(L/sh.clamps.every)), g = new T.TorusGeometry(rad*1.35, rad*0.45, 5, 10);
@@ -3639,12 +3664,12 @@ function glowMat(hex, coreHex, op){
 }
 const FLAME_PTS = []; for (let i=0;i<=16;i++){ const t = i/16; FLAME_PTS.push(new T.Vector2(Math.pow(Math.sin(Math.PI*Math.pow(t, 0.55)), 0.8)*(1-0.35*t), t)); }
 const MOVERS = {};   // parts that move between two positions with a quantity (0 one position, 1 the other)
-DATA.parts.forEach(p => { if (p.move){ const g = new T.Group(); g.matrixAutoUpdate = false; engine.add(g); MOVERS[p.id] = {g, mv:p.move, v:-1}; } });
+DATA.parts.forEach(p => { if (p.move){ const g = new T.Group(); g.matrixAutoUpdate = false; engine.add(g); MOVERS[p.id] = {g, mv:p.move, v:-1, each:[]}; } });
 function updateMovers(dt){
   Object.values(MOVERS).forEach(M0 => {
     const mv = M0.mv, t = clamp(qInput(mv.by), 0, 1);
     M0.v = M0.v < 0 || RM ? t : M0.v + (t - M0.v)*(1 - Math.exp(-dt/0.07));
-    M0.g.matrix.copy(moverPose(mv, M0.v)); M0.g.matrixWorldNeedsUpdate = true;
+    M0.g.matrix.copy(moverPose(mv, M0.v)); M0.g.matrixWorldNeedsUpdate = true; M0.each.forEach(f => f(M0.v));
   });
 }
 // where a moving part is at v (0 one position, 1 the other), in the machine's own frame
@@ -4250,12 +4275,12 @@ function stateKey(){
 }
 // the build's own routes for this state, when the page (its real text sizes, what can really be seen) agrees with them
 function builtRoutes(jobs, world){
-  let R = DATA.routes && DATA.routes[stateKey()]; if (!R) return null;
+  const plan = DATA.routes && DATA.routes[stateKey()]; if (!plan) return null; let R = plan;      // margins are judged on the plan; with a crank the build has followed its lines through the whole turn
   if (MECH) R = Object.assign({}, R, {labels:R.labels.map((P, i) => jobs.labels[i] ? atPlan(P, jobs.labels[i].set.own.concat(jobs.labels[i].set.rest)) : P)});
   // (whether a point can be seen changes as a crank turns: the build has judged it at this view's own crank angle)
-  const fits = (P, J) => P === null || (J && ROUTE.legal(P, J, world) && (J.set.own.concat(J.set.rest)).some((E, i) => Math.hypot(E.p[0] - P[P.length-1][0], E.p[1] - P[P.length-1][1]) < 1.5 && (MECH || E.seen() || (J.lens && i === 0))));
-  if (R.labels.length !== jobs.labels.length || !R.labels.every((P, i) => P && fits(P, jobs.labels[i])) || (jobs.lens ? !fits(R.lens, jobs.lens) : R.lens !== null) || R.boxes.length !== jobs.boxes.length || !R.boxes.every((P, i) => fits(P, jobs.boxes[i]))) return null;
-  const all = R.labels.concat([R.lens], R.boxes).filter(P => P); for (let i=0;i<all.length;i++) for (let j=i+1;j<all.length;j++) if (ROUTE.lineGap(all[i], all[j]) < LINE.apart - 0.5) return null;
+  const fits = (P, J, P0) => P === null || (J && ROUTE.legal(P0 || P, J, world) && (J.set.own.concat(J.set.rest)).some((E, i) => Math.hypot(E.p[0] - P[P.length-1][0], E.p[1] - P[P.length-1][1]) < 1.5 && (MECH || E.seen() || (J.lens && i === 0))));
+  if (R.labels.length !== jobs.labels.length || !R.labels.every((P, i) => P && fits(P, jobs.labels[i], plan.labels[i])) || (jobs.lens ? !fits(R.lens, jobs.lens) : R.lens !== null) || R.boxes.length !== jobs.boxes.length || !R.boxes.every((P, i) => fits(P, jobs.boxes[i]))) return null;
+  const all = plan.labels.concat([plan.lens], plan.boxes).filter(P => P); for (let i=0;i<all.length;i++) for (let j=i+1;j<all.length;j++) if (ROUTE.lineGap(all[i], all[j]) < LINE.apart - 0.5) return null;
   return R;
 }
 function lineJobs(world){
@@ -4850,6 +4875,7 @@ function updateModel(dt){
   });
   const gb = clamp(Q[GLOW.by] || 0, 0, 1);
   hotMats.forEach(m => { m.uniforms.glow.value = 0.55*gb*flick; });
+  TURNS.forEach(K => K.set(qInput(K.by)));
 }
 
 /* ---------------- screen-space ink and contact shadow ----------------
@@ -5079,6 +5105,7 @@ const LENS = STEPS.every(S => S.lens) ? (function(){
     if (!clipMats.has(m)){
       const c = m.clone(); c.uniforms.pxr = PXR; c.clipping = true; c.clippingPlanes = [HALF_PLANE];
       if (hotMats.includes(m)){ c.uniforms.glow = m.uniforms.glow; }
+      if (m.userData.turns) ['color', 'shade', 'spec'].forEach(k => { c.uniforms[k] = m.uniforms[k]; });
       clipMats.set(m, c);
     }
     return clipMats.get(m);
@@ -5522,6 +5549,10 @@ window.__illustrate = {
   setTheta:th => { if (!MECH) return; MECH.set(th); SPOOLS[MECH.driver].angle = MECH.theta()*D2R*SPOOLS[MECH.driver].dir; settleQuantities(); updateModel(0); engine.updateMatrixWorld(true); rideLines(); },
   pose:(k, th) => MECH.pose(k, th).elements.slice(),
   mech:() => MECH,
+  // (for the checks) what a material has turned into, 0..1, and where the two ends of every spring tied to a moving part are now
+  turns:() => TURNS.map(K => [K.by, +K.now().toFixed(3), '#' + K.m.uniforms.color.value.getHexString()]),
+  springs:() => DATA.parts.flatMap(p => p.shapes.filter(s => s.type === 'coil' && s.held).map(s => { const o = NAMED[s.name].meshes[0], q = o.geometry.attributes.position, M0 = MOVERS[s.squeeze]; let a = 1e9, b = -1e9; for (let i=0;i<q.count;i++){ a = Math.min(a, q.getY(i)); b = Math.max(b, q.getY(i)); }
+    return {name:s.name, from:a + s.wire, to:b - s.wire, wire:s.wire, turns:s.turns, held:s.held, rest:[s.from, s.to], moved:M0.v*M0.mv.shift[1]}; })),
   // a skin's openings and the water in the tanks (for the checks)
   gone:(name, s, ph) => { const S = shells.find(S => S.name === name && S.win); return S ? inWindow(S.win, s, ph*D2R) : null; },
   pools:() => POOLS.map(G => { const p = G.meshes[1].geometry.attributes.position.array, h = []; for (let i=0;i<p.length;i+=3) if (Math.abs(p[i+2]) > 1e-3) h.push(-p[i]);      // (where the tank is lower than the water, the surface has no width)

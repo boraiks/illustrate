@@ -1,0 +1,11 @@
+{
+ "about": "an eccentric with nothing between the disc and the valve",
+ "base": "../tests/fixtures/steam-engine",
+ "expect": "the valve would move by magic",
+ "patch": [
+  {
+   "set": "parts/11/shapes/1/rides",
+   "value": "valve"
+  }
+ ]
+}

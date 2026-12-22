@@ -1,0 +1,6 @@
+{
+ "about": "bread that turns brown, a spring tied to the rack, a latch that an event sets back",
+ "base": "../tests/fixtures/toaster",
+ "expect": "pass",
+ "patch": []
+}

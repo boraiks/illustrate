@@ -1,11 +1,11 @@
 {
  "about": "a cam that would hold its valve up for most of the turn",
- "base": "../tests/fixtures/steam-engine",
- "expect": "can hold it open for 20 to 270 here",
+ "base": "petrol-engine",
+ "expect": "can hold it open for 20 to 540 here",
  "patch": [
   {
-   "set": "links/valve/closes",
-   "value": 400
+   "set": "links/inlet/closes",
+   "value": 640
   }
  ]
 }

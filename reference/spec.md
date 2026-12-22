@@ -49,7 +49,7 @@ A material names a `role` and may add `seams`, `ribs`, `rivets`; a shape may als
 - Blades: `fan-blade`, `blade-light`, `blade-dark`, `blade-hot`, `blade-warm`, `vane`, `vane-hot`, `vane-light`.
 - Hot metal in an engine: `liner`, `disc-warm`, `disc-hot`, `plug` (and the `-hot`, `-warm` blades) warm up inside the `motion.glow` region.
 - See-through: `glass` and `plastic-clear` are truly transparent, tinted, brighter at the rim, with a tinted cut face; what is inside shows through them and they hide nothing in a close-up.
-- Others: `rubber`, `ceramic`, `wood`, `mica`, `hot-wire`. `hot-wire` is a heating element: it glows red, then orange and yellow, with a haze, as `motion.glow.by` rises, wherever it is, in the drawing and in the lens.
+- Others: `rubber`, `ceramic`, `wood`, `mica`, `bread`, `toast`, `hot-wire`. `hot-wire` is a heating element: it glows red, then orange and yellow, with a haze, as `motion.glow.by` rises, wherever it is, in the drawing and in the lens.
 
 ## Shapes
 
@@ -105,8 +105,11 @@ To steer it: `look` (other parts), `hide`, `recipe` (`section`, `rotor`, `inside
 ## Moments, events and parts that move
 
 - A step's `hold` sets the scene for its moment: `{"drive": 1, "heat": 0.6}` shows the water warming in step 3 and `{"heat": 1}` boiling in step 4. Held quantities ease to their values in about a second; the reader moving the control releases them.
-- `motion.events` change the machine when a quantity passes a value: `{"when": "steam", "above": 0.85, "set": {"drive": 0, "snapped": 1}}`. Setting the drive moves the control as if pressed (the shown step stays); other names must be quantities of type `state`. Entering a step looks at every event afresh, so a step that holds `steam` at 1 shows the kettle switching itself off.
+- `motion.events` change the machine when a quantity passes a value: `{"when": "steam", "above": 0.85, "set": {"drive": 0, "snapped": 1}}`. Setting the drive moves the control as if pressed (the shown step stays); other names must be quantities of type `state` or `latch`. Entering a step looks at every event afresh, so a step that holds `steam` at 1 shows the kettle switching itself off.
 - A part with `move` goes between two positions with a quantity: a switch lever tips (`turn`, about a `pivot`), a disc snaps out (`shift`). Moving parts are made of small pieces (boxes, cylinders, plates, knobs, whole revolves).
+- **What changes colour**: a material may turn into another as a quantity rises: `{"role": "bread", "becomes": "toast", "by": "crust"}`. Choose a real change of the thing itself (browned, charred, charged), let the quantity be one the machine really has, and show it on a gauge. A tint deepens or fades; a jump to another colour, like a signal lamp, is refused. Two other changes have keys of their own: a wire that glows is a `hot-wire` with `motion.glow`, a liquid that warms has `warm`.
+  - Toasting: `"brown"` lags behind the heat, `"crust": {"type": "latch", "of": "brown"}` keeps what is browned, and an event `{"when": "power", "above": 0.5, "set": {"crust": 0}}` puts in fresh bread.
+- **A spring** is a `coil` whose `squeeze` names what holds one end: a part with a straight `move` (a lever, a plunger, a button), or in a machine with a crank a valve's link. The build finds which end is held, checks that the other sits on something that stands still, and that its turns have room when it is shortest. `"at": [r, phi]` winds it round a line beside the main axis.
 - `drive.kind: "switch"` draws an on/off switch instead of a lever (labels: two single words). A thermostat cycles with two events (above and below); a toaster pops with a state and a moving part; a valve opens at a pressure with an event and a `move`.
 
 Labels: leave `anchors` out and the build finds a point of the part the reader sees in the opening view; see-through parts (glass, clear plastic) never hide an anchor, and a liquid carries its label inside it, next to the cut.
@@ -188,11 +191,11 @@ A machine need not have a turned shape in it. A toaster, a radio, a sewing machi
 Kept current each round.
 
 - Draws well: machines built round one axis that something flows through or turns round, lying down (jet and rocket engines, turbines, fans, pumps, motors, hair dryers, drills, heaters) or standing up (blenders, kettles, mixers, coffee grinders, juicers, water heaters); see-through jars and tanks with liquid and loose pieces inside; round hulls with rooms, opened by windows (a submarine).
-- Draws with `axes` and `links` (see Machines with more than one axis): one crank, rod and piston in one upright cylinder; cams with valves that slide along the cylinder; pairs of plain gears on parallel shafts; a belt or chain only when it is hidden behind a cover. So: a petrol, diesel or gas engine with one cylinder, a steam engine with one upright cylinder and a slide valve, a piston pump.
+- Draws with `axes` and `links` (see Machines with more than one axis): one crank, rod and piston in one upright cylinder; cams with valves that slide along the cylinder, and an eccentric that moves a slide valve; pairs of plain gears on parallel shafts; a belt or chain only when it is hidden behind a cover. So: a petrol, diesel or gas engine with one cylinder, a steam engine with one upright cylinder and a slide valve, a piston pump.
 - Draws boxy machines (see Machines that are not round) from plates: a toaster, a radio, a door chime. Their edges are plain; there is no automatic detail for them beyond screws and grips.
 - Draws roughly: parts off the axis (handles, feet, knobs, spouts, brackets) as plates, paths and small shapes; flattened nozzles; a lever or a latch as one piece that shifts or tips between two positions (`move`), not as a linkage that passes motion on.
 - Not supported yet, and refused by the build: several cylinders; engines with a swinging rotor; belts and chains in view; bevel, worm, planetary and shifting gears; clockwork (escapements, pendulums, balance wheels); the bodies of cars and other vehicles.
-- Cannot draw: linkages (rods and levers that move one another, other than crank, rod and piston), rocker arms, an eccentric, a spring that shortens other than a valve's, shafts at a slant, locks, printers, washing machines (a drum on a horizontal axis with water at the bottom), anything soft or living, and motion other than turning round an axis, what the links above drive, liquids moving and pieces carried by them.
+- Cannot draw: linkages (rods and levers that move one another, other than crank, rod and piston), rocker arms, a spring that bends or stands across the machine, shafts at a slant, locks, printers, washing machines (a drum on a horizontal axis with water at the bottom), anything soft or living, and motion other than turning round an axis, what the links above drive, liquids moving and pieces carried by them.
 - At the edge: say so to the user in one sentence, offer the closest subject it does well (one cylinder instead of a V8, a ceiling fan instead of a clock), and never fake a shape. The validator refuses a title or a part that names something from the "not supported yet" list, an engine with a piston but no links, and warns about the rest.
 
 ## Machines with more than one axis
@@ -211,15 +214,16 @@ An engine is not built round one line: its crank lies across the cylinder and it
 - **Steps**: `crank` is the stretch of the turn a step tells, `moment` the angle its thumbnail and close-up are checked at. Marks take `by`, so that an arrow shows only in its own stroke.
 - **The hand**: `motion.hand` on the crank's spool lets the reader turn the engine slowly while it is off.
 - **`"kind": "turn"`** in `cycle` is for a machine whose every turn is alike (a steam engine, a pump, a press): all angles then run from 0 to 360, and a cam sits on the crank's own shaft or on one that turns as fast.
-- **Along a shaft**: a shape on a shaft's axis is placed by its s along that axis, measured from the axis's `at` point, growing the way `toward` points. The webs stand at s = 0.7 and -0.7, the flywheel at s = -4.2, the cam at 4.2: that is how things get beside one another. `phi` 0 of a shape on a `spool` is where it stands at crank angle 0; the crank's pin is at `[throw, 0, 0]`.
-- **What a follower can do**: rest, rise by `lift` between `opens` and `closes`, rest again, once in a cycle. It is open for at least 20 degrees and at most three quarters of the cycle (270 degrees of a `turn`). It slides along the cylinder only, above its cam (it is pushed up) or below it (pushed down). It cannot be pulled, swing evenly to and fro like an eccentric, or stop halfway. A slide valve driven by an eccentric is drawn truthfully enough as a cam that holds it up for the stroke in which the steam goes in below.
+- **Along a shaft**: a shape on a shaft's axis is placed by its s along that axis, measured from the axis's `at` point, growing the way `toward` points. The webs stand at s = 0.7 and -0.7, the flywheel at s = -4.2, the eccentric at 4.2: that is how things get beside one another. `phi` 0 of a shape on a `spool` is where it stands at crank angle 0; the crank's pin is at `[throw, 0, 0]`.
+- **What a follower can do**: rest, rise by `lift` between `opens` and `closes`, rest again, once in a cycle. It is open for at least 20 degrees and at most three quarters of the cycle (270 degrees of a `turn`). It slides along the cylinder only, above its cam (it is pushed up) or below it (pushed down). It cannot be pulled or stop halfway.
+- **An eccentric** is a follower that never rests: a round disc set off the middle of its shaft turns inside a ring, and the ring's rod moves the valve evenly up and down. Give `rod` and `highest` instead of `opens`, `closes` and `roller`; `base` is the disc's radius (half the travel, plus the shaft's radius, plus some metal), `lift` the whole travel. The disc is a `cam` shape with that link; the ring and its rod are one cross plate with `"rides": "valve.rod"`, [0, 0] being the disc's middle and [0, rod] the valve's pin. What rides the valve is drawn as it stands in the **middle** of its travel.
 - **Labels on moving parts**: a line rides with its part. The build looks for points from which it stays clear through the whole turn, and moves a label to another place when it may (leave `slot` out); it names the two labels when nothing helps.
 - **The magnifier's line** goes to the spot of the close-up or to a visible point of one of the parts in the step's `zone`, never to a part that moves away. Put one part that stands still into the zone (the frame, the cylinder), else the line can be left out.
-- **What the build refuses**, each with the numbers to change: a rod too short for its crank or leaning more than 30 degrees; a piston wider than its cylinder, or leaving it at the top or the bottom of its travel; gears whose shafts are not a tooth's mesh apart; a cam that is not over its valve, or whose roller cannot follow it; a camshaft that does not turn once in a cycle; valves that open or a spark that fires at the wrong time of a four-stroke engine; any two parts that meet anywhere in the cycle.
+- **What the build refuses**, each with the numbers to change: a rod too short for its crank or leaning more than 30 degrees; a piston wider than its cylinder, or leaving it at the top or the bottom of its travel; gears whose shafts are not a tooth's mesh apart; a cam that is not over its valve, or whose roller cannot follow it; an eccentric whose disc does not cover its shaft; a camshaft that does not turn once in a cycle; valves that open or a spark that fires at the wrong time of a four-stroke engine; any two parts that meet anywhere in the cycle.
 
 ### A second example: an upright steam engine
 
-One cylinder on top, the crank below it, a crosshead between them (a block that slides between two posts, so that the piston's own rod only goes straight up and down), and a slide valve beside the cylinder that a cam lifts. Nothing burns; steam pushes from above, then from below. These are the parts of the file that differ from a petrol engine:
+One cylinder on top, the crank below it, a crosshead between them (a block that slides between two posts, so that the piston's own rod only goes straight up and down), and a slide valve beside the cylinder that an eccentric moves up and down. Nothing burns; steam pushes from above, then from below. These are the parts of the file that differ from a petrol engine:
 
 ```json
 {"orientation": "upright",
@@ -227,17 +231,18 @@ One cylinder on top, the crank below it, a crosshead between them (a block that 
  "axes": {"crank": {"at": [0, 4.7, 0], "toward": 90}, "middle": {"at": [0, 0, 0], "toward": 180}, "valve-line": {"at": [4.2, 0, 90], "toward": "along"}},
  "spools": {"crank": {"speed": "spin", "max": 0.8, "dir": 1, "axis": "crank"}},
  "links": {"piston": {"type": "slider", "crank": "crank", "throw": 1.7, "rod": 6.0, "bore": "barrel"},
-           "valve": {"type": "follower", "cam": "crank", "axis": "valve-line", "opens": 110, "closes": 380, "lift": 1.2, "base": 0.9, "roller": 0.3}},
+           "valve": {"type": "follower", "cam": "crank", "axis": "valve-line", "lift": 1.2, "base": 1.2, "rod": 4.6, "highest": 250}},
  "cycle": {"crank": "crank", "kind": "turn", "start": 70}}
 ```
 
-- **The crank's axis points to the right** (`"toward": 90`), so the shaft is seen from its side: the cam stands to the right of the crank at s = 4.2, exactly under the valve's line (`"at": [4.2, 0, 90]`), and the flywheel to the left at s = -4.2.
+- **The crank's axis points to the right** (`"toward": 90`), so the shaft is seen from its side: the eccentric stands to the right of the crank at s = 4.2, exactly under the valve's line (`"at": [4.2, 0, 90]`), and the flywheel to the left at s = -4.2.
 - **`middle`** is an axis that nothing turns on. Upright plates that stand still are drawn about it: with `"plane": "cross", "about": "middle"` their outline is [to the right, up], as on a sheet of paper that faces the reader.
 - **Crosshead**: a part of its own whose block and pin have `"rides": "piston"`, s = 0 being the pin. The piston's body and its long rod ride the same link, higher up (the body at s = 5.3 to 6.2, its rod from 0.8 to 5.35). The connecting rod rides `"piston.rod"` as always.
-- **Slide valve**: a block with a hollow in its face, its rod and a `roller`, all with `"rides": "valve"`; a `cam` with `"link": "valve"` on the crank's shaft.
+- **Slide valve**: a block with a hollow in its face, its rod and a pin at the rod's lower end (at s = 4.7 + 4.6, the shaft's height plus the eccentric's rod), all with `"rides": "valve"`; the disc is a `cam` with `"link": "valve"` on the crank's shaft, the ring a cross plate with `"rides": "valve.rod"` and a hole a little wider than the disc.
+- **Its timing**: the block must cover both ports when it stands in the middle. Steam then goes in at the top while the valve is low, about a quarter turn ahead of the piston: `"highest"` is 270 less the 20 degrees by which the steam goes in early. Read the times of the flows off that motion.
 - **Steam** runs as flows whose `rate` is a `cycle` quantity (1 while that passage is open) times one that is 1 while the control is on. What fills the cylinder above the piston is a `charge` with the state `"steam"`: `"states": [[0, "steam", 1], [165, "steam", 0.7], [345, "steam", 1]]`.
 
-A piston pump is the same without the cam: the same `slider`, driven by a motor's shaft, and the liquid as flows.
+A piston pump is the same without the valve's drive: the same `slider`, driven by a motor's shaft, and the liquid as flows.
 
 ## Pictures
 
@@ -389,6 +394,8 @@ Before the book style the side pictures were small lit scenes: props in a settin
 | `seams` | list of up to 4 s | none | panel lines round the part |
 | `ribs` | [from s, to s, spacing, strength 0..1] | none | a ribbed band |
 | `rivets` | [s1, s2, count round, strength 0..1] | none | two rows of rivets |
+| `becomes` | role name | none | what it turns into as `by` rises from 0 to 1: colour and finish go from one role to the other |
+| `by` | quantity name | required with becomes | what changes it: time in the heat, charge. Not the control |
 
 ```json
 {"bodyPaint": {"role": "plastic-red", "seams": [8.4]}}
@@ -442,20 +449,22 @@ Before the book style the side pictures were small lit scenes: props in a settin
 {"type": "slider", "crank": "crank", "throw": 2.1, "rod": 7.4, "bore": "cylinderWall"}
 ```
 
-### links.NAME follower (a cam and its valve)
+### links.NAME follower (a cam or an eccentric, and its valve)
 
 | key | type and range | default | meaning |
 |---|---|---|---|
 | `type` | "follower" | required |  |
 | `cam` | spool name | required | the camshaft; it turns once in a cycle |
 | `axis` | axis name | required | the line the valve slides along, "toward": "along", right under the cam |
-| `opens` | crank degrees | required | may be below 0: -12 is 12 before the cycle starts |
-| `closes` | crank degrees | required | may run past the end of the cycle |
-| `lift` | number | required | how far it opens |
-| `base` | number | required | radius of the cam's round back |
-| `roller` | number | required | radius of the roller the cam runs on; smaller than the base |
+| `opens` | crank degrees | required for a cam | may be below 0: -12 is 12 before the cycle starts |
+| `closes` | crank degrees | required for a cam | may run past the end of the cycle |
+| `lift` | number | required | how far it opens; of an eccentric, the whole way from lowest to highest |
+| `base` | number | required | radius of the cam's round back, or of the eccentric's disc |
+| `roller` | number | required for a cam | radius of the roller the cam runs on; smaller than the base |
 | `job` | "intake" or "exhaust" | none | its timing is then checked |
 | `pushes` | "down" or "up" | down for a cam above the crank | which way the cam pushes the valve |
+| `rod` | number | none | makes it an eccentric, without opens, closes and roller: the length from the disc's middle to the valve's pin |
+| `highest` | crank degrees | required with rod | when it stands furthest from the shaft |
 
 ```json
 {"type": "follower", "cam": "cam-in", "axis": "inlet-line", "job": "intake", "opens": -12, "closes": 222, "lift": 0.6, "base": 0.78, "roller": 0.36}
@@ -526,7 +535,7 @@ Before the book style the side pictures were small lit scenes: props in a settin
 | `when` | quantity name or drive | required | the quantity to watch |
 | `above` | number | above or below | fires when it rises to this value |
 | `below` | number | above or below | fires when it falls to this value |
-| `set` | {"drive": 0..1, <state quantity>: number} | required | what changes: the control (it moves as if pressed, the step stays) or stored states |
+| `set` | {"drive": 0..1, <state or latch>: number} | required | what changes: the control (it moves as if pressed, the step stays) or stored states; a latch set to 0 starts afresh (new bread) |
 
 ```json
 {"when": "steam", "above": 0.85, "set": {"drive": 0, "snapped": 1}}
@@ -1001,7 +1010,8 @@ Before the book style the side pictures were small lit scenes: props in a settin
 | `loose` | a reason in words | none | only for a thing that really is apart (a lid shown lifted off); everything else must touch the machine |
 | `about` | axis name | the main axis | stands on this axis: every r, s and phi is then measured about it |
 | `rides` | slider link, its ".rod", or follower link | none | moves with the piston (s = 0 is its pin), the rod (its axis is the crank's, r and phi from the crankpin, phi 0 toward the piston) or the valve (as it stands when shut) |
-| `squeeze` | follower link | none | a valve's spring: it shortens as the valve opens |
+| `squeeze` | follower link, or a part with move | none | what holds one of its ends: a valve that shortens it, or a part that goes straight along s (`shift`: [0, how far]); the other end stays |
+| `at` | [r, phi] | the main axis | wound round a line beside the axis, parallel to it |
 
 ```json
 {"type": "coil", "r": 2.45, "from": 8, "to": 16, "turns": 24, "wire": 0.13, "material": "hot-wire", "former": {"kind": "cross"}}
@@ -1759,7 +1769,7 @@ Before the book style the side pictures were small lit scenes: props in a settin
 | key | type and range | default | meaning |
 |---|---|---|---|
 | `type` | "latch" | required |  |
-| `of` | quantity name | required | follows it up, never down: chopped food stays chopped |
+| `of` | quantity name | required | follows it up, never down: chopped food stays chopped, toast stays brown; an event may set it back |
 
 ```json
 {"type": "latch", "of": "chopNow"}

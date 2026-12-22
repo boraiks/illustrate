@@ -1,0 +1,11 @@
+{
+ "about": "a spring whose turns would run through each other when it is short",
+ "base": "../tests/fixtures/toaster",
+ "expect": "its turns would run through each other",
+ "patch": [
+  {
+   "set": "parts/5/shapes/0/turns",
+   "value": 40
+  }
+ ]
+}

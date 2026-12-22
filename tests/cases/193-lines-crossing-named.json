@@ -1,7 +1,7 @@
 {
  "about": "labels of moving parts fixed on the wrong sides: the message names them, the crank's angle and a way out",
  "base": "../tests/fixtures/steam-engine",
- "expect": "the line of the label 'Connecting rod' touches the line of the label 'Cam'",
+ "expect": "the line of the label 'Connecting rod' touches the line of the label 'Eccentric'",
  "patch": [
   {
    "set": "labels/0/slot",

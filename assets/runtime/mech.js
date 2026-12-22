@@ -15,12 +15,16 @@ const MECH = DATA.axes ? (function(){
     rate[k.to] = k.type === 'gears' ? -(alike(k.from, k.to) > 0 ? 1 : -1)*rate[k.from]*k.teeth[0]/k.teeth[1] : (k.dir || 1)*Math.abs(rate[k.from])*k.ratio; });
   const mod = (a, n) => ((a % n) + n) % n, angle = (s, th) => (rate[s] || 0)*th;
   const slide = (R, L, th) => { const a = th*RAD; return R*Math.cos(a) + Math.sqrt(Math.max(0, L*L - Math.pow(R*Math.sin(a), 2))); };
-  const lift = (k, th) => { const u = mod(th - k.opens, cyc)/(k.closes - k.opens); return u < 1 ? k.lift*Math.pow(Math.sin(Math.PI*u), 2) : 0; };
+  // (an eccentric is a follower with a rod: a round disc set off its shaft, in a ring at the end of that rod; it never rests)
+  const lift = (k, th) => { if (k.rod){ const a = 2*Math.PI*(th - k.highest)/cyc, e = k.lift/2; return e*Math.cos(a) + Math.sqrt(k.rod*k.rod - Math.pow(e*Math.sin(a), 2)) - k.rod; } const u = mod(th - k.opens, cyc)/(k.closes - k.opens); return u < 1 ? k.lift*Math.pow(Math.sin(Math.PI*u), 2) : 0; };
   const way = k => k.pushes ? (k.pushes === 'down' ? -1 : 1) : org(axisOf(k.cam)).y > org(axisOf(CY.crank)).y ? -1 : 1;
   function pose(key, th){
     if (key.startsWith('about ')) return AX[key.slice(6)].clone();
     if (key.startsWith('spool ')){ const s = key.slice(6); return axisOf(s).clone().multiply(new T.Matrix4().makeRotationY(angle(s, th)*RAD)); }
     const [name, end] = key.split('.'), k = links[name];
+    if (k.type === 'follower' && end === 'rod'){ const F = axisOf(k.cam), A = AX[k.axis], a = (nose(name) + angle(k.cam, th))*RAD, e = k.lift/2, off = org(A).applyMatrix4(F.clone().invert()).y, foot = org(F).applyMatrix4(A.clone().invert()).y;
+      const pin = V(e*Math.sin(a), off, e*Math.cos(a)).applyMatrix4(F), top = V(0, foot + way(k)*(k.rod + lift(k, th)), 0).applyMatrix4(A), y = col(F, 1), z = top.sub(pin).divideScalar(k.rod);
+      return new T.Matrix4().makeBasis(new T.Vector3().crossVectors(y, z), y, z).setPosition(pin); }
     if (k.type === 'follower'){ const m = AX[k.axis].clone(); return m.setPosition(org(m).addScaledVector(col(m, 1), lift(k, th)*way(k))); }
     const F = axisOf(k.crank), a = angle(k.crank, th)*RAD, pin = V(k.throw*Math.sin(a), 0, k.throw*Math.cos(a)).applyMatrix4(F), top = V(0, org(F).y + slide(k.throw, k.rod, th), 0);
     if (end !== 'rod') return new T.Matrix4().makeTranslation(top.x, top.y, top.z);
@@ -29,13 +33,14 @@ const MECH = DATA.axes ? (function(){
   }
   // ---- outlines, [x, z] about a shaft: the cam that gives its valve this lift through the roller, and a gear's teeth
   function camOutline(name, n){
-    const k = links[name], w = 360*(k.closes - k.opens)/cyc, c0 = k.base + k.roller, P = [], turn = nose(name)*RAD, ct = Math.cos(turn), st = Math.sin(turn);
+    const k = links[name]; if (k.rod){ const t = nose(name)*RAD, P = []; for (let i=0;i<n;i++){ const a = 2*Math.PI*i/n; P.push([k.lift/2*Math.sin(t) + k.base*Math.sin(a), k.lift/2*Math.cos(t) + k.base*Math.cos(a)]); } return P; }
+    const w = 360*(k.closes - k.opens)/cyc, c0 = k.base + k.roller, P = [], turn = nose(name)*RAD, ct = Math.cos(turn), st = Math.sin(turn);
     for (let i=0;i<n;i++){ const a = -180 + 360*i/n, u = (a + w/2)/w, on = u > 0 && u < 1, h = on ? k.lift*Math.pow(Math.sin(Math.PI*u), 2) : 0, dh = on ? k.lift*Math.PI/(w*RAD)*Math.sin(2*Math.PI*u) : 0;
       const s = Math.sin(a*RAD), c = Math.cos(a*RAD), r = c0 + h, tx = dh*s + r*c, tz = dh*c - r*s, L = Math.hypot(tx, tz), x = r*s + k.roller*tz/L, z = r*c - k.roller*tx/L;
       P.push([x*ct + z*st, z*ct - x*st]); }
     return P;
   }
-  function nose(name){ const k = links[name], up = col(AX[k.axis], 1).multiplyScalar(way(k)), R = axisOf(k.cam).clone().setPosition(0, 0, 0).invert(), q = up.applyMatrix4(R); return Math.atan2(q.x, q.z)/RAD - angle(k.cam, (k.opens + k.closes)/2); }
+  function nose(name){ const k = links[name], up = col(AX[k.axis], 1).multiplyScalar(way(k)), R = axisOf(k.cam).clone().setPosition(0, 0, 0).invert(), q = up.applyMatrix4(R); return Math.atan2(q.x, q.z)/RAD - angle(k.cam, k.rod ? k.highest : (k.opens + k.closes)/2); }
   function mesh(k){
     const A = axisOf(k.from), B = axisOf(k.to), dir = (F, p) => { const q = p.applyMatrix4(F.clone().invert()); return Math.atan2(q.x, q.z)/RAD; }, pa = dir(A, org(B))*k.teeth[0]/360;
     return dir(B, org(A)) - (alike(k.from, k.to) > 0 ? 0.5 - pa : pa - 0.5)*360/k.teeth[1];

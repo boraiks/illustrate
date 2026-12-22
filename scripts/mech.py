@@ -18,11 +18,11 @@ FRAMED = ("revolve", "lathe", "plate", "box", "cylinder", "cone", "sphere", "rin
 LINKS = {"slider": ({"type", "crank", "throw", "rod", "bore"}, {"type", "crank", "throw", "rod", "bore"}),
          "gears": ({"type", "from", "to", "teeth", "module"}, {"type", "from", "to", "teeth", "module"}),
          "timing": ({"type", "from", "to", "ratio", "dir", "behind"}, {"type", "from", "to", "ratio", "behind"}),
-         "follower": ({"type", "cam", "axis", "opens", "closes", "lift", "base", "roller", "job", "pushes"}, {"type", "cam", "axis", "opens", "closes", "lift", "base", "roller"})}
+         "follower": ({"type", "cam", "axis", "opens", "closes", "lift", "base", "roller", "job", "pushes", "rod", "highest"}, {"type", "cam", "axis", "lift", "base"})}
 NOT_YET = {"belt": "belts", "chain": "chains", "bevel": "bevel gears", "worm": "worm gears", "rack": "racks", "escapement": "clockwork escapements", "ratchet": "ratchets",
            "geneva": "stepping (Geneva) wheels", "planetary": "planetary gears", "rocker": "rocker arms", "pushrod": "pushrods", "scotch": "scotch yokes", "clutch": "clutches",
            "differential": "differentials", "linkage": "free linkages", "lever": "levers", "screw": "lead screws"}
-CAN = "What can be linked today: one crank with one piston (slider), cams with their valves (follower), pairs of plain gears on parallel shafts (gears), and a drive hidden behind a cover (timing)."
+CAN = "What can be linked today: one crank with one piston (slider), cams or an eccentric with their valves (follower), pairs of plain gears on parallel shafts (gears), and a drive hidden behind a cover (timing)."
 # subjects that would have to be faked today, by the thing the title names (its last words, before "of", "in", "for"...)
 NUM = r"(?:two|three|four|five|six|eight|ten|twelve|sixteen|multi|[2-9]|1[0-9])"
 SUBJECTS = [
@@ -124,7 +124,11 @@ def slide(R, L, th):
 
 
 def lift_of(k, th, cyc):
-    """how far a follower is pushed at crank angle th: a smooth rise and fall between opens and closes"""
+    """how far a follower is pushed at crank angle th: a smooth rise and fall between opens and closes. With a rod it is
+    an eccentric, a round disc set off its shaft: it goes up and down all the time, measured from the middle of its travel"""
+    if "rod" in k:
+        a, e = 2 * math.pi * (th - k["highest"]) / cyc, k["lift"] / 2
+        return e * math.cos(a) + math.sqrt(k["rod"] ** 2 - (e * math.sin(a)) ** 2) - k["rod"]
     w = k["closes"] - k["opens"]
     u = ((th - k["opens"]) % cyc) / w
     return k["lift"] * math.sin(math.pi * u) ** 2 if 0 <= u < 1 else 0.0
@@ -132,7 +136,10 @@ def lift_of(k, th, cyc):
 
 def cam_outline(k, cyc, n=180):
     """the cam that gives this lift through its roller: [(x, z)], its nose along +z. The roller's centre moves on the
-    pitch curve base + roller + lift; the cam is that curve drawn in by the roller's radius along its own normal"""
+    pitch curve base + roller + lift; the cam is that curve drawn in by the roller's radius along its own normal.
+    An eccentric is a plain disc whose middle stands half the travel away from the shaft"""
+    if "rod" in k:
+        return [(k["base"] * math.sin(2 * math.pi * i / n), k["lift"] / 2 + k["base"] * math.cos(2 * math.pi * i / n)) for i in range(n)]
     w = 360.0 * (k["closes"] - k["opens"]) / cyc          # how much of the cam's turn the lift takes
     c0 = k["base"] + k["roller"]
     P = []
@@ -188,6 +195,7 @@ class Mech:
         self.cyc = 720.0 if self.kind == "four-stroke" else 360.0
         self.start = float(cy.get("start", 0))
         self.crank = cy.get("crank")
+        self.parts = d.get("parts") or []
         self.theta = self.start
         self.frames = {}
         for k, a in self.axes.items():
@@ -249,6 +257,14 @@ class Mech:
             return then(self.frames[self.spools[s]["axis"]], turned(self.angle(s, th)))
         name, _, end = key.partition(".")
         k = self.links[name]
+        if k["type"] == "follower" and end == "rod":        # the eccentric's rod: from the middle of the disc to the valve's pin
+            F, A = self.frames[self.spools[k["cam"]]["axis"]], self.frames[k["axis"]]
+            a, e = math.radians(self.nose(name) + self.angle(k["cam"], th)), k["lift"] / 2
+            pin = at(F, (e * math.sin(a), back(F, A[1])[1], e * math.cos(a)))
+            top = at(A, (0.0, back(A, F[1])[1] + self.way(k) * (k["rod"] + lift_of(k, th, self.cyc)), 0.0))
+            y = tuple(F[0][i][1] for i in range(3))
+            z = tuple((top[i] - pin[i]) / k["rod"] for i in range(3))
+            return basis(cross(y, z), y, z, pin)
         if k["type"] == "follower":
             M, t = self.frames[k["axis"]]
             h = lift_of(k, th, self.cyc) * self.way(k)
@@ -278,7 +294,7 @@ class Mech:
         up = self.frames[k["axis"]]
         d = tuple(up[0][i][1] * self.way(k) for i in range(3))          # from the cam to its follower
         q = back((F[0], (0, 0, 0)), d)
-        return math.degrees(math.atan2(q[0], q[2])) - self.angle(k["cam"], (k["opens"] + k["closes"]) / 2)
+        return math.degrees(math.atan2(q[0], q[2])) - self.angle(k["cam"], k["highest"] if "rod" in k else (k["opens"] + k["closes"]) / 2)
 
     def roller_s(self, name):
         """where the roller's centre stands on the follower's own axis while the valve is shut"""
@@ -381,6 +397,8 @@ def frozen(sh, th=None):
         k = m.links[sh["link"]]
         low = m.frames[m.spools[k["crank"]]["axis"]][1][1] + slide(k["throw"], k["rod"], m.theta if th is None else th) + sh["crown"]
         return low, max(low + 1e-3, sh["top"])
+    if sh["squeeze"] not in m.links:        # tied to a moving part, not to a valve: as it stands at rest
+        return sh["from"], sh["to"]
     k = m.links[sh["squeeze"]]
     h = lift_of(k, m.theta if th is None else th, m.cyc)
     return (sh["from"], sh["to"] - h) if m.way(k) < 0 else (sh["from"] + h, sh["to"])
@@ -433,7 +451,7 @@ def check_axes(R, C, d, num, check_keys, is_num):
         for m in ("crank", "cam", "from", "to") if t != "follower" else ("cam",):
             if m in LINKS[t][1] and (not isinstance(x[m], str) or x[m] not in on_axis):
                 R.err(p + "/" + m, "should name a spool that turns on an axis of its own, not %r" % (x[m],), "Give the spool an \"axis\" from axes.")
-        for m, lo, hi in (("throw", 1e-3, 100), ("rod", 1e-3, 400), ("module", 1e-3, 5), ("ratio", 0.05, 20), ("lift", 1e-3, 20), ("base", 1e-3, 50), ("roller", 1e-3, 20), ("opens", -360, 1080), ("closes", -360, 1080)):
+        for m, lo, hi in (("throw", 1e-3, 100), ("rod", 1e-3, 400), ("module", 1e-3, 5), ("ratio", 0.05, 20), ("lift", 1e-3, 20), ("base", 1e-3, 50), ("roller", 1e-3, 20), ("opens", -360, 1080), ("closes", -360, 1080), ("highest", -360, 1080)):
             if m in x:
                 num(R, p + "/" + m, x[m], lo, hi)
         if t == "gears" and not (isinstance(x["teeth"], list) and len(x["teeth"]) == 2 and all(isinstance(q, int) and not isinstance(q, bool) and 8 <= q <= 160 for q in x["teeth"])):
@@ -444,6 +462,10 @@ def check_axes(R, C, d, num, check_keys, is_num):
             if x["behind"] not in C.parts:
                 R.err(p + "/behind", "a hidden drive needs a drawn cover: %r is no part" % (x["behind"],), "Belts and chains are not drawn yet. Draw the case they run in as a part and name it here.")
         if t == "follower":
+            cam_, ecc = [m for m in ("opens", "closes", "roller") if m in x], [m for m in ("rod", "highest") if m in x]
+            if len(cam_) + len(ecc) != len(cam_ or ecc) or len(cam_) not in (0, 3) or len(ecc) not in (0, 2) or not cam_ + ecc:
+                R.err(p, "a follower is either a cam (opens, closes, roller) or an eccentric (rod, highest), complete and not mixed", "A cam rests between its lifts: \"opens\": 110, \"closes\": 230, \"roller\": 0.3. An eccentric never rests: \"rod\": 6, \"highest\": 250.")
+                continue
             if x["axis"] not in ax:
                 R.err(p + "/axis", "unknown axis %r" % (x["axis"],), "The line the valve slides along: an axis from axes, \"toward\": \"along\".")
             if x.get("job") not in (None, "intake", "exhaust"):
@@ -486,14 +508,14 @@ def check_place(R, C, path, sh, ax, ln, on_axis):
     if "about" in sh and (not isinstance(sh["about"], str) or sh["about"] not in ax):
         R.err(path + "/about", "unknown axis %r" % (sh["about"],), "Name one of axes: %s." % ", ".join(sorted(ax)))
     if "rides" in sh:
-        ok = {k for k, x in ln.items() if isinstance(x, dict) and x.get("type") in ("slider", "follower")} | {k + ".rod" for k, x in ln.items() if isinstance(x, dict) and x.get("type") == "slider"}
+        ok = {k for k, x in ln.items() if isinstance(x, dict) and x.get("type") in ("slider", "follower")} | {k + ".rod" for k, x in ln.items() if isinstance(x, dict) and (x.get("type") == "slider" or x.get("type") == "follower" and "rod" in x)}
         if not isinstance(sh["rides"], str) or sh["rides"] not in ok:
             R.err(path + "/rides", "nothing moves under the name %r" % (sh["rides"],), "A piston or a valve rides its link by name, a connecting rod \"piston.rod\": %s." % (", ".join(sorted(ok)) or "no link here moves anything"))
     want = {"cam": ("follower",), "roller": ("follower",), "gear": ("gears",), "charge": ("slider",)}.get(t)
     if want and (not isinstance(sh.get("link"), str) or (ln.get(sh["link"]) or {}).get("type") not in want):
         R.err(path + "/link", "a %s belongs to a %s link; %r is none" % (t, want[0], sh.get("link")), "Name the link it is part of.")
-    if "squeeze" in sh and (not isinstance(sh["squeeze"], str) or (ln.get(sh["squeeze"]) or {}).get("type") != "follower"):
-        R.err(path + "/squeeze", "a spring is squeezed by a follower link; %r is none" % (sh["squeeze"],), "Name the valve's link.")
+    if "squeeze" in sh and sh["squeeze"] not in C.moving and (not isinstance(sh["squeeze"], str) or (ln.get(sh["squeeze"]) or {}).get("type") != "follower"):
+        R.err(path + "/squeeze", "a spring is squeezed by a follower link or by a part with \"move\"; %r is neither" % (sh["squeeze"],), "Name the valve's link, or the part that holds one of its ends.")
     if t == "revolve" and placed and not sh.get("whole"):
         R.err(path + "/layer", "a turned shape off the main axis is drawn whole, or cut by the flat of a layer", "Write \"whole\": true, and \"clip\": \"block\" to cut it open with the rest.")
 
@@ -589,10 +611,20 @@ def follower(R, m, k, x, p):
         return
     q = back(A, F[1])
     c = back(F, A[1])
+    ecc, reach = "rod" in x, x["base"] + x.get("roller", 0)
     side = math.hypot(*[v for v in (q[0], q[2])]) if abs(c[1]) < 1e-9 else abs(sum(q[i] * back((A[0], (0, 0, 0)), tuple(F[0][j][0] for j in range(3)))[i] for i in range(3)))
-    if side > 0.02 * (x["base"] + x["roller"]):
+    if side > 0.02 * reach:
         R.err(p + "/axis", "the cam's shaft does not pass over the valve: it misses it by %.2f" % side, "Put both axes at the same r and phi.")
-    w = x["closes"] - x["opens"]
+    if ecc:
+        e = x["lift"] / 2
+        shaft = max([0.0] + [max(q[0] for q in sh["profile"]) for part in m.parts for sh in part.get("shapes", []) if sh.get("type") == "lathe" and sh.get("spool") == x["cam"]])
+        if x["base"] < 1.05 * (e + shaft):
+            R.err(p + "/base", "the eccentric's disc (radius %g) does not cover its shaft: its middle stands %g off, and the shaft is %g thick" % (x["base"], e, 2 * shaft), "The disc's radius is half the travel plus the shaft's radius and some metal: at least %.2f." % (1.1 * (e + shaft)))
+        if x["rod"] < 3 * e:
+            R.err(p + "/rod", "the eccentric's rod (%g) is too short for its travel (%g)" % (x["rod"], x["lift"]), "At least %.2f; real ones are ten times the travel." % (3 * e))
+        if not any(sh.get("rides") == k + ".rod" for part in m.parts for sh in part.get("shapes", [])):
+            R.err(p, "nothing rides '%s.rod': the valve would move by magic" % k, "Draw the ring round the disc and its rod: a cross plate with \"rides\": \"%s.rod\", a hole of radius %.3g round [0, 0] (the disc's middle), reaching up to [0, %g] (the valve's pin)." % (k, 1.02 * x["base"], x["rod"]))
+    w = m.cyc / 2 if ecc else x["closes"] - x["opens"]
     if not 20 <= w <= 0.75 * m.cyc:
         R.err(p + "/closes", "the valve is open for %g degrees of the crank's turn, and a cam can hold it open for 20 to %g here" % (w, 0.75 * m.cyc), "It closes after it opens: write both in degrees from the start of the cycle, for example \"opens\": -12, \"closes\": 228.")
         return
@@ -600,8 +632,8 @@ def follower(R, m, k, x, p):
     if abs(turn - 1) > 1e-6:
         R.err(p + "/cam", "the camshaft turns %.3g times in one cycle; it has to turn exactly once" % turn, "In a four-stroke engine it turns at half the crank's speed (ratio 0.5, or twice as many teeth); in a \"turn\" cycle at the same speed.")
         return
-    b = cam_bend(x, m.cyc)
-    if b < 1.02 * x["roller"]:
+    b = 0 if ecc else cam_bend(x, m.cyc)
+    if not ecc and b < 1.02 * x["roller"]:
         R.err(p + "/roller", "the roller (radius %g) is too large to follow so sharp a cam" % x["roller"], "Make it at most %.2f, lift the valve less, or keep it open longer." % (0.9 * b))
 
 
@@ -795,6 +827,14 @@ def joints(m, slid, ka, kb, th):
             out.append((P[1], y, 0.34 * x["throw"]))
         if ends == {k + ".rod", k}:
             out.append((m.pose(k, th)[1], y, 0.34 * x["throw"]))
+    for k, x in m.links.items():        # an eccentric: the ring turns on its disc, and its rod on the valve's pin
+        if x["type"] == "follower" and "rod" in x and k + ".rod" in (ka, kb):
+            P = m.pose(k + ".rod", th)
+            y = tuple(P[0][i][1] for i in range(3))
+            if "spool " + x["cam"] in (ka, kb):
+                out.append((P[1], y, 1.03 * x["base"]))
+            if k in (ka, kb):
+                out.append((at(P, (0.0, 0.0, x["rod"])), y, 0.3 * x["base"]))
     return out
 
 

@@ -94,6 +94,8 @@ const ROLES = {
   'room-green':{c:'#a9c8ae', val:0.95, off:0.12, env:0.22, gloss:0.3, spec:0.15},
   'room-blue':{c:'#9db9dc', val:0.95, off:0.12, env:0.24, gloss:0.3, spec:0.15},
   'forged':{c:'#c4957a', val:0.86, off:0.16, env:0.5, gloss:0.5, spec:0.4},
+  'bread':{c:'#f3e2bf', val:0.95, off:0.17, env:0.1, gloss:0.15, spec:0.04},
+  'toast':{c:'#d6a062', val:0.95, off:0.17, env:0.1, gloss:0.15, spec:0.05},
   'mica':{c:'#f2e8cf', val:0.98, off:0.08, env:0.35, gloss:0.4, spec:0.25},
   'wire':{c:'#f0b48a', val:0.85, off:0.0, env:0.8, gloss:0.7, spec:0.6}
 };
@@ -414,7 +416,13 @@ function M(id, name, o){
   const dm = (DATA.materials || {})[name], role = dm ? dm.role : name, sp = Object.assign({}, ROLES[role] || ROLES.casing);
   if (dm){ ['seams', 'ribs', 'rivets'].forEach(k => { if (dm[k]) sp[k] = dm[k]; }); }
   if (sp.glass){ const m = clearMat(id, {c:sp.c, body:sp.body, rim:1}); m.userData.glass = true; return m; }
-  return metal(id, sp, o);
+  const m = metal(id, sp, o); if (dm && dm.becomes) turnInto(m, sp, Object.assign({}, ROLES[dm.becomes]), dm.by); return m;
+}
+// a material that turns into another as a quantity rises (bread into toast): colour and finish go from one role to the other
+const TURNS = [];
+function turnInto(m, a, b, by){
+  const u = m.uniforms, look = r => ({c:new T.Color(r.c || '#ffffff'), s:new T.Vector4(r.val ?? 1, r.off ?? 0, r.env ?? 0.5, r.gloss ?? 0.45), p:r.spec ?? 0.25}), A = look(a), B = look(b); let was = -1;
+  m.userData.turns = true; TURNS.push({by, m, set(v){ v = clamp(v, 0, 1); if (Math.abs(v - was) < 1e-3) return; was = v; u.color.value.copy(A.c).lerp(B.c, v); u.shade.value.copy(A.s).lerp(B.s, v); u.spec.value = A.p + (B.p - A.p)*v; }, now:() => was});
 }
 function capMaterial(){ return new T.MeshBasicMaterial({color:CUTC.clone(), transparent:true, polygonOffset:true, polygonOffsetFactor:1, polygonOffsetUnits:1}); }
 const RIM_VS = `varying vec3 vN; varying vec3 vV;
@@ -1164,8 +1172,15 @@ function buildShape(part, sh){
     // a helix of wire round the axis, optionally wound on a former (a cross of two flat plates, or a thin tube)
     const n = Math.max(24, Math.round(sh.turns*28)), pts = [];
     for (let i=0;i<=n;i++){ const t = i/n; pts.push(eLocal(radius(sh.r, sh.from + (sh.to - sh.from)*t), sh.from + (sh.to - sh.from)*t, ((sh.phase || 0) + 360*sh.turns*t)*D2R)); }
+    if (sh.at){ const o = eLocal(sh.at[0], 0, sh.at[1]*D2R); pts.forEach(p => p.add(o)); }      // wound round a line beside the axis
     const wound = put(new T.TubeGeometry(new T.CatmullRomCurve3(pts, false, 'centripetal'), n*2, sh.wire, sh.sides || 8, false), sh.material);
-    if (sh.squeeze){   // a valve's spring: the end that the valve holds comes nearer as the valve opens
+    if (sh.squeeze && MOVERS[sh.squeeze]){   // a spring tied to a moving part: that end goes with the part, the other stays; the wire keeps its thickness
+      const M0 = MOVERS[sh.squeeze], L0 = sh.to - sh.from, still = sh.held === 'to' ? sh.from : sh.to, g = wound.geometry, q = g.attributes.position, q0 = q.array.slice(), row = (sh.sides || 8) + 1, mid = []; wound.userData.flex = true; wound.frustumCulled = false;
+      for (let i=0;i<q.count;i+=row){ let y = 0; for (let j=0;j<row-1;j++) y += q0[3*(i + j) + 1]; mid.push(y/(row - 1)); }
+      let was = null; const set = v => { if (was !== null && Math.abs(v - was) < 1e-4) return; was = v; const f = (L0 + (sh.held === 'to' ? 1 : -1)*M0.mv.shift[1]*v)/L0;
+        for (let i=0;i<q.count;i++){ const c = mid[Math.floor(i/row)]; q.array[3*i + 1] = still + (c - still)*f + (q0[3*i + 1] - c); } q.needsUpdate = true; g.boundingSphere = g.boundingBox = null; };
+      M0.each.push(set);
+    } else if (sh.squeeze){   // a valve's spring: the end that the valve holds comes nearer as the valve opens
       const k = MECH.links[sh.squeeze], L0 = sh.to - sh.from, down = MECH.way(k) < 0, still = down ? sh.from : sh.to, q0 = wound.geometry.attributes.position.array.slice(), set = th => { const f = 1 - MECH.lift(k, th)/L0, q = wound.geometry.attributes.position;
         for (let i=1;i<q0.length;i+=3) q.array[i] = still + (q0[i] - still)*f; q.needsUpdate = true; };
       set(MECH.theta()); MECH.each.push(set); wound.userData.flex = true;
@@ -1250,6 +1265,11 @@ function buildShape(part, sh){
     const segs = sh.segments || (sh.clamps ? Math.max(24, pts.length*8) : Math.max(28, pts.length*6)), sides = sh.sides || (sh.clamps ? 7 : 8);
     if (sh.bore){ put(boredTube(curve, segs, sh.radius, sh.bore, sh.sides || 20), sh.material); return; }
     put(DATA.detail === 'off' ? new T.TubeGeometry(curve, segs, sh.radius, sides, false) : capped(new T.TubeGeometry(curve, segs, sh.radius, sides, false), curve, sides), sh.material);
+    const hot = ROLES[((DATA.materials || {})[sh.material] || {}).role || sh.material];
+    if (hot && hot.emit){       // a bent heating wire has the same soft red haze round it as a coil
+      const A = {type:'aura', sh:{by:GLOW.by}, m:glowMat('#ff3a10', '#ff7a2a', 0.3)}; A.mesh = new T.Mesh(new T.TubeGeometry(curve, segs, sh.radius*2.6, 10, false), A.m);
+      A.mesh.userData.part = id; A.mesh.userData.noInk = true; A.mesh.renderOrder = 1; parent.add(A.mesh); glows.push(A); N.glows.push(A);
+    }
     if (sh.clamps){
       const up = new T.Vector3(0, 0, 1), q = new T.Quaternion(), m4 = new T.Matrix4(), one = new T.Vector3(1, 1, 1), rad = sh.radius;
       const L = curve.getLength(), n = Math.max(1, Math.floor(L/sh.clamps.every)), g = new T.TorusGeometry(rad*1.35, rad*0.45, 5, 10);
@@ -1329,12 +1349,12 @@ function glowMat(hex, coreHex, op){
 }
 const FLAME_PTS = []; for (let i=0;i<=16;i++){ const t = i/16; FLAME_PTS.push(new T.Vector2(Math.pow(Math.sin(Math.PI*Math.pow(t, 0.55)), 0.8)*(1-0.35*t), t)); }
 const MOVERS = {};   // parts that move between two positions with a quantity (0 one position, 1 the other)
-DATA.parts.forEach(p => { if (p.move){ const g = new T.Group(); g.matrixAutoUpdate = false; engine.add(g); MOVERS[p.id] = {g, mv:p.move, v:-1}; } });
+DATA.parts.forEach(p => { if (p.move){ const g = new T.Group(); g.matrixAutoUpdate = false; engine.add(g); MOVERS[p.id] = {g, mv:p.move, v:-1, each:[]}; } });
 function updateMovers(dt){
   Object.values(MOVERS).forEach(M0 => {
     const mv = M0.mv, t = clamp(qInput(mv.by), 0, 1);
     M0.v = M0.v < 0 || RM ? t : M0.v + (t - M0.v)*(1 - Math.exp(-dt/0.07));
-    M0.g.matrix.copy(moverPose(mv, M0.v)); M0.g.matrixWorldNeedsUpdate = true;
+    M0.g.matrix.copy(moverPose(mv, M0.v)); M0.g.matrixWorldNeedsUpdate = true; M0.each.forEach(f => f(M0.v));
   });
 }
 // where a moving part is at v (0 one position, 1 the other), in the machine's own frame
