@@ -13,51 +13,60 @@ PAD = 4
 
 
 def splat(points, to_cell, rad=1.6):
-    cells = set()
     ri = int(math.ceil(rad))
+    at = set()
     for p in points:
         cx, cy = to_cell(p)
-        ix, iy = int(cx), int(cy)
-        for dy in range(-ri, ri + 1):
-            for dx in range(-ri, ri + 1):
-                if dx * dx + dy * dy <= rad * rad:
-                    x, y = ix + dx, iy + dy
-                    if 0 <= x < GW and 0 <= y < GH:
-                        cells.add((x, y))
-    return cells
+        at.add((int(cx), int(cy)))
+    cells = set()
+    for dy in range(-ri, ri + 1):
+        for dx in range(-ri, ri + 1):
+            if dx * dx + dy * dy <= rad * rad:
+                cells.update([(x + dx, y + dy) for x, y in at])
+    return {(x, y) for x, y in cells if 0 <= x < GW and 0 <= y < GH}
 
 
 def fill_holes(cells):
-    w = GW + 2          # the grid with a rim one cell wide round it, as one row of bytes: 0 free, 1 taken or seen from outside
-    seen = bytearray(w * (GH + 2))
-    for k in range(w):
-        seen[k] = seen[-1 - k] = 1
-    for y in range(GH + 2):
-        seen[y * w] = seen[y * w + w - 1] = 1
-    wall = bytearray(seen)
+    rows = [bytearray(GW) for _ in range(GH)]       # 0 free, 1 taken, 2 reached from outside; filled run by run
     for x, y in cells:
         if 0 <= x < GW and 0 <= y < GH:
-            seen[(y + 1) * w + x + 1] = 1
-    stack = [w + 1 + x + y * w for x in range(GW) for y in (0, GH - 1)] + [w + 1 + x + y * w for y in range(GH) for x in (0, GW - 1)]
+            rows[y][x] = 1
+    stack = [(x, y) for x in range(GW) for y in (0, GH - 1)] + [(x, y) for y in range(GH) for x in (0, GW - 1)]
     while stack:
-        c = stack.pop()
-        if seen[c]:
+        x, y = stack.pop()
+        row = rows[y]
+        if row[x]:
             continue
-        seen[c] = wall[c] = 1
-        stack.extend((c + 1, c - 1, c + w, c - w))
-    return {(x, y) for x in range(GW) for y in range(GH) if not wall[(y + 1) * w + x + 1]}
+        a = b = x
+        while a > 0 and not row[a - 1]:
+            a -= 1
+        while b < GW - 1 and not row[b + 1]:
+            b += 1
+        row[a:b + 1] = b"\x02" * (b + 1 - a)
+        for v in (y - 1, y + 1):
+            if 0 <= v < GH:
+                k = rows[v].find(0, a, b + 1)
+                while k >= 0:           # one place in every free run beside this one
+                    stack.append((k, v))
+                    while k <= b and not rows[v][k]:
+                        k += 1
+                    k = rows[v].find(0, k, b + 1)
+    return {(x, y) for y in range(GH) for x, v in enumerate(rows[y]) if v != 2}
 
 
 def contours(cells):
     """marching squares: closed loops along the edge of the cell set, in cell corner coordinates"""
-    g = lambda x, y: (x, y) in cells
+    rows = [0] * (GH + 2)       # each row as one number, a bit for a cell (x + 1): only the squares on an edge are looked at
+    for x, y in cells:
+        rows[y + 1] |= 1 << (x + 1)
     segs = {}
     for y in range(-1, GH):
-        for x in range(-1, GW):
-            a, b, c, d = g(x, y), g(x + 1, y), g(x + 1, y + 1), g(x, y + 1)
-            k = a * 8 + b * 4 + c * 2 + d
-            if k in (0, 15):
-                continue
+        A, D = rows[y + 1], rows[y + 2]
+        edge = (A | A >> 1 | D | D >> 1) & ~(A & A >> 1 & D & D >> 1)
+        while edge:
+            x = (edge & -edge).bit_length() - 2
+            edge &= edge - 1
+            k = (A >> x + 1 & 1) * 8 + (A >> x + 2 & 1) * 4 + (D >> x + 2 & 1) * 2 + (D >> x + 1 & 1)
             T, Rr, B, L = (x + 1, y + 0.5), (x + 1.5, y + 1), (x + 1, y + 1.5), (x + 0.5, y + 1)
             table = {1: [(L, B)], 2: [(B, Rr)], 3: [(L, Rr)], 4: [(Rr, T)], 5: [(L, T), (Rr, B)], 6: [(B, T)], 7: [(L, T)],
                      8: [(T, L)], 9: [(T, B)], 10: [(T, Rr), (B, L)], 11: [(T, Rr)], 12: [(Rr, L)], 13: [(Rr, B)], 14: [(B, L)]}

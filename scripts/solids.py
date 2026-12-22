@@ -17,10 +17,13 @@ RUN = 0.035        # a turning part may keep this much running clearance from wh
 # ---------------- distances ----------------
 def poly_in(P, x, y):
     c = False
-    for i in range(len(P)):
-        a, b = P[i], P[i - 1]
-        if (a[1] > y) != (b[1] > y) and x < a[0] + (y - a[1]) * (b[0] - a[0]) / (b[1] - a[1]):
+    b = P[-1]
+    up = b[1] > y
+    for a in P:
+        now = a[1] > y
+        if now != up and x < a[0] + (y - a[1]) * (b[0] - a[0]) / (b[1] - a[1]):
             c = not c
+        b, up = a, now
     return c
 
 
@@ -39,18 +42,38 @@ def poly_d(P, x, y, holes=()):
         return 0.0
     if ROUGH[0]:
         return 1.0
-    return min(min(seg_d(x, y, L[i - 1], L[i]) for i in range(len(L))) for L in [P] + list(holes))
+    best, hypot = math.inf, math.hypot
+    for L in [P] + list(holes):         # seg_d for every edge, written out: this runs millions of times
+        ax, ay = L[-1][0], L[-1][1]
+        for q in L:
+            bx, by = q[0], q[1]
+            vx, vy = bx - ax, by - ay
+            n = vx * vx + vy * vy
+            t = 0 if n < 1e-18 else ((x - ax) * vx + (y - ay) * vy) / n
+            if t < 0.0:
+                t = 0.0
+            elif t > 1.0:
+                t = 1.0
+            d = hypot(x - ax - t * vx, y - ay - t * vy)
+            if d < best:
+                best = d
+            ax, ay = bx, by
+    return best
 
 
 def rod(p, a, b, rad):
     """distance from p to a round rod from a to b with flat ends"""
-    v = (b[0] - a[0], b[1] - a[1], b[2] - a[2])
-    L = math.sqrt(v[0] ** 2 + v[1] ** 2 + v[2] ** 2)
+    ax, ay, az = a
+    vx, vy, vz = b[0] - ax, b[1] - ay, b[2] - az
+    L = math.sqrt(vx * vx + vy * vy + vz * vz)
     if L < 1e-9:
         return max(0.0, math.dist(p, a) - rad)
-    t = sum((p[k] - a[k]) * v[k] for k in range(3)) / L
-    across = math.sqrt(max(0.0, sum((p[k] - a[k]) ** 2 for k in range(3)) - t * t))
-    return math.hypot(max(0.0, across - rad), max(0.0, -t, t - L))
+    x, y, z = p[0] - ax, p[1] - ay, p[2] - az
+    t = (x * vx + y * vy + z * vz) / L
+    q = x * x + y * y + z * z - t * t
+    out = (math.sqrt(q) if q > 0.0 else 0.0) - rad
+    over = -t if t < 0.0 else t - L if t > L else 0.0
+    return math.hypot(out if out > 0.0 else 0.0, over)
 
 
 def deg(p):
@@ -77,17 +100,19 @@ class Node:
         if self.key and not self.key.startswith("about "):
             self.spool = self.key           # carried like a turning part, wherever it goes
         self.loop = None                    # a turned solid's section, for exact comparison of two turned solids
+        self.legs = None                    # a pipe's straight pieces with their boxes: most points are far from most of them
 
     def place(self):
         """a solid off the main axis: its points and distances, worked out about its own axis, in the machine's frame"""
         m, key = self.sh["_mech"]
         self.own, self.raw, self.loop = self.dist, self.pts, None
+        self.own_legs, self.legs = self.legs, None
         self.dist = lambda p, f=self.dist: f(MX.back(m.pose(key), p))
         self.pts = [MX.at(m.pose(key), q) for q in self.raw]
 
     def box(self):
         if not hasattr(self, "own"):
-            self.own, self.raw = self.dist, self.pts
+            self.own, self.raw, self.own_legs = self.dist, self.pts, self.legs
             if self.key:
                 self.place()
         q = self.pts
@@ -201,6 +226,7 @@ def polyline(node, P, rad, step):
         node.dist = lambda p: max(dist(p), node.sh["bore"] - axis(p))
     else:
         node.dist = dist
+        node.legs = [(a, b, rad, [min(a[k], b[k]) - rad for k in range(3)], [max(a[k], b[k]) + rad for k in range(3)]) for a, b in zip(P, P[1:])]
     node.pts = []
     for a, b in zip(P, P[1:]):
         L = math.dist(a, b)
@@ -425,9 +451,23 @@ def contact(a, b, tol):
         x0, y0, z0 = [v - tol for v in B.lo]
         x1, y1, z1 = [v + tol for v in B.hi]
         for p in A.pts:
-            if x0 <= p[0] <= x1 and y0 <= p[1] <= y1 and z0 <= p[2] <= z1 and B.dist(p) <= tol:
+            if x0 <= p[0] <= x1 and y0 <= p[1] <= y1 and z0 <= p[2] <= z1 and touches(B, p, tol):
                 out.append(ALL if math.hypot(p[0], p[2]) < 1e-6 else deg(p))
     return out or None
+
+
+def touches(n, p, tol):
+    """n.dist(p) <= tol, for a pipe without measuring the pieces that p is nowhere near"""
+    return n.dist(p) <= tol if n.legs is None else on_legs(n.legs, p, tol)
+
+
+def on_legs(legs, p, tol):
+    far = tol * 1.0001 + 1e-9
+    x, y, z = p[0], p[1], p[2]
+    for a, b, rad, lo, hi in legs:
+        if lo[0] - far <= x <= hi[0] + far and lo[1] - far <= y <= hi[1] + far and lo[2] - far <= z <= hi[2] + far and rod(p, a, b, rad) <= tol:
+            return True
+    return False
 
 
 def label(n):

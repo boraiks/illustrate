@@ -49,15 +49,39 @@ def seg_gap(a, b, c, d):
     return min(point_seg(a, c, d), point_seg(b, c, d), point_seg(c, a, b), point_seg(d, a, b))
 
 
+FAR = max(LINE["apart"], LINE["bunch"]) + 20       # every rule asks only whether two lines are closer than these
+
+
 def line_gap(P, S):
+    """how near two lines come; for lines that are far apart, only the gap between their boxes"""
+    x0 = x1 = P[0][0]
+    y0 = y1 = P[0][1]
+    for x, y in P:
+        if x < x0: x0 = x
+        elif x > x1: x1 = x
+        if y < y0: y0 = y
+        elif y > y1: y1 = y
+    u0 = u1 = S[0][0]
+    v0 = v1 = S[0][1]
+    for x, y in S:
+        if x < u0: u0 = x
+        elif x > u1: u1 = x
+        if y < v0: v0 = y
+        elif y > v1: v1 = y
+    far = max(u0 - x1, x0 - u1, v0 - y1, y0 - v1)
+    if far > FAR:
+        return far
     return min(seg_gap(P[i], P[i + 1], S[j], S[j + 1]) for i in range(len(P) - 1) for j in range(len(S) - 1))
 
 
 def clear(P, L, world):
     near = 0
     n = len(P) - 1
+    own, m = L.get("own"), M + 6
+    x0, x1 = min([p[0] for p in P]) - m, max([p[0] for p in P]) + m
+    y0, y1 = min([p[1] for p in P]) - m, max([p[1] for p in P]) + m
     for r in world["rects"]:
-        if r is L.get("own"):
+        if r is own or r[2] < x0 or r[0] > x1 or r[3] < y0 or r[1] > y1:        # (nowhere near the line)
             continue
         close = False
         for i in range(n):

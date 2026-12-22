@@ -40,7 +40,7 @@ void main(){
   #endif
   vec3 n = normalize(vN); if (!gl_FrontFacing) n = -n; float id = vId;
   #ifdef WIN_N
-  if (winO.x > 0.002){ float wd = winD(vP); if (wd < 0.0) discard; if (wd < winO.z) id += 0.23; }      // an ink line where the pale edge meets the paint
+  if (winO.x > 0.002){ float wq = winQ(vP, 2.0*winO.z); if (wq < 0.0) discard; float wd = wq > 0.5 ? 1e6 : winD(vP); if (wd < 0.0) discard; if (wd < winO.z) id += 0.23; }      // an ink line where the pale edge meets the paint
   #endif
   #ifdef FILLED
   if (!gl_FrontFacing){ n = vec3(0.0, 0.0, 1.0); id += 0.37; }
@@ -106,7 +106,7 @@ void main(){
       const m = new T.ShaderMaterial({uniforms:{oid:{value:(++oid*0.1372549) % 1}}, vertexShader:NVS, fragmentShader:NFS, clipping:clip, side:m0 ? m0.side : T.FrontSide});
       if (clip){ m.clippingPlanes = m0.clippingPlanes; m.clipIntersection = m0.clipIntersection; }
       if (m0 && m0.userData.bores){ m.defines = {BORE:m0.userData.bores.length}; m.uniforms.bore = m0.uniforms.bore; } if (m0 && m0.userData.filled) m.defines = Object.assign({FILLED:''}, m.defines);
-      if (m0 && m0.userData.windows){ m.defines = {WIN_N:m0.defines.WIN_N, WIN_C:m0.defines.WIN_C}; ['winP', 'winI', 'winB', 'winO'].forEach(k => { m.uniforms[k] = m0.uniforms[k]; }); }
+      if (m0 && m0.userData.windows){ m.defines = {WIN_N:m0.defines.WIN_N, WIN_C:m0.defines.WIN_C}; ['winP', 'winI', 'winB', 'winO', 'winT', 'winM'].forEach(k => { m.uniforms[k] = m0.uniforms[k]; }); }
       if (m0 && m0.userData.voids){ m.defines = {VOIDS:m0.userData.voids.A.length}; m.uniforms.voidA = {value:m0.userData.voids.A}; m.uniforms.voidB = {value:m0.userData.voids.B}; m.side = T.DoubleSide; }
       o.userData.nmat = m;
     }
@@ -139,13 +139,38 @@ void main(){
     comp.uniforms.near.value = cam.near; comp.uniforms.far.value = cam.far;
     const ac = renderer.autoClear; renderer.autoClear = false; renderer.render(quadScene, quadCam); renderer.autoClear = ac;
   }
+  // the part of the page that ink can fall on: a frame round every solid just drawn, in page px, or null for all of it.
+  // The ink pass reads some twenty places for each pixel, and most of the canvas is blank paper
+  const box = new T.Box3(), one = new T.Box3(), pvm = new T.Matrix4(), at = new T.Matrix4(), cn = new T.Vector4(), INKED = 12;
+  function boxOf(o){
+    const g = o.geometry, im = o.isInstancedMesh ? o.instanceMatrix : null, k = g.uuid + g.attributes.position.version + (im ? '/' + im.version + '/' + o.count : '');
+    if (o.userData.boxKey !== k){
+      o.userData.boxKey = k; box.setFromBufferAttribute(g.attributes.position);
+      if (im){ const all = new T.Box3(); for (let i=0;i<o.count;i++){ o.getMatrixAt(i, at); all.union(one.copy(box).applyMatrix4(at)); } o.userData.box = all; } else o.userData.box = box.clone();
+    }
+    return o.userData.box;
+  }
+  function inkFrame(cam){
+    let x0 = 1, x1 = -1, y0 = 1, y1 = -1; pvm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse);
+    for (let i=0;i<swapped.length;i+=2){
+      const o = swapped[i], b = boxOf(o); if (b.isEmpty()) continue; at.multiplyMatrices(pvm, o.matrixWorld);
+      for (let j=0;j<8;j++){ cn.set(j & 1 ? b.max.x : b.min.x, j & 2 ? b.max.y : b.min.y, j & 4 ? b.max.z : b.min.z, 1).applyMatrix4(at); if (!(cn.w > 0.1)) return null;
+        const x = cn.x/cn.w, y = cn.y/cn.w; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+    }
+    const l = Math.max(0, Math.floor((x0 + 1)/2*W - INKED)), r = Math.min(W, Math.ceil((x1 + 1)/2*W + INKED)), t = Math.max(0, Math.floor((1 - y1)/2*H - INKED)), d = Math.min(H, Math.ceil((1 - y0)/2*H + INKED));
+    return r > l && d > t ? [l, t, r - l, d - t] : [0, 0, 1, 1];
+  }
   return {
+    frame:() => inkFrame(camera),
     render(){
       renderer.getDrawingBufferSize(sz);
       if (rt.width !== sz.x || rt.height !== sz.y) rt.setSize(sz.x, sz.y);
       normals(camera);
       renderer.render(scene, camera);
+      const f = inkFrame(camera);
+      if (f){ renderer.setScissor(f[0], H - f[1] - f[3], f[2], f[3]); renderer.setScissorTest(true); }
       composite(camera);
+      if (f){ renderer.setScissorTest(false); renderer.setScissor(0, 0, W, H); }
     },
     region(cam, x, y, w, h, after){
       const pr = renderer.getPixelRatio(), gy = H - y - h;

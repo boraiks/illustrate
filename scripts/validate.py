@@ -96,7 +96,7 @@ def check_keys(R, path, obj, allowed, required):
     for k in obj:
         if k not in allowed:
             R.err(path + "/" + k, "unknown key '%s'" % k, "Remove it or check its spelling against reference/spec.md (allowed here: %s)." % ", ".join(sorted(allowed)))
-    for k in required:
+    for k in sorted(required):
         if k not in obj:
             R.err(path + "/" + k, "required key '%s' is missing" % k, "Add it (see reference/spec.md).")
     return True
@@ -1045,15 +1045,67 @@ MARGIN = 16   # the page's own rule (the ink pass draws nothing outside a shape'
 
 
 def occupancy(cam, pts):
+    """(OL.Camera.project, written out: this runs over every point for every framing that is tried)"""
     occ = {}
-    for p, q in zip(pts, cam.project(pts)):
-        if q is None:
+    (x0, _, x2), (y0, y1, y2), (z0, z1, z2) = cam.x, cam.y, cam.z
+    D, c0, t, up, get = cam.dist, cam.center + cam.pan, cam.t, cam.up, occ.get
+    kx, ky = 0.5 * OL.W / (t * OL.W / OL.H), 0.5 * OL.H / t
+    ax, ay = 0.5 * OL.W - OL.P("OX") + cam.off[0], 0.5 * OL.H - OL.P("OY") + cam.off[1]
+    for p in pts:
+        if up:
+            wx, wy = p[0], p[1] - c0
+        else:
+            wx, wy = p[1] - c0, -p[0]
+        wz = p[2]
+        vz = wx * z0 + wy * z1 + wz * z2 - D
+        if vz >= -1e-6:
             continue
-        occ.setdefault((int(q[0] // CELL), int(q[1] // CELL)), []).append((q[0], q[1], p[3]))
+        px, py = ((wx * x0 + wz * x2) / -vz) * kx + ax, (-((wx * y0 + wy * y1 + wz * y2) / -vz)) * ky + ay
+        k = (int(px // CELL), int(py // CELL))
+        cell = get(k)
+        if cell is None:
+            occ[k] = [(px, py, p[3])]
+        else:
+            cell.append((px, py, p[3]))
     return occ
 
 
 LENS_DISC = (1140, 312, 102)   # the page does not count drawing hidden under the magnifier's disc
+
+
+def warm_cells(blocks):
+    """page cells near a block: {cell: [(rect, exempt)]}. Every other cell is free for the drawing"""
+    out = {}
+    for name, r in blocks.items():
+        for ix in range(int((r[0] - MARGIN) // CELL), int((r[2] + MARGIN) // CELL) + 1):
+            for iy in range(int((r[1] - MARGIN) // CELL), int((r[3] + MARGIN) // CELL) + 1):
+                out.setdefault((ix, iy), []).append((r, LENS_DISC if name == "the magnifier" else None))
+    return out
+
+
+def clash(cam, pts, warm):
+    """does any point come within the margin of a block? occupancy() and touching() in one, without keeping anything:
+    the framing asks this thousands of times and needs only yes or no"""
+    (x0, _, x2), (y0, y1, y2), (z0, z1, z2) = cam.x, cam.y, cam.z
+    D, c0, t, up, get = cam.dist, cam.center + cam.pan, cam.t, cam.up, warm.get
+    kx, ky = 0.5 * OL.W / (t * OL.W / OL.H), 0.5 * OL.H / t
+    ax, ay = 0.5 * OL.W - OL.P("OX") + cam.off[0], 0.5 * OL.H - OL.P("OY") + cam.off[1]
+    for p in pts:
+        if up:
+            wx, wy = p[0], p[1] - c0
+        else:
+            wx, wy = p[1] - c0, -p[0]
+        wz = p[2]
+        vz = wx * z0 + wy * z1 + wz * z2 - D
+        if vz >= -1e-6:
+            continue
+        px, py = ((wx * x0 + wz * x2) / -vz) * kx + ax, (-((wx * y0 + wy * y1 + wz * y2) / -vz)) * ky + ay
+        near = get((px // CELL, py // CELL))
+        if near:
+            for r, exempt in near:
+                if max(r[0] - px, px - r[2], r[1] - py, py - r[3]) < MARGIN and not (exempt and math.hypot(px - exempt[0], py - exempt[1]) < exempt[2]):
+                    return True
+    return False
 
 
 def touching(occ, rect, margin=MARGIN, exempt=None):
@@ -1074,6 +1126,7 @@ def touching(occ, rect, margin=MARGIN, exempt=None):
 
 
 BLOCK_CACHE = {}
+WARM = {}
 
 
 _FINE = {}
@@ -1134,25 +1187,47 @@ class Scene:
         return self._views
 
     def _next(self):
-        d, center, dist, off = self.d, self.center, self.dist, self.off
-        if True:
-            (label, daz, de, pan, step, is_step) = self.specs[len(self._views)]
-            cam = OL.Camera(center, dist, daz, de, pan, off)
-            occ = occupancy(cam, self.parts + self.flows[id(step)])
-            marks = []
-            if is_step:
-                for pts in OL.mark_boxes(d, step):
-                    pr = [q for q in cam.project(pts) if q]
-                    if len(pr) == 2:   # a push: its head reaches 4.5 px either side of the line
-                        dx, dy = pr[1][0] - pr[0][0], pr[1][1] - pr[0][1]
-                        L = math.hypot(dx, dy) or 1
-                        px, py = 4.5 * abs(dy) / L, 4.5 * abs(dx) / L
-                    else:
-                        px = py = 4.5
-                    if pr:
-                        marks.append([min(q[0] for q in pr) - px, min(q[1] for q in pr) - py, max(q[0] for q in pr) + px, max(q[1] for q in pr) + py])
-            si = (d["steps"].index(step) if is_step else None)
-            self._views.append({"label": label, "occ": occ, "marks": marks, "step": si})
+        (label, daz, de, pan, step, is_step) = self.specs[len(self._views)]
+        cam = OL.Camera(self.center, self.dist, daz, de, pan, self.off)
+        self._views.append({"label": label, "occ": occupancy(cam, self.parts + self.flows[id(step)]), "marks": self._marks(cam, step) if is_step else [],
+                            "step": self.d["steps"].index(step) if is_step else None})
+
+    def _marks(self, cam, step):
+        marks = []
+        for pts in OL.mark_boxes(self.d, step):
+            pr = [q for q in cam.project(pts) if q]
+            if len(pr) == 2:   # a push: its head reaches 4.5 px either side of the line
+                dx, dy = pr[1][0] - pr[0][0], pr[1][1] - pr[0][1]
+                L = math.hypot(dx, dy) or 1
+                px, py = 4.5 * abs(dy) / L, 4.5 * abs(dx) / L
+            else:
+                px = py = 4.5
+            if pr:
+                marks.append([min(q[0] for q in pr) - px, min(q[1] for q in pr) - py, max(q[0] for q in pr) + px, max(q[1] for q in pr) + py])
+        return marks
+
+    def _blocks(self, key):
+        kept = BLOCK_CACHE.setdefault(id(self.d), {})
+        if key not in kept:
+            kept[key] = page_blocks(self.d, key)
+        return kept[key]
+
+    def fits(self, hint):
+        """no problems() at all? Asks first the view that failed last time (hint, a list with its number)"""
+        order = list(range(len(self.specs)))
+        order.sort(key=lambda i: i != hint[0])
+        for i in order:
+            (label, daz, de, pan, step, is_step) = self.specs[i]
+            key = self.d["steps"].index(step) if is_step else None
+            blocks, warm = self._blocks(key), WARM.setdefault(id(self.d), {})
+            if key not in warm:
+                warm[key] = warm_cells(blocks)
+            cam = OL.Camera(self.center, self.dist, daz, de, pan, self.off)
+            if clash(cam, self.parts, warm[key]) or clash(cam, self.flows[id(step)], warm[key]) or \
+                    is_step and any(gap(r, m) < 16 for m in self._marks(cam, step) for r in blocks.values()):
+                hint[0] = i
+                return False
+        return True
 
     def problems(self, labels_rects=(), first_only=False):
         out = []
@@ -1161,9 +1236,7 @@ class Scene:
                 self._next()
             v = self._views[i]
             key = v["step"]
-            if key not in BLOCK_CACHE.get(id(self.d), {}):
-                BLOCK_CACHE.setdefault(id(self.d), {})[key] = page_blocks(self.d, key)
-            blocks = BLOCK_CACHE[id(self.d)][key]
+            blocks = self._blocks(key)
             for name, rect in list(blocks.items()) + [("the label for '%s'" % k, r) for k, r in labels_rects]:
                 pid = touching(v["occ"], rect, exempt=LENS_DISC if name == "the magnifier" else None)
                 if pid is not None:
@@ -1233,15 +1306,15 @@ def frame_subject(R, C, d, ext):
         return center, v["distance"], off, sc, slots
     L = ext[1] - ext[0]
     centers = [v["center"]] if "center" in v else [mid, mid - 0.05 * L, mid + 0.05 * L]
-    coarse = sample_cache(d, ext, base, fine=False)
+    coarse, hint = sample_cache(d, ext, base, fine=False), [0]
 
     def smallest(c, off, top, iters=6):
         lo, hi = 0.5, top
-        if Scene(d, ext, c, base * hi, off=off, cache=coarse).problems(first_only=True):
+        if not Scene(d, ext, c, base * hi, off=off, cache=coarse).fits(hint):
             return None
         for _ in range(iters):
             m = (lo + hi) / 2
-            if Scene(d, ext, c, base * m, off=off, cache=coarse).problems(first_only=True):
+            if not Scene(d, ext, c, base * m, off=off, cache=coarse).fits(hint):
                 lo = m
             else:
                 hi = m
@@ -1288,6 +1361,15 @@ def frame_subject(R, C, d, ext):
             dist *= 1.03
         else:
             continue
+        if off[1] and any(sh.get("windows") for p in d["parts"] for sh in p["shapes"]):
+            # a long hull is as wide as the page allows at many heights: of those, the one nearest the middle, so that the
+            # labels above it and below it are equally near
+            for k in range(6):
+                low = (off[0], round(off[1] * k / 6, 1))
+                q = Scene(d, ext, c, dist, fine=True, off=low)
+                if not q.problems(first_only=True) and layout_labels(Report(), C, d, ext, c, dist, q, low):
+                    sc, off = q, low
+                    break
         slots = layout_labels(R, C, d, ext, c, dist, sc, off)
         if R.errors:
             return None
@@ -1860,6 +1942,7 @@ def layout_labels(R, C, d, ext, center, dist, scene, off=(0.0, 0.0)):
         return None
     best = [None, None]
     pad = [6.5]
+    pairs = {}          # two labels in two places: too close, in each other's way, or neither
 
     def compatible(asg):
         geo = {i: ok_alone(i, s_) for i, s_ in asg.items()}
@@ -1872,9 +1955,12 @@ def layout_labels(R, C, d, ext, center, dist, scene, off=(0.0, 0.0)):
             cost += math.hypot(sa[2] - sa[0], sa[3] - sa[1])
             for b in range(a + 1, len(items)):
                 ib, (rb, sb) = items[b]
-                if gap(ra, rb) < 16:
+                k = (ia, asg[ia], ib, asg[ib], pad[0])
+                if k not in pairs:
+                    pairs[k] = 2 if gap(ra, rb) < 16 else 1 if seg_cross(sa[:2], sa[2:], sb[:2], sb[2:]) or seg_rect(sa, rb, pad[0] or 6.5) or seg_rect(sb, ra, pad[0] or 6.5) else 0
+                if pairs[k] == 2:
                     return None
-                if seg_cross(sa[:2], sa[2:], sb[:2], sb[2:]) or seg_rect(sa, rb, pad[0] or 6.5) or seg_rect(sb, ra, pad[0] or 6.5):
+                if pairs[k]:
                     if pad[0] is not None:
                         return None
                     cost += 400         # this pair needs a bent leader
@@ -1920,14 +2006,45 @@ class Sight:
                 q = [MX.at(P, x) for P in m.poses(n.key, True) for x in n.raw[:: max(1, len(n.raw) // 60)]]
                 n.lo, n.hi = [min(x[k] for x in q) for k in range(3)], [max(x[k] for x in q) for k in range(3)]
 
+    def along(self, back, p):
+        """the solids whose box a line through p in this direction can meet: every box is laid out once per direction on
+        a plane across it, in square cells, so that a line asks one cell and not the whole machine"""
+        kept = self.__dict__.get("_plane")
+        if not kept or kept[0] is not self.nodes or kept[1] != len(self.nodes):
+            kept = self._plane = (self.nodes, len(self.nodes), {})
+        plane = kept[2].get(back)
+        size = self.L / 40
+        if plane is None:
+            e = (1.0, 0.0, 0.0) if abs(back[0]) < 0.7 else (0.0, 1.0, 0.0)
+            u = MX.cross(back, e)
+            n_ = math.sqrt(u[0] * u[0] + u[1] * u[1] + u[2] * u[2])
+            u = (u[0] / n_, u[1] / n_, u[2] / n_)
+            v = MX.cross(back, u)
+            cells, eps = {}, 1e-6 * self.L
+            for n in self.nodes:
+                box = []
+                for w in (u, v):
+                    c = sum(w[k] * (n.lo[k] + n.hi[k]) / 2 for k in range(3))
+                    h = sum(abs(w[k]) * (n.hi[k] - n.lo[k]) / 2 for k in range(3)) + eps
+                    box.append((int((c - h) // size), int((c + h) // size)))
+                for i in range(box[0][0], box[0][1] + 1):
+                    for j in range(box[1][0], box[1][1] + 1):
+                        cells.setdefault((i, j), []).append(n)
+            plane = kept[2][back] = (u, v, cells)
+        u, v, cells = plane
+        return cells.get((int((p[0] * u[0] + p[1] * u[1] + p[2] * u[2]) // size), int((p[0] * v[0] + p[1] * v[1] + p[2] * v[2]) // size)), ())
+
     def sees(self, p, pid, cam, cuts):
         back = cam.z if cam.up else (-cam.z[1], cam.z[0], cam.z[2])      # toward the eye, in the machine's own frame
         far = 1.2 * self.L
         q = [p[k] + back[k] * far for k in range(3)]
-        lo, hi = [min(p[k], q[k]) for k in range(3)], [max(p[k], q[k]) for k in range(3)]
+        (lo0, lo1, lo2), (hi0, hi1, hi2) = [min(p[k], q[k]) for k in range(3)], [max(p[k], q[k]) for k in range(3)]
         near = []
-        for n in self.nodes:        # only what the line of sight passes through the box of
-            if n.pid == pid or any(n.lo[k] > hi[k] or n.hi[k] < lo[k] for k in range(3)):
+        for n in self.along(back, p):        # only what the line of sight passes through the box of
+            if n.pid == pid:
+                continue
+            a, b = n.lo, n.hi
+            if a[0] > hi0 or b[0] < lo0 or a[1] > hi1 or b[1] < lo1 or a[2] > hi2 or b[2] < lo2:
                 continue
             t0, t1 = 0.0, far
             for k in range(3):
@@ -2476,6 +2593,8 @@ def validate(d):
 
 
 def _validate(d):
+    for kept in (BLOCK_CACHE, WARM, _FINE):     # these know a subject only by its id, which a later subject may get again
+        kept.clear()
     OL.set_orientation(d)
     R = Report()
     if not isinstance(d, dict):

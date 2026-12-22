@@ -227,7 +227,10 @@ bool inVoid(vec3 p){ for (int i=0; i<VOIDS; i++){ vec3 a = voidA[i].xyz, d = voi
 // windows: openings with an outline in a turned skin. Each is a loop of points round its own centre on the unrolled skin
 // (along it, and round it times the skin's largest radius); winO: how far they stand open, that radius, the pale edge's width
 const WIN_GLSL = `
-uniform vec2 winP[WIN_N]; uniform vec4 winI[WIN_C]; uniform vec2 winB[WIN_C]; uniform vec3 winO;
+uniform vec2 winP[WIN_N]; uniform vec4 winI[WIN_C]; uniform vec2 winB[WIN_C]; uniform vec3 winO; uniform highp sampler2D winT; uniform vec4 winM;
+// most of a skin is nowhere near an edge: with the windows fully open, a table of distances settles those places at once
+float winQ(vec3 p, float far){ if (winO.x < 0.9999) return 0.0;
+  float d = texture2D(winT, vec2((p.y - winM.x)*winM.y, atan(p.x, p.z)/6.2831853 + 0.5)).r; return d > far + winM.z ? 1.0 : d < -winM.z ? -1.0 : 0.0; }
 float winD(vec3 p){ float best = 1e6, ph = atan(p.x, p.z);
   for (int w=0; w<WIN_C; w++){ vec4 I = winI[w]; vec2 q = vec2(p.y - I.z, (mod(ph - I.w + 3.14159265, 6.2831853) - 3.14159265)*winO.y)/max(winO.x, 1e-3);
     vec2 far = abs(q) - winB[w]; if (max(far.x, far.y)*winO.x > 2.0*winO.z){ best = min(best, max(far.x, far.y)*winO.x); continue; }      // well clear of this one
@@ -284,7 +287,8 @@ float hair(float d, float fw){ return 1.0 - smoothstep(0.35, 1.0, d/max(fw, 1e-5
 void main(){
   #include <clipping_planes_fragment>
   #ifdef WIN_N
-  float wd = winO.x > 0.002 ? winD(vL) : 1e6; if (wd < 0.0) discard;
+  float wf = max(0.7*length(fwidth(vL)), 1e-4), wq = winQ(vL, winO.z + max(winO.z, wf)); if (wq < 0.0) discard;
+  float wd = winO.x > 0.002 && wq < 0.5 ? winD(vL) : 1e6; if (wd < 0.0) discard;
   #endif
   #ifdef BORE
   for (int i=0; i<BORE; i++){ float sb = sin(bore[i].x), cb = cos(bore[i].x), tb = vL.x*cb - vL.z*sb; if (vL.x*sb + vL.z*cb > bore[i].w && tb*tb + (vL.y - bore[i].y)*(vL.y - bore[i].y) < bore[i].z*bore[i].z) discard; }
@@ -370,7 +374,7 @@ void main(){
   col = mix(col, inkCol, sl*0.6);
   #endif
   #ifdef WIN_N
-  { float wf = max(0.7*length(fwidth(vL)), 1e-4); col = mix(col, winCol, 1.0 - smoothstep(winO.z - wf, winO.z + wf, wd)); }
+  { col = mix(col, winCol, 1.0 - smoothstep(winO.z - wf, winO.z + wf, wd)); }
   #endif
   col = mix(col, col*1.22 + vec3(0.015), ink.w*0.8);
   col = mix(col, paper, quiet*(1.0 - 0.8*eA));
@@ -395,7 +399,7 @@ function metal(id, sp, o){
   const defines = {}; if (o.blade) defines.BLADE = ''; if (sp.seams) defines.SEAMS = ''; if (sp.ribs) defines.RIBS = ''; if (sp.rivets) defines.RIVETS = ''; if (sp.tex) defines.TEX = '';
   if (o.bores && o.bores.length){ defines.BORE = o.bores.length; u.bore = {value:o.bores.map(b => new T.Vector4(...b))}; }
   if (o.vents){ const v = o.vents; defines.SLOTS = ''; u.slotA = {value:new T.Vector4(v.phi[0]*D2R, v.phi[1]*D2R, v.s[0], v.s[1])}; u.slotB = {value:new T.Vector3(v.count || 5, v.open ?? 0.5, v.run === 'axial' ? 1 : 0)}; }
-  if (o.windows){ const W = o.windows; defines.WIN_N = W.pts.length; defines.WIN_C = W.list.length; u.winP = {value:W.pts}; u.winI = {value:W.idx}; u.winB = {value:W.box}; u.winO = W.open; u.winCol = {value:CUTC.clone()}; }
+  if (o.windows){ const W = o.windows; defines.WIN_N = W.pts.length; defines.WIN_C = W.list.length; u.winP = {value:W.pts}; u.winI = {value:W.idx}; u.winB = {value:W.box}; u.winO = W.open; u.winT = {value:W.table()}; u.winM = {value:W.map}; u.winCol = {value:CUTC.clone()}; }
   if (o.clip && !o.blade){ defines.FILLED = ''; u.cutCol = {value:CUTC.clone()}; }
   const m = new T.ShaderMaterial({uniforms:u, vertexShader:METAL_VS, fragmentShader:METAL_FS, defines,
     polygonOffset:true, polygonOffsetFactor:1, polygonOffsetUnits:1, side:o.side || (o.clip && !o.blade ? T.DoubleSide : T.FrontSide), clipping:!!o.clip});
@@ -571,7 +575,15 @@ function windowsOf(sh, loop){
   const K = Math.max(...sh.profile.map(p => p[0])), pts = [], idx = [];
   const list = sh.windows.map(w => { const o = w.outline, mid = k => (Math.min(...o.map(p => p[k])) + Math.max(...o.map(p => p[k])))/2, cs = mid(0), cp = mid(1), P = o.map(p => [p[0] - cs, (p[1] - cp)*D2R*K]);
     idx.push(new T.Vector4(pts.length, P.length, cs, cp*D2R)); P.forEach(p => pts.push(new T.Vector2(p[0], p[1]))); return {cs, cp:cp*D2R, P, s0:Math.min(...o.map(p => p[0])), s1:Math.max(...o.map(p => p[0]))}; });
-  return {K, loop, list, pts, idx, box:list.map(w => new T.Vector2(Math.max(...w.P.map(p => Math.abs(p[0]))), Math.max(...w.P.map(p => Math.abs(p[1]))))), open:{value:new T.Vector3(0, K, 0.022*Math.max(K, EXTENT.R))}};
+  // the table: how far the middle of each little cell of the skin is from the nearest outline, less than 0 inside one
+  const s0 = Math.min(...sh.profile.map(p => p[1])) - 0.01, s1 = Math.max(...sh.profile.map(p => p[1])) + 0.01, map = new T.Vector4(); let made = null;
+  const table = () => { if (made) return made; const c = K/18, nx = Math.ceil((s1 - s0)/c), ny = Math.ceil(2*Math.PI*K/c), D = new Float32Array(nx*ny), dx = (s1 - s0)/nx, dy = 2*Math.PI*K/ny; map.set(s0, 1/(s1 - s0), Math.hypot(dx, dy)/2 + 1e-3, 0);
+    for (let j=0;j<ny;j++) for (let i=0;i<nx;i++){ const s = s0 + (i + 0.5)*dx, ph = ((j + 0.5)/ny - 0.5)*2*Math.PI; let best = 1e6;
+      list.forEach(w => { const x = s - w.cs, y = angDiff(ph, w.cp)*K; let d = 1e12, c = false; for (let a=0, b=w.P.length-1;a<w.P.length;b=a++){ const A = w.P[a], B = w.P[b], ex = B[0] - A[0], ey = B[1] - A[1], vx = x - A[0], vy = y - A[1], t = clamp((vx*ex + vy*ey)/(ex*ex + ey*ey), 0, 1);
+          d = Math.min(d, (vx - ex*t)**2 + (vy - ey*t)**2); if ((A[1] > y) !== (B[1] > y) && x < A[0] + (y - A[1])*ex/ey) c = !c; } best = Math.min(best, (c ? -1 : 1)*Math.sqrt(d)); });
+      D[j*nx + i] = best; }
+    made = new T.DataTexture(D, nx, ny, T.RedFormat, T.FloatType); made.minFilter = made.magFilter = T.NearestFilter; made.wrapT = T.RepeatWrapping; made.needsUpdate = true; return made; };
+  return {K, loop, list, pts, idx, table, map, box:list.map(w => new T.Vector2(Math.max(...w.P.map(p => Math.abs(p[0]))), Math.max(...w.P.map(p => Math.abs(p[1]))))), open:{value:new T.Vector3(0, K, 0.022*Math.max(K, EXTENT.R))}};
 }
 // is this place on the skin inside an opening, as far as it stands open now?
 function inWindow(W, s, ph){ const f = W.open.value.x; if (f <= 0.002) return false;

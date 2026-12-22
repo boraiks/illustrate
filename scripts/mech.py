@@ -672,7 +672,7 @@ def deep(n, p, tol, P):
         solids.ROUGH[0] = False
         far = n.cells[c] = f(tuple((v + 0.5) * h for v in c)) > 0.9 * h
         solids.ROUGH[0] = True
-    if far or f(q) > 0:
+    if far or (f(q) > 0 if n.own_legs is None else not solids.on_legs(n.own_legs, q, 0.0)):
         return False
     return all(f((q[0] + a, q[1] + b, q[2] + c)) <= 0 for a, b, c in ((tol, 0, 0), (-tol, 0, 0), (0, tol, 0), (0, -tol, 0), (0, 0, tol), (0, 0, -tol)))
 

@@ -7,14 +7,6 @@
   "offCaption": "On the surface: the tanks are full of air. Push the lever to dive.",
   "drawingLabel": "Cutaway drawing of a submarine with openings in its hull that show its water tanks, a torpedo room, a control room and an engine room"
  },
- "view": {
-  "center": 21.45,
-  "distance": 147.8,
-  "offset": [
-   0,
-   -8
-  ]
- },
  "walls": {
   "tankOut": [
    [

@@ -40,8 +40,41 @@ def apply(d, ops):
     return d
 
 
+BUILT = {}
+NAMED = ("jet-engine", "ducted-fan", "hair-dryer", "water-pump", "blender", "kettle")      # built without small labels too
+
+
+def built(name, **change):
+    """an example as the build resolves it, optionally with some keys changed (None: left out): worked out once and kept,
+    because several tests look at the same pages. Do not change what you get"""
+    k = name + json.dumps(change, sort_keys=True)
+    if k not in BUILT:
+        d = json.loads((ROOT / "examples" / (name + ".json")).read_text(encoding="utf-8"))
+        d.update(change)
+        BUILT[k] = validate.validate({q: v for q, v in d.items() if q not in change or v is not None})[1]
+    return BUILT[k]
+
+
+def aside(job):
+    """one of the longer tests, in a process of its own: (what it printed, how many failed)"""
+    import contextlib
+    import io
+    name, pages = job
+    BUILT.update(pages)
+    out = io.StringIO()
+    with contextlib.redirect_stdout(out):
+        failed = globals()[name]()
+    return out.getvalue(), failed
+
+
+def build_one(job):
+    name, change = job
+    return name + json.dumps(change, sort_keys=True), built(name, **change)
+
+
 def one(name):
-    """run one case (or one example, "=name"); returns (line, failed, the key sets the validator asked about)"""
+    """run one case (or one example, "=name"); returns (line, failed, the key sets the validator asked about,
+    an example's resolved page)"""
     seen = {}
     orig = validate.check_keys
 
@@ -52,9 +85,9 @@ def one(name):
     try:
         load = lambda n: json.loads((ROOT / "examples" / (n + ".json")).read_text(encoding="utf-8"))
         if name.startswith("="):
-            R, _ = validate.validate(load(name[1:]))
+            R, page = validate.validate(load(name[1:]))
             bad = R.errors or R.warnings       # the examples are the model: they build without a single warning
-            return ("FAIL" if bad else "PASS") + "  example %s is valid, without warnings" % name[1:] + (": " + bad[0] if bad else ""), bool(bad), seen
+            return ("FAIL" if bad else "PASS") + "  example %s is valid, without warnings" % name[1:] + (": " + bad[0] if bad else ""), bool(bad), seen, page
         case = json.loads((HERE / "cases" / (name + ".json")).read_text(encoding="utf-8"))
         R, _ = validate.validate(apply(load(case.get("base", "jet-engine")), case["patch"]))
     finally:
@@ -68,7 +101,7 @@ def one(name):
     else:
         ok = any(case["expect"] in e for e in R.errors)
         why = "" if ok else " (expected '%s', got: %s)" % (case["expect"], R.errors[0] if R.errors else "no error")
-    return ("PASS" if ok else "FAIL") + "  " + name + ": " + case["about"] + why, not ok, seen
+    return ("PASS" if ok else "FAIL") + "  " + name + ": " + case["about"] + why, not ok, seen, None
 
 
 def main():
@@ -76,20 +109,24 @@ def main():
     failed, seen, t0 = 0, {}, time.time()
     names = ["=" + p.stem for p in sorted((ROOT / "examples").glob("*.json"))] + [p.stem for p in sorted((HERE / "cases").glob("*.json"))]
     with ProcessPoolExecutor(min(8, os.cpu_count() or 2)) as ex:
-        for line, bad, sets in ex.map(one, names):
+        # the examples first, each built once, and some cases to fill the wait; then the longer tests, which look at those
+        # same pages, side by side with the other cases
+        n = sum(x.startswith("=") for x in names) + 40
+        lines, bare = [ex.submit(one, x) for x in names[:n]], [ex.submit(build_one, (x, {"names": None})) for x in NAMED]
+        ready = dict([(x[1:] + "{}", r.result()[3]) for x, r in zip(names, lines) if x.startswith("=")] + [r.result() for r in bare])
+        longer = [ex.submit(aside, (t, ready)) for t in ("name_tests", "lens_gate_tests", "window_tests", "line_tests", "runtime_checks", "mech_tests")]
+        lines += [ex.submit(one, x) for x in names[n:]]
+        for line, bad, sets, _ in (r.result() for r in lines):
             print(line, flush=True)
             failed += bad
             for k, v in sets.items():
                 seen.setdefault(k, v)
-    n_checks = len(names)
-    failed += spec_coverage(seen)
-    failed += runtime_checks()
-    engine = validate.validate(json.loads((ROOT / "examples" / "petrol-engine.json").read_text(encoding="utf-8")))[1]
-    failed += line_tests(engine)
-    failed += mech_tests(engine)
-    failed += window_tests()
-    failed += name_tests()
-    failed += lens_gate_tests()
+        n_checks = len(names)
+        failed += spec_coverage(seen)
+        for t in longer:
+            text, bad = t.result()
+            print(text, end="", flush=True)
+            failed += bad
     sys.path.insert(0, str(HERE))
     import lens_calibration as LC
     agree, n, wrong = LC.run()
@@ -139,7 +176,7 @@ def runtime_checks():
     return bad
 
 
-def line_tests(engine):
+def line_tests():
     """no line of the page touches a text: a reported case, a page where a straight leader would cross a label,
     and a table of small layouts; measured here point by point, not with the router's own arithmetic"""
     import math
@@ -184,7 +221,8 @@ def line_tests(engine):
                     worst = min(worst, nearest(P, [q for q in texts(out, key) if q != o]))
         return worst
     load = lambda n: json.loads((ROOT / "examples" / (n + ".json")).read_text(encoding="utf-8"))
-    out = validate.validate(load("blender"))[1]
+    out = built("blender")
+    validate.OL.set_orientation(out)
     step = out["routes"]["s0"]
     F = validate.OL.Frame(out)
     v = out["view"]
@@ -199,7 +237,8 @@ def line_tests(engine):
     bad += say(any("text" in p for p in validate.line_problems(dict(none, lens=old), gate)) and any("touches" in p for p in validate.line_problems(dict(none, labels=crossing), {"rects": [], "circle": None}))
                and not validate.line_problems(step, gate, ()), "the build's own check refuses that old line and two crossing lines, and passes the new ones")
     for n in ("blender", "kettle", "jet-engine", "water-pump", "hair-dryer", "ducted-fan", "petrol-engine", "submarine"):
-        o = {"blender": out, "petrol-engine": engine}.get(n) or validate.validate(load(n))[1]
+        o = built(n)
+        validate.OL.set_orientation(o)
         w = check_page(o)
         bad += say(w >= 5.9, "%s: every line in every plain view is %.1f px or more from all text" % (n, w))
     # a made-up page with real texts in real places: a straight leader from the text on the right to a part at the lower
@@ -230,8 +269,9 @@ def line_tests(engine):
     return bad
 
 
-def mech_tests(engine):
+def mech_tests():
     """the engine moves as a real one does: measured here from the poses, not with the formulas that make them"""
+    engine = built("petrol-engine")
     import math
     import mech as MX
     import solids as SO
@@ -347,7 +387,8 @@ def window_tests():
     bad += say(not see(3.3, 11.0, -20) and not see(3.3, 24, 80), "one behind the skin that is left is not")
     # the page opens the same places: tests/parity-harness.html compares it with this file
     sub = json.loads((ROOT / "examples" / "submarine.json").read_text(encoding="utf-8"))
-    out = validate.validate(copy.deepcopy(sub))[1]
+    out = built("submarine")
+    validate.OL.set_orientation(out)
     grid = [(round(1.5 + 0.83 * i, 2), -130.3 + 11 * j) for i in range(40) for j in range(19)]
     want = {n: "".join("1" if WN.inside(next(s for p in out["parts"] for s in p["shapes"] if s.get("name") == n), s_, a) else "0" for s_, a in grid) for n in ("skin", "inner")}
     kept = HERE / "fixtures" / "window-points.json"
@@ -376,9 +417,10 @@ def name_tests():
         print(("PASS" if ok else "FAIL") + "  small labels: " + what)
         return not ok
     load = lambda n: json.loads((ROOT / "examples" / (n + ".json")).read_text(encoding="utf-8"))
-    for n in ("jet-engine", "ducted-fan", "hair-dryer", "water-pump", "blender", "kettle"):
+    for n in NAMED:
         d = load(n)
-        with_, without = validate.validate(copy.deepcopy(d))[1], validate.validate({k: v for k, v in d.items() if k != "names"})[1]
+        with_, without = built(n), built(n, names=None)
+        validate.OL.set_orientation(with_)
         strip = lambda o: ([l["slot"] for l in o["labels"]], o["view"], {k: {q: v for q, v in r.items() if q != "names"} for k, r in o["routes"].items()})
         same = strip(with_) == strip(without) and "names" not in without and not any("names" in r for r in without["routes"].values())
         out, wrong = with_["names"], []
@@ -404,7 +446,7 @@ def name_tests():
         NM.SPEC = keep
     bad += say(out is not None and "names" not in out and any("small labels: 0 of 5 placed" in q for q in R.notes), "a page without room for any gets none, with a note and no error")
     # one free place for two names: the first in the list gets it, whichever way round they are listed
-    points = next(x for x in validate.validate(load("blender"))[1]["names"] if x["name"] == "Lid")["to"][0][:3]
+    points = next(x for x in built("blender")["names"] if x["name"] == "Lid")["to"][0][:3]
     pair, first = [{"part": "lid", "name": "Lid", "anchors": points}, {"part": "lid", "name": "Rim", "anchors": points}], []
     for q in (pair, pair[::-1]):
         NM.SPEC = dict(keep, area=[738, 770, 60, 84])
@@ -417,7 +459,7 @@ def name_tests():
     # what a name points at is really in view: another piece of the same part hides it, and so does a wall right in front
     OL = validate.OL
     for n, part, shape, inside in (("blender", "motor", "motorShaft", 5.0), ("jet-engine", "compressor", "compStators", None)):
-        out = validate.validate(load(n))[1]
+        out = built(n)
         OL.set_orientation(out)
         F, v = OL.Frame(out), out["view"]
         cam, cuts = OL.Camera(v["center"], v["distance"], off=v.get("offset", (0, 0))), out["cut"]["layers"]
