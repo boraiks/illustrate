@@ -67,6 +67,7 @@ Machines built round one axis, upright engines with one cylinder, and a submarin
 
 - A site that collects finished pages, like a small encyclopedia of how things work.
 - Larger pages that hold more information about a subject.
+- Abstract ideas explained through something concrete you can see working.
 - Support for agents other than Claude Code.
 - Spoken narration for the steps.
 
