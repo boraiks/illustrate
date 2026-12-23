@@ -1,0 +1,21 @@
+{
+ "about": "three labels and no small labels on a machine of ten parts",
+ "expect": "only 3 things on the drawing are named",
+ "patch": [
+  {
+   "delete": "names"
+  },
+  {
+   "delete": "labels/6"
+  },
+  {
+   "delete": "labels/5"
+  },
+  {
+   "delete": "labels/4"
+  },
+  {
+   "delete": "labels/3"
+  }
+ ]
+}

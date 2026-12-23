@@ -1,0 +1,10 @@
+{
+ "about": "air whose look follows no quantity",
+ "base": "../tests/fixtures/hand-pump",
+ "expect": "the air's look follows a quantity",
+ "patch": [
+  {
+   "delete": "parts/2/shapes/3/by"
+  }
+ ]
+}

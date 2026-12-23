@@ -1,0 +1,10 @@
+{
+ "about": "an open row that does not turn",
+ "base": "../tests/fixtures/desk-fan",
+ "expect": "open is true, on a row that turns",
+ "patch": [
+  {
+   "delete": "parts/3/shapes/1/spool"
+  }
+ ]
+}

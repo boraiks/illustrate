@@ -85,6 +85,8 @@ def attach(d, F, size=None):
                 sh["_move"] = (m, p["id"])
             if sh.get("type") == "coil" and sh.get("squeeze") in m.mv:
                 sh["_drawn"] = (m, sh["squeeze"])
+            if sh.get("type") == "charge" and sh.get("link") in m.mv and not d.get("axes"):
+                sh["_drawn"] = (m, sh["link"])
     return m
 
 
@@ -110,6 +112,13 @@ def ends_of(sh, v=None):
         return sh["from"], sh["to"]
     h = w[0].mv[w[1]]["shift"][1] * (w[0].v[w[1]] if v is None else v)
     return (sh["from"], sh["to"] + h) if sh["held"] == "to" else (sh["from"] + h, sh["to"])
+
+
+def room_of(sh):
+    """from where to where the air beside a hand-moved piston reaches now"""
+    w = sh.get("_drawn")
+    face = sh["crown"] + (w[0].mv[w[1]]["shift"][1] * w[0].v[w[1]] if w else 0.0)
+    return (sh["bottom"], max(sh["bottom"] + 1e-3, face)) if sh.get("side") == "below" else (face, max(face + 1e-3, sh["top"]))
 
 
 def short(d, pid):

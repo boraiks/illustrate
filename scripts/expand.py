@@ -147,7 +147,8 @@ def stand(R, path, sh, d, check_keys):
     for i, (a, b) in enumerate(feet):
         h = hits(host["profile"], (a + b) / 2)
         if not h:
-            R.err(path + "/feet/%d" % i, "the body is not there at s %g to %g" % (a, b), "Put the foot where the body it carries is.")
+            S = [q[1] for q in host["profile"]]
+            R.err(path + "/feet/%d" % i, "the body it carries ('%s') is not there at s %g to %g; it runs from s = %.3g to %.3g" % (sh["on"], a, b, min(S), max(S)), "Put the foot under it, for example [%.3g, %.3g]." % (min(S) + 0.2 * (max(S) - min(S)), min(S) + 0.4 * (max(S) - min(S))))
             return None
         rad = min((hits(host["profile"], a + (b - a) * k / 4) or [h[0]])[0] for k in range(5))
         w = W if is_num(W) else 1.1 * rad

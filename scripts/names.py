@@ -127,10 +127,13 @@ class Eye:
 
 def rims(d, step_len):
     """points on the rims of bevelled plates: the page draws such a plate wider than its outline by the bevel, and a name
-    stands closer to the drawing than anything else does"""
-    parts = []
+    stands closer to the drawing than anything else does; and along the sides of long rods, whose outline knows only their ends"""
+    parts, rods = [], []
     for p in d["parts"]:
         for sh in p.get("shapes", []):
+            if sh.get("type") == "cylinder" and sh["length"] > 6 * step_len and not sh.get("_mech"):
+                m = int(sh["length"] / step_len)
+                rods += OL.along(d, sh, p["id"], [i / m for i in range(1, m)])
             b = sh.get("bevel") or 0
             if sh.get("type") != "plate" or b <= 0:
                 continue
@@ -143,7 +146,7 @@ def rims(d, step_len):
                 k = b / max(0.4, 1 + n1[0] * n2[0] + n1[1] * n2[1])
                 out.append([q[0] + (n1[0] + n2[0]) * k, q[1] + (n1[1] + n2[1]) * k])
             parts.append({"id": p["id"], "shapes": [dict(sh, outline=out, thickness=max(1e-4, sh["thickness"] - 2 * b))]})
-    return OL.sample_parts({"walls": d.get("walls"), "parts": parts}, step_len, 24) if parts else []
+    return (OL.sample_parts({"walls": d.get("walls"), "parts": parts}, step_len, 24) if parts else []) + rods
 
 
 def turn_nodes():
@@ -212,6 +215,22 @@ def clear_round(d, F, st, tied, riding, box, world, thetas):
         if any(V.line_problems({"labels": [P], "lens": None, "boxes": []}, world) or any(RO.line_gap(P, Q) < 4 for Q in rest) for P in mine) or any(RO.hits(a, b, box, 6) for Q in rest for a, b in zip(Q, Q[1:])):
             return False
     return True
+
+
+def swept(d, F, st, box):
+    """does a line that goes with a moving part (between two positions) pass over these words anywhere on its way?"""
+    m = d.get("_move")
+    ride = [(P, a) for P, a in st["ride"] if a and len(a) > 3 and str(a[3]).startswith("move ")] if m and st.get("stand") else []
+    if not ride:
+        return False
+    try:
+        for v in MV.whole(m, st["stand"][-1]):
+            MV.use(d, v)
+            if any(RO.hits(P[-2], st["cam"].project([OL.spot(F, a)])[0] or P[-1], box, RO.M) for P, a in ride):
+                return True
+    finally:
+        MV.use(d, st["stand"][-1])
+    return False
 
 
 def span(V, d, F, st, world, box, P, a, ride, sees):
@@ -407,7 +426,7 @@ def place(V, R, d, center, dist, off, scene, states, sight):
         for j, r, nl, o in out:
             i = int(key[1:]) if key[0] == "s" else None
             res = None
-            if (i is None or o["steps"][i] == "1") and not any(RO.hits(a, b, r, RO.M) for P in got for a, b in zip(P, P[1:])):
+            if (i is None or o["steps"][i] == "1") and not any(RO.hits(a, b, r, RO.M) for P in got for a, b in zip(P, P[1:])) and not swept(d, F, st, r):
                 E = ends(j, st, key)
                 world = dict(st["world"], rects=st["world"]["rects"] + [q for jj, q, _, _ in out if jj != j])
                 if E:

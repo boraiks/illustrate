@@ -1,0 +1,11 @@
+{
+ "about": "an open row that sweeps through the neck of the stand",
+ "base": "../tests/fixtures/desk-fan",
+ "expect": "the blades strike the",
+ "patch": [
+  {
+   "set": "parts/3/shapes/1/at",
+   "value": 3.4
+  }
+ ]
+}

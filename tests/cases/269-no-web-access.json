@@ -1,0 +1,13 @@
+{
+ "about": "no web access: the page is built, and says that it is incomplete",
+ "warn": "THE PAGE IS INCOMPLETE: it has no fact card and no side boxes",
+ "patch": [
+  {
+   "delete": "boxes"
+  },
+  {
+   "set": "facts",
+   "value": "offline"
+  }
+ ]
+}

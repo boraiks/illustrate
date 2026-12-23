@@ -577,7 +577,7 @@ def solve(d, target_ids, hints=None, prev=None, ext=None):
         want = 0.85 if frm in ("front", "back", "above", "below") else 0.55
         dirs = [v for v in dirs if v[1] * sign > 0 and abs(v[1]) >= want - 0.35] or dirs
     zoom = hints.get("zoom", 1.0)
-    rows = any(sh.get("type") in ("blades", "coil", "array") for _, sh in target)
+    rows = any(sh.get("type") in ("blades", "array") or sh.get("type") == "coil" and not sh.get("squeeze") for _, sh in target)      # (a spring is one small thing, not a row)
     single = len(target) <= 2 and all(sh.get("type") in ("knob", "spout", "toothed", "box", "cylinder", "cone", "sphere") for _, sh in target)
     tiny = size < 0.07 * L   # a small part is shown with what it sits on, so its place reads
     fills = (0.95, 1.7) if rows else (((0.28,) if tiny else (0.45,)) if single else (0.95,))   # a small single piece is shown on the body it sits on
@@ -609,7 +609,7 @@ def solve(d, target_ids, hints=None, prev=None, ext=None):
             held_parts = {p2 for p2, sh2 in allsh if p2 not in target_ids and any(
                 (lambda ri: ri is not None and math.hypot(q[0], q[2]) <= ri)(_inner_at(X, q[1]))
                 for X in [sh for _, sh in target if sh["name"] in shells] for q in _cached(d, p2, sh2, L / 50, True)[:40])}
-            items += [(p2, sh2, "context", False) for p2, sh2 in allsh if p2 in held_parts and (p2, sh2) not in near and sh2.get("type") not in ("flame", "spray")]
+            items += [(p2, sh2, "context", False) for p2, sh2 in allsh if p2 in held_parts and sh2["name"] not in shells and (p2, sh2) not in near and sh2.get("type") not in ("flame", "spray")]
         items += [(pid, sh, "context", False) for pid, sh in near]
         if mode == "section":
             items += [(pid, sh, "context", sh.get("type") == "revolve") for pid, sh in wraps]
@@ -1208,7 +1208,7 @@ def caption_check(d, step, look, cap):
     if any(w in mine for w in head):
         return None
     for p in d.get("parts", []):   # the caption's first word names another part
-        if p["id"] in look:
+        if p["id"] in look or {s.get("name") for s in p.get("shapes", [])} & set(look):       # (looking at pieces of it is looking at it)
             continue
         other = set(words_of(p["id"])) | set(words_of(p.get("name", "")))
         hit = head[0] if head[0] in other and len(head[0]) > 2 else None
@@ -1467,7 +1467,20 @@ def judge(src, built):
 
 STUFF = {"food", "fruit", "ice", "drink", "coffee", "tea", "juice", "milk", "soup", "oil", "smoke", "dust", "dirt", "hair", "paper", "bread", "toast",
          "grain", "bean", "nut", "seed", "flour", "dough", "sugar", "salt", "sauce", "batter", "cream", "wax", "ink", "thread", "yarn", "cloth"}
-ACTION = {"click", "snap", "flip", "pop", "trip", "flex", "bend", "spring", "tip", "tilt", "open", "close", "shut", "lift"}
+ACTION = {"click", "snap", "flip", "pop", "trip", "flex", "bend", "tilt", "open", "close", "shut", "lift"}
+
+
+def said_to_act(cap):
+    """the words of a caption that say something moves at this moment: "the switch clicks", "the flap closing". The plain form
+    is a state or another word altogether ("coils close to the magnets", "the gearbox, cut open", "the open valve")"""
+    out = set()
+    W = re.findall(r"[a-z]+", str(cap).lower())
+    for i, w in enumerate(W):
+        if w.endswith("s") and _stem(w) in ACTION and i and W[i - 1] not in ("the", "a", "its", "and", "of", "two", "three", "with"):
+            out.add(w)
+        elif w.endswith("ing") and w != "opening" and ({w[:-3], w[:-3] + "e", w[:-4]} & ACTION):
+            out.add(w)
+    return out
 
 
 def named_share(d, step, look, cap, m, built=None):
@@ -1505,13 +1518,12 @@ def more_checks(src, sst, look, cap, view, m, built):
     fl = featureless(src, look, cap)
     if fl:
         out.append(("featureless", fl[0]))
-    words = set(re.findall(r"[a-z]+", str(cap).lower()))
-    acts = {w for w in words if _stem(w) in ACTION or w.rstrip("s") in ACTION}
+    acts = said_to_act(cap)
     if acts:
         parts = {pid for pid, _ in shapes} | set(look)
         moves = any(p.get("move") or any(sh.get("rides") or sh.get("link") for sh in p.get("shapes", [])) for p in src.get("parts", []) if p["id"] in parts)
         if not moves and not any(mk.get("kind") == "move" or mk.get("type") == "turn" for mk in view.get("marks") or []):
-            out.append(("action", "the caption says it %s, but nothing in the circle moves" % sorted(acts)[0]))
+            out.append(("action", "the caption says that something moves (\"%s\"), but nothing in the circle does" % sorted(acts)[0]))
     return out
 
 

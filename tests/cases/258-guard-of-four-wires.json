@@ -1,0 +1,11 @@
+{
+ "about": "a guard with hardly any wires",
+ "base": "../tests/fixtures/desk-fan",
+ "expect": "whole number of wires",
+ "patch": [
+  {
+   "set": "parts/4/shapes/0/count",
+   "value": 4
+  }
+ ]
+}

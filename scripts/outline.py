@@ -82,12 +82,16 @@ def spot(F, a):
 
 
 def extent(d):
-    """s range and largest radius of the turned shapes (the runtime sizes its default view from these)."""
+    """s range and largest radius of the turned shapes and of blades that turn in the open (the runtime sizes its default
+    view from these)."""
     if d.get("_ext"):
         return d["_ext"]
     s0, s1, R = None, None, 0.0
     for p in d.get("parts", []):
         for sh in p.get("shapes", []):
+            if sh.get("type") == "blades" and sh.get("open"):
+                F = Frame(d)
+                R = max([R] + [F.radius(sh["tip"], a) for a in (sh["at"] if isinstance(sh["at"], list) else [sh["at"]])])
             if sh.get("type") not in ("revolve", "lathe"):
                 continue
             for loop in [sh.get("profile") or []] + list(sh.get("holes") or []):
@@ -98,6 +102,13 @@ def extent(d):
     if s0 is None:
         return (0.0, 10.0, 3.0)
     return (s0, s1, R)
+
+
+def along(d, sh, pid, at=(0.2, 0.35, 0.5, 0.65, 0.8)):
+    """rings of points along the side of a long cylinder, between its two ends"""
+    ends = sample_parts({"walls": d.get("walls"), "parts": [{"id": pid, "shapes": [sh]}]}, 1e9, 8)
+    n = len(ends) // 2
+    return [tuple(ends[k][j] + (ends[n + k][j] - ends[k][j]) * f for j in range(3)) + (pid,) for f in at for k in range(n)]
 
 
 def auto_distance(ext):
@@ -130,10 +141,11 @@ def moved(d, pts, far=None):
     return out
 
 
-def sample_parts(d, step_len, n_round, solid=False, sweep=False):
+def sample_parts(d, step_len, n_round, solid=False, sweep=False, outline=False):
     """Points of every drawing primitive: [(x, y, z, part id), ...]. step_len: the largest gap along a line (in the
     subject's units); n_round: samples round the axis for turned surfaces. sweep: a part that a crank moves is sampled
-    everywhere it goes in one cycle, not only where it stands."""
+    everywhere it goes in one cycle, not only where it stands. outline: for the page's outline, where a wide disc (a fan's
+    foot) has to be round."""
     F = Frame(d)
     out = []
     add = out.append
@@ -172,9 +184,10 @@ def sample_parts(d, step_len, n_round, solid=False, sweep=False):
             rr = dsh["radius"] if isinstance(dsh["radius"], list) else [dsh["radius"], 0 if sh == "cone" else dsh["radius"]]
             L = dsh["length"] / 2
             pts = []
+            n = 24 if outline and max(rr) > 4 * step_len else 8
             for y, r in ((L + lift, rr[0]), (-L + lift, rr[1])):
-                for k in range(8):
-                    a = 2 * math.pi * k / 8
+                for k in range(n):
+                    a = 2 * math.pi * k / n
                     pts.append((r * math.cos(a), y, r * math.sin(a)))
         ax = dsh.get("axis")
         res = []
@@ -219,6 +232,10 @@ def sample_parts(d, step_len, n_round, solid=False, sweep=False):
                         z = zi + (zo - zi) * j / 6
                         for sg in (1, -1):
                             add((-h, s, sg * z, pid))
+            elif t == "charge" and not sh.get("_mech"):
+                lo, hi = MV.room_of(sh)
+                for i in range(5):
+                    ring(sh["r"], lo + (hi - lo) * i / 4, pid, 24)
             elif t in ("gear", "cam", "roller", "charge", "spark"):
                 m, key = sh["_mech"]
                 if t in ("gear", "cam"):
@@ -251,8 +268,16 @@ def sample_parts(d, step_len, n_round, solid=False, sweep=False):
                 ats = sh["at"] if isinstance(sh["at"], list) else [sh["at"]]
                 for k, s in enumerate(ats):
                     ch = sh["chord"][1] if isinstance(sh["chord"], list) else sh["chord"] + sh.get("chordStep", 0) * k
-                    for ds in (-ch / 2, 0, ch / 2):
+                    for ds in () if outline and sh.get("open") else (-ch / 2, 0, ch / 2):
                         ring(F.radius(sh["tip"], s + ds), s + ds, pid)
+                    if outline and sh.get("open"):      # no casing hides the turning blades: they need the whole disc they sweep
+                        r0, r1, c0 = F.radius(sh["hub"], s), F.radius(sh["tip"], s), sh["chord"][0] if isinstance(sh["chord"], list) else ch
+                        nr = max(4, int(math.ceil((r1 - r0) / step_len)))
+                        for j in range(1, nr + 1):
+                            v = j / nr
+                            w = 0.5 * (c0 + (ch - c0) * v) * math.cos(math.radians(sh["stagger"][0] + (sh["stagger"][1] - sh["stagger"][0]) * v))
+                            for f in (-1, 0, 1):
+                                ring(r0 + (r1 - r0) * v, s + sh.get("sweep", 0) * v + f * w, pid)
                     if solid:   # the blades themselves, root to tip across the chord (for the lens check)
                         st = sh["stagger"][1] if isinstance(sh["stagger"], list) else sh["stagger"]
                         for bb in range(int(sh["count"])):

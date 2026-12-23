@@ -1,0 +1,22 @@
+{
+ "about": "air whose states are written in crank angles",
+ "base": "../tests/fixtures/hand-pump",
+ "expect": "values rising from 0 to 1",
+ "patch": [
+  {
+   "set": "parts/2/shapes/3/states",
+   "value": [
+    [
+     0,
+     "air",
+     0.2
+    ],
+    [
+     180,
+     "squeezed",
+     0.9
+    ]
+   ]
+  }
+ ]
+}

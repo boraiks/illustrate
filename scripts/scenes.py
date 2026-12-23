@@ -49,7 +49,7 @@ def check_side(R, path, o, w, base, scene, width):
     if scene or "picture" in o:
         check_scene(R, path + "/picture", o.get("picture"), w)
     if "bookPicture" in o:
-        check_book(R, path + "/bookPicture", o["bookPicture"], w, height_of(o, base), width)
+        check_book(R, path + "/bookPicture", o["bookPicture"], w, height_of(o, base), width, " ".join([str(o.get("title") or ""), str(o.get("text") or "")] + [str(c) for c in o.get("captions") or []]))
     elif "picture" not in o and not scene:
         R.err(path + "/bookPicture", "there is no picture", "Every side box and every fact shows its subject: draw the thing itself, {\"turn\": -20, \"items\": [{\"prop\": \"blender\"}]} (spec, Pictures).")
     elif not scene:
@@ -114,7 +114,7 @@ def check_scene(R, path, pic, w=214):
     sense(R, path, pic, SETS[st]["surface"], w)
 
 
-def check_book(R, path, pic, w, h, width):
+def check_book(R, path, pic, w, h, width, words=""):
     """a picture composed for the book style: things floating on the paper, with at most a few words beside them;
     width(text) measures a caption in page px"""
     if not isinstance(pic, dict):
@@ -176,7 +176,28 @@ def check_book(R, path, pic, w, h, width):
     if all(i["prop"] in HELPERS for i in items):
         R.err(path + "/items", "the picture shows only wind, arrows or weather, no real thing", "Show the thing the text is about.")
         return
+    if blank(items):
+        R.err(path + "/items", "the picture is one plain %s, which shows nothing of what the words tell" % items[0]["solids"][0]["shape"],
+              "Draw the thing itself: a prop of the library, for example {\"prop\": \"%s\"} (reference/library.md lists %d), or a \"made\" thing whose outline is known at once, from three solids or more." % (like(words) or "blender", len(LIB["props"])))
+        return
     sense(R, path, dict(pic, set="air") if pic.get("ground") == "none" else pic, 0, w)
+
+
+def blank(items):
+    """one bare box, ball or cylinder, whatever is written about it (a traced outline is a shape of its own)"""
+    real = [i for i in items if i.get("prop") not in HELPERS]
+    if len(real) != 1 or real[0].get("prop") != "made":
+        return False
+    S = real[0].get("solids") or []
+    return len(S) == 1 and len(S[0].get("profile") or S[0].get("outline") or S[0].get("points") or []) < 5
+
+
+def like(text):
+    """the prop of the library whose name and description share the most with these words"""
+    W = {w.rstrip("s") for w in re.findall(r"[a-z]{3,}", str(text).lower())} - {"the", "and", "with", "for", "was", "its", "one", "that", "from", "are"}
+    score = lambda k: 2 * len(W & {w.lower().rstrip("s") for w in re.findall(r"[A-Z]?[a-z]+", k)}) + len(W & {w.rstrip("s") for w in re.findall(r"[a-z]{3,}", LIB["props"][k]["about"])})
+    best = max(LIB["props"], key=score)
+    return best if score(best) > 1 else None
 
 
 # ---------------- strips and rows ----------------

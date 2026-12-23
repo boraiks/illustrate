@@ -1,6 +1,6 @@
 {
  "about": "three side boxes",
- "expect": "exactly two side boxes",
+ "expect": "the page has more than two side boxes",
  "patch": [
   {
    "copy": "boxes",

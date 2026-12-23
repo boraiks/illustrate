@@ -1,0 +1,9 @@
+{
+ "about": "a page without side boxes",
+ "expect": "the page has no side boxes",
+ "patch": [
+  {
+   "delete": "boxes"
+  }
+ ]
+}

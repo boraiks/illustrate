@@ -1,0 +1,10 @@
+{
+ "about": "blades far wider than the body, without a word that they turn in the open",
+ "base": "../tests/fixtures/desk-fan",
+ "expect": "write \"open\": true on the row",
+ "patch": [
+  {
+   "delete": "parts/3/shapes/1/open"
+  }
+ ]
+}

@@ -1,0 +1,11 @@
+{
+ "about": "a lying machine that says it hangs",
+ "base": "../tests/fixtures/desk-fan",
+ "expect": "for an upright machine that hangs",
+ "patch": [
+  {
+   "set": "hangs",
+   "value": true
+  }
+ ]
+}

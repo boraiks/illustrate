@@ -1,0 +1,11 @@
+{
+ "about": "a piston that goes through the end of its room",
+ "base": "../tests/fixtures/hand-pump",
+ "expect": "past the end of its room",
+ "patch": [
+  {
+   "set": "parts/2/shapes/3/bottom",
+   "value": 5
+  }
+ ]
+}

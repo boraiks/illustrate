@@ -1,0 +1,6 @@
+{
+ "about": "blades that turn in the open, in a wire guard: a desk fan",
+ "base": "../tests/fixtures/desk-fan",
+ "expect": "pass",
+ "patch": []
+}

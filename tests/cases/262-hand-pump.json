@@ -1,0 +1,6 @@
+{
+ "about": "a piston that a hand moves, with the air squeezed under it",
+ "base": "../tests/fixtures/hand-pump",
+ "expect": "pass",
+ "patch": []
+}

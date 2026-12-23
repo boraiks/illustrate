@@ -1,6 +1,7 @@
 """Build one offline HTML page from an illustrate subject file. Python standard library only.
 
     py scripts/build.py subject.json -o subject.html      (python elsewhere)
+    py scripts/build.py --examples                        (the pages of examples/, beside their subject files; -o for another folder)
 
 The subject is checked first (scripts/validate.py); nothing is written when a check fails. The page holds the fixed
 runtime, three.js r170 (MIT), the Cabin font (SIL OFL 1.1) and the subject data, and needs no network.
@@ -110,6 +111,10 @@ def main(argv):
     if "-o" in args:
         i = args.index("-o")
         out = args[i + 1] if i + 1 < len(args) else None
+    if src == "--examples":
+        home = pathlib.Path(out) if out else ROOT / "examples"
+        home.mkdir(parents=True, exist_ok=True)
+        return max(build(str(p), str(home / (p.stem + ".html"))) for p in sorted((ROOT / "examples").glob("*.json")))
     if not out:
         out = str(pathlib.Path(src).with_suffix(".html"))
     return build(src, out)

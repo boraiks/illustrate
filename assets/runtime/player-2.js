@@ -1031,7 +1031,8 @@ let tSec = 0;
 function updateModel(dt){
   Object.values(SPOOLS).forEach(S => { if (!S.linked) S.group.rotation.y = S.angle; });
   POOLS.forEach(G => G.set(Q[G.sh.by] || 0));
-  if (MECH){ MECH.place(); CHARGES.forEach(G => { const b = G.dense*(G.sh.by ? clamp(Q[G.sh.by] || 0, 0, 1) : 1); G.g.visible = b > 0.02; G.m.uniforms.body.value = 0.72*b + 0.2*Math.max(0, b - 0.7)/0.3; }); }
+  if (MECH) MECH.place();
+  CHARGES.forEach(G => { if (G.look) G.look(clamp(Q[G.sh.by] || 0, 0, 1)); const b = G.dense*(!G.look && G.sh.by ? clamp(Q[G.sh.by] || 0, 0, 1) : 1); G.g.visible = b > 0.02; G.m.uniforms.body.value = 0.72*b + 0.2*Math.max(0, b - 0.7)/0.3; });
   const flick = RM ? 1 : 1 + 0.06*Math.sin(tSec*23.0)*Math.sin(tSec*7.3) + 0.03*Math.sin(tSec*41.0);
   glows.forEach(G => {
     const b = clamp(Q[G.sh.by || GLOW.by] || 0, 0, 1);

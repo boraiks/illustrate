@@ -28,6 +28,7 @@ Walls are radius tables `[[s, r], ...]` shared by blades, flows and pipes, so th
 | stator | 64 to 72 | about 0.33 | -18, -26 | 0.03 | `cutWith` the casing |
 | turbine rotor | 64 to 76 | about 0.63 | -36, -56 | 0.09 to 0.14 | camber 0.24 to 0.3 |
 | small fan | 5 | 1.3 to 1.5 | 30, 58 | 0.1 to 0.05 | camber 0.18 |
+| desk fan, wind turbine, ceiling fan | 3 to 5 | | | | `"open": true`: spec, Blades in the open |
 | pump impeller vanes | 6 to 8 | the vane's axial width | 0 to 10 | about 0.04 of its radius | straight radial plates between two discs |
 
 Rotors get a `spool`; fixed rows get `cutWith`. Rows alternate rotor and stator about one and a half chords apart. `foil: true` and a light `camber` read as real aerofoils.
@@ -117,7 +118,7 @@ One control (`drive`), a target from a table, a `lag` toward it, a few derived q
 
 ## 8. Framing and labels
 
-Leave `view` out: the build finds the largest drawing that fits every step and reports how much of the stage it fills. Seven labels at most, one per part the steps talk about, each with two or three anchors facing the reader (phi between -70 and -20 is the upper front; through the cut, inner parts show at phi near -40; on a part at phi 90, its side is at about phi 80). Leave `slot` out. Leaders are routed for you: straight when nothing is in the way, else with one calm bend; the build adds further points of the part they may go to.
+Leave `view` out: the build finds the largest drawing that fits every step and reports how much of the stage it fills. Up to seven labels, one per part the steps talk about, each with two or three anchors facing the reader (phi between -70 and -20 is the upper front; through the cut, inner parts show at phi near -40; on a part at phi 90, its side is at about phi 80). Leave `slot` out. Leaders are routed for you: straight when nothing is in the way, else with one calm bend; the build adds further points of the part they may go to.
 
 **Small labels** (`names`) give a bare name to parts that deserve one but no sentence, as the books do between their full labels. Which is which:
 
@@ -158,7 +159,7 @@ Rules behind the table:
 - Boxes are neighbouring topics (another use, a related object, kinds side by side). **Each must teach something a curious adult did not know**: how a related thing works differently (a blender needs liquid, a food processor does not), why something is the way it is (deep wells push because suction only lifts a few metres), where the idea came from (the hovercraft was tried out with two tins and a hair dryer), or what happens at the extreme (tea on a mountain). "People use it for X" is not information. If the first sentence you find only says that a thing exists, keep reading until the page tells you why or how.
 - Where the books find their neighbouring topics: the first ones ever made; today's most extreme one; another way to do the same job; how it is tested or built; what goes wrong and how it is kept safe; what happens to it when it is worn out; the same idea in a very different thing; something to try with hands and a ruler, a book or a glass of water.
 - A box title is short and may be a question or a small joke ("Wet or dry?").
-- The card under the first box is never empty. First look for a fun fact: a small, true story with a reason or a surprise. If there is none after a real search, give a fact that is useful to know and mark it `"kind": "info"`; the card then says "Good to know". Both are sourced, with the quote that supports them, and both have a picture.
+- The card under the first box is never empty. First look for a fun fact: a small, true story with a reason or a surprise. If there is none after a real search, give a fact that is useful to know and mark it `"kind": "info"`; the card then says "Good to know". Both are sourced, with the quote that supports them, and both have a picture. The quote is copied from the page itself, never from a summary of it that a tool gave you.
 - Explain any hard word where it appears, or use a plain one.
 
 ## 10. Side pictures
@@ -177,6 +178,8 @@ Boxes and facts are pictures first: the reader looks, then reads. Each is a smal
 - Things of like size in one picture. A mug beside a water tower disappears; a pump made large (`scale`) reads as the foreground.
 - Plain, strong colours: one main colour for the thing (red, blue, yellow, green), steel and white for the rest. A cut edge is red.
 - The subject of the page can appear in its own side pictures (the library has blenders, kettles, pumps, dryers, engines).
+- A thing the library lacks is `made` from solids until its outline is known at once: a fan is a foot, a neck, a ring and four blades, not a box. One bare solid is refused.
+- Never invent how a historical thing looked. Draw what the source describes ("a two-bladed propeller on the shaft of an electric motor"), or a plain one of its kind.
 - One or two captions of two words name what the words under the picture talk about; the sentence itself stays under the picture.
 - Look at it in a browser when you can: is the thing in the words the first thing you see?
 
@@ -196,10 +199,6 @@ Boxes and facts are pictures first: the reader looks, then reads. Each is a smal
 - **The machine itself** makes a good strip when something about it is not in the steps: how it is started, what goes wrong, what happens at the other end of its range. Draw it with `{"prop": "machine"}` and colour only the part the caption names.
 - A strip may explain the inside of something a step only mentions (the step says that the disc snaps, the strip says why). Then link its frames to the steps with `step`.
 
-## 11. Checking the result in a browser
-
-Open the page with `#check` after its address: it checks every step, cut and throttle against the 16 px rule and that the page agrees with the model, and shows the result in a banner. The banner shows only there; a reader never sees it. Then step through and look: the close-ups, the anchors, the pictures, and the drawing from both turning limits and zoomed in. Does the cut machine still look like one body?
-
 ## Pitfalls
 
 - An engine drawn with a still piston: wrong, and refused. A piston always comes with its `slider`.
@@ -208,5 +207,5 @@ Open the page with `#check` after its address: it checks every step, cut and thr
 - Walls that cross (a tip inside its hub): blades vanish or invert.
 - A cut wedge given as `[40, -130]`: it runs from the smaller angle to the larger.
 - A tube with few points winding round the axis: use `coil` instead.
-- A long, thin part far from the body (a cord, a long pipe) makes the whole drawing small: keep it short.
+- A long, thin part far from the body (a cord, a long pipe) or a long push arrow makes the whole drawing small: the build names what sets the frame.
 - Long labels: each slot has room for two or three lines.

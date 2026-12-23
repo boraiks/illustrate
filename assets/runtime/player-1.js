@@ -119,10 +119,11 @@ function radius(spec, s){
   return 0;
 }
 const pointOf = p => [radius(p[0], p[1]), p[1], p[2] ?? 0];
-// the subject's extent, from its turned shapes: it sizes the default view and the depth shading
+// the subject's extent, from its turned shapes and its open blades: it sizes the default view and the depth shading
 const EXTENT = DATA.extent ? {s0:DATA.extent[0], s1:DATA.extent[1], R:DATA.extent[2]} : (function(){
   let s0 = Infinity, s1 = -Infinity, R = 0;
   DATA.parts.forEach(pt => (pt.shapes || []).forEach(sh => {
+    if (sh.type === 'blades' && sh.open) [].concat(sh.at).forEach(s => { R = Math.max(R, radius(sh.tip, s)); });
     if (sh.type !== 'revolve' && sh.type !== 'lathe') return;
     [sh.profile].concat(sh.holes || []).forEach(loop => (loop || []).forEach(p => { s0 = Math.min(s0, p[1]); s1 = Math.max(s1, p[1]); R = Math.max(R, p[0]); }));
   }));
@@ -187,7 +188,7 @@ const engine = new T.Group(); scene.add(engine); if (MECH) MECH.mount(engine);
 if (UP) engine.position.y = -S_MID;   // the axis stands up: s is height
 else { engine.rotation.z = -Math.PI/2; engine.position.x = -S_MID; }
 // an upright subject stands on the page: a soft contact shadow under its base (faint enough that the layout check ignores it)
-if (UP){
+if (UP && !DATA.hangs){
   const cv = document.createElement('canvas'); cv.width = cv.height = 128; const g2 = cv.getContext('2d'), gr = g2.createRadialGradient(64, 64, 0, 64, 64, 64);
   gr.addColorStop(0, 'rgba(36,40,56,0.28)'); gr.addColorStop(0.55, 'rgba(36,40,56,0.12)'); gr.addColorStop(1, 'rgba(36,40,56,0)'); g2.fillStyle = gr; g2.fillRect(0, 0, 128, 128);
   const shd = new T.Mesh(new T.PlaneGeometry(EXTENT.R*3.4, EXTENT.R*3.4), new T.MeshBasicMaterial({map:new T.CanvasTexture(cv), transparent:true, depthWrite:false}));
@@ -1352,8 +1353,13 @@ function makeCharge(part, sh, N, C){
   if (C){ m.clippingPlanes = C.planes; m.clipIntersection = true; }
   const o = new T.Mesh(g, m); o.userData.part = part.id; o.userData.noInk = true; o.renderOrder = 1; pickables.push(o); N.meshes.push(o);
   const room = new T.Group(); room.add(o); engine.add(room);      // what moves is the group, so that the close-up's copy goes with it
+  const place = low => { if (sh.side === 'below'){ room.position.y = sh.bottom; room.scale.y = Math.max(1e-3, low - sh.bottom); } else { room.position.y = low; room.scale.y = Math.max(1e-3, sh.top - low); } };
+  if (!MECH){      // under a piston that a hand pushes: the room follows the part, its look a quantity
+    const M0 = MOVERS[sh.link], S = sh.states, a = new T.Color(), b = new T.Color(), G = {g:room, m, sh, dense:0, look:v => { let i = 1; while (i < S.length - 1 && S[i][0] < v) i++; const p = S[i-1], q = S[i], f = clamp((v - p[0])/(q[0] - p[0]), 0, 1); m.color.copy(a.set(GAS[p[1]])).lerp(b.set(GAS[q[1]]), f); G.dense = p[2] + (q[2] - p[2])*f; }};
+    M0.each.push(v => place(sh.crown + M0.mv.shift[1]*v)); CHARGES.push(G); return;
+  }
   const k = MECH.links[sh.link], axis = new T.Vector3().setFromMatrixPosition(MECH.frame(DATA.spools[k.crank].axis)).y, a = new T.Color(), b = new T.Color(), S = sh.states;
-  const set = th => { const low = axis + MECH.slide(k.throw, k.rod, th) + sh.crown; if (sh.side === 'below'){ room.position.y = sh.bottom; room.scale.y = Math.max(1e-3, low - sh.bottom); } else { room.position.y = low; room.scale.y = Math.max(1e-3, sh.top - low); }
+  const set = th => { place(axis + MECH.slide(k.throw, k.rod, th) + sh.crown);
     const t = ((th % MECH.cyc) + MECH.cyc) % MECH.cyc; let i = 0; while (i < S.length && S[i][0] <= t) i++; const p = i ? S[i-1] : [S[S.length-1][0] - MECH.cyc].concat(S[S.length-1].slice(1)), q = i < S.length ? S[i] : [S[0][0] + MECH.cyc].concat(S[0].slice(1)), f = (t - p[0])/((q[0] - p[0]) || 1);
     m.color.copy(a.set(GAS[p[1]])).lerp(b.set(GAS[q[1]]), f); G.dense = p[2] + (q[2] - p[2])*f; };
   const G = {g:room, m, sh, dense:0}; set(MECH.theta()); MECH.each.push(set); CHARGES.push(G);

@@ -1,0 +1,24 @@
+{
+ "about": "a stand whose foot is not under the body",
+ "base": "../tests/fixtures/desk-fan",
+ "expect": "it runs from s = 0 to 6.2",
+ "patch": [
+  {
+   "set": "parts/5/shapes/0",
+   "value": {
+    "type": "stand",
+    "name": "neck",
+    "on": "case-wall",
+    "to": 10.6,
+    "width": 1.6,
+    "feet": [
+     [
+      20,
+      22
+     ]
+    ],
+    "material": "paint-green"
+   }
+  }
+ ]
+}

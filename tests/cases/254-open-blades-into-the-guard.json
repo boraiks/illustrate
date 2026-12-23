@@ -1,0 +1,32 @@
+{
+ "about": "a guard too small for its blades",
+ "base": "../tests/fixtures/desk-fan",
+ "expect": "the blades strike the",
+ "patch": [
+  {
+   "set": "parts/4/shapes/0/profile",
+   "value": [
+    [
+     2.6,
+     5.5
+    ],
+    [
+     6.2,
+     6.5
+    ],
+    [
+     6.6,
+     8.6
+    ],
+    [
+     6.2,
+     11
+    ],
+    [
+     1.6,
+     12
+    ]
+   ]
+  }
+ ]
+}

@@ -1,0 +1,11 @@
+{
+ "about": "air that follows a part which stands still",
+ "base": "../tests/fixtures/hand-pump",
+ "expect": "follows a part that moves straight",
+ "patch": [
+  {
+   "set": "parts/2/shapes/3/link",
+   "value": "barrel"
+  }
+ ]
+}

@@ -1,7 +1,7 @@
 {
  "base": "blender",
  "about": "a box that only says a thing is used",
- "warn": "only says that something exists or is used",
+ "warn": "only that something exists or is used",
  "patch": [
   {
    "set": "boxes/1/captions",

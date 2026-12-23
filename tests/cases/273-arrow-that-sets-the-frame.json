@@ -1,0 +1,25 @@
+{
+ "about": "a push arrow far from the machine makes the whole drawing small: the warning names it",
+ "base": "../tests/fixtures/desk-fan",
+ "warn": "the step's red marks reach",
+ "patch": [
+  {
+   "set": "steps/0/marks",
+   "value": [
+    {
+     "type": "push",
+     "from": [
+      26,
+      3,
+      -90
+     ],
+     "to": [
+      20,
+      3,
+      -90
+     ]
+    }
+   ]
+  }
+ ]
+}

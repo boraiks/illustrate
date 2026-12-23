@@ -1,0 +1,9 @@
+{
+ "about": "a page with one side box",
+ "expect": "the page has one side box",
+ "patch": [
+  {
+   "delete": "boxes/1"
+  }
+ ]
+}

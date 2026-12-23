@@ -21,7 +21,8 @@ ROOT = HERE.parent
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(ROOT / "scripts"))
 
-EXAMPLES = ["ducted-fan", "hair-dryer", "water-pump", "blender", "jet-engine", "kettle", "petrol-engine", "submarine", "../tests/fixtures/toaster", "../tests/fixtures/steam-engine", "../tests/fixtures/steam-both-sides"]
+EXAMPLES = ["ducted-fan", "hair-dryer", "water-pump", "blender", "jet-engine", "kettle", "petrol-engine", "submarine", "../tests/fixtures/toaster", "../tests/fixtures/steam-engine", "../tests/fixtures/steam-both-sides",
+            "../tests/fixtures/desk-fan", "../tests/fixtures/ceiling-fan", "../tests/fixtures/hand-pump"]
 OTHER = [None, True, False, 0, -1, 1e6, 0.5, -3.7, "", "x", "word " * 60, [], {}, [1, 2], [[0, 0]], [[0, 0, 0]], {"a": 1}, "\u2603\U0001F600", "<b>x</b>"]
 
 

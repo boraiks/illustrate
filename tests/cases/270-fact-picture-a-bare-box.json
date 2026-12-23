@@ -1,0 +1,33 @@
+{
+ "about": "a fact shown as one plain box",
+ "expect": "the picture is one plain box",
+ "patch": [
+  {
+   "set": "facts/0/bookPicture",
+   "value": {
+    "height": 96,
+    "items": [
+     {
+      "prop": "made",
+      "solids": [
+       {
+        "shape": "box",
+        "size": [
+         0.6,
+         0.3,
+         0.6
+        ],
+        "at": [
+         0,
+         0.15,
+         0
+        ],
+        "color": "white"
+       }
+      ]
+     }
+    ]
+   }
+  }
+ ]
+}

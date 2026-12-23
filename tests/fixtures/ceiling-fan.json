@@ -1,0 +1,495 @@
+{
+ "format": "illustrate/1",
+ "orientation": "upright",
+ "hangs": true,
+ "meta": {
+  "title": "Ceiling fan",
+  "intro": "A ceiling fan is an electric motor that hangs from the ceiling. It turns wide, slanted blades, which push the air down on you.",
+  "drawingLabel": "Cutaway drawing of a ceiling fan with its rod, motor and blades"
+ },
+ "cut": {
+  "layers": {
+   "case": [
+    -85,
+    30
+   ],
+   "core": [
+    -75,
+    20
+   ]
+  }
+ },
+ "spools": {
+  "fan": {
+   "speed": "spin",
+   "max": 0.35,
+   "dir": 1
+  }
+ },
+ "motion": {
+  "drive": {
+   "name": "Speed",
+   "idle": 0.25,
+   "start": 0.6,
+   "labels": [
+    "Off",
+    "Slow",
+    "Fast"
+   ]
+  },
+  "quantities": {
+   "target": {
+    "type": "table",
+    "of": "drive",
+    "points": [
+     [
+      0,
+      0
+     ],
+     [
+      0.12,
+      0
+     ],
+     [
+      0.13,
+      0.35
+     ],
+     [
+      0.25,
+      0.4
+     ],
+     [
+      1,
+      1
+     ]
+    ]
+   },
+   "spin": {
+    "type": "lag",
+    "target": "target",
+    "up": 1.2,
+    "down": 1.2,
+    "off": 1.4,
+    "coast": 3,
+    "snap": 0.002
+   },
+   "flow": {
+    "type": "pos",
+    "of": "spin"
+   }
+  },
+  "running": "flow",
+  "gauges": [
+   {
+    "name": "Fan speed",
+    "of": "flow"
+   }
+  ]
+ },
+ "parts": [
+  {
+   "id": "mount",
+   "name": "Ceiling mount",
+   "shapes": [
+    {
+     "type": "revolve",
+     "name": "cup",
+     "profile": [
+      [
+       0.4,
+       14.2
+      ],
+      [
+       1.2,
+       14.4,
+       1
+      ],
+      [
+       1.9,
+       15.4,
+       1
+      ],
+      [
+       2,
+       16
+      ],
+      [
+       0,
+       16
+      ],
+      [
+       0,
+       15.7
+      ],
+      [
+       1.7,
+       15.7
+      ],
+      [
+       1.6,
+       15.4
+      ],
+      [
+       1.05,
+       14.7
+      ],
+      [
+       0.4,
+       14.5
+      ]
+     ],
+     "whole": true,
+     "material": "metal-brushed"
+    },
+    {
+     "type": "cylinder",
+     "name": "rod",
+     "at": [
+      0,
+      8.6,
+      0
+     ],
+     "anchor": "base",
+     "radius": 0.42,
+     "length": 7.3,
+     "material": "polished"
+    }
+   ]
+  },
+  {
+   "id": "case",
+   "name": "Motor case",
+   "shapes": [
+    {
+     "type": "revolve",
+     "name": "shell",
+     "profile": [
+      [
+       0.3,
+       9
+      ],
+      [
+       2,
+       9,
+       1
+      ],
+      [
+       3.1,
+       8.2,
+       1
+      ],
+      [
+       3.2,
+       6,
+       1
+      ],
+      [
+       2.6,
+       5.6
+      ],
+      [
+       2.6,
+       5.85
+      ],
+      [
+       2.95,
+       6.15
+      ],
+      [
+       2.85,
+       8.05
+      ],
+      [
+       1.9,
+       8.75
+      ],
+      [
+       0.3,
+       8.75
+      ]
+     ],
+     "material": "paint-white",
+     "layer": "case",
+     "outer": true
+    }
+   ]
+  },
+  {
+   "id": "coils",
+   "name": "Coils",
+   "shapes": [
+    {
+     "type": "cylinder",
+     "name": "axle",
+     "at": [
+      0,
+      5,
+      0
+     ],
+     "anchor": "base",
+     "radius": 0.4,
+     "length": 3.9,
+     "material": "casing"
+    },
+    {
+     "type": "revolve",
+     "name": "core",
+     "profile": [
+      [
+       0.35,
+       6.5
+      ],
+      [
+       1.3,
+       6.5
+      ],
+      [
+       1.3,
+       8.1
+      ],
+      [
+       0.35,
+       8.1
+      ]
+     ],
+     "material": "drum-dark",
+     "layer": "core"
+    },
+    {
+     "type": "array",
+     "name": "windings",
+     "count": 12,
+     "material": "copper",
+     "clip": "core",
+     "shapes": [
+      {
+       "shape": "box",
+       "size": [
+        0.45,
+        1.3,
+        0.7
+       ],
+       "at": [
+        1.55,
+        7.3
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "blades",
+   "name": "Blades",
+   "shapes": [
+    {
+     "type": "revolve",
+     "name": "drum",
+     "profile": [
+      [
+       0.45,
+       5
+      ],
+      [
+       2.1,
+       5,
+       1
+      ],
+      [
+       2.5,
+       5.4
+      ],
+      [
+       2.5,
+       8
+      ],
+      [
+       2.2,
+       8
+      ],
+      [
+       2.2,
+       5.5
+      ],
+      [
+       0.45,
+       5.4
+      ]
+     ],
+     "material": "paint-blue",
+     "layer": "core",
+     "spool": "fan"
+    },
+    {
+     "type": "blades",
+     "name": "blade-row",
+     "at": 5.3,
+     "count": 4,
+     "open": true,
+     "chord": [
+      1.8,
+      2.8
+     ],
+     "stagger": [
+      78,
+      78
+     ],
+     "thickness": [
+      0.16,
+      0.12
+     ],
+     "hub": 2.1,
+     "tip": 10,
+     "material": "wood",
+     "spool": "fan"
+    }
+   ]
+  }
+ ],
+ "flows": [
+  {
+   "id": "air",
+   "kind": "cold",
+   "rate": "flow",
+   "from": -3,
+   "to": 7,
+   "count": 120,
+   "inner": [
+    [
+     -3,
+     3
+    ],
+    [
+     7,
+     3.4
+    ]
+   ],
+   "outer": [
+    [
+     -3,
+     8
+    ],
+    [
+     7,
+     9.5
+    ]
+   ],
+   "speed": [
+    [
+     -3,
+     -1
+    ],
+    [
+     7,
+     -0.8
+    ]
+   ],
+   "parts": [
+    {
+     "part": "blades"
+    }
+   ]
+  }
+ ],
+ "labels": [
+  {
+   "part": "blades",
+   "text": "Slanted boards that push the air down."
+  },
+  {
+   "part": "coils",
+   "text": "They pull the drum round."
+  },
+  {
+   "part": "case",
+   "text": "Keeps dust and fingers out of the motor."
+  },
+  {
+   "part": "mount",
+   "text": "Holds the whole weight of the fan."
+  }
+ ],
+ "names": [
+  {
+   "part": "mount",
+   "shape": "rod",
+   "name": "Rod"
+  },
+  {
+   "part": "blades",
+   "shape": "drum",
+   "name": "Drum"
+  }
+ ],
+ "steps": [
+  {
+   "name": "Hang",
+   "caption": "A strong rod holds the motor under the ceiling.",
+   "zone": [
+    "mount",
+    "case"
+   ],
+   "lens": {
+    "caption": "The ceiling mount",
+    "look": [
+     "mount"
+    ]
+   }
+  },
+  {
+   "name": "Pull",
+   "caption": "Electricity turns the coils into magnets, and they pull the drum round.",
+   "zone": [
+    "coils",
+    "blades"
+   ],
+   "mark": "turn",
+   "lens": {
+    "look": [
+     "windings",
+     "drum"
+    ],
+    "caption": "The coils inside the drum"
+   }
+  },
+  {
+   "name": "Push",
+   "caption": "The slanted blades turn with the drum and push the air down.",
+   "zone": [
+    "blades"
+   ],
+   "flows": [
+    {
+     "flow": "air"
+    }
+   ],
+   "mark": "out",
+   "lens": {
+    "look": [
+     "blade-row"
+    ],
+    "caption": "The slanted blades"
+   }
+  },
+  {
+   "name": "Cool",
+   "caption": "The moving air carries warmth away from your skin.",
+   "zone": [
+    "blades",
+    "case"
+   ],
+   "flows": [
+    {
+     "flow": "air"
+    }
+   ],
+   "lens": {
+    "look": [
+     "blades"
+    ],
+    "caption": "The blades on their drum"
+   }
+  }
+ ],
+ "facts": "offline"
+}

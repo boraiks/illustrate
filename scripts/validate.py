@@ -26,6 +26,7 @@ import scenes as SC  # noqa: E402
 import names as NM  # noqa: E402
 import systems as SY  # noqa: E402
 import expand as EX  # noqa: E402
+import rotor as BL  # noqa: E402
 import moves as MV  # noqa: E402
 import mech as MX  # noqa: E402
 import solids as SO  # noqa: E402
@@ -41,13 +42,13 @@ ROLES = ["paint", "paint-cowl", "paint-inner", "acoustic-panel", "casing", "fram
          "plastic-red", "plastic-blue", "plastic-white", "plastic-grey", "plastic-black", "plastic-yellow", "plastic-green",
          "metal-brushed", "brass", "ceramic", "wood", "plastic-clear", "forged", "hull-dark", "hull-plate", "hull-light", "room-ochre", "room-green", "room-blue", "bread", "toast", "oil"]
 SHAPE_TYPES = ["revolve", "lathe", "blades", "array", "tube", "coil", "ring", "box", "cylinder", "cone", "sphere", "plate", "loft", "flame", "spray",
-               "contents", "knife", "toothed", "knob", "spout", "handle", "housing", "stand", "port", "cam", "roller", "gear", "charge", "spark", "pool"]
+               "contents", "knife", "toothed", "knob", "spout", "handle", "housing", "stand", "port", "guard", "cam", "roller", "gear", "charge", "spark", "pool"]
 QTYPES = ["table", "lag", "sum", "pow", "abs", "pos", "mul", "latch", "state", "cycle", "port"]
 MOVE_SHAPES = {"box", "cylinder", "cone", "sphere", "knob", "spout", "handle", "plate", "tube", "ring", "lathe", "array", "knife", "toothed"}
 FLOW_KINDS = ["cold", "gas", "hot", "liquid", "electric", "oil", "smoke"]
 MARKS = ["in", "squeeze", "heat", "turn", "out"]
 LIMITS = {"intro": 35, "label": 16, "caption": 1, "lensCaption": 6, "boxCaption": 14, "frameCaption": 12, "fact": 18, "title": 6, "stepName": 2,
-          "labels": 7, "names": 8, "name": 3, "steps": (4, 6), "facts": (1, 3), "boxes": 2, "quote": 80}
+          "labels": 7, "names": 8, "name": 3, "steps": (4, 6), "facts": (1, 3), "boxes": 2, "quote": 80, "named": (4, 6)}
 
 
 class Report:
@@ -350,7 +351,7 @@ SHAPE_KEYS = {
     "revolve": ({"type", "name", "profile", "holes", "material", "materials", "faces", "outer", "layer", "segments", "spool", "whole", "vents", "windows", "inner"}, {"type", "profile"}),
     "lathe": ({"type", "name", "profile", "spline", "segments", "material", "paint", "spool"}, {"type", "profile", "material"}),
     "blades": ({"type", "name", "at", "count", "chord", "chordStep", "taper", "thickness", "thicknessRatio", "stagger", "camber", "sweep", "mesh", "foil",
-                "hub", "tip", "follow", "phase", "spool", "cutWith", "material"}, {"type", "at", "count", "chord", "thickness", "stagger", "hub", "tip", "material"}),
+                "hub", "tip", "follow", "phase", "spool", "cutWith", "material", "open"}, {"type", "at", "count", "chord", "thickness", "stagger", "hub", "tip", "material"}),
     "array": ({"type", "name", "count", "from", "to", "phase", "shapes", "material", "clip", "with", "spool", "merge"}, {"type", "count", "shapes", "material"}),
     "tube": ({"type", "name", "path", "radius", "segments", "sides", "material", "clip", "with", "clamps"}, {"type", "path", "radius", "material"}),
     "ring": ({"type", "name", "r", "s", "thickness", "material", "clip", "with"}, {"type", "r", "s", "thickness", "material"}),
@@ -497,6 +498,8 @@ def check_shape(R, C, path, sh, pid, extents):
             numlist(R, path + "/mesh", sh["mesh"], 2, 1, 16)
         if "spool" in sh and "cutWith" in sh:
             R.err(path, "a row is either turning (spool) or fixed and cut with a layer (cutWith), not both", "Remove one of them.")
+        if "open" in sh and (sh["open"] is not True or "spool" not in sh):
+            R.err(path + "/open", "open is true, on a row that turns", "Blades with no casing round them: write \"open\": true and their \"spool\". Leave it out for a row inside a casing.")
         hub = radius_spec(R, C, path + "/hub", sh.get("hub"))
         tip = radius_spec(R, C, path + "/tip", sh.get("tip"))
         if hub and tip:
@@ -807,6 +810,9 @@ def pool(R, C, path, sh):
 
 def off_axis(R, C, path, sh, t):
     """the shapes that exist only as part of a link"""
+    if t == "charge" and "axes" not in C.d:
+        hand_charge(R, C, path, sh)
+        return
     if "axes" not in C.d:
         R.err(path + "/type", "a %s belongs to a machine with axes and links" % t, "See 'Machines with more than one axis' in reference/spec.md.")
         return
@@ -839,6 +845,32 @@ def off_axis(R, C, path, sh, t):
             R.err(path + "/states", "should list [crank angle, what fills the cylinder, how dense 0..1], angles rising from 0 to 720", "What: %s. For example [[0, \"mixture\", 0.2], [350, \"fire\", 1], [500, \"burnt\", 0.6]]." % ", ".join(MX.STATES))
         if "clip" in sh and sh["clip"] not in C.layers:
             R.err(path + "/clip", "unknown cut layer %r" % (sh["clip"],), "Use a layer from cut.layers.")
+
+
+def hand_charge(R, C, path, sh):
+    """the air under (or over) a piston that a hand pushes: its room follows a part with a straight move, its look a quantity"""
+    who = sh.get("link")
+    mv = next((p["move"] for p in C.d["parts"] if isinstance(p, dict) and p.get("id") == who and isinstance(p.get("move"), dict)), None) if isinstance(who, str) else None
+    if not mv or mv.get("turn") or not (isinstance(mv.get("shift"), list) and len(mv["shift"]) == 2 and all(is_num(v) for v in mv["shift"])) or abs(mv["shift"][0]) > 1e-9 or abs(mv["shift"][1]) < 1e-9:
+        R.err(path + "/link", "in a machine without a crank the air in a cylinder follows a part that moves straight; %r is none" % (who,), "Name the part that holds the piston, with \"move\": {\"by\": ..., \"shift\": [0, how far along s]}.")
+        return
+    end = "bottom" if sh.get("side") == "below" else "top"
+    if sh.get("side") not in (None, "above", "below") or end not in sh or ("top" if end == "bottom" else "bottom") in sh or "valve" in sh:
+        R.err(path + "/side", "the room is the one \"above\" the piston, up to its \"top\", or the one \"below\" it, down to its \"bottom\"", "For a hand pump: \"side\": \"below\", \"bottom\": the s of the barrel's floor.")
+        return
+    if not all([num(R, path + "/r", sh.get("r"), 1e-3), num(R, path + "/crown", sh.get("crown")), num(R, path + "/" + end, sh.get(end))]):
+        return
+    way = 1 if end == "top" else -1
+    room = min((sh[end] - sh["crown"] - v * mv["shift"][1]) * way for v in (0, 1))
+    if room < -1e-9:
+        R.err(path + "/" + end, "the piston goes %.3g past the end of its room" % -room, "crown is the s of the piston's face with its quantity at 0; let the piston stop before the end.")
+    if not isinstance(sh.get("by"), str) or sh["by"] not in C.quantities:
+        R.err(path + "/by", "the air's look follows a quantity; %r is none" % (sh.get("by"),), "Name one that rises from 0 (loose air) to 1 (squeezed), for example \"squeeze\".")
+    st = sh.get("states")
+    if not (isinstance(st, list) and len(st) >= 2 and all(isinstance(q, list) and len(q) == 3 and is_num(q[0]) and 0 <= q[0] <= 1 and q[1] in MX.STATES and is_num(q[2]) and 0 <= q[2] <= 1 for q in st) and all(a[0] < b[0] for a, b in zip(st, st[1:]))):
+        R.err(path + "/states", "should list [value of `by`, what fills the room, how dense 0..1], values rising from 0 to 1", "For a hand pump: [[0, \"air\", 0.15], [1, \"squeezed\", 0.9]].")
+    if "clip" in sh and sh["clip"] not in C.layers:
+        R.err(path + "/clip", "unknown cut layer %r" % (sh["clip"],), "Use a layer from cut.layers.")
 
 
 def small_shape(R, C, path, d):
@@ -935,14 +967,17 @@ def check_items(R, path, items, depth):
                     check_items(R, kp, v, depth + 1)
 
 
-# words that show a sentence explains, contrasts or surprises; without any of them it usually just states that a thing exists
-TEACH_RE = re.compile(r"\b(so|because|but|instead|without|than|until|unless|only|even|never|no|not|nobody|nothing|first|why|while|when|before|after|if|though|although|yet|since|still|more|less|too|rather|cannot|can't|once|long before|just)\b", re.I)
+# sentences that state only that a thing exists or is used, and the words that give a reason or a contrast all the same
+DULL_RE = re.compile(r"\b(?:is|are|was|were|has been|have been) (?:\w+ly |often |also |still )?(?:used|found|seen|sold|popular|common|important|useful)\b|\b(?:people|many|most|some|farmers|cooks|engineers|workers|homes|factories|shops|ships|cars|we|they|you)\b[^.]{0,40}\buses? |\bcomes? in (?:many|all|different|various)\b|\bthere are (?:many|several|different|various|lots)\b|\bhelps? (?:people|us|you)\b|^(?:(?:many|most|some) )?(?:people|farmers|cooks|cafes|restaurants|kitchens|bakers|builders|engineers|workers|schools|hospitals|offices|homes|factories|shops) (?:use|blend|brew|boil|make|carry|clean|dry|cook|mix|heat|cool|move|pump|cut|like|love|enjoy)\b", re.I)
+TEACH_RE = re.compile(r"\b(because|instead|without|until|unless|only|never|not|nobody|nothing|cannot|can't|why|but|than|before|after|first|no|so that|so \w+ (?:that|it|they))\b", re.I)
 
 
 def dull(R, path, t):
-    if t.strip() and not TEACH_RE.search(t.replace("**", "")):
-        R.warn(path, "this only says that something exists or is used; most readers know it already",
-               "Teach one thing an adult would not know: how it works differently, why it is that way, where the idea came from, or what happens at the extreme. "
+    t = t.replace("**", "")
+    m = DULL_RE.search(t)
+    if m and not TEACH_RE.search(t):
+        R.warn(path, "\"%s\": this seems to say only that something exists or is used, which most readers know" % m.group(0).strip(),
+               "If so, teach one thing an adult would not know: how it works differently, why it is that way, where the idea came from, or what happens at the extreme. "
                "Not 'Cafes blend ice cream and milk into milkshakes' but 'A blender needs some liquid, so the whirlpool can pull food onto the blades'.")
 
 
@@ -1206,7 +1241,7 @@ def _sample(d, ext, dist, fine):
     step_len = gap / px
     n_round = int(min(240, max(24, 2 * math.pi * ext[2] * px / gap)))
     with MV.resting(d):
-        parts = OL.sample_parts(d, step_len, n_round, sweep=True)
+        parts = OL.sample_parts(d, step_len, n_round, sweep=True, outline=True)
     parts = parts + OL.moved(d, parts, 0.1 * max(ext[1] - ext[0], 2 * ext[2]))        # a lid that opens takes room when it stands open
     if not fine and len(parts) > 4000:   # the coarse search needs only one point per small cell of the outline
         cell = max(ext[1] - ext[0], 2 * ext[2]) / 85
@@ -1309,7 +1344,31 @@ class Scene:
 def describe(prob):
     view, block, pid = prob
     what = pid if pid.startswith("flow ") or pid.startswith("the ") else "part '%s'" % pid
-    return "in %s, %s reaches %s" % (view, what, block)
+    return "in %s, %s %s %s" % (view, what, "reach" if what.endswith("marks") else "reaches", block)
+
+
+def what_holds(R, C, d, ext, center, dist, off, free):
+    """what would be in the way if the drawing were a little larger: (fact, fix)"""
+    wide = 2 * ext[2] > 0.9 * (ext[1] - ext[0])
+    for f in (0.97, 0.93, 0.88, 0.82):
+        sc = Scene(d, ext, center, dist * f, fine=True, off=off)
+        bad = sc.problems()
+        if bad:
+            view, block, pid = bad[0]
+            fact = "drawn any larger, " + describe(bad[0])
+            if pid.startswith("flow "):
+                return fact, "Shorten that flow (its path, or \"from\" and \"to\" in the step)."
+            if pid.startswith("the step"):
+                return fact, "Shorten or move that step's push arrow (marks)."
+            if view.startswith("step") and not any("opening" in q[0] or "turned" in q[0] for q in bad):
+                return fact, "Turn that step's camera less, or open its cut less."
+            if OL.ORIENT["up"] and wide:
+                return fact, "A standing machine that is broader than it is tall is drawn small to pass between the two columns of labels: if it can be drawn lying down, leave \"orientation\" out."
+            return fact, "Shorten what reaches furthest there (a cord, a pipe, a stand, a long blade), or bring it nearer to the axis."
+        q = dict(d, labels=[{k: v for k, v in l.items() if k != "slot" or i not in free} for i, l in enumerate(d["labels"])])
+        if not layout_labels(Report(), C, q, ext, center, dist * f, sc, off):
+            return "drawn any larger, there is no room for all %d labels beside it" % len(d["labels"]), "Shorten the longest labels (%s), or make one of them a small label under names." % ", ".join("'%s'" % l["part"] for l in sorted(d["labels"], key=lambda l: -len(str(l.get("text"))))[:2])
+    return "no single thing is in the way: the machine's shape leaves the rest of the stage empty", "Bring what stands far out nearer to the axis, or leave it so."
 
 
 def gap(a, b):
@@ -1698,7 +1757,7 @@ OUT_OF_SCOPE = ("lock", "padlock", "printer", "sewing machine", "washing machine
 
 def check_open(R, d, ext):
     """a standing machine's housing is closed at the bottom: an open tube looks broken as soon as it is cut"""
-    if d.get("orientation") != "upright":
+    if d.get("orientation") != "upright" or d.get("hangs"):
         return
     import solids as SO
     for pi, p in enumerate(d["parts"]):
@@ -1797,6 +1856,25 @@ def check_names(R, C, d):
                     point3(R, C, p + "/fork/%d" % j, a)
         elif "fork" in n and not many:
             R.err(p + "/fork", "should be 2, 3 or a list", "2 with a shape, or two or three points or shape names.")
+
+
+def few_names(R, C, d, labels):
+    """a page on which hardly anything is named teaches little: labels and small labels together, by the number of parts"""
+    names = [n for n in d.get("names") or [] if isinstance(n, dict)] if isinstance(d.get("names"), list) else []
+    parts = [p for p in d["parts"] if isinstance(p, dict) and isinstance(p.get("id"), str)]
+    want = max(LIMITS["named"][0], min(LIMITS["named"][1], len(parts) + 2))
+    if len(labels) + len(names) >= want:
+        return
+    told = {x.get("part") for x in labels + names if isinstance(x, dict)}
+    shown = {n.get("shape") for n in names}
+    bare = [p for p in parts if p["id"] not in told]
+    more = ['{"part": "%s"}' % p["id"] for p in bare]
+    for p in parts:
+        for sh in p.get("shapes") or []:
+            if isinstance(sh, dict) and isinstance(sh.get("name"), str) and sh["name"] not in shown and sh.get("type") not in ("charge", "spark") and not (len(p["shapes"]) == 1):
+                more.append('{"part": "%s", "shape": "%s", "name": "%s"}' % (p["id"], sh["name"], " ".join(re.findall(r"[A-Z]?[a-z]+", sh["name"])).capitalize()))
+    R.err("names" if len(labels) >= min(4, len(parts)) else "labels", "only %d things on the drawing are named (%d labels, %d small labels); a reader looks for at least %d here" % (len(labels) + len(names), len(labels), len(names), want),
+          "Add a label for every part that does something in a step, and small labels for the pieces a reader would ask about%s." % (", for example \"names\": [%s]" % ", ".join(more[:3]) if more else ": name the shapes they are (\"name\": \"neck\"), then list them under names"))
 
 
 def check_scope(R, d):
@@ -1933,7 +2011,7 @@ def _visible_anchor(d, pid, cam):
             except (KeyError, TypeError, ValueError):
                 pass
             continue
-        for q in OL.sample_parts({"walls": d.get("walls"), "parts": [{"id": pid, "shapes": [sh]}]}, 0.4, 36, solid=True):
+        for q in BL.near_hub(d, sh, OL.sample_parts({"walls": d.get("walls"), "parts": [{"id": pid, "shapes": [sh]}]}, 0.4, 36, solid=True)):
             r = math.hypot(q[0], q[2])
             ph = math.degrees(math.atan2(q[0], q[2]))
             if wedge and wedge[0] <= ph <= wedge[1]:
@@ -2228,10 +2306,17 @@ class Sight:
 def more_points(d, pid, cam, sight, cuts, want=8):
     """further points of a part the reader sees, spread over it: a line that cannot reach the first one may go to these"""
     with MV.short(d, pid):
+        if any(sh.get("open") for p in d["parts"] if p["id"] == pid for sh in p["shapes"]):        # first those near the hub, where a blade is always passing
+            BL.NEAR[0] = True
+            try:
+                near = _more_points(d, pid, cam, sight, cuts, want)
+            finally:
+                BL.NEAR[0] = False
+            return near[:2] + [a for a in _more_points(d, pid, cam, sight, cuts, want) if a not in near[:2]]
         return _more_points(d, pid, cam, sight, cuts, want)
 
 
-def _more_points(d, pid, cam, sight, cuts, want=8):
+def _more_points(d, pid, cam, sight, cuts, want=8, side=False):
     part = next((p for p in d["parts"] if p["id"] == pid), None)
     cand = []
     for sh in (part or {}).get("shapes", []):
@@ -2252,6 +2337,10 @@ def _more_points(d, pid, cam, sight, cuts, want=8):
         wedge = cuts.get(sh.get("layer") or sh.get("clip") or sh.get("with") or sh.get("cutWith") or "")
         pts = OL.sample_parts({"walls": d.get("walls"), "parts": d["parts"] if sh["type"] == "port" else [{"id": pid, "shapes": [sh]}]}, sight.L / 26, 24, solid=True) if sh["type"] != "port" else \
             [q for q in OL.sample_parts({"walls": d.get("walls"), "parts": d["parts"]}, sight.L / 26, 24) if q[3] == pid]
+        if BL.NEAR[0]:
+            pts = BL.near_hub(d, sh, pts)
+        if side and sh["type"] == "cylinder":
+            pts = pts + OL.along(d, sh, pid)
         for q in pts[:: max(1, len(pts) // 500)]:
             ph = SO.deg(q)
             if wedge and wedge[0] - 2 <= ph <= wedge[1] + 2 or sh.get("windows") and WN.inside(sh, q[1], ph):
@@ -2268,8 +2357,8 @@ def _more_points(d, pid, cam, sight, cuts, want=8):
         hit = next((x for x in spread[c][::max(1, len(spread[c]) // 3)] if sight.sees(x[1][:3], pid, cam, cuts)), None)
         if hit:
             cand.append(hit)
-    if not cand:
-        return []
+    if not cand:        # a rod whose two ends are hidden may still show its side
+        return [] if side or not any(sh.get("type") == "cylinder" for sh in (part or {}).get("shapes", [])) or d.get("_mech") else _more_points(d, pid, cam, sight, cuts, want, True)
     cx, cy = sum(c[0][0] for c in cand) / len(cand), sum(c[0][1] for c in cand) / len(cand)
     out = []
     for k in range(want):
@@ -2344,7 +2433,8 @@ def route_lines(R, d, ext, center, dist, off, slots, scene=None, free=()):
             b["more"] = more[b["part"]]
     for s in steps:
         if isinstance(s.get("lens"), dict):
-            s["lens"]["points"] = [q for z in s.get("zone") or [] for q in more[z]]
+            s["lens"]["points"] = [q for z in s.get("zone") or [] for q in BL.inner(d, z, more[z])]
+            BL.spot(d, s)
     for key, where, vi, cap in line_states(d):
         st = steps[vi] if vi is not None else {}
         cam = OL.Camera(center, dist, *(st.get("camera") or [0, 0]), st.get("pan", 0), off)
@@ -2375,11 +2465,11 @@ def route_lines(R, d, ext, center, dist, off, slots, scene=None, free=()):
             return res + points(part, extra, res[0]["p"] if res else None)
 
         def points(part, pts, first):
-            res = []
+            res, close = [], BL.inner(d, part, pts or [])
             for a in pts or []:
                 q = cam.project([OL.spot(F, a)])[0]
                 if q and 4 < q[0] < 1276 and 4 < q[1] < 796 and sees(part, a):
-                    res.append({"p": q, "k": k_["morePoint"] + (k_["moreFar"] * math.dist(q, first) if first else 0), "a": a})
+                    res.append({"p": q, "k": k_["morePoint"] + (k_["moreFar"] * math.dist(q, first) if first else 0) + (0 if a in close else 4 * k_["morePoint"]), "a": a})
             return res
         if key == "open":
             pick = lens_top.get("opening") or {}
@@ -2706,15 +2796,18 @@ def explain_labels(R, d, scene, fixed, C=None, ext=None):
         names = {p["id"]: p.get("name", p["id"]) for p in d["parts"]}
         for i, l in enumerate(d["labels"]):
             if len(d["labels"]) > 3 and layout_labels(Report(), C, dict(d, labels=[q for q in d["labels"] if q is not l]), ext, scene.center, scene.dist, scene, scene.off):
-                why.append("'%s'" % names.get(l["part"], l["part"]))
+                why.append(l)
         wide = too_wide(d, scene)
         if wide and not why:
             R.err("view", *wide[:2])
             return
-        if why:
-            why = ["leaving out one of these labels gives one: %s" % ", ".join(why)] + ([wide[0].replace("too wide", "wide")] if wide else [])
+        if why:         # the cheapest to give up: named in the fewest steps, and the longest of those
+            used = lambda l: sum(l["part"] in (s.get("zone") or []) for s in d["steps"])
+            best = sorted(why, key=lambda l: (used(l), -words(str(l.get("text")))))[:2]
+            why = ["without the label of %s there is one" % " or of ".join("'%s' (in %d of the steps)" % (names.get(l["part"], l["part"]), used(l)) for l in best)] + ([wide[0].replace("too wide", "wide")] if wide else [])
     R.err("labels", "no clean layout of the labels exists (leaders would cross, run through text, or the drawing would touch a label)%s" % (": " + "; ".join(why[:3]) if why else ""),
-          "Shorten long labels, drop a label, move anchors to the side of the part that faces its slot, or leave slot out so the build may choose%s." % (
+          "First shorten the longest (%s), then make the one named here a small label under names, or give it an anchor on the side of its part that faces the slot. Leave slot out so that the build may choose%s." % (
+              ", ".join("'%s', %d words" % (next((p.get("name", p["id"]) for p in d["parts"] if p["id"] == l["part"]), l["part"]), words(str(l.get("text")))) for l in sorted(d["labels"], key=lambda l: -words(str(l.get("text"))))[:2]),
               " (set by hand here: %s)" % ", ".join("'%s'" % next((p.get("name", p["id"]) for p in d["parts"] if p["id"] == d["labels"][i]["part"]), i) for i in fixed) if fixed else ""))
 
 
@@ -2999,11 +3092,13 @@ def _validate(d):
     if not isinstance(d, dict):
         R.err("", "the file should hold one JSON object", "See the example in reference/spec.md.")
         return R, None
-    top = {"format", "orientation", "detail", "sidePictures", "outsideStep", "systems", "meta", "view", "walls", "cut", "materials", "spools", "motion", "parts", "flows", "labels", "names", "steps", "lens", "boxes", "facts", "axes", "links", "cycle"}
+    top = {"format", "orientation", "hangs", "detail", "sidePictures", "outsideStep", "systems", "meta", "view", "walls", "cut", "materials", "spools", "motion", "parts", "flows", "labels", "names", "steps", "lens", "boxes", "facts", "axes", "links", "cycle"}
     check_keys(R, "", d, top, {"format", "meta", "parts", "motion", "labels", "steps"})
     if d.get("orientation", "horizontal") not in ("horizontal", "upright"):
         R.err("orientation", "orientation is \"horizontal\" (the default: the axis lies left to right) or \"upright\" (the axis stands up, on a base)",
               "A blender, kettle or mixer is upright; a jet engine, hair dryer or pump lies down.")
+    if "hangs" in d and (d["hangs"] is not True or d.get("orientation") != "upright"):
+        R.err("hangs", "hangs is true, for an upright machine that hangs from above", "A ceiling fan: \"orientation\": \"upright\", \"hangs\": true. Leave it out for a machine that stands.")
     if d.get("outsideStep", "faded") not in ("faded", "white"):
         R.err("outsideStep", "outsideStep is \"faded\" (the default) or \"white\"", "Write \"white\" to draw what a step is not about in white paper and ink, or leave it out.")
     if d.get("sidePictures", "book") not in ("scene", "book"):
@@ -3016,7 +3111,7 @@ def _validate(d):
         return R, None
     import copy
     d = copy.deepcopy(d)       # housings and stands become plain shapes; the author's data stays as it is
-    if not EX.expand(R, d, check_keys):
+    if not EX.expand(R, d, check_keys) or not BL.expand(R, d, check_keys):
         return R, None
     C = Ctx(d)
     C.rows = []
@@ -3251,8 +3346,12 @@ def _validate(d):
                         R.err(pp + "/air/" + k, "unknown wall %r" % a.get(k), "Name the walls of the passage.")
     MX.check_axes(R, C, d, num, check_keys, is_num)
     ext_t = (min(e[0] for e in ext), max(e[0] for e in ext), max(e[1] for e in ext)) if ext else (0, 10, 3)
-    boxy = False
-    if not R.errors and "axes" not in d:        # a machine of boxes: nothing in it is turned, or only a small thing (a knob, a spindle)
+    boxy, bare = False, [r for r in C.rows if r[4].get("open") is True and r[4].get("spool")]
+    if bare:
+        ext_t = BL.size(R, bare, ext_t)
+        if not ext_t:
+            return R, None
+    if not R.errors and "axes" not in d and not bare:        # a machine of boxes: nothing in it is turned, or only a small thing (a knob, a spindle)
         for fine in (2.0, 0.5):         # (a coarse look first: most machines have a turned body)
             q = OL.sample_parts(d, fine, 24)
             all_t = (min(p[1] for p in q), max(p[1] for p in q), max(math.hypot(p[0], p[2]) for p in q)) if q else ext_t
@@ -3268,7 +3367,7 @@ def _validate(d):
         R.err("parts", "the machine is %.0f long and %.1f across: too thin or too flat to draw" % (ext_t[1] - ext_t[0], 2 * ext_t[2]),
               "Check for a point far away from the rest, or a radius typed far too small or large.")
         return R, None
-    # blade rows must stay inside their walls; parts must not be wildly out of scale
+    # blade rows must stay inside their walls, or say that they turn in the open; parts must not be wildly out of scale
     big = 2 * max(ext_t[1] - ext_t[0], 2 * ext_t[2])
     for i, p in enumerate(parts):
         for j, sh in enumerate(p.get("shapes") or [] if isinstance(p, dict) and isinstance(p.get("shapes"), list) else []):
@@ -3277,7 +3376,8 @@ def _validate(d):
     for path, ats, hub, tip, sh in C.rows:
         for a in ats:
             if tip(a) > ext_t[2] * 1.02 + 1e-9:
-                R.err(path, "the row at s = %g reaches r = %.3g, outside the machine's largest radius %.3g" % (a, tip(a), ext_t[2]), "Its tip wall must stay inside the casing that holds it.")
+                R.err(path, "the row at s = %g reaches r = %.3g, but no casing or other turned shape is wider than %.3g" % (a, tip(a), ext_t[2]),
+                      "Blades that turn in the open (a desk fan, a propeller, a wind turbine): write \"open\": true on the row. Blades in a casing: their tip must stay inside it.")
     for i, p in enumerate(parts):
         if isinstance(p, dict) and "air" in p and isinstance(p["air"], dict):
             a = p["air"]
@@ -3367,6 +3467,7 @@ def _validate(d):
     if not isinstance(labels, list) or not (1 <= len(labels) <= LIMITS["labels"]):
         R.err("labels", "should list 1 to %d labels (the page has %d label slots)" % (LIMITS["labels"], LIMITS["labels"]), "Keep the labels for the parts the steps talk about.")
         labels = labels[:LIMITS["labels"]] if isinstance(labels, list) else []
+    few_names(R, C, d, labels)
     seen_parts = set()
     for i, l in enumerate(labels):
         lp = "labels/%d" % i
@@ -3573,8 +3674,12 @@ def _validate(d):
     SC.SUBJECT.clear()
     SC.SUBJECT.update(parts=set(C.parts), moves={p["id"] for p in d["parts"] if isinstance(p, dict) and p.get("move") and "id" in p}, walls=set(d.get("walls") or {}),
                       layers=set((d.get("cut") or {}).get("layers") or {}), cycle=MX.cycle_of(d), size=[v / max(max(side), 1e-6) for v in side])
-    if not isinstance(boxes, list) or len(boxes) not in (0, 2):
-        R.err("boxes", "there are exactly two side boxes (or none at all)", "Give two neighbouring topics, or leave boxes out if you cannot source them.")
+    away = d.get("facts") == "offline"
+    if not isinstance(boxes, list) or len(boxes) != 2 and not (away and not boxes):
+        R.err("boxes", "the page has %s: every page has two" % ("no side boxes" if not boxes else "one side box" if isinstance(boxes, list) and len(boxes) == 1 else "more than two side boxes"),
+              "%s, each a neighbouring topic that teaches something, for example {\"title\": \"Water towers\", \"kind\": \"related object\", \"captions\": [\"Pumps fill it at night; by day the water's own weight feeds the taps.\"], "
+              "\"bookPicture\": {\"items\": [{\"prop\": \"waterTower\"}]}, \"sources\": [{\"name\": \"Wikipedia, Water tower\", \"url\": \"https://en.wikipedia.org/wiki/Water_tower\", \"quote\": \"a sentence of that page, word for word\"}]}. "
+              "Good topics: another way to do the same job, the first one ever made, what goes wrong, the same idea in something very different." % ("Write two" if not boxes else "Write one more" if isinstance(boxes, list) and len(boxes) == 1 else "Keep the best two"))
         boxes = boxes[:2] if isinstance(boxes, list) else []
     for i, b in enumerate(boxes):
         bp = "boxes/%d" % i
@@ -3621,8 +3726,8 @@ def _validate(d):
     facts = d.get("facts")
     lo, hi = LIMITS["facts"]
     if facts == "offline":
-        R.warn("facts", "the card is left out, because this file says there was no web access to find a sourced fact",
-               "With web access, find one: a true, surprising story, or a useful fact (\"kind\": \"info\"), with its source and a picture.")
+        R.warn("facts", "THE PAGE IS INCOMPLETE: it has no fact card%s, because this file says that there was no web access" % (" and no side boxes" if not boxes else ""),
+               "If you can search or open web pages, do it now: take out \"facts\": \"offline\" and write one to three facts and two boxes, each with a source and a picture. If you really cannot, tell the user that the page is unfinished and what is missing.")
         facts = []
     elif not facts:
         R.err("facts", "the card under the first box would be empty", "Every page has 1 to 3 facts. Look for a true, surprising story with a source; if there is none, give a sourced fact that is useful to know "
@@ -3689,6 +3794,7 @@ def _validate(d):
         if not R.errors:
             R.notes.append("the crank was turned through a whole cycle: nothing runs through anything else")
     if not R.errors:
+        BL.strikes(R, out, bare, ext_t)
         SO.springs(R, out, ext_t)
     check_open(R, out, ext_t)
     SO.flicker(R, out, ext_t)
@@ -3737,6 +3843,7 @@ def _validate(d):
     out["view"] = {"center": round(center, 4), "distance": dist}
     if off != (0, 0) and off != (0.0, 0.0):
         out["view"]["offset"] = [off[0], off[1]]
+    held = what_holds(R, C, out, ext_t, center, dist, off, free) if fill_of(scene) < FILL_WARN else None
     n_thumbs = TH.make(out, center, dist, off)
     out.pop("_boxy", None)
     MV.detach(out)
@@ -3750,11 +3857,7 @@ def _validate(d):
             dist, OL.auto_distance(ext_t), center, "".join([", moved %d px %s" % (abs(off[0]), "left" if off[0] < 0 else "right") if off[0] else "",
                                                            ", raised %d px" % -off[1] if off[1] < 0 else ", lowered %d px" % off[1] if off[1] > 0 else ""]), fill * 100))
     if fill < FILL_WARN:
-        R.warn("view", "the drawing fills only %.0f%% of the stage, so it looks small" % (fill * 100),
-               "Find what keeps it small in the NOTE above; usually a long thin part (a cord, a pipe) or a step camera turned far. Shorten or turn it less.%s" % (
-                   " A standing machine that is broader than it is tall is drawn small to pass between the two columns of labels: if it can be drawn lying down, leave \"orientation\" out." if OL.ORIENT["up"] and 2 * ext_t[2] > 0.9 * (ext_t[1] - ext_t[0]) else ""))
-    if n_detail:
-        pass
+        R.warn("view", "the drawing fills only %.0f%% of the stage: %s" % (fill * 100, held[0]), held[1])
     summ = out.pop("_detail_summary", None)
     if summ:
         R.notes.append("automatic detail added: %s (\"detail\": \"off\" removes it)" % ", ".join("%s (%d)" % (k, n) for k, n in sorted(summ.items())))

@@ -1,0 +1,11 @@
+{
+ "about": "blades longer than the machine they turn on",
+ "base": "../tests/fixtures/ceiling-fan",
+ "warn": "so the machine itself is drawn small",
+ "patch": [
+  {
+   "set": "parts/3/shapes/1/tip",
+   "value": 15
+  }
+ ]
+}

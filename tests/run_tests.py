@@ -51,7 +51,11 @@ def built(name, **change):
     if k not in BUILT:
         d = json.loads((ROOT / "examples" / (name + ".json")).read_text(encoding="utf-8"))
         d.update(change)
+        kept = validate.LIMITS["named"]
+        if "names" in change:       # looked at without its small labels, to compare: how much is named is not the point then
+            validate.LIMITS["named"] = (0, 0)
         BUILT[k] = validate.validate({q: v for q, v in d.items() if q not in change or v is not None})[1]
+        validate.LIMITS["named"] = kept
     return BUILT[k]
 
 
@@ -104,6 +108,52 @@ def one(name):
     return ("PASS" if ok else "FAIL") + "  " + name + ": " + case["about"] + why, not ok, seen, None
 
 
+def word_tests():
+    """checks that read a sentence look for what it says, not for one word in it"""
+    import lens
+    failed = 0
+    moves = {"The switch clicks": True, "The flap closing": True, "Snap! The disc flips": True, "The valve opens": True, "Coils close to the magnets": False, "The gearbox, cut open": False, "The open valve": False,
+             "Valve open, spring squeezed": False, "The blade tips": False, "The springs under the lever": False, "The opening in the case": False}
+    bad = [c for c, want in moves.items() if bool(lens.said_to_act(c)) != want]
+    dull = {"Farmers use pumps to carry water to their fields.": True, "So farmers use pumps on their fields too.": True, "Fans are often used in offices.": True, "Blenders come in many colours.": True, "Cafes blend ice cream, milk and sauces into milkshakes.": True,
+            "Many cars have four cylinders, each with its own piston.": False,
+            "Moving air sweeps away the warm layer round your skin.": False, "High up, the air is thin, and water boils sooner.": False, "Pumps fill it at night; by day the water's own weight feeds the taps.": False,
+            "A blender is used with some liquid, because its whirlpool feeds the blades.": False}
+    for t, want in dull.items():
+        R = validate.Report()
+        validate.dull(R, "boxes/0/captions", t)
+        if bool(R.warnings) != want:
+            bad.append(t)
+    print(("FAIL" if bad else "PASS") + "  words: what a caption says that moves, and what only says that a thing is used" + (": misread " + "; ".join(bad) if bad else ""))
+    failed += bool(bad)
+    import scenes
+    one = lambda *s: [{"prop": "made", "solids": list(s)}]
+    box, arrow = {"shape": "box", "size": [1, 1, 1]}, {"prop": "flowArrow", "points": [[0, 0, 0], [1, 0, 0]]}
+    ok = scenes.blank(one(box)) and scenes.blank(one(box) + [arrow]) and not scenes.blank(one(box, box)) and not scenes.blank([{"prop": "blender"}]) \
+        and not scenes.blank(one({"shape": "turned", "profile": [[0, 0], [1, 0], [1, 1], [0.4, 2], [0, 2]]}))
+    print(("PASS" if ok else "FAIL") + "  pictures: one bare solid is no picture, two solids, a traced outline or a prop is")
+    return failed + (not ok)
+
+
+def rod_tests():
+    """small labels and the legend keep off a long rod, all along it and not only at its two ends"""
+    import outline as OL
+    d = json.loads((HERE / "fixtures" / "ceiling-fan.json").read_text(encoding="utf-8"))
+    d["names"] = [{"part": "coils", "shape": "core", "name": "Core"}] + d["names"] + [{"part": "case"}, {"part": "coils"}]
+    d["systems"] = [{"name": "Turns", "parts": ["blades"]}, {"name": "Pulls", "parts": ["coils"]}]
+    d["labels"] = d["labels"][:1] + d["labels"][3:]
+    R, out = validate.validate(d)
+    if R.errors:
+        print("FAIL  rods: " + R.errors[0])
+        return 1
+    cam = OL.Camera(out["view"]["center"], out["view"]["distance"], off=tuple(out["view"].get("offset") or (0, 0)))
+    rod = [cam.project([(x, 8.6 + 7.3 * i / 40, 0)])[0] for i in range(41) for x in (-0.42, 0.42)]
+    boxes = [(n["name"], n["box"]) for n in out.get("names", [])] + ([("the legend", out["legend"]["box"])] if out.get("legend") else [])
+    bad = [k for k, r in boxes if any(r[0] - 4 < p[0] < r[2] + 4 and r[1] - 4 < p[1] < r[3] + 4 for p in rod)]
+    print(("FAIL" if bad or len(boxes) < 3 else "PASS") + "  rods: %d small labels and legends keep off a long rod%s" % (len(boxes), ": not " + ", ".join(bad) if bad else ""))
+    return int(bool(bad or len(boxes) < 3))
+
+
 def main():
     from concurrent.futures import ProcessPoolExecutor
     failed, seen, t0 = 0, {}, time.time()
@@ -114,7 +164,7 @@ def main():
         n = sum(x.startswith("=") for x in names) + 40
         lines, bare = [ex.submit(one, x) for x in names[:n]], [ex.submit(build_one, (x, {"names": None})) for x in NAMED]
         ready = dict([(x[1:] + "{}", r.result()[3]) for x, r in zip(names, lines) if x.startswith("=")] + [r.result() for r in bare])
-        longer = [ex.submit(aside, (t, ready)) for t in ("name_tests", "lens_gate_tests", "window_tests", "line_tests", "runtime_checks", "mech_tests", "change_tests", "follow_tests", "steam_tests", "closeup_tests", "surround_tests", "hidden_tests", "system_tests")]
+        longer = [ex.submit(aside, (t, ready)) for t in ("word_tests", "rod_tests", "name_tests", "lens_gate_tests", "window_tests", "line_tests", "runtime_checks", "mech_tests", "change_tests", "follow_tests", "steam_tests", "closeup_tests", "surround_tests", "hidden_tests", "system_tests")]
         lines += [ex.submit(one, x) for x in names[n:]]
         for line, bad, sets, _ in (r.result() for r in lines):
             print(line, flush=True)

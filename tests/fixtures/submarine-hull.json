@@ -1143,5 +1143,16 @@
     "caption": "The propeller"
    }
   }
+ ],
+ "names": [
+  {
+   "part": "sail"
+  },
+  {
+   "part": "fins"
+  },
+  {
+   "part": "hull"
+  }
  ]
 }

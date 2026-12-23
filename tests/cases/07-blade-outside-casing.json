@@ -1,6 +1,6 @@
 {
  "about": "a fan row whose tips reach past the cowl",
- "expect": "outside the machine's largest radius",
+ "expect": "but no casing or other turned shape is wider than",
  "patch": [
   {
    "set": "parts/8/shapes/0/tip/add",

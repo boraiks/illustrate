@@ -605,5 +605,15 @@
   }
  ],
  "facts": "offline",
- "boxes": []
+ "boxes": [],
+ "names": [
+  {
+   "part": "case"
+  },
+  {
+   "part": "case",
+   "shape": "lid",
+   "name": "Lid"
+  }
+ ]
 }

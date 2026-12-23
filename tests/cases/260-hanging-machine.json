@@ -1,0 +1,6 @@
+{
+ "about": "a machine that hangs from above: no floor under it, no shadow",
+ "base": "../tests/fixtures/ceiling-fan",
+ "expect": "pass",
+ "patch": []
+}

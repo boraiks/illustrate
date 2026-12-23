@@ -652,7 +652,7 @@ def springs(R, d, ext):
         carried, still = [n for n in N if n.pid == who], [n for n in N if n.sh is not sh and n.pid not in move and not n.spool]
         held = min(("from", "to"), key=lambda e: gap(e, carried))
         other = "from" if held == "to" else "to"
-        name = "the spring '%s'" % (sh.get("name") or "")
+        name = "the spring '%s'" % sh["name"] if sh.get("name") else "the spring of part '%s'" % d["parts"][i]["id"]
         if gap(held, carried) > near:
             R.err(path + "/squeeze", "%s is tied to '%s', but its nearest end does not reach it" % (name, who), "Let '%s' go up to that part (it stops %.2f short)." % (held, gap(held, carried)) if gap(held, carried) < 1e8 else "Let one end stop at a surface of that part.")
         if gap(other, still) > near:
@@ -660,7 +660,7 @@ def springs(R, d, ext):
         by, len0 = move[who]["shift"][1], sh["to"] - sh["from"]
         least, solid = min(len0, len0 + (by if held == "to" else -by)), 2.05 * sh["wire"] * sh["turns"]
         if least < solid:
-            R.err(path + "/turns", "%s is only %.2f long when '%s' has pushed it together, and %g turns of wire %g thick need %.2f: its turns would run through each other" % (name, least, who, sh["turns"], 2 * sh["wire"], solid),
+            R.err(path + "/turns", "%s is only %.2f long when '%s' has pushed it together, and %g turns of a wire of radius %g need %.2f: its turns would run through each other" % (name, least, who, sh["turns"], sh["wire"], solid),
                   "At most %d turns, or wire of radius %.2f." % (max(1, int(least / (2.05 * sh["wire"]))), max(0.01, 0.95 * least / (2.05 * sh["turns"]))) if least > 0 else "The part goes further than the spring is long: move less, or start with a longer spring.")
         sh["held"] = held
 

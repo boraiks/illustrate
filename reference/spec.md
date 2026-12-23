@@ -13,6 +13,8 @@ This page is long because it is complete. You need not read all of it. Read the 
 | a box-shaped case (a toaster, a radio, a door chime) | Machines that are not round; the table plate |
 | liquid in it | What a liquid's motion looks like; the table contents |
 | a crank that drives something, gears, a cam | Machines with more than one axis; the tables axes, links, cycle |
+| blades with no casing round them (a desk fan, a ceiling fan, a propeller, a wind turbine) | Blades in the open; the tables blades, guard, port |
+| a piston pushed to and fro by hand (a bicycle pump, a soap pump, a syringe) | A piston moved by hand; the tables parts[].move, motion.events, charge |
 | a hull or a body with rooms | Windows; the tables revolve.windows and pool |
 | a second box that shows a change or compares kinds | Strips and rows |
 
@@ -73,18 +75,7 @@ A material names a `role` and may add `seams`, `ribs`, `rivets`; a shape may als
 
 ## The lens
 
-Each step has a close-up in the magnifier. Write only its caption (or nothing): `"lens": {"caption": "The toothed coupling"}`. The build looks at the step's `zone` parts from about fifty directions (round the axis and tilted along it, from the part's own side when it sits off the axis, whole and cut in half), with what wraps round them hidden or cut, at a distance that makes them fill most of the circle, and keeps the view a reader can read best:
-
-- the subject fills a good share of the circle, mostly unobstructed and not cut off;
-- it is not seen edge-on (a toothed ring or a knob is looked at from its face, blades from above or from a quarter);
-- there is depth and detail in it, and a little of what surrounds it so the reader can place it;
-- a housing that is itself the subject (a motor's case, a pump's casing) is cut open to show what it holds;
-- cut open, the view may aim at an end of the cut face, where rows of blades and walls show in profile; shapes standing in front of the subject are left out, as in a book's cutaway;
-- one row of blades is shown whole with its duct or cowl left out; several rows (a compressor) are shown cut open;
-- with a long part named after a compact one (`["turbine", "shaft"]`), the view frames the first;
-- see-through parts never hide anything, a liquid is drawn clearer in the lens and its pieces larger;
-- a row of blades may run out of the circle, as a detail;
-- a turn arrow on a rotor, a swirl in a liquid, or dots along the step's flow are placed on the subject.
+Each step has a close-up in the magnifier. Write only its caption (or nothing): `"lens": {"caption": "The toothed coupling"}`. The build looks at the step's `zone` parts from about fifty directions, whole and cut in half, with what wraps round them hidden or cut, and keeps the view a reader can read best: the subject large, unobstructed and seen from its telling side, with a little of what surrounds it, a housing cut open to show what it holds, and a turn arrow, a swirl or flow dots on it. See-through parts never hide anything. With a long part named after a compact one (`["turbine", "shaft"]`) the view frames the first.
 
 The gate also reads the caption and the step's moment, and refuses a close-up when:
 
@@ -96,15 +87,9 @@ The gate also reads the caption and the step's moment, and refuses a close-up wh
 - the caption says a part clicks, snaps or flips and nothing in the circle moves (give the part a `move`);
 - two steps in a row show the same picture at the same moment.
 
-It was calibrated on 61 close-ups (every example, and pages written by other authors), each judged by eye; it agrees on 57 (tests/lens_calibration.py).
-
 Every close-up, chosen or written by hand, is then measured by the same gate: share of the circle, unobstructed share, how much is cut off, edge-on, a lone shape with nothing round it, a flat area with no depth. A view that fails is an error stating the measured fact and one fix the build has tried and seen pass (hide a named shape, look at the subject with the part round it, or leave the hand-set camera out).
 
-**When one part of the subject stands in front of the other** (`look`: the rod, the crank and the frame; caption: "The crank and its rod"), what the caption names comes first. If less than 60 percent of it is free, the build looks from elsewhere, with the other part still in the picture, whole or cut open with cut faces as in the big drawing. If no direction helps, a warning names the part in front and what to write. A part inside the named one (a core in its coil) hides nothing.
-
-**What stands round the subject** is chosen from its ten nearest neighbours, and then tidied. A piece that hangs in the air, because what holds it is not in the circle, is left out. Where the subject brings its own surroundings (a piston in its cylinder, both in `look`), its other neighbours go too, and the view moves sideways until pieces of the step's `zone` stand beside it. Pieces of the step are never taken away, and something besides the subject always stays: when the step has nothing else to offer, the neighbours stay.
-
-**Long parts** (a lever, a bar, an outlet, a shaft; from 1.7 times longer than wide) are shown from their side: if the best view looks along one, so that only its end would be seen, the build clears what stands in the way and takes the best view from the side, from a natural height. What counts is the piece that the caption names first: "The switch in the handle" is about the switch, "The handle" about the handle. `from` overrides it. On a part that moves, the red arrow points the way this step moves it.
+**When one part of the subject stands in front of the other** (`look`: the rod, the crank and the frame; caption: "The crank and its rod"), what the caption names comes first: the build looks from where it is free, with the other part still in the picture, and warns when no direction helps. Pieces of the step's `zone` are kept in the circle where they stand beside the subject; what would hang in the air there is left out. **Long parts** (a lever, a shaft, an outlet) are shown from their side unless `from` says otherwise; what counts is the piece that the caption names first. On a part that moves, the red arrow points the way this step moves it.
 
 To steer it: `look` (other parts), `hide`, `recipe` (`section`, `rotor`, `inside`, `whole`), `from`, `zoom`. `{"same": 2}` borrows step 2's view; the flow and the arrows in it are the borrowing step's own. Raw `eye`, `at`, `fov`, `show` remain the escape hatch, measured like the rest. The top-level `lens` picks which step's close-up the opening page and the switched-off page show.
 
@@ -239,12 +224,57 @@ A machine need not have a turned shape in it. A toaster, a radio, a sewing machi
 - **One thing moves straight**: `move` with `shift` ([outward along the pivot's phi, along s]) or `turn` about a `pivot`. That needs no `axes`.
 - **Turned pieces** (a knob, a roll, a spring's rod) stand where you put them as `cylinder` with `"axis": "axial"`, `"radial"` or `"round"`; a `revolve` or `lathe` is always on the main axis.
 
+## Blades in the open
+
+A desk fan, a ceiling fan, a propeller and a wind turbine turn their blades in free air, far wider than the body behind them. Write `"open": true` on the row, and on nothing else:
+
+```json
+{"type": "blades", "at": 8.7, "count": 4, "open": true, "chord": [2.2, 5.6], "stagger": [38, 66], "thickness": [0.16, 0.08], "camber": 0.14, "foil": true, "hub": 1.35, "tip": 7.4, "material": "brass", "spool": "fan"}
+```
+
+- **How long**: measure the body, the longer of its length and its width. Blades of 0.6 to 0.8 of that read best; the build warns above 1.2 and refuses 2.5. Real ones that are longer are drawn short, and their label says so: "Drawn short here: real ones are far longer."
+- **A machine's size**, for framing, shading and limits, is taken from its turned shapes and its open blades. Rings, tubes, wires, guards, boxes, plates and ports do not count; no fake rim is needed.
+- **Nothing may stand in their way.** The build turns the row and names the piece it strikes (a neck, a tower, a guard) and where the row would be free.
+- **A wire guard** is one shape, `guard`: the line that every wire follows, from the back ring out to the rim and in to the front ring. With a `layer` the wires toward the reader are left out and the rings stay. Its back ring has to touch the case, its front ring a badge or nothing.
+
+| | desk fan | wind turbine | ceiling fan |
+|---|---|---|---|
+| how it lies | lying, the air leaves at the right | lying, the wind comes from the left | `"orientation": "upright", "hangs": true` |
+| body | motor case s 0 to 6, r 2.7; blade hub to 10.4 | nose s 0 to 3.9, r 1.7; nacelle s 4.4 to 17, r 3.5 | mount at s 16, rod, motor case s 5.6 to 9, r 3.2 |
+| row | as above, inside `"guard"` `[[2.6, 5.5], [7.4, 6], [8.5, 8.2], [7.6, 11], [1.6, 12]]` | at 2.4, 3 blades, tip 10.5, chord [2.4, 0.8], stagger [62, 84], thickness [0.5, 0.12] | at 5.3, 4 blades, tip 10, chord [1.8, 2.8], stagger [78, 78], `wood` |
+| held by | a neck: `port` on the case, `"phi": 90, "radius": 0.85, "reach": 10.6, "bore": false`; a round foot: `cylinder`, `"at": [10.8, 3.6, 90], "axis": "radial", "radius": [5, 4.6], "length": 0.9` | a tower: `port` on the nacelle, `"phi": 90, "radius": 1.7, "reach": 10.4`. Its label: "Only its top is drawn." | a `cylinder` rod between the mount and the case |
+| what drives what | rotor, shaft, hub and blades on one `spool` | blades, main shaft and big gear on a slow spool; the generator on a fast one with `dir` the other way | drum and blades on one spool, round coils that stand still |
+
+## A piston moved by hand
+
+A bicycle pump, a soap pump or a syringe has no crank: the piston goes to and fro by a quantity, and a switch keeps it pumping. These quantities do it; `h` is where the piston stands (0 down, 1 up):
+
+```json
+{"drive": {"name": "Pumping", "kind": "switch", "idle": 0.5, "start": 0.7, "labels": ["Stop", "Pump"]},
+ "quantities": {
+  "on": {"type": "table", "of": "drive", "points": [[0, 0], [0.4, 0], [0.5, 1], [1, 1]]},
+  "way": {"type": "state", "start": 1},
+  "lift": {"type": "mul", "of": ["on", "way"]},
+  "h": {"type": "lag", "target": "lift", "up": 0.7, "down": 0.7},
+  "push": {"type": "sum", "terms": [["on", 1], ["lift", -1]]},
+  "low": {"type": "table", "of": "h", "points": [[0, 1], [1, 0]]},
+  "squeeze": {"type": "mul", "of": ["push", "low"]},
+  "open": {"type": "table", "of": "squeeze", "points": [[0, 0], [0.55, 0], [0.75, 1], [1, 1]]}},
+ "events": [{"when": "h", "above": 0.93, "set": {"way": 0}}, {"when": "h", "below": 0.07, "set": {"way": 1}}],
+ "running": "on", "gauges": [{"name": "Air pressure", "of": "squeeze"}]}
+```
+
+- **What moves**: handle with its rod, and piston, are two parts with the same `"move": {"by": "h", "shift": [0, 8.4]}`; draw them as they stand at the bottom. A whole `revolve` with `clip` shows a cut piston, and the cut goes along with it. The valve is a disc that moves by `open` against a `coil` whose `squeeze` names it.
+- **The air** is a `charge` in the barrel. Without `axes` its `link` names the part that carries the piston, `crown` is the s of the piston's face at the bottom, and its `states` are read from `by`: `{"type": "charge", "link": "piston", "side": "below", "r": 1.68, "crown": 3.4, "bottom": 2.6, "by": "squeeze", "clip": "barrel", "states": [[0, "air", 0.12], [1, "squeezed", 0.9]]}`. Squeezed air is blue: paint the barrel another colour.
+- **Steps** hold the stroke and sweep the piston. Up: `"hold": {"lift": 1, "push": 0}, "sweep": {"of": "h", "from": 0, "to": 1, "seconds": 3}`. Down: `"hold": {"lift": 0, "push": 1}, "sweep": {"of": "h", "from": 1, "to": 0.15, "seconds": 3}`. Valve open: `"hold": {"lift": 0, "push": 1, "h": 0.12}`.
+- A pump is tall and thin: about 4 wide and 15 high, the handle 8 to 9 above it when it is up.
+
 ## What this skill can and cannot draw today
 
 Kept current each round.
 
-- Draws well: machines built round one axis that something flows through or turns round, lying down (jet and rocket engines, turbines, fans, pumps, motors, hair dryers, drills, heaters) or standing up (blenders, kettles, mixers, coffee grinders, juicers, water heaters); see-through jars and tanks with liquid and loose pieces inside; round hulls with rooms, opened by windows (a submarine).
-- Draws with `axes` and `links` (see Machines with more than one axis): one crank, rod and piston in one upright cylinder; cams with valves that slide along the cylinder, and an eccentric that moves a slide valve with steam on both sides of the piston; pairs of plain gears on parallel shafts; a belt or chain only when it is hidden behind a cover. So: a petrol, diesel or gas engine with one cylinder, a steam engine with one upright cylinder and a slide valve, a piston pump.
+- Draws well: machines built round one axis, lying down (engines, turbines, fans, pumps, motors, dryers, drills), standing (blenders, kettles, mixers, grinders) or hanging (a ceiling fan), with blades in a casing or in the open; see-through jars and tanks with liquid and loose pieces inside; round hulls with rooms, opened by windows (a submarine).
+- Draws with `axes` and `links` (see Machines with more than one axis): one crank, rod and piston in one upright cylinder; cams with valves that slide along the cylinder, and an eccentric that moves a slide valve with steam on both sides of the piston; pairs of plain gears on parallel shafts; a belt or chain only when it is hidden behind a cover. So: a petrol, diesel or gas engine with one cylinder, a steam engine with one upright cylinder and a slide valve, a piston pump. A piston that a hand moves needs no `axes`.
 - Draws boxy machines (see Machines that are not round) from plates: a toaster, a radio, a door chime. Their edges are plain; there is no automatic detail for them beyond screws and grips.
 - Draws roughly: parts off the axis (handles, feet, knobs, spouts, brackets) as plates, paths and small shapes; flattened nozzles; a lever or a latch as one piece that shifts or tips between two positions (`move`), not as a linkage that passes motion on.
 - Not supported yet, and refused by the build: several cylinders; engines with a swinging rotor; belts and chains in view; bevel, worm, planetary and shifting gears; clockwork (escapements, pendulums, balance wheels); the bodies of cars and other vehicles.
@@ -255,7 +285,7 @@ Kept current each round.
 
 An engine is not built round one line: its crank lies across the cylinder and its cams lie beside it. Such a machine names further `axes`, says with `links` how one thing moves another, and names in `cycle` the crank that everything is timed by. You give sizes and timing; the build works out every motion, the outline of every cam and tooth, and turns the crank through a whole cycle to see that nothing runs through anything else. `examples/petrol-engine.json` is the worked example.
 
-- The machine stands upright. The main axis is the cylinder's; the crank's axis crosses it lower down.
+- The machine stands upright (`"orientation": "upright"`, required with `axes`). The main axis is the cylinder's; the crank's axis crosses it lower down.
 - **Angles** are the crank's, in degrees: 0 is the piston at the top at the start of the cycle. A four-stroke engine sucks from 0 to 180, squeezes to 360, burns to 540 and blows out to 720. The page shows the crank from its end, turning clockwise with `"toward": 180` and `"dir": 1`.
 - **`axes`**: `{"at": [r, s, phi], "toward": 180}` is a shaft seen end on, its own s growing away from the reader; `"toward": "along"` is a line up the machine beside the main axis, for a valve. Seen end on, a shape's phi runs like a clock: 0 up, 90 right.
 - **Where a shape belongs**: `about` an axis (it stands still: a bearing, a valve seat), a `spool` whose own `axis` is that shaft (it turns: crank, cam, gear, flywheel), or `rides` a link (it goes with the piston, the rod, or the valve). A shape has only one of them; without any it stands on the main axis as always.
@@ -320,7 +350,7 @@ The pictures of the two side boxes and the fact card are drawn like the small pi
  "notes": [{"text": "Fan air", "at": [174, 98], "to": [1.35, -0.28, 0.45]}]}
 ```
 
-You write which props there are and where they stand, in metres; the page draws them in perspective from slightly above and frames them as large as the picture allows. `reference/library.md` lists every prop, and `reference/library-sheet.html` draws them all.
+You write which props there are and where they stand, in metres; the page draws them in perspective from slightly above and frames them as large as the picture allows. `reference/library.md` lists every prop.
 
 - Every box and every fact has one, and it shows the thing the words are about. One thing, or a tight group that touches or nearly touches, as large as the frame allows. No `set`, `place` or `sky`.
 - `at` is `[x, z]` or `[x, height, z]`: x to the right, z toward the reader. Turn things a little (`turn`), so that two sides show.
@@ -371,13 +401,7 @@ A row gives each kind its own frame, and the shared view alone in `bookPicture`:
 
 ### The older scenes
 
-Before the book style the side pictures were small lit scenes: props in a setting (`set`), with a sky, shadows and people. They are kept for old files and for comparison only; do not write new ones. A box or a fact may carry one as `picture` beside its `bookPicture`. `"sidePictures": "scene"` at the top of the file draws them (then every box and fact needs one), and `?side=scene` after the page's address shows them without building again. A file that has only a `picture` still builds: its things are drawn in pen and wash with the setting left out, and the build warns.
-
-```json
-{"set": "bar", "turn": -22, "tilt": 10, "items": [
- {"prop": "blender", "at": [-0.3, 0], "drink": "milk", "color": "teal"},
- {"prop": "person", "at": [0.02, 0, -0.62], "floor": true, "apron": "red", "right": [-0.3, 1.42, 0.52]}]}
-```
+Do not write new ones. A box or a fact of an old file may carry a small lit scene (props in a `set`, with a sky) as `picture`: its things are drawn in pen and wash with the setting left out, and the build warns. `"sidePictures": "scene"` or `?side=scene` after the page's address shows it as it was.
 
 ## Field reference
 
@@ -389,6 +413,7 @@ Before the book style the side pictures were small lit scenes: props in a settin
 |---|---|---|---|
 | `format` | "illustrate/1" | required | the format version |
 | `orientation` | "horizontal" or "upright" | "horizontal" | upright: the axis stands up and s is the height from the base (a blender, a kettle); horizontal: the axis lies left to right |
+| `hangs` | true | none | an upright machine that hangs from above (a ceiling fan): no shadow under it |
 | `detail` | "auto" or "off" | "auto" | automatic detailing (seams, bolts, vents, grips, clamps); off keeps only what you wrote |
 | `sidePictures` | "book" or "scene" | "book" | how the pictures in the boxes and on the fact card are drawn: pen and wash on bare paper, or the older little lit settings. ?side=scene or ?side=book after the page's address overrides it |
 | `outsideStep` | "faded" or "white" | "faded" | how a step draws the parts it is not about: in their colours, paler, or as white paper held by ink lines, so that colour is left only on the parts in the step's zone. See What a step is not about |
@@ -405,11 +430,11 @@ Before the book style the side pictures were small lit scenes: props in a settin
 | `motion` | object | required | the control and the quantities it drives |
 | `parts` | list of 1 to 16 | required | the machine's parts |
 | `flows` | list | none | streaks of air, gas, liquid or current |
-| `labels` | list of 1 to 7 | required | labels with leaders |
+| `labels` | list of 1 to 7 | required | labels with leaders: one for every part that does something in a step. Labels and names together: at least 6 (one or two fewer for a machine of two or three parts) |
 | `names` | list of up to 8 | none | small labels: bare names for further parts, most wanted first; placed in free room only, the last left out first |
 | `steps` | list of 4 to 6 | required | the story, one step each |
 | `lens` | object | step 1 for both | the magnifier on the opening page and while off |
-| `boxes` | list of 0 or 2 | none | neighbouring-topic side boxes |
+| `boxes` | list of 2 | required | the two side boxes, each a neighbouring topic; may be left out only with "facts": "offline", and the page is then incomplete |
 | `facts` | list of 1 to 3, or "offline" | required | the card under the first box: fun facts, or useful ones; "offline" only when there is truly no web access |
 
 ```json
@@ -1054,12 +1079,29 @@ Before the book style the side pictures were small lit scenes: props in a settin
 | `follow` | false | true | fix root and tip at the row's s |
 | `phase` | degrees | 0 |  |
 | `spool` | spool name | none | a turning row |
+| `open` | true | none | a turning row with no casing round it, which may reach far beyond the body. See Blades in the open |
 | `cutWith` | cut layer | none | a fixed row removed in that wedge |
 | `material` | material or role | required |  |
 | `loose` | a reason in words | none | only for a thing that really is apart (a lid shown lifted off); everything else must touch the machine |
 
 ```json
 {"type": "blades", "at": 1.8, "count": 5, "chord": [1.3, 1.5], "stagger": [30, 58], "thickness": [0.1, 0.05], "hub": {"wall": "hub"}, "tip": {"wall": "inner", "add": -0.1}, "material": "fan-blade", "spool": "fan"}
+```
+
+### shape: guard (the wire cage round an open fan)
+
+| key | type and range | default | meaning |
+|---|---|---|---|
+| `type` | "guard" | required |  |
+| `name` | text | partid-N | names the rim; for a label name the part |
+| `profile` | 2 to 24 [r, s] | required | the line every wire follows: from the back ring out to the rim and in to the front ring |
+| `count` | 8..72 | 32 | wires |
+| `wire` | number | 0.009 of the rim | radius of a wire; the rings at both ends and at the rim are thicker |
+| `layer` | cut layer | none | opens the guard in that wedge: the wires there are left out, the rings stay |
+| `material` | material or role | required |  |
+
+```json
+{"type": "guard", "profile": [[2.6, 5.5], [7.6, 6], [8.6, 8.2], [7.6, 10.6], [1.6, 11.6]], "layer": "guard", "material": "polished"}
 ```
 
 ### shape: loft (round to slot)
@@ -1196,8 +1238,8 @@ Before the book style the side pictures were small lit scenes: props in a settin
 | `length` | number | required for cylinder, cone |  |
 | `sides` | 3.. | 16 |  |
 | `axis` | "axial", "radial" or "round" | "axial" |  |
-| `tilt` | -180..180 | 0 | lean along the axis |
-| `turn` | -180..180 | 0 | turn about its radial line |
+| `tilt` | -180..180 | 0 | lean along the axis: above 0 its outer side goes toward growing s |
+| `turn` | -180..180 | 0 | turn about its radial line: above 0 the end at larger s goes toward smaller phi |
 | `anchor` | "centre" or "base" | "centre" | centre: `at` is the middle of the shape; base: the shape starts at `at` and runs along its axis (feet, posts) |
 | `offset` | number | 0 | moved out along that line |
 
@@ -1305,22 +1347,22 @@ Before the book style the side pictures were small lit scenes: props in a settin
 {"type": "gear", "link": "camgears", "end": "from", "s": 1.75, "thickness": 0.5, "material": "drum-dark"}
 ```
 
-### shape: charge (the gas in the cylinder)
+### shape: charge (the gas in a cylinder)
 
 | key | type and range | default | meaning |
 |---|---|---|---|
 | `type` | "charge" | required |  |
 | `name` | text | partid-N |  |
-| `link` | slider link | required | it fills the room between the piston and the end of the cylinder |
+| `link` | slider link, or a part that moves | required | it fills the room between the piston and the end of the cylinder. Without a crank: the part whose straight `move` carries the piston |
 | `side` | "above" or "below" | "above" | of the piston |
 | `r` | number | required | just inside the bore |
-| `crown` | number | required | the piston's top above its pin; for the room below, its underside |
+| `crown` | number | required | the piston's top above its pin; for the room below, its underside. Without a crank: the s of that face while the part is at 0 |
 | `top` | s | required above | the underside of the head |
 | `bottom` | s | required below | the inside of the lower cover |
 | `valve` | follower link with slide | this or states | a steam engine: what fills the room follows from the valve |
-| `by` | quantity name | always | shown while this is above 0 |
+| `by` | quantity name | always | shown while this is above 0. Without a crank: required, the states are read from it |
 | `clip` | cut layer | none | the cylinder's |
-| `states` | [[crank degrees, what, 0..1], ...], rising | this or valve | what: none, air, mixture, squeezed, fire, burnt, steam (fresh), spent (steam that has done its work); then how dense. Colour and density change smoothly from one to the next |
+| `states` | [[crank degrees, what, 0..1], ...], rising | this or valve | without a crank: values of `by` from 0 to 1. What: none, air, mixture, squeezed, fire, burnt, steam (fresh), spent (steam that has done its work); then how dense. Colour and density change smoothly from one to the next |
 
 ```json
 {"type": "charge", "link": "piston", "r": 2.48, "crown": 1.46, "top": 17, "clip": "block", "states": [[0, "mixture", 0.25], [335, "squeezed", 0.95], [360, "fire", 1], [520, "burnt", 0.5]]}
@@ -2163,7 +2205,7 @@ Before the book style the side pictures were small lit scenes: props in a settin
 | key | type and range | default | meaning |
 |---|---|---|---|
 | `shape` | box, cylinder, ball, ring, turned, limb, plate | required |  |
-| `size` | box [w, h, d]; cylinder [radius, height, top radius]; ball [across, up, deep]; ring [radius, thickness] | by shape |  |
+| `size` | box [w, h, d]; cylinder [radius, height, top radius]; ball [across, up, deep]; ring [radius, thickness] | by shape | a ring stands up and faces the reader; rot [90, 0, 0] lays it flat |
 | `profile` | list of [radius, height] | turned | from the bottom up |
 | `points` | list of [x, y, z] | limb | a rounded rod through them |
 | `radii` | list | limb | one at each point |
@@ -2223,41 +2265,21 @@ Only a browser can show: whether an anchor point is hidden behind another part (
 
 ## Common validator messages
 
+Every message names the place, what is wrong and what to do; most need no more. A few want a word:
+
 | message | what to do |
 |---|---|
 | `view: even drawn small, the drawing does not fit the page: ...` | The named part sticks out too far (a long cord, a tall handle) or a step's camera turns it into a block. Shorten it or turn the step less. |
-| `WARNING view: the drawing fills only 31% of the stage` | Same causes; the NOTE line says what was chosen. |
 | `labels: no clean layout of the labels exists ...` | Shorten that label, drop one that the message names, or move its anchors toward the side of the part facing a free slot. |
-| `view: the machine is too wide for an upright page: ... still 466 px wide ... room for 312 px` | Make the named parts narrower by that share, or let the machine lie down. |
-| `labels: on step 3, as the crank passes 140 degrees, the line of the label 'Crank' touches the line of the label 'Cam'` | Do what the message says it has tried: another `slot` for the named label, or leave one of the two out. |
-| `layout: in step 3, the caption and the play controls are 9 px apart` | Shorten that caption (or title, intro, box caption: the message names it). |
 | `steps/1/lens: the close-up of step 2 hardly shows motor: part 'body' is in front of it` | Use `look`, add `hide`, or move the eye. |
 | `steps/0/lens: the lens of step 1 shows nothing of the parts the step is about` | Look at one of the step's `zone` parts. |
-| `lens/offView: 'offView' is replaced by lens.opening and lens.off` | Write the top-level `lens` as in the table. |
-| `parts/3/shapes/0/layer: a revolve is cut open by a layer` | Name a layer from `cut.layers`, or `whole: true`. |
-| `parts/2/shapes/1/outline: the outline crosses itself` | Trace the edge once round, without lifting the pen. |
-| `parts: the machine reaches from s = 0 to 100023 ...: too large to draw` | A number typed far too large. |
-| `steps/3/lens: the close-up of step 4 cannot be made readable: the circle shows a flat area of 2 shapes` | Do what the message says; the build has tried that fix and seen it read. |
-| `sources/0/quote: the quote stitches separate places of the page together` | Quote one unbroken stretch; for two places write a list: `"quote": ["first excerpt", "second excerpt"]`. |
 | `(internal): the validator could not read this file` | A value of the wrong type the checks did not foresee: compare the last change with the tables above. |
-| `WARNING labels/2/text: the label only names the part` | Say what it does, with a verb. |
 | `WARNING steps/3/caption: '2000 W' is a raw figure` | Compare with something familiar instead. |
 | `WARNING labels/1/text: 'thousands of' is a figure without a source` | Approximate magnitudes count as figures too: compare ("faster than you can see") or put the number in a sourced fun fact. |
-| `meta/intro: the intro takes 5 lines; it must fit in four` | The rule is four lines at the page's width (35 words at most); the message says how many words to cut. |
 | `steps/3/lens: the close-up of step 4 shows smoothie hidden behind shape 'body-1'` | Add `hide`, use `"recipe": "inside"`, or look from another side. See-through parts never hide anything. |
-| `WARNING orientation: a blender stands up, but the file draws it lying on its side` | Add `"orientation": "upright"`. |
 | `labels/2: on step 3, no line can lead from the label of 'motor' to its part without touching a text or another line` | Give the part an anchor on the side that faces its label, shorten the label in the way, or leave `slot` out. |
 | `NOTE the magnifier's line is left out on step 1` | Another label's leader lies across every way there. Harmless; a different label order (leave `slot` out) or an anchor nearer the magnifier may free it. |
-| `WARNING .../clip: a thin coil cut by the wedge shows as loose short arcs` | Remove `clip`. |
 | `parts/2/shapes/0: The tube of part 'outlet' is left hanging in the air in the opening cut` | The cut takes away the wall it sits on. Make it a `port`, or move it to the wall that stays, or `"with"` that layer. |
-| `parts/2/shapes/0: ... hangs in the air: the nearest solid, ..., is 1.82 away` | Close that gap: a shelf in the housing, a bracket, or move it. |
-| `parts/0/shapes/0: the housing of part 'base' has no bottom` | Use `housing` (it has a floor), or close the profile across the axis. |
-| `WARNING .../shapes/0: a surface of 'volute' lies exactly on one of 'inlet'` | Move one edge a little, so that it ends inside the other's wall. |
-| `facts: the card under the first box would be empty` | Find a true, surprising story; if there is none, a sourced fact that is useful to know, with `"kind": "info"`. |
-| `facts/0/bookPicture: there is no picture` | Draw the thing the sentence is about: one prop, or a tight group. |
-| `facts/0/bookPicture/items/1/at: the mug hangs in the air` | Leave the height out, or put it on something or in a hand. |
-| `boxes/1: the second box runs 7 px past the bottom of the page` | A smaller `height`, or shorter captions. |
-| `WARNING boxes/1/captions: this only says that something exists or is used` | Say something an adult would learn: how it works differently, why, where the idea came from. |
 
 ## Limitations of this version
 

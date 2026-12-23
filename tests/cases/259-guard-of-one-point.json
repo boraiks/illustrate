@@ -1,0 +1,16 @@
+{
+ "about": "a guard whose line is a point",
+ "base": "../tests/fixtures/desk-fan",
+ "expect": "the line that every wire follows",
+ "patch": [
+  {
+   "set": "parts/4/shapes/0/profile",
+   "value": [
+    [
+     2.6,
+     5.5
+    ]
+   ]
+  }
+ ]
+}

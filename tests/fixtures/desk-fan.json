@@ -1,0 +1,569 @@
+{
+ "format": "illustrate/1",
+ "meta": {
+  "title": "Electric desk fan",
+  "intro": "A desk fan is an electric motor with slanted blades on its shaft. The blades push the air forward, and you feel it as a breeze.",
+  "drawingLabel": "Cutaway drawing of a desk fan with its motor, blades, wire guard, neck and foot"
+ },
+ "cut": {
+  "layers": {
+   "guard": [
+    -125,
+    25
+   ],
+   "case": [
+    -120,
+    30
+   ],
+   "core": [
+    -100,
+    10
+   ]
+  }
+ },
+ "spools": {
+  "fan": {
+   "speed": "spin",
+   "max": 0.9,
+   "dir": 1
+  }
+ },
+ "motion": {
+  "drive": {
+   "name": "Speed",
+   "idle": 0.25,
+   "start": 0.6,
+   "labels": [
+    "Off",
+    "Low",
+    "High"
+   ]
+  },
+  "quantities": {
+   "target": {
+    "type": "table",
+    "of": "drive",
+    "points": [
+     [
+      0,
+      0
+     ],
+     [
+      0.12,
+      0
+     ],
+     [
+      0.13,
+      0.35
+     ],
+     [
+      0.25,
+      0.4
+     ],
+     [
+      1,
+      1
+     ]
+    ]
+   },
+   "spin": {
+    "type": "lag",
+    "target": "target",
+    "up": 0.9,
+    "down": 0.9,
+    "off": 0.9,
+    "coast": 2.5,
+    "snap": 0.002
+   },
+   "flow": {
+    "type": "pos",
+    "of": "spin"
+   }
+  },
+  "running": "flow",
+  "gauges": [
+   {
+    "name": "Fan speed",
+    "of": "flow"
+   }
+  ]
+ },
+ "parts": [
+  {
+   "id": "case",
+   "name": "Motor case",
+   "shapes": [
+    {
+     "type": "housing",
+     "name": "case-wall",
+     "outline": [
+      [
+       1.5,
+       0,
+       1
+      ],
+      [
+       2.5,
+       0.9,
+       1
+      ],
+      [
+       2.7,
+       2.6,
+       1
+      ],
+      [
+       2.6,
+       5.4,
+       1
+      ],
+      [
+       2.2,
+       6.2
+      ]
+     ],
+     "thickness": 0.22,
+     "top": true,
+     "hole": 0.5,
+     "material": "paint-green",
+     "layer": "case"
+    }
+   ]
+  },
+  {
+   "id": "coils",
+   "name": "Coils",
+   "shapes": [
+    {
+     "type": "revolve",
+     "name": "core",
+     "profile": [
+      [
+       1.35,
+       2
+      ],
+      [
+       2.56,
+       2
+      ],
+      [
+       2.56,
+       4.4
+      ],
+      [
+       1.35,
+       4.4
+      ]
+     ],
+     "material": "metal-brushed",
+     "layer": "core"
+    },
+    {
+     "type": "ring",
+     "name": "winding-back",
+     "r": 1.75,
+     "s": 1.75,
+     "thickness": 0.34,
+     "material": "copper"
+    },
+    {
+     "type": "ring",
+     "name": "winding-front",
+     "r": 1.75,
+     "s": 4.65,
+     "thickness": 0.34,
+     "material": "copper"
+    }
+   ]
+  },
+  {
+   "id": "rotor",
+   "name": "Rotor",
+   "shapes": [
+    {
+     "type": "lathe",
+     "name": "drum",
+     "profile": [
+      [
+       0.2,
+       2
+      ],
+      [
+       1.2,
+       2.1
+      ],
+      [
+       1.2,
+       4.3
+      ],
+      [
+       0.2,
+       4.4
+      ]
+     ],
+     "material": "drum-dark",
+     "spool": "fan"
+    },
+    {
+     "type": "lathe",
+     "name": "shaft",
+     "profile": [
+      [
+       0.25,
+       0.1
+      ],
+      [
+       0.25,
+       8
+      ]
+     ],
+     "material": "shaft-light",
+     "spool": "fan"
+    }
+   ]
+  },
+  {
+   "id": "blades",
+   "name": "Blades",
+   "shapes": [
+    {
+     "type": "lathe",
+     "name": "hub",
+     "profile": [
+      [
+       0.2,
+       7.3
+      ],
+      [
+       1.3,
+       7.4
+      ],
+      [
+       1.4,
+       7.9
+      ],
+      [
+       1.4,
+       9.6
+      ],
+      [
+       1,
+       10.2
+      ],
+      [
+       0,
+       10.4
+      ]
+     ],
+     "material": "brass",
+     "spool": "fan"
+    },
+    {
+     "type": "blades",
+     "name": "blade-row",
+     "at": 8.7,
+     "count": 4,
+     "open": true,
+     "chord": [
+      2.2,
+      5.6
+     ],
+     "stagger": [
+      38,
+      66
+     ],
+     "thickness": [
+      0.16,
+      0.08
+     ],
+     "camber": 0.14,
+     "foil": true,
+     "hub": 1.35,
+     "tip": 7.4,
+     "material": "brass",
+     "spool": "fan"
+    }
+   ]
+  },
+  {
+   "id": "guard",
+   "name": "Guard",
+   "shapes": [
+    {
+     "type": "guard",
+     "profile": [
+      [
+       2.6,
+       5.5
+      ],
+      [
+       7.4,
+       6
+      ],
+      [
+       8.5,
+       8.2
+      ],
+      [
+       7.6,
+       11
+      ],
+      [
+       1.6,
+       12
+      ]
+     ],
+     "layer": "guard",
+     "material": "polished"
+    },
+    {
+     "type": "cylinder",
+     "name": "badge",
+     "at": [
+      0,
+      12,
+      0
+     ],
+     "radius": 1.7,
+     "length": 0.25,
+     "sides": 40,
+     "material": "paint-green"
+    }
+   ]
+  },
+  {
+   "id": "foot",
+   "name": "Foot",
+   "shapes": [
+    {
+     "type": "port",
+     "name": "neck",
+     "on": "case-wall",
+     "s": 3.2,
+     "phi": 90,
+     "radius": 0.85,
+     "reach": 10.6,
+     "bore": false,
+     "material": "paint-green"
+    },
+    {
+     "type": "cylinder",
+     "name": "base",
+     "at": [
+      10.8,
+      3.6,
+      90
+     ],
+     "axis": "radial",
+     "radius": [
+      5,
+      4.6
+     ],
+     "length": 0.9,
+     "sides": 64,
+     "material": "paint-green"
+    },
+    {
+     "type": "box",
+     "name": "button",
+     "at": [
+      10.3,
+      6.6,
+      90
+     ],
+     "size": [
+      0.8,
+      0.6,
+      0.5
+     ],
+     "material": "plastic-red"
+    }
+   ]
+  }
+ ],
+ "flows": [
+  {
+   "id": "air",
+   "kind": "cold",
+   "rate": "flow",
+   "from": -2,
+   "to": 16,
+   "count": 170,
+   "inner": [
+    [
+     -2,
+     3.3
+    ],
+    [
+     6,
+     3
+    ],
+    [
+     7.4,
+     1.8
+    ],
+    [
+     10.5,
+     1.7
+    ],
+    [
+     16,
+     1.6
+    ]
+   ],
+   "outer": [
+    [
+     -2,
+     7.4
+    ],
+    [
+     6,
+     7
+    ],
+    [
+     16,
+     7.2
+    ]
+   ],
+   "speed": [
+    [
+     -2,
+     0.5
+    ],
+    [
+     7,
+     0.9
+    ],
+    [
+     11,
+     1.4
+    ],
+    [
+     16,
+     1.3
+    ]
+   ],
+   "parts": [
+    {
+     "part": "blades"
+    }
+   ]
+  }
+ ],
+ "labels": [
+  {
+   "part": "blades",
+   "text": "Each one is slanted, so it shoves the air forward as it sweeps round."
+  },
+  {
+   "part": "coils",
+   "text": "Copper wire that turns into a magnet when electricity runs through it."
+  },
+  {
+   "part": "rotor",
+   "text": "The magnets drag it round, and it turns the blades."
+  },
+  {
+   "part": "guard",
+   "text": "Lets the air through but keeps fingers out."
+  }
+ ],
+ "names": [
+  {
+   "part": "case"
+  },
+  {
+   "part": "foot",
+   "shape": "neck",
+   "name": "Neck"
+  },
+  {
+   "part": "foot",
+   "shape": "base",
+   "name": "Foot"
+  },
+  {
+   "part": "blades",
+   "shape": "hub",
+   "name": "Hub"
+  }
+ ],
+ "steps": [
+  {
+   "name": "Switch on",
+   "caption": "Press the button, and electricity runs up the neck into the copper coils.",
+   "zone": [
+    "foot",
+    "coils"
+   ],
+   "lens": {
+    "look": [
+     "coils"
+    ],
+    "caption": "The copper coils"
+   }
+  },
+  {
+   "name": "Spin",
+   "caption": "The coils become magnets, and their pull drags the rotor round.",
+   "zone": [
+    "coils",
+    "rotor"
+   ],
+   "mark": "turn",
+   "lens": {
+    "look": [
+     "rotor",
+     "coils"
+    ],
+    "caption": "The rotor inside its coils"
+   }
+  },
+  {
+   "name": "Pull",
+   "caption": "The rotor whirls the blades, which draw air in through the back of the guard.",
+   "zone": [
+    "blades",
+    "rotor"
+   ],
+   "flows": [
+    {
+     "flow": "air",
+     "from": -2,
+     "to": 9
+    }
+   ],
+   "mark": "in",
+   "lens": {
+    "look": [
+     "blades"
+    ],
+    "caption": "The slanted blades"
+   }
+  },
+  {
+   "name": "Push",
+   "caption": "The slanted blades throw that air out through the front as a breeze.",
+   "zone": [
+    "blades",
+    "guard"
+   ],
+   "flows": [
+    {
+     "flow": "air",
+     "from": 7,
+     "to": 16
+    }
+   ],
+   "mark": "out",
+   "lens": {
+    "look": [
+     "guard",
+     "blades"
+    ],
+    "caption": "Air leaving the guard"
+   }
+  }
+ ],
+ "facts": "offline"
+}
