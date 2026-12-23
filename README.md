@@ -1,7 +1,7 @@
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/media/logo-dark.svg">
-    <img src="docs/media/logo-light.svg" alt="illustrate" width="420">
+    <source media="(prefers-color-scheme: dark)" srcset="https://boraiks.github.io/illustrate/docs/media/logo-dark.svg">
+    <img src="https://boraiks.github.io/illustrate/docs/media/logo-light.svg" alt="illustrate" width="420">
   </picture>
 </p>
 
@@ -10,7 +10,7 @@
 <p align="center"><a href="https://boraiks.github.io/illustrate/">boraiks.github.io/illustrate</a></p>
 
 <p align="center">
-  <img src="docs/media/tour.gif" alt="A tour of the petrol engine page: two steps play, a slider closes the engine and cuts it open again, two parts are picked, and the engine is turned once round">
+  <img src="https://boraiks.github.io/illustrate/docs/media/tour.gif" alt="A tour of the petrol engine page: two steps play, a slider closes the engine and cuts it open again, two parts are picked, and the engine is turned once round">
 </p>
 
 ## Gallery
@@ -19,29 +19,35 @@ These eight pages come with the skill.
 
 <table>
   <tr>
-    <td width="50%"><a href="https://boraiks.github.io/illustrate/examples/petrol-engine.html"><img src="docs/media/petrol-engine.png" alt="The petrol engine page"></a><br><a href="https://boraiks.github.io/illustrate/examples/petrol-engine.html">Petrol engine</a></td>
-    <td width="50%"><a href="https://boraiks.github.io/illustrate/examples/jet-engine.html"><img src="docs/media/jet-engine.png" alt="The jet engine page"></a><br><a href="https://boraiks.github.io/illustrate/examples/jet-engine.html">Jet engine</a></td>
+    <td width="50%"><a href="https://boraiks.github.io/illustrate/examples/petrol-engine.html"><img src="https://boraiks.github.io/illustrate/docs/media/petrol-engine.png" alt="The petrol engine page"></a><br><a href="https://boraiks.github.io/illustrate/examples/petrol-engine.html">Petrol engine</a></td>
+    <td width="50%"><a href="https://boraiks.github.io/illustrate/examples/jet-engine.html"><img src="https://boraiks.github.io/illustrate/docs/media/jet-engine.png" alt="The jet engine page"></a><br><a href="https://boraiks.github.io/illustrate/examples/jet-engine.html">Jet engine</a></td>
   </tr>
   <tr>
-    <td width="50%"><a href="https://boraiks.github.io/illustrate/examples/submarine.html"><img src="docs/media/submarine.png" alt="The submarine page"></a><br><a href="https://boraiks.github.io/illustrate/examples/submarine.html">Submarine</a></td>
-    <td width="50%"><a href="https://boraiks.github.io/illustrate/examples/water-pump.html"><img src="docs/media/water-pump.png" alt="The water pump page"></a><br><a href="https://boraiks.github.io/illustrate/examples/water-pump.html">Water pump</a></td>
+    <td width="50%"><a href="https://boraiks.github.io/illustrate/examples/submarine.html"><img src="https://boraiks.github.io/illustrate/docs/media/submarine.png" alt="The submarine page"></a><br><a href="https://boraiks.github.io/illustrate/examples/submarine.html">Submarine</a></td>
+    <td width="50%"><a href="https://boraiks.github.io/illustrate/examples/water-pump.html"><img src="https://boraiks.github.io/illustrate/docs/media/water-pump.png" alt="The water pump page"></a><br><a href="https://boraiks.github.io/illustrate/examples/water-pump.html">Water pump</a></td>
   </tr>
   <tr>
-    <td width="50%"><a href="https://boraiks.github.io/illustrate/examples/blender.html"><img src="docs/media/blender.png" alt="The blender page"></a><br><a href="https://boraiks.github.io/illustrate/examples/blender.html">Blender</a></td>
-    <td width="50%"><a href="https://boraiks.github.io/illustrate/examples/kettle.html"><img src="docs/media/kettle.png" alt="The electric kettle page"></a><br><a href="https://boraiks.github.io/illustrate/examples/kettle.html">Electric kettle</a></td>
+    <td width="50%"><a href="https://boraiks.github.io/illustrate/examples/blender.html"><img src="https://boraiks.github.io/illustrate/docs/media/blender.png" alt="The blender page"></a><br><a href="https://boraiks.github.io/illustrate/examples/blender.html">Blender</a></td>
+    <td width="50%"><a href="https://boraiks.github.io/illustrate/examples/kettle.html"><img src="https://boraiks.github.io/illustrate/docs/media/kettle.png" alt="The electric kettle page"></a><br><a href="https://boraiks.github.io/illustrate/examples/kettle.html">Electric kettle</a></td>
   </tr>
   <tr>
-    <td width="50%"><a href="https://boraiks.github.io/illustrate/examples/hair-dryer.html"><img src="docs/media/hair-dryer.png" alt="The hair dryer page"></a><br><a href="https://boraiks.github.io/illustrate/examples/hair-dryer.html">Hair dryer</a></td>
-    <td width="50%"><a href="https://boraiks.github.io/illustrate/examples/ducted-fan.html"><img src="docs/media/ducted-fan.png" alt="The ducted fan page"></a><br><a href="https://boraiks.github.io/illustrate/examples/ducted-fan.html">Ducted fan</a></td>
+    <td width="50%"><a href="https://boraiks.github.io/illustrate/examples/hair-dryer.html"><img src="https://boraiks.github.io/illustrate/docs/media/hair-dryer.png" alt="The hair dryer page"></a><br><a href="https://boraiks.github.io/illustrate/examples/hair-dryer.html">Hair dryer</a></td>
+    <td width="50%"><a href="https://boraiks.github.io/illustrate/examples/ducted-fan.html"><img src="https://boraiks.github.io/illustrate/docs/media/ducted-fan.png" alt="The ducted fan page"></a><br><a href="https://boraiks.github.io/illustrate/examples/ducted-fan.html">Ducted fan</a></td>
   </tr>
 </table>
 
 ## Install
 
-Clone the repository into your Claude Code skills directory:
+Clone the repository into your Claude Code skills directory (about 5 MB):
 
 ```
-git clone https://github.com/boraiks/illustrate ~/.claude/skills/illustrate
+git clone --depth 1 https://github.com/boraiks/illustrate ~/.claude/skills/illustrate
+```
+
+Or let the `skills` installer put it into the project you are in:
+
+```
+npx skills add boraiks/illustrate
 ```
 
 It needs Python 3 and no packages. It is written for and tested with Claude Code.
@@ -61,7 +67,7 @@ illustrate a water pump
 
 ## What it can draw today
 
-Machines built round one axis, upright engines with one cylinder, and a submarine come out well; boxy machines are plainer. Engines with several cylinders, belts, clockwork and car bodies are refused for now. [`reference/spec.md`](reference/spec.md) has the full list.
+Machines built round one axis, fans and wind turbines with open blades, hand pumps, upright engines with one cylinder, and a submarine come out well; boxy machines are plainer. Engines with several cylinders, belts, clockwork and car bodies are refused for now. [`reference/spec.md`](reference/spec.md) has the full list.
 
 ## Roadmap
 

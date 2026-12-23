@@ -6,6 +6,10 @@ __pycache__/
 tests/scratch/
 tests/fuzz-out/
 
+# Pages that the scripts build again (the site keeps them, on the branch gh-pages)
+examples/*.html
+reference/library-sheet.html
+
 # Editor and OS files
 .DS_Store
 Thumbs.db

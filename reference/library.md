@@ -1,6 +1,6 @@
 # Picture library
 
-The pictures of the side boxes and the fact card are small pen and wash drawings of the props below, floating on the page. How to compose one: `spec.md`, Pictures. To see every prop drawn that way: `library-sheet.html`. The settings belong to the older scenes only (`library-sheet.html?side=scene` shows everything as it looks there).
+The pictures of the side boxes and the fact card are small pen and wash drawings of the props below, floating on the page. How to compose one: `spec.md`, Pictures. To see every prop drawn that way, in a browser: https://boraiks.github.io/illustrate/reference/library-sheet.html, or the same page made here by `py scripts/contact_sheet.py`. The settings belong to the older scenes only (`?side=scene` after its address shows everything as it looks there).
 
 <!-- props:begin (written by scripts/contact_sheet.py) -->
 
@@ -368,7 +368,7 @@ Weather and nature already in the library: `cloud`, `rain`, `hail`, `gust`, `fla
 
 ## Seeing the pieces
 
-`reference/library-sheet.html` draws every prop and flat piece (with `?side=scene`, the settings too). `py scripts/contact_sheet.py` writes it, and the prop lists above, again after the library changes.
+`py scripts/contact_sheet.py` writes a page that draws every prop and flat piece (`reference/library-sheet.html`; with `?side=scene`, the settings too), and the prop lists above, again after the library changes.
 
 ## Composing a picture
 
