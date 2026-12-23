@@ -1,0 +1,23 @@
+{
+ "about": "a system that names no part",
+ "base": "ducted-fan",
+ "expect": "has no parts, so nothing would carry its colour",
+ "patch": [
+  {
+   "set": "systems",
+   "value": [
+    {
+     "name": "Moves the air",
+     "parts": [
+      "rotor",
+      "shaft"
+     ]
+    },
+    {
+     "name": "Straightens it",
+     "parts": []
+    }
+   ]
+  }
+ ]
+}

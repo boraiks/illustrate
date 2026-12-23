@@ -1,0 +1,25 @@
+{
+ "about": "two systems are accepted",
+ "base": "ducted-fan",
+ "expect": "pass",
+ "patch": [
+  {
+   "set": "systems",
+   "value": [
+    {
+     "name": "Moves the air",
+     "parts": [
+      "rotor",
+      "shaft"
+     ]
+    },
+    {
+     "name": "Straightens it",
+     "parts": [
+      "vanes"
+     ]
+    }
+   ]
+  }
+ ]
+}

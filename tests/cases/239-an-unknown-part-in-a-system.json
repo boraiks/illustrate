@@ -1,0 +1,25 @@
+{
+ "about": "a part that is not on the page",
+ "base": "ducted-fan",
+ "expect": "systems/1/parts/0: unknown part 'wing'",
+ "patch": [
+  {
+   "set": "systems",
+   "value": [
+    {
+     "name": "Moves the air",
+     "parts": [
+      "rotor",
+      "shaft"
+     ]
+    },
+    {
+     "name": "Straightens it",
+     "parts": [
+      "wing"
+     ]
+    }
+   ]
+  }
+ ]
+}

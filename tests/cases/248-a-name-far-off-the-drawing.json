@@ -1,0 +1,15 @@
+{
+ "about": "a small label's point so far out that it lies behind the reader",
+ "base": "ducted-fan",
+ "expect": "the point [90, 0.98, 3.52] of 'Intake lip' lies beside the drawing",
+ "patch": [
+  {
+   "set": "names/4/anchors/1",
+   "value": [
+    90,
+    0.98,
+    3.52
+   ]
+  }
+ ]
+}

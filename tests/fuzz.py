@@ -367,6 +367,23 @@ def follow_variant(d, rnd):
     return "follow %s -> %s" % (p["id"], json.dumps([mv, [s.get("sweep") for s in d.get("steps") or []][-1:]])[:110])
 
 
+def system_variant(d, rnd):
+    """parts sorted into systems: mostly well, sometimes with a slip"""
+    ids = [p["id"] for p in d.get("parts") or [] if isinstance(p, dict) and isinstance(p.get("id"), str)]
+    rnd.shuffle(ids)
+    n = rnd.choice([1, 2, 2, 2, 3, 3, 3, 4, 4, 4, 5])
+    S = [{"name": rnd.choice(["Moves the air", "Turns", "Holds", "Leads the water", "Heats", "Steers"]) + (" " + "abcde"[i] if rnd.random() < 0.8 else ""), "parts": ids[i::n][:rnd.choice([1, 2, 4])]} for i in range(n)]
+    for s in S:
+        if rnd.random() < 0.2:
+            s["color"] = rnd.choice(["blue", "red", "yellow", "green", "blue", "red", "yellow", "green", "pink", "#123456", None, 3, ["red"], {}])
+    if rnd.random() < 0.3:
+        s = rnd.choice(S)
+        k = rnd.choice(["name", "parts", "color", "extra"])
+        s[k] = rnd.choice(["", None, 7, [], {}, [ids[0]] if ids else [], [["rod"]], [None], "Far too long a name for this", True])
+    d["systems"] = S if rnd.random() < 0.95 else rnd.choice([{}, "x", None, 3, [1, 2], [None, None], [[], []]])
+    return " + systems %s" % json.dumps(d["systems"])[:90]
+
+
 def mutate(base, rnd):
     d = copy.deepcopy(base)
     if any(isinstance(k, dict) and "slide" in k for k in (d.get("links") or {}).values()) and rnd.random() < 0.6:
@@ -453,10 +470,12 @@ def main(argv):
         base = json.loads((ROOT / "examples" / (name + ".json")).read_text(encoding="utf-8"))
         n = per // 2 if name in ("jet-engine", "petrol-engine", "submarine") else per
         for i in range(n):
-            m, desc = mutate(base, rnd)
+            m, desc = mutate(base, rnd) if rnd.random() < 0.88 else (copy.deepcopy(base), "as it is")
             if rnd.random() < 0.25:         # what stands outside a step, in white or by a word that is none
                 m["outsideStep"] = rnd.choice(["white", "white", "white", "faded", "paper", True, 1, None, ["white"], {"white": 1}])
                 desc += " + outsideStep %s" % json.dumps(m["outsideStep"])
+            if rnd.random() < 0.3 or desc.startswith("as it is"):
+                desc += system_variant(m, rnd)
             tasks.append((name, i, m, desc))
     t0 = time.time()
     res = []

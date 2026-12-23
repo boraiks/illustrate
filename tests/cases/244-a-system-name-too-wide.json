@@ -1,0 +1,25 @@
+{
+ "about": "a name the small legend cannot hold",
+ "base": "ducted-fan",
+ "expect": "too wide for the small legend",
+ "patch": [
+  {
+   "set": "systems",
+   "value": [
+    {
+     "name": "Moves the air",
+     "parts": [
+      "rotor",
+      "shaft"
+     ]
+    },
+    {
+     "name": "Counterrotating straightener",
+     "parts": [
+      "vanes"
+     ]
+    }
+   ]
+  }
+ ]
+}

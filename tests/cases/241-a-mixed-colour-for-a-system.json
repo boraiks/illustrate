@@ -1,0 +1,26 @@
+{
+ "about": "a hex value where a colour word belongs",
+ "base": "ducted-fan",
+ "expect": "is not one of the colours a system can have",
+ "patch": [
+  {
+   "set": "systems",
+   "value": [
+    {
+     "name": "Moves the air",
+     "parts": [
+      "rotor",
+      "shaft"
+     ],
+     "color": "#3366cc"
+    },
+    {
+     "name": "Straightens it",
+     "parts": [
+      "vanes"
+     ]
+    }
+   ]
+  }
+ ]
+}

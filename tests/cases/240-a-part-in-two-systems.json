@@ -1,0 +1,26 @@
+{
+ "about": "one part, two colours",
+ "base": "ducted-fan",
+ "expect": "'shaft' already belongs to 'Moves the air'",
+ "patch": [
+  {
+   "set": "systems",
+   "value": [
+    {
+     "name": "Moves the air",
+     "parts": [
+      "rotor",
+      "shaft"
+     ]
+    },
+    {
+     "name": "Straightens it",
+     "parts": [
+      "vanes",
+      "shaft"
+     ]
+    }
+   ]
+  }
+ ]
+}

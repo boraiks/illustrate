@@ -1,0 +1,17 @@
+{
+ "about": "one system written as an object",
+ "base": "ducted-fan",
+ "expect": "systems is a list",
+ "patch": [
+  {
+   "set": "systems",
+   "value": {
+    "name": "Moves the air",
+    "parts": [
+     "rotor",
+     "shaft"
+    ]
+   }
+  }
+ ]
+}

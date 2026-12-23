@@ -1,0 +1,19 @@
+{
+ "about": "a single system has nothing to be told from",
+ "base": "ducted-fan",
+ "expect": "there is only one system",
+ "patch": [
+  {
+   "set": "systems",
+   "value": [
+    {
+     "name": "Moves the air",
+     "parts": [
+      "rotor",
+      "shaft"
+     ]
+    }
+   ]
+  }
+ ]
+}

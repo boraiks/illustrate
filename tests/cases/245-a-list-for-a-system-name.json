@@ -1,0 +1,27 @@
+{
+ "about": "a list where the name belongs",
+ "base": "ducted-fan",
+ "expect": "systems/1/name",
+ "patch": [
+  {
+   "set": "systems",
+   "value": [
+    {
+     "name": "Moves the air",
+     "parts": [
+      "rotor",
+      "shaft"
+     ]
+    },
+    {
+     "name": [
+      "Straightens"
+     ],
+     "parts": [
+      "vanes"
+     ]
+    }
+   ]
+  }
+ ]
+}

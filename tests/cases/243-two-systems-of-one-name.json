@@ -1,0 +1,25 @@
+{
+ "about": "the same name twice",
+ "base": "ducted-fan",
+ "expect": "two systems are called",
+ "patch": [
+  {
+   "set": "systems",
+   "value": [
+    {
+     "name": "Moves the air",
+     "parts": [
+      "rotor",
+      "shaft"
+     ]
+    },
+    {
+     "name": "moves the air",
+     "parts": [
+      "vanes"
+     ]
+    }
+   ]
+  }
+ ]
+}

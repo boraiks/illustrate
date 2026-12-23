@@ -15,6 +15,7 @@ SECTIONS = [
   ("detail", "\"auto\" or \"off\"", "\"auto\"", "automatic detailing (seams, bolts, vents, grips, clamps); off keeps only what you wrote"),
   ("sidePictures", "\"book\" or \"scene\"", "\"book\"", "how the pictures in the boxes and on the fact card are drawn: pen and wash on bare paper, or the older little lit settings. ?side=scene or ?side=book after the page's address overrides it"),
   ("outsideStep", "\"faded\" or \"white\"", "\"faded\"", "how a step draws the parts it is not about: in their colours, paler, or as white paper held by ink lines, so that colour is left only on the parts in the step's zone. See What a step is not about"),
+  ("systems", "list of 2 to 4", "none", "groups of parts that do one job: each group gets one calm colour across the whole drawing, every other part is plain metal, and a small legend names them. See One colour for one system"),
   ("meta", "object", "required", "title and text"),
   ("view", "object", "solved by the build", "leave out; the build frames the drawing"),
   ("walls", "object of tables", "none", "named radius tables {name: [[s, r], ...]}, s rising"),
@@ -50,6 +51,10 @@ SECTIONS = [
  ("cut", "cut", [
   ("layers", "object {name: [from, to]}", "required", "wedges cut toward the reader, degrees, from <= to; inner layers narrower"),
  ], '{"layers": {"shell": [-130, 40], "core": [-100, 10]}}'),
+ ("system", "systems[]", [
+  ("name", "1 to 3 words", "required", "what this group of parts does, as the legend says it"), ("parts", "list of part ids", "required", "the parts that do it; a part belongs to one system at most"),
+  ("color", "\"blue\", \"red\", \"yellow\" or \"green\"", "picked by the build", "a colour word, not a mixed colour; one system each"),
+ ], '{"name": "Turns the wheel", "parts": ["piston", "rod", "crank"], "color": "red"}'),
  ("material", "materials.NAME", [
   ("role", "role name (see Roles)", "required", "the look"),
   ("seams", "list of up to 4 s", "none", "panel lines round the part"),

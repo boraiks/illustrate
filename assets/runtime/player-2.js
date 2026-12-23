@@ -56,6 +56,7 @@ function updateEmphasis(dt){
     N.el.classList.toggle('on', on); N.el.classList.toggle('q', q); N.el.classList.toggle('hov', hv);
     N.lines.forEach(l => { l.setAttribute('stroke', q && !hv ? '#d2d2d2' : on || hv ? '#1a1a1a' : '#555'); l.setAttribute('stroke-width', em === N.id ? 1.1 : hv ? 0.95 : 0.7); });
   });
+  LEGEND.forEach(G => G.el.classList.toggle('q', em ? !G.parts.includes(em) : zone.length > 0 && !G.parts.some(p => zone.includes(p))));
   showNames();
   BOXES.forEach(B => { const on = !!B.part && em === B.part; B.el.classList.toggle('on', on); B.el.classList.toggle('q', !!em && !on);
     B.el.classList.toggle('hov', !!B.part && hover === B.part);
@@ -139,6 +140,16 @@ NAMES.forEach((N, i) => {
   d.addEventListener('click', e => { e.stopPropagation(); if (pinned === N.id) release(); else { pinned = N.id; pinnedSpool = null; } });
   d.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' '){ e.preventDefault(); e.stopPropagation(); d.click(); } });
 });
+/* ---------------- the legend of the systems ----------------
+   Small, in room the build found free in every step and every turned view. In a step, or with a part picked, the systems
+   it is about stay dark and the others step back, as the labels do; the colour chips always keep their colour. */
+const LEGEND = DATA.legend && SYSTEMS ? (function(){
+  const G = DATA.legend, el = document.createElement('ul'), n = G.columns.length; el.id = 'legend'; el.dataset.block = 'legend'; el.setAttribute('aria-label', 'What the colours mean');
+  el.style.cssText = 'left:' + G.box[0] + 'px;top:' + G.box[1] + 'px;width:' + (G.box[2] - G.box[0]) + 'px;height:' + (G.box[3] - G.box[1]) + 'px';
+  const rows = SYSTEMS.map((s, i) => { const li = document.createElement('li'), chip = document.createElement('i'), c = new T.Color(LOOK.system[s.color]).multiply(PAL3[3]);
+    li.style.cssText = 'left:' + G.columns[i % n] + 'px;top:' + Math.floor(i/n)*G.line + 'px'; chip.style.background = '#' + c.getHexString(); li.append(chip, s.name); el.appendChild(li); return {el:li, parts:s.parts}; });
+  labelsEl.appendChild(el); return rows;
+})() : [];
 // does the drawing keep clear of this name in the view on the page (or the one it is moving to)? The build tried the plain
 // views, and turned ones at five angles across by three up and down
 function nameClear(N){

@@ -108,6 +108,28 @@ Every close-up, chosen or written by hand, is then measured by the same gate: sh
 
 To steer it: `look` (other parts), `hide`, `recipe` (`section`, `rotor`, `inside`, `whole`), `from`, `zoom`. `{"same": 2}` borrows step 2's view; the flow and the arrows in it are the borrowing step's own. Raw `eye`, `at`, `fov`, `show` remain the escape hatch, measured like the rest. The top-level `lens` picks which step's close-up the opening page and the switched-off page show.
 
+## One colour for one system
+
+A machine is easier to read when a colour means something. `systems` names two to four groups of parts that each do one job; the build gives every group one colour, wherever its parts are:
+
+```json
+"systems": [
+  {"name": "Leads the steam", "parts": ["steam-pipe", "chest", "cylinder", "outlet"]},
+  {"name": "Turns the wheel", "parts": ["piston", "crosshead", "rod", "crank", "flywheel"]},
+  {"name": "Moves the valve", "parts": ["valve", "eccentric"]}]
+```
+
+- **You name systems, not shades.** The colours are the page's own calm tints: blue, red, yellow and green, handed out in that order. `"color": "yellow"` asks for one of them where it is the natural one (water blue, electricity yellow); each belongs to one system only. The first three can be told apart by colour-blind readers too, so with four systems let green and red stand on parts that are far apart or differ in shape.
+- **A part belongs to one system or to none.** A part in none keeps its lightness and finish and loses its tint: it is plain metal, so that no colour on the page is without a meaning. Seams, ribs, brushed and polished surfaces stay as they are, and so do cut faces.
+- **What shows a state keeps its own colour**, inside a system or not: a material that turns into another (`becomes`), a glowing wire, a flame, water, steam and glass. A part made only of such things cannot be in a system.
+- **Flows keep the colour of what flows** (blue air, orange heat). When the build picks a system's colour, it does not take the one that a flow of its parts (`flows[].parts`) already has, as long as another is free.
+- **The legend** is a chip of colour and a name for each system. It is placed last of all, after the small labels, in room that is free on the opening page, in every step and from every side the reader can turn to. Nothing moves for it. If there is no such room it is left out, and the build's notes say so; the colours stay.
+- **In a step** the systems it is about stay dark in the legend and the others turn grey. A picked part ghosts the rest as on any page, keeps its system's colour, and leaves only its own system dark in the legend.
+- **With `"outsideStep": "white"`** the two work as one: in a step only its parts have colour, and the colour says which system they belong to. The opening page shows all systems at once.
+- **Close-ups** show the same colours. The `machine` prop in a strip has its own `paint` list: use the same colour words there.
+
+The build refuses one system alone, more than four, a system without parts, a part in two systems, the same colour or name twice, and a mixed colour (`#a0b1c2`). It warns when nothing of a system can be seen on the opening page.
+
 ## What a step is not about
 
 In a step the parts in its `zone` keep their full colour. The rest steps back in one of two ways, chosen for the whole page with the top-level `outsideStep`:
@@ -370,6 +392,7 @@ Before the book style the side pictures were small lit scenes: props in a settin
 | `detail` | "auto" or "off" | "auto" | automatic detailing (seams, bolts, vents, grips, clamps); off keeps only what you wrote |
 | `sidePictures` | "book" or "scene" | "book" | how the pictures in the boxes and on the fact card are drawn: pen and wash on bare paper, or the older little lit settings. ?side=scene or ?side=book after the page's address overrides it |
 | `outsideStep` | "faded" or "white" | "faded" | how a step draws the parts it is not about: in their colours, paler, or as white paper held by ink lines, so that colour is left only on the parts in the step's zone. See What a step is not about |
+| `systems` | list of 2 to 4 | none | groups of parts that do one job: each group gets one calm colour across the whole drawing, every other part is plain metal, and a small legend names them. See One colour for one system |
 | `meta` | object | required | title and text |
 | `view` | object | solved by the build | leave out; the build frames the drawing |
 | `walls` | object of tables | none | named radius tables {name: [[s, r], ...]}, s rising |
@@ -428,6 +451,18 @@ Before the book style the side pictures were small lit scenes: props in a settin
 
 ```json
 {"layers": {"shell": [-130, 40], "core": [-100, 10]}}
+```
+
+### systems[]
+
+| key | type and range | default | meaning |
+|---|---|---|---|
+| `name` | 1 to 3 words | required | what this group of parts does, as the legend says it |
+| `parts` | list of part ids | required | the parts that do it; a part belongs to one system at most |
+| `color` | "blue", "red", "yellow" or "green" | picked by the build | a colour word, not a mixed colour; one system each |
+
+```json
+{"name": "Turns the wheel", "parts": ["piston", "rod", "crank"], "color": "red"}
 ```
 
 ### materials.NAME

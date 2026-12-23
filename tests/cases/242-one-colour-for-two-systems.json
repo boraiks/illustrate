@@ -1,0 +1,27 @@
+{
+ "about": "the same colour asked for twice",
+ "base": "ducted-fan",
+ "expect": "red already belongs to 'Moves the air'",
+ "patch": [
+  {
+   "set": "systems",
+   "value": [
+    {
+     "name": "Moves the air",
+     "parts": [
+      "rotor",
+      "shaft"
+     ],
+     "color": "red"
+    },
+    {
+     "name": "Straightens it",
+     "parts": [
+      "vanes"
+     ],
+     "color": "red"
+    }
+   ]
+  }
+ ]
+}

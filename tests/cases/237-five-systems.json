@@ -1,0 +1,42 @@
+{
+ "about": "more systems than colours that stay apart",
+ "base": "ducted-fan",
+ "expect": "too many to tell apart",
+ "patch": [
+  {
+   "set": "systems",
+   "value": [
+    {
+     "name": "Job one",
+     "parts": [
+      "duct"
+     ]
+    },
+    {
+     "name": "Job two",
+     "parts": [
+      "motor"
+     ]
+    },
+    {
+     "name": "Job three",
+     "parts": [
+      "rotor"
+     ]
+    },
+    {
+     "name": "Job four",
+     "parts": [
+      "vanes"
+     ]
+    },
+    {
+     "name": "Job five",
+     "parts": [
+      "shaft"
+     ]
+    }
+   ]
+  }
+ ]
+}

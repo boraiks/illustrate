@@ -114,7 +114,7 @@ def main():
         n = sum(x.startswith("=") for x in names) + 40
         lines, bare = [ex.submit(one, x) for x in names[:n]], [ex.submit(build_one, (x, {"names": None})) for x in NAMED]
         ready = dict([(x[1:] + "{}", r.result()[3]) for x, r in zip(names, lines) if x.startswith("=")] + [r.result() for r in bare])
-        longer = [ex.submit(aside, (t, ready)) for t in ("name_tests", "lens_gate_tests", "window_tests", "line_tests", "runtime_checks", "mech_tests", "change_tests", "follow_tests", "steam_tests", "closeup_tests", "surround_tests", "hidden_tests")]
+        longer = [ex.submit(aside, (t, ready)) for t in ("name_tests", "lens_gate_tests", "window_tests", "line_tests", "runtime_checks", "mech_tests", "change_tests", "follow_tests", "steam_tests", "closeup_tests", "surround_tests", "hidden_tests", "system_tests")]
         lines += [ex.submit(one, x) for x in names[n:]]
         for line, bad, sets, _ in (r.result() for r in lines):
             print(line, flush=True)
@@ -404,6 +404,62 @@ def change_tests():
     pts = [q[1] for q in OL.sample_parts({"walls": {}, "parts": [p for p in out["parts"] if p["id"] in ("spring", "lever")]}, 0.5, 24, sweep=True) if q[3] == "spring"]
     bad += say(sp["held"] == "from" and sp["to"] - sp["from"] - 4.4 > 2.05 * sp["wire"] * sp["turns"] and min(pts) < sp["from"] + 0.1, "the toaster's spring is held at its lower end, and shortest it still has room for its %d turns" % sp["turns"])
     bad += say(out["materials"]["slice"] == {"role": "bread", "becomes": "toast", "by": "crust"} and "crust" in [g["of"] for g in out["motion"]["gauges"]], "the bread's colour follows a quantity that a gauge shows")
+    return bad
+
+
+def system_tests():
+    """one colour for one system: nothing on the page moves for it, its legend stands free, and its colours are the page's"""
+    import re
+    import route as RO
+    import systems as SY
+    bad = 0
+
+    def say(ok, what):
+        print(("PASS" if ok else "FAIL") + "  systems: " + what)
+        return not ok
+    load = lambda n: json.loads((ROOT / "examples" / (n + ".json")).read_text(encoding="utf-8"))
+    ask = {"kettle": 2, "submarine": 4, "petrol-engine": 3}
+    moved, tight, notes = [], [], []
+    for name, n in ask.items():
+        d = load(name)
+        ids = [p["id"] for p in d["parts"] if any(SY.paintable(d, sh) for sh in p["shapes"])][:2 * n]
+        d["systems"] = [{"name": "Job " + "abcd"[i], "parts": ids[i::n]} for i in range(n)]
+        R, out = validate.validate(d)
+        plain = built(name)
+        if R.errors:
+            moved.append("%s: %s" % (name, R.errors[0]))
+            continue
+        moved += ["%s %s" % (name, k) for k in sorted(set(out) | set(plain)) if k not in ("systems", "legend") and out.get(k) != plain.get(k)]
+        notes += [x for x in R.notes if "coloured by system" in x]
+        if "legend" not in out:
+            tight.append(name + " has none")
+            continue
+        r = out["legend"]["box"]
+        near = [nm for k in [None, "off"] + list(range(len(d["steps"]))) for nm, q in validate.page_blocks(out, k).items() if "of the page" not in nm and validate.gap(r, q) < 16] + ["the name '%s'" % q["name"] for q in out.get("names") or [] if validate.gap(r, q["box"]) < 16]
+        paths = [P for q in out["routes"].values() for P in (q["labels"] + [q["lens"]] + q["boxes"] + [P for N in q.get("names") or [] if N for P in N]) if P]
+        near += ["a line" for P in paths if any(RO.hits(a, b, r, RO.M) for a, b in zip(P, P[1:]))]
+        tight += ["%s: %s" % (name, x) for x in sorted(set(near))]
+    bad += say(not moved, "the hero, the labels, the names, the lines and the boxes are where they were without systems" + ("" if not moved else ": " + "; ".join(moved[:4])))
+    bad += say(not tight and len(notes) == 3, "the legend keeps clear of every text, box and line in all states, and the notes say where it stands" + ("" if not tight else ": " + "; ".join(tight[:4])))
+    # a page without room: the colours stay, the legend goes, and the build says so
+    d, spec = load("ducted-fan"), SY.SPEC
+    d["systems"] = [{"name": "Moves the air", "parts": ["rotor", "shaft"]}, {"name": "Straightens it", "parts": ["vanes"]}]
+    SY.SPEC = dict(spec, area=[500, 800, 200, 420])      # the middle of the drawing
+    try:
+        R, out = validate.validate(d)
+    finally:
+        SY.SPEC = spec
+    ok = not R.errors and "legend" not in out and [s["color"] for s in out["systems"]] == ["red", "blue"] and any("it was left out" in x for x in R.notes)
+    bad += say(ok, "without free room the legend is left out and the notes say so; the colours stay" + ("" if ok else ": %s %s" % (R.errors[:1], out and out.get("systems"))))
+    give = lambda S, flows=(): (lambda q: (SY.colour(q), [s["color"] for s in q["systems"]])[1])({"systems": copy.deepcopy(S), "flows": list(flows)})
+    S = [{"name": "a", "parts": ["p"]}, {"name": "b", "parts": ["q"]}, {"name": "c", "parts": ["r"]}, {"name": "d", "parts": ["s"]}]
+    ok = give(S) == ["blue", "red", "yellow", "green"] and give(S[:2], [{"kind": "cold", "parts": [{"part": "p"}]}]) == ["red", "blue"] and give([S[0], dict(S[1], color="blue")]) == ["red", "blue"]
+    bad += say(ok, "colours are given out in one order, past those asked for and past the colour of a flow in the same parts" + ("" if ok else ": %s" % give(S)))
+    js = (ROOT / "assets" / "runtime" / "player-1.js").read_text(encoding="utf-8")
+    tints = dict(re.findall(r"(\w+):'(#[0-9a-f]{6})'", re.search(r"system:\{([^}]*)\}", js).group(1)))
+    roles = set(re.findall(r"'[a-z-]+':\{c:'(#[0-9a-f]{6})'", js))
+    ok = set(tints) == set(SY.COLOURS) | {"plain"} and all(tints[c] in roles for c in SY.COLOURS)
+    bad += say(ok, "the page knows the same colours, and each is the tint of one of its painted materials" + ("" if ok else ": %s" % tints))
     return bad
 
 

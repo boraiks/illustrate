@@ -291,8 +291,8 @@ def place(V, R, d, center, dist, off, scene, states, sight):
         others.append(more)
         pieces.append(of)
         for a in [a for q in g for a in q] if all(ok) and (n.get("anchors") or isinstance(n.get("fork"), list)) else []:
-            x, y = base.project([OL.spot(F, a)])[0]
-            if body.free([x - 5, y - 5, x + 5, y + 5]):
+            q = base.project([OL.spot(F, a)])[0]        # nothing: so far off that it is behind the reader
+            if not q or body.free([q[0] - 5, q[1] - 5, q[0] + 5, q[1] + 5]):
                 R.err("names/%d/%s" % (j, "fork" if n.get("fork") else "anchors"), "the point %s of '%s' lies beside the drawing, not on it" % (a, n.get("name") or title[n["part"]]),
                       "Give a point on the surface: r as the profile has it at that s; or name the shape and let the build find points.")
         if not all(ok):

@@ -24,6 +24,7 @@ import thumbs as TH  # noqa: E402
 import lens as LN  # noqa: E402
 import scenes as SC  # noqa: E402
 import names as NM  # noqa: E402
+import systems as SY  # noqa: E402
 import expand as EX  # noqa: E402
 import moves as MV  # noqa: E402
 import mech as MX  # noqa: E402
@@ -193,7 +194,7 @@ STRUCT = {
     "parts/*": {"shapes": list, "air": dict}, "parts/*/shapes/*": {},
     "flows/*": {"parts": list, "heat": dict, "path": list}, "flows/*/parts/*": {},
     "labels/*": {"anchors": list}, "names/*": {"anchors": list},
-    "steps/*": {"zone": list, "flows": list, "marks": list, "cut": dict, "camera": list, "thumb": dict}, "steps/*/flows/*": {}, "steps/*/marks/*": {},
+    "steps/*": {"zone": list, "flows": list, "marks": list, "cut": dict, "camera": list, "thumb": dict}, "steps/*/flows/*": {}, "steps/*/marks/*": {}, "steps/*/lens": {"marks": list, "show": list},
     "boxes/*": {"captions": list, "frames": list, "picture": dict, "bookPicture": dict, "sources": list, "anchors": list}, "boxes/*/bookPicture": {"items": list, "notes": list, "patch": dict}, "boxes/*/bookPicture/items/*": {}, "boxes/*/bookPicture/notes/*": {}, "boxes/*/sources/*": {}, "boxes/*/frames/*": {"change": dict, "add": list, "remove": list, "items": list, "notes": list}, "boxes/*/frames/*/add/*": {}, "boxes/*/frames/*/items/*": {}, "boxes/*/frames/*/notes/*": {}, "boxes/*/picture": {"items": list, "place": dict}, "boxes/*/picture/items/*": {},
     "facts/*": {"picture": dict, "bookPicture": dict, "source": dict}, "facts/*/bookPicture": {"items": list, "notes": list, "patch": dict}, "facts/*/bookPicture/items/*": {}, "facts/*/bookPicture/notes/*": {}, "facts/*/picture": {"items": list, "place": dict}, "facts/*/picture/items/*": {},
     "lens": {"opening": dict, "off": dict},
@@ -2998,7 +2999,7 @@ def _validate(d):
     if not isinstance(d, dict):
         R.err("", "the file should hold one JSON object", "See the example in reference/spec.md.")
         return R, None
-    top = {"format", "orientation", "detail", "sidePictures", "outsideStep", "meta", "view", "walls", "cut", "materials", "spools", "motion", "parts", "flows", "labels", "names", "steps", "lens", "boxes", "facts", "axes", "links", "cycle"}
+    top = {"format", "orientation", "detail", "sidePictures", "outsideStep", "systems", "meta", "view", "walls", "cut", "materials", "spools", "motion", "parts", "flows", "labels", "names", "steps", "lens", "boxes", "facts", "axes", "links", "cycle"}
     check_keys(R, "", d, top, {"format", "meta", "parts", "motion", "labels", "steps"})
     if d.get("orientation", "horizontal") not in ("horizontal", "upright"):
         R.err("orientation", "orientation is \"horizontal\" (the default: the axis lies left to right) or \"upright\" (the axis stands up, on a base)",
@@ -3359,6 +3360,8 @@ def _validate(d):
                 R.err("motion/hand/parts/%d" % j, "unknown part %r" % x, "Name the parts the reader grabs to turn it.")
         num(R, "motion/hand/max", hand.get("max"), 0.01, 1)
     check_names(R, C, d)
+    if "systems" in d:
+        SY.check(sys.modules[__name__], R, C, d)
     # labels
     labels = d.get("labels") or []
     if not isinstance(labels, list) or not (1 <= len(labels) <= LIMITS["labels"]):
@@ -3661,6 +3664,8 @@ def _validate(d):
             return R, None
     EX.plan_cuts(R, d)
     out = copy.deepcopy(d)
+    if "systems" in out:
+        SY.colour(out)
     mech = MX.attach(out) if "axes" in d else None
     timed = ST.expand(out, mech) if mech else None
     if timed:
@@ -3723,6 +3728,8 @@ def _validate(d):
     states, sight = got
     if not R.errors:
         NM.place(sys.modules[__name__], R, out, center, dist, off, scene, states, sight)      # last: nothing moves for them
+        if out.get("systems") and not R.errors:
+            SY.place(sys.modules[__name__], R, out, center, dist, off, scene, states, sight)
     check_words(R, d)
     if R.errors:
         return R, None

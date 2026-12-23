@@ -11,6 +11,8 @@ const LOOK = {
   flow:{across:2, per:4, len:1.3, rest:0.05, on:0.72, open:0.6, base:0.28,
         col:{cold:'#3f7fc6', hot:'#d8742c', gas:'#3f7fc6', liquid:'#2b8fa3', electric:'#d9a514', oil:'#8a5a1c', smoke:'#5f5a66'}, w:{cold:1.1}},
   turn:{w:1.5, hl:7, hw:7, push:[1.8, 9, 9], col:'#b3261e'},
+  // one colour for one system: the tints of the painted roles above, and the plain metal of everything that is in no system
+  system:{blue:'#93b8f2', red:'#ff8f7e', yellow:'#ffd96a', green:'#a7d995', plain:'#ececf4'},
   ghost:0.5,
   lens:{cx:1140, cy:312, r:100, half:[-100, 80]},
   view:{az:-25, el:15, azMin:-12, azMax:22, elMin:-5, elMax:5, fov:16, ox:-62, oy:70, fit:[0.011, 0.012, 0.06, 0.004, 20]},
@@ -203,6 +205,18 @@ function fit(){
 /* ---------------- materials ---------------- */
 const PAPER = new T.Color(COL.paper), INK = new T.Color(COL.ink), INKQ = new T.Color(COL.inkQ), CUTC = new T.Color(COL.cut);
 const PXR = {value:1};   // device pixels per page pixel, for patterns drawn in screen space
+/* "systems": parts that do one job share one colour. Their finish stays (gloss, seams, ribs, brushed or smooth), only the
+   tint is the system's; a part in no system keeps its lightness and loses its tint. What glows, is see-through or changes
+   its colour by itself (becomes) keeps its own look: there the colour tells a state. */
+const SYSTEMS = DATA.systems || null, SYSTEM_OF = {};
+if (SYSTEMS) SYSTEMS.forEach(s => s.parts.forEach(p => { SYSTEM_OF[p] = s; }));
+function tinted(id, sp, role, own){
+  if (!SYSTEMS || sp.glass || sp.emit || own || role === 'marking') return sp;
+  const s = SYSTEM_OF[id];
+  if (s) return Object.assign({}, sp, {c:LOOK.system[s.color], val:Math.max(sp.val ?? 1, 0.92), off:Math.max(sp.off ?? 0, 0.1), env:Math.min(sp.env ?? 0.5, 0.5), warm:0});
+  const light = h => { const c = parseInt(h.slice(1), 16); return 0.2126*(c >> 16) + 0.7152*((c >> 8) & 255) + 0.0722*(c & 255); }, c0 = sp.c || '#ffffff', k = Math.min(1.05, light(c0)/light(LOOK.system.plain));
+  return Object.assign({}, sp, {c:mixHex('#000000', LOOK.system.plain, Math.min(1, k))});
+}
 const PAL3 = LOOK.palette.map(h => new T.Color(h));
 const GLOW = Object.assign({by:null, s:[-1e5, -99999, 1e5, 100001], r:[-1, 0]}, (DATA.motion && DATA.motion.glow) || {});
 /* metal, drawn the way an airbrush illustrator draws it: a value from a broad soft terminator and from banded
@@ -423,6 +437,7 @@ const hotMats = [];   // hot-section metal, which glows faintly while the glow q
 function M(id, name, o){
   const dm = (DATA.materials || {})[name], role = dm ? dm.role : name, sp = Object.assign({}, ROLES[role] || ROLES.casing);
   if (dm){ ['seams', 'ribs', 'rivets'].forEach(k => { if (dm[k]) sp[k] = dm[k]; }); }
+  if (SYSTEMS) Object.assign(sp, tinted(id, sp, role, dm && dm.becomes));
   if (sp.glass){ const m = clearMat(id, {c:sp.c, body:sp.body, rim:1}); m.userData.glass = true; return m; }
   const m = metal(id, sp, o); if (dm && dm.becomes) turnInto(m, sp, Object.assign({}, ROLES[dm.becomes]), dm.by); return m;
 }
@@ -1249,6 +1264,7 @@ function buildShape(part, sh){
     g.addGroup(0, (R-1)*NA*6, 0); g.addGroup((R-1)*NA*6, idx.length - (R-1)*NA*6, 1);
     const Lc = (sh.layer || sh.clip) ? clipFor(sh.layer || sh.clip) : null;
     const mk = (role, dark) => { const dm = (DATA.materials || {})[role], sp = Object.assign({}, ROLES[dm ? dm.role : role] || ROLES.casing);
+      if (SYSTEMS) Object.assign(sp, tinted(id, sp, dm ? dm.role : role, dm && dm.becomes));
       if (dark){ sp.val = (sp.val ?? 1)*0.62; sp.env = (sp.env ?? 0.5)*0.5; }
       const m = metal(id, sp, Lc ? {clip:true, side:T.DoubleSide} : {side:T.DoubleSide}); if (Lc){ m.clippingPlanes = Lc.planes; m.clipIntersection = true; Lc.mats.push(m); } return m; };
     const mesh = new T.Mesh(g, [mk(sh.material, false), mk(sh.material, true)]); mesh.userData.part = id; mesh.userData.outer = !!sh.outer; parent.add(mesh); pickables.push(mesh); N.meshes.push(mesh);

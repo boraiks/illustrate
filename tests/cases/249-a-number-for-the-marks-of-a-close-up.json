@@ -1,0 +1,11 @@
+{
+ "about": "a number where the arrows of a close-up are listed",
+ "base": "jet-engine",
+ "expect": "steps/3/lens/marks",
+ "patch": [
+  {
+   "set": "steps/3/lens/marks",
+   "value": -1
+  }
+ ]
+}
