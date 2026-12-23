@@ -1,56 +1,65 @@
-# illustrate
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/media/logo-dark.svg">
+    <img src="docs/media/logo-light.svg" alt="illustrate" width="420">
+  </picture>
+</p>
 
-An agent skill that makes one self-contained, offline HTML page explaining how a machine works: a turnable 3D cutaway in the middle, plain labels round it, a short story in steps with a spotlight and a close-up lens, a cutaway slider, a working control, and sourced side boxes and facts with small pen and wash drawings.
+<p align="center">An agent skill: name a machine and get a page that explains it, with a drawing you can play, cut open and turn round.</p>
 
-The agent never writes drawing or page code. It writes one small JSON file that describes the subject; a fixed runtime draws it, and a validator refuses bad data before anything is built.
+<p align="center">
+  <img src="docs/media/tour.gif" alt="A tour of the petrol engine page: two steps play, a slider closes the engine and cuts it open again, two parts are picked, and the engine is turned once round">
+</p>
+
+## Gallery
+
+These eight pages come with the skill. GitHub shows the source of an HTML file: download it and open it in a browser.
+
+<table>
+  <tr>
+    <td width="50%"><a href="examples/petrol-engine.html"><img src="docs/media/petrol-engine.png" alt="The petrol engine page"></a><br><a href="examples/petrol-engine.html">Petrol engine</a></td>
+    <td width="50%"><a href="examples/jet-engine.html"><img src="docs/media/jet-engine.png" alt="The jet engine page"></a><br><a href="examples/jet-engine.html">Jet engine</a></td>
+  </tr>
+  <tr>
+    <td width="50%"><a href="examples/submarine.html"><img src="docs/media/submarine.png" alt="The submarine page"></a><br><a href="examples/submarine.html">Submarine</a></td>
+    <td width="50%"><a href="examples/water-pump.html"><img src="docs/media/water-pump.png" alt="The water pump page"></a><br><a href="examples/water-pump.html">Water pump</a></td>
+  </tr>
+  <tr>
+    <td width="50%"><a href="examples/blender.html"><img src="docs/media/blender.png" alt="The blender page"></a><br><a href="examples/blender.html">Blender</a></td>
+    <td width="50%"><a href="examples/kettle.html"><img src="docs/media/kettle.png" alt="The electric kettle page"></a><br><a href="examples/kettle.html">Electric kettle</a></td>
+  </tr>
+  <tr>
+    <td width="50%"><a href="examples/hair-dryer.html"><img src="docs/media/hair-dryer.png" alt="The hair dryer page"></a><br><a href="examples/hair-dryer.html">Hair dryer</a></td>
+    <td width="50%"><a href="examples/ducted-fan.html"><img src="docs/media/ducted-fan.png" alt="The ducted fan page"></a><br><a href="examples/ducted-fan.html">Ducted fan</a></td>
+  </tr>
+</table>
 
 ## Install
 
-The repository root is the skill folder. Clone it into your Claude Code skills directory:
+Clone the repository into your Claude Code skills directory:
 
 ```
 git clone https://github.com/boraiks/illustrate ~/.claude/skills/illustrate
 ```
 
-Update with `git pull`. The only requirement is Python 3 (standard library only). Nothing is installed or downloaded.
+It needs Python 3 and no packages. It is written for and tested with Claude Code.
 
-The skill is written for and tested with Claude Code. Other agents are on the roadmap.
-
-## Use
-
-Ask your agent, for example:
+Then ask, for example:
 
 ```
-illustrate a jet engine
+illustrate a water pump
 ```
 
-The agent follows `SKILL.md`: it writes a subject file, then runs
+## How it works
 
-```
-python scripts/build.py subject.json -o subject.html
-```
-
-which validates the data and writes one HTML file that works without a network.
-
-## Repository layout
-
-- `SKILL.md` - the procedure the agent follows
-- `reference/` - the data format (`spec.md`), how to describe a machine (`authoring.md`), the picture library (`library.md`)
-- `assets/runtime/` - the fixed player
-- `assets/three/`, `assets/fonts/` - bundled third-party files with their licences
-- `scripts/` - `build.py`, `validate.py` and helpers
-- `examples/` - subject files and their built pages
-- `tests/` - validator cases, layout and lens checks, a fuzzer
-
-## Tests
-
-```
-python tests/run_tests.py
-```
+- The agent writes one data file about the machine: its parts, its steps, its labels, and facts with their sources.
+- A validator checks the file and says what to change.
+- A fixed runtime draws the page. The agent writes no drawing code.
+- The result is one HTML file of about 1.4 MB that works offline.
 
 ## What it can draw today
 
-Machines built round one main axis, lying down or standing up: jet engines, fans, pumps, small appliances, vessels with liquid inside. Also upright machines with one cylinder and a crank (petrol, diesel or steam engine, piston pump) with cams, valves and plain gears; and a submarine, its hull opened by several windows. Boxy machines (a toaster, a radio) work too, drawn more plainly from flat plates. Several cylinders, belts, bevel gears, clockwork and vehicle bodies are not supported yet, and the build says so. `reference/spec.md` has the current scope.
+Machines built round one axis, upright engines with one cylinder, and a submarine come out well; boxy machines are plainer. Engines with several cylinders, belts, clockwork and car bodies are refused for now. [`reference/spec.md`](reference/spec.md) has the full list.
 
 ## Roadmap
 
@@ -61,9 +70,4 @@ Machines built round one main axis, lying down or standing up: jet engines, fans
 
 ## Licence
 
-MIT, see `LICENSE`. Bundled third-party files keep their own licences.
-
-## Third-party
-
-- three.js r170, MIT licence (`assets/three/LICENSE`)
-- Cabin typeface, SIL Open Font License 1.1 (`assets/fonts/OFL.txt`)
+[MIT](LICENSE). Bundled: three.js ([MIT](assets/three/LICENSE)) and the Cabin typeface ([OFL 1.1](assets/fonts/OFL.txt)).
