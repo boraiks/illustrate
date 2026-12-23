@@ -511,6 +511,10 @@ def analyse(d, ext):
             c = contact(a, b, run if bool(a.spool) != bool(b.spool) else tol)
             if c is not None:
                 pairs.append((i, j, c))
+    d["_touch"] = {}            # what touches what, for the close-ups (lens.py)
+    for i, j, _ in pairs:
+        for a, b in ((N[i], N[j]), (N[j], N[i])):
+            d["_touch"].setdefault(id(a.sh), set()).add(id(b.sh))
     problems, autos, seen = [], [], set()
 
     def groups(live, edges):

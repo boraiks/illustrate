@@ -114,7 +114,7 @@ def main():
         n = sum(x.startswith("=") for x in names) + 40
         lines, bare = [ex.submit(one, x) for x in names[:n]], [ex.submit(build_one, (x, {"names": None})) for x in NAMED]
         ready = dict([(x[1:] + "{}", r.result()[3]) for x, r in zip(names, lines) if x.startswith("=")] + [r.result() for r in bare])
-        longer = [ex.submit(aside, (t, ready)) for t in ("name_tests", "lens_gate_tests", "window_tests", "line_tests", "runtime_checks", "mech_tests", "change_tests", "follow_tests", "steam_tests", "closeup_tests")]
+        longer = [ex.submit(aside, (t, ready)) for t in ("name_tests", "lens_gate_tests", "window_tests", "line_tests", "runtime_checks", "mech_tests", "change_tests", "follow_tests", "steam_tests", "closeup_tests", "surround_tests")]
         lines += [ex.submit(one, x) for x in names[n:]]
         for line, bad, sets, _ in (r.result() for r in lines):
             print(line, flush=True)
@@ -404,6 +404,64 @@ def change_tests():
     pts = [q[1] for q in OL.sample_parts({"walls": {}, "parts": [p for p in out["parts"] if p["id"] in ("spring", "lever")]}, 0.5, 24, sweep=True) if q[3] == "spring"]
     bad += say(sp["held"] == "from" and sp["to"] - sp["from"] - 4.4 > 2.05 * sp["wire"] * sp["turns"] and min(pts) < sp["from"] + 0.1, "the toaster's spring is held at its lower end, and shortest it still has room for its %d turns" % sp["turns"])
     bad += say(out["materials"]["slice"] == {"role": "bread", "becomes": "toast", "by": "crust"} and "crust" in [g["of"] for g in out["motion"]["gauges"]], "the bread's colour follows a quantity that a gauge shows")
+    return bad
+
+
+def surround_tests():
+    """what stands round the subject of a close-up: no stray pieces, but always something that tells where it is"""
+    import lens as LN
+    bad = 0
+
+    def say(ok, what):
+        print(("PASS" if ok else "FAIL") + "  surroundings: " + what)
+        return not ok
+    seen, orig = [], LN.solve
+
+    def spy(dd, ids, hints=None, prev=None, ext=None):
+        r = orig(dd, ids, hints, prev, ext)
+        if r[0] and not r[2]:
+            m = LN.measure_view(dd, r[0], set(ids))
+            glass = any(LN.role_of(dd, sh.get("material")) in LN.CLEAR for _, sh in LN._shapes(dd) if sh.get("name") in {x["use"] for x in r[0]["show"]})
+            shares = {}
+            for k, c in m["keys"].items():
+                shares[k.split("#")[0]] = shares.get(k.split("#")[0], 0) + c / (3.1416 * (LN.GRID / 2) ** 2)
+            seen.append(((hints or {}).get("caption"), m, glass, shares))
+        return r
+
+    def views(d):
+        seen.clear()
+        LN.solve = spy
+        try:
+            R, out = validate.validate(d)
+        finally:
+            LN.solve = orig
+        return out, {c: (m, glass, sh) for c, m, glass, sh in seen}
+    load = lambda p: json.loads((ROOT / p).read_text(encoding="utf-8"))
+    steam = load("tests/fixtures/steam-both-sides.json")
+    part = {sh.get("name"): p["id"] for p in steam["parts"] for sh in p["shapes"]}
+    out, K = views(copy.deepcopy(steam))
+    used = lambda out, i: {x["use"] for x in out["steps"][i]["lens"]["show"]}
+    m, _, sh = K["The piston in its cylinder"]
+    chest = sum(v for n, v in sh.items() if part.get(n) == "chest")
+    bad += say(not {part.get(n) for n in sh} & {"frame", "crosshead", "rod"} and chest >= 0.08, "the piston in its cylinder: no post, crosshead or rod beside it, but the chest of the same step with its ports (%.0f%% of the circle)" % (100 * chest))
+    bad += say("valvePin" not in used(out, 5) and {"webLeft", "rodBody"} <= used(out, 5), "a pin that hangs in the air is left out beside the flywheel; what the shaft really carries stays")
+    alone = copy.deepcopy(steam)
+    for i in (1, 4):
+        alone["steps"][i]["zone"] = ["piston", "cylinder"]
+    out, K = views(alone)
+    m, _, sh = K["The piston in its cylinder"]
+    bad += say({part.get(n) for n in sh} & {"frame", "crosshead", "chest"} and m["context"] >= 0.08, "with no other piece in the step its neighbours stay: the subject is never left alone (%.0f%% of the circle is something else)" % (100 * m["context"]))
+    out, K = views(load("tests/fixtures/door-chime.json"))
+    bad += say("bracket" not in used(out, 3) and "floor" in used(out, 3), "the block above the chime's lower bar, held by nothing in the circle, is gone; the floor under the bar stays")
+    bad += say("_touch" not in out, "the table of contacts stays out of the page")
+    out, K = views(load("examples/ducted-fan.json"))
+    bad += say({"duct", "vaneRow"} <= used(out, 0), "a motor inside a duct is not a place of its own: the duct stays round it")
+    few = []
+    for n in ("blender", "ducted-fan", "hair-dryer", "kettle", "water-pump"):
+        for c, (m, glass, _) in views(load("examples/%s.json" % n))[1].items():
+            if m["context"] < 0.04 and not glass:
+                few.append("%s: %s" % (n, c))
+    bad += say(not few, "in every example each chosen close-up shows something besides its subject%s" % (": not " + "; ".join(few) if few else ""))
     return bad
 
 

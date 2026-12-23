@@ -702,11 +702,104 @@ def solve(d, target_ids, hints=None, prev=None, ext=None):
         if side and not side[2]:
             side[0]["chain"] = got[0]["dir"]        # the next step's view leans toward the one it always leaned toward
             got = side
-    return got[:3]
+    return (tidied(d, got[0], got[1], set(order), set(hints.get("_zone") or []), bool(wraps)) if not got[2] else got[:2]) + (got[2],)
+
+
+ROUND = {"shows": 0.025, "context": 0.08, "stump": 0.7, "apart": 1.5}   # what stands round a subject: from what share of the circle a stray piece bothers; how much context has to stay; a piece that shows less of itself than this is a stump; the gap to the eye, in cells of the measuring grid
+
+
+def tidied(d, view, m, ids, zone, enclosed):
+    """the same view without the strangers that say nothing: pieces that hang in the air because what holds them is not shown,
+    and, where the subject brings its own surroundings (a piston in its cylinder), the stumps of what else stands there. Pieces
+    of the step stay, and so does enough round the subject to tell where it is. enclosed: something else is built round the
+    whole subject, so that no part of it is the place itself (a motor in a duct)"""
+    touch = d.get("_touch")
+    own = {sh.get("name"): (pid, sh) for pid, sh in _shapes(d)}
+    shown = [x["use"] for x in view["show"] if x["use"] in own]
+    if not touch or not shown:
+        return view, m
+    ext, F = OL.extent(d), OL.Frame(d)
+    L = max(ext[1] - ext[0], 2 * ext[2])
+    subject = {n for n in shown if own[n][0] in ids or n in ids}
+    step = {n for n in shown if own[n][0] in zone}
+    solid = {n for n in shown if own[n][1].get("type") not in ("contents", "charge", "pool", "flame", "spray", "spark")}
+    clear = {n for n in shown if n not in subject and role_of(d, own[n][1].get("material")) in CLEAR}
+    pts = {n: _cached(d, own[n][0], own[n][1], L / 80, True) for n in shown}
+    disc = math.pi * (GRID / 2) ** 2
+    share = lambda m, names: sum(c for k, c in m["keys"].items() if k.split("#")[0] in names) / disc
+
+    def without(gone):
+        v = dict(view, show=[x for x in view["show"] if x["use"] not in gone])
+        return v, measure_view(d, v, ids)
+    E, T = (OL.loc(*F.point(view[k])) for k in ("eye", "at"))
+    f = _n(tuple(T[k] - E[k] for k in range(3)))
+    side = _n(_cross(f, (0.0, 1.0, 0.0) if abs(f[1]) < 0.9 else (1.0, 0.0, 0.0)))
+    top, t = _cross(side, f), math.tan(math.radians(view["fov"]) / 2)
+
+    def flat(n, E=E):
+        """where the points of a piece fall on the circle, 1 being its rim; None behind the eye"""
+        out = []
+        for p in pts[n]:
+            q = tuple(p[k] - E[k] for k in range(3))
+            z = _dot(q, f)
+            out.append((_dot(q, side) / (z * t), _dot(q, top) / (z * t)) if z > 1e-6 else None)
+        return out
+    spots = {n: flat(n) for n in shown}
+    cells = {n: {(int((q[0] + 1) * GRID / 2), int((q[1] + 1) * GRID / 2)) for q in spots[n] if q and q[0] ** 2 + q[1] ** 2 <= 1} for n in shown}
+    inside = lambda spots: sum(1 for q in spots if q and q[0] ** 2 + q[1] ** 2 <= 1) / max(1, len(spots))
+    gone = set()
+    # hanging in the air: held by nothing that is shown, and standing apart to the eye as well
+    by_id = {id(own[n][1]): n for n in shown}
+    held, todo = set(), list(subject | step)
+    while todo:
+        n = todo.pop()
+        if n not in held:
+            held.add(n)
+            todo += [by_id[i] for i in touch.get(id(own[n][1]), ()) if i in by_id]
+    loose, joined = {n for n in solid - held - clear if share(m, {n}) > 0}, True
+    base = set().union(*(cells[n] for n in held | clear)) if held else set()
+    while joined:           # what stands against something that is held reads as part of the place
+        joined = {n for n in loose if any((x + a, y + b) in base for x, y in cells[n] for a in range(-2, 3) for b in range(-2, 3) if a * a + b * b <= ROUND["apart"] ** 2)}
+        loose -= joined
+        base |= set().union(*(cells[n] for n in joined)) if joined else set()
+    if share(m, loose) >= ROUND["shows"]:
+        for n in sorted(loose, key=lambda n: (share(m, {n}), n)):
+            v2, m2 = without(gone | {n})
+            if not gate_fails(m2) and (m2["context"] >= ROUND["context"] or clear):
+                gone.add(n)
+    if gone:
+        view, m = without(gone)
+    # stumps beside a subject that has its surroundings with it: one of its parts is built round the body of another
+    size = lambda b: math.prod(max(b[1][k] - b[0][k], 1e-3) for k in range(3))
+    bodies = {}
+    for n in sorted(subject & solid):
+        if pts[n] and (own[n][0] not in bodies or size(_bbox(pts[n])) > size(_bbox(pts[bodies[own[n][0]]]))):
+            bodies[own[n][0]] = n
+    if enclosed or not any(own[n][0] != pid and _wraps(d, own[n][1], pts[b]) for pid, b in bodies.items() for n in subject & solid):
+        return view, m
+    others = solid - subject - step - clear - gone
+    if share(m, {n for n in others if inside(spots[n]) < ROUND["stump"]}) < ROUND["shows"]:
+        return view, m
+    # no stranger is needed then: they all go, and the view moves sideways (the same direction and size) until pieces of the step
+    # stand beside the subject instead
+    q = [x for n in (subject | step) & solid for x in spots[n] if x and abs(x[0]) < 1.6 and abs(x[1]) < 1.6]
+    mid = [(min(x[k] for x in q) + max(x[k] for x in q)) / 2 for k in (0, 1)] if q else [0.0, 0.0]
+    far, best = math.dist(E, T) * t, None
+    for part in (0.0, 0.2, 0.4, 0.6, 0.8, 1.0):
+        go = tuple(far * part * (mid[0] * side[k] + mid[1] * top[k]) for k in range(3))
+        v2 = dict(view, eye=_polar(tuple(E[k] + go[k] for k in range(3))), at=_polar(tuple(T[k] + go[k] for k in range(3))), show=[x for x in view["show"] if x["use"] not in others])
+        m2 = measure_view(d, v2, ids)
+        worth = score(m2) - 3.0 * max(0.0, m2["crop"] - 0.7) + 8.0 * min(m2["context"], 0.25)
+        if not gate_fails(m2) and m2["context"] >= ROUND["context"] and (best is None or worth > best[0]):
+            best = (worth, v2, m2)
+    return best[1:] if best else (view, m)       # nothing round it but strangers: then they stay
+
+
+def _polar(q):
+    return [round(math.hypot(q[0], q[2]), 4), round(q[1], 4), round(math.degrees(math.atan2(q[0], q[2])), 3)]
 
 
 def _view_of(d, mode, v, E, items, T):
-    back = lambda q: [round(math.hypot(q[0], q[2]), 4), round(q[1], 4), round(math.degrees(math.atan2(q[0], q[2])), 3)]
     show = []
     for pid, sh, kind, half in items:
         if kind == "clear" or kind in ("target", "context"):
@@ -717,7 +810,7 @@ def _view_of(d, mode, v, E, items, T):
                 it["clip"] = True
             if it not in show:
                 show.append(it)
-    return {"eye": back(E), "at": back(T), "fov": FOV, "spot": back(T), "show": show, "dir": list(v), "mode": mode}
+    return {"eye": _polar(E), "at": _polar(T), "fov": FOV, "spot": _polar(T), "show": show, "dir": list(v), "mode": mode}
 
 
 def auto_marks(d, view, target_ids, step):

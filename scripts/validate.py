@@ -2917,7 +2917,7 @@ def resolve(R, d, ext):
             d.setdefault("_lens_words", {})[i] = L
             names = {p["id"]: p.get("name", p["id"]) for p in d["parts"]}
             cap = L.get("caption") or ("The %s, close up" % names.get(L["look"][0], L["look"][0]).lower() if L["look"] else "Close up")
-            hints = dict(L)
+            hints = dict(L, _zone=s_.get("zone") or [])
             if set(LN.caption_head(cap)) & LN.MOTION_WORDS["boil"] and any(sh.get("type") == "contents" for _, sh in LN.subject_shapes(d, L["look"])):
                 hints["_band"] = (0.0, 0.6)   # bubbles form on the hot floor: look low in the liquid
             fpts = LN.flow_points(d, s_, cap) if not (set(LN.caption_head(cap)[:1]) & LN.vocab(d, set(L["look"]), None)) else None
@@ -3711,7 +3711,7 @@ def _validate(d):
     check_words(R, d)
     if R.errors:
         return R, None
-    out.pop("_lens_words", None); out.pop("_lens_metrics", None)
+    out.pop("_lens_words", None); out.pop("_lens_metrics", None); out.pop("_touch", None)
     out["view"] = {"center": round(center, 4), "distance": dist}
     if off != (0, 0) and off != (0.0, 0.0):
         out["view"]["offset"] = [off[0], off[1]]
