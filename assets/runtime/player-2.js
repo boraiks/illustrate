@@ -20,7 +20,7 @@ const emphSpool = () => pinned ? pinnedSpool : null;
 function updateEmphasis(dt){
   if (pinned !== lastPinShown){ lastPinShown = pinned;
     $('pickhint').textContent = ZM.on ? (byTouch ? 'Drag to turn it. Two fingers move it.' : 'Drag to turn it, right-drag to move it.')
-      : pinned ? 'Click it again, or empty space, to see all.' : 'Scroll to zoom. Click a part to single it out.';
+      : pinned ? (byTouch ? 'Tap' : 'Click') + ' it again, or empty space, to see all.' : byTouch ? 'Pinch to zoom. Tap a part to single it out.' : 'Scroll to zoom. Click a part to single it out.';
     LABELS.concat(NAMES).forEach(L => L.el && L.el.setAttribute('aria-pressed', String(pinned === L.id))); }
   const em = emphId(), zone = (!em && stepIdx >= 0 && !overview) ? STEPS[stepIdx].zone : [];
   Object.values(parts).forEach(p => {
@@ -888,7 +888,14 @@ function turnTo(a, e, from){
   ZM.tfx = ZM.fx = clamp((q[0] - pivot.off[0])/k, ZB.x0, ZB.x1); ZM.tfy = ZM.fy = clamp((q[1] - pivot.off[1])/k, ZB.y0, ZB.y1); bump();
 }
 const close = () => ZM.tz > ZOOM_ON;
-let drag = null;
+let drag = null, byTouch = !!window.matchMedia && matchMedia('(pointer:coarse) and (hover:none)').matches;
+// a finger is less steady than a mouse and a phone shows the page small: both are reckoned in screen px, not page px
+const slack = () => byTouch ? 10/scale : 4, turnRate = () => byTouch ? Math.min(1, scale/0.64) : 1;
+/* Two zooms, never both. With a finger on the drawing two fingers zoom the drawing; anywhere else (texts, boxes, bare paper) they
+   enlarge the page, as the browser does everywhere. While the page is enlarged it is the browser's: fingers on the drawing move and
+   shrink the page too, so nobody is caught in it, and only a tap still reaches the drawing. */
+const VIS = window.visualViewport, enlarged = () => !!VIS && VIS.scale > 1.01;
+if (VIS) VIS.addEventListener('resize', () => { const t = enlarged() ? 'auto' : ''; if (canvas.style.touchAction !== t) canvas.style.touchAction = t; });
 canvas.addEventListener('pointerdown', e => {
   if (ZM.home && !close()) return;   // on its way back to the page
   const p = stagePt(e), hit = pick(p[0], p[1]);
@@ -905,8 +912,9 @@ canvas.addEventListener('pointermove', e => {
   const p = stagePt(e);
   if (hand){ const a = handAngle(p[0], p[1]); if (a === null) return; hand.target += angDiff(a, hand.a); hand.a = a; return; }
   if (drag){
-    const dx = p[0]-drag.x, dy = p[1]-drag.y;
-    if (!drag.moved && Math.hypot(dx,dy) > 4){ drag.moved = true; canvas.classList.add('grabbing'); }
+    if (!drag.moved && Math.hypot(p[0]-drag.x, p[1]-drag.y) > slack()){ drag.moved = true; canvas.classList.add('grabbing'); if (byTouch){ drag.x = p[0]; drag.y = p[1]; } }
+    if (byTouch && enlarged()) return;
+    const k = turnRate(), dx = (p[0]-drag.x)*k, dy = (p[1]-drag.y)*k;
     if (drag.moved && close()) turnTo(drag.az - dx*0.0065, drag.el + dy*0.0045, drag.from);
     else if (drag.moved){ az = clamp(drag.az - dx*0.0065, AZ_MIN, AZ_MAX); el = clamp(drag.el + dy*0.0045, EL_MIN, EL_MAX); bump(); }
     return;
@@ -934,7 +942,7 @@ document.addEventListener('click', e => { if (e.target === document.body || e.ta
    and cutaway keep a paper backing. A plain drag turns the drawing, all the way round; a right-, middle- or Shift-drag
    moves the enlarged view. On a touch screen one finger turns, two zoom and move. Back to the page: wheel or pinch
    out, Back to page, Escape, a step, Play or Pause. */
-let panDrag = null, lastPtr = [0, 0], byTouch = false;
+let panDrag = null, lastPtr = [0, 0];
 function zoomAt(px, py, z1){
   z1 = clamp(z1, 1, ZOOM_MAX); const z0 = ZM.tz; pivot = null;
   if (z1 > 1.0005){
@@ -994,24 +1002,26 @@ canvas.addEventListener('pointermove', e => {
   ZM.tfy = ZM.fy = clamp(panDrag.fy - (p[1] - panDrag.y)/(z - 1), ZB.y0, ZB.y1);
   bump(); e.stopImmediatePropagation();
 }, true);
-// two fingers: apart and together zooms about the point between them, and moving them moves the enlarged view
-const fingers = new Map(); let pinch = null;
+// two fingers: apart and together zooms about the point between them, and moving them moves the enlarged view. One of them may
+// have come down on a label or a box beside the drawing
+const fingers = new Map(); let pinch = null, onDrawing = false;
 const between = () => { const [a, b] = [...fingers.values()]; return {d:Math.max(20, Math.hypot(a[0] - b[0], a[1] - b[1])), m:[(a[0] + b[0])/2, (a[1] + b[1])/2]}; };
-canvas.addEventListener('pointerdown', e => {
+stage.addEventListener('pointerdown', e => {
   if (byTouch !== (e.pointerType === 'touch')){ byTouch = !byTouch; lastPinShown = undefined; }
-  if (!byTouch) return; if (e.isPrimary) fingers.clear();
-  fingers.set(e.pointerId, stagePt(e)); if (fingers.size < 2) return;
+  if (!byTouch) return; if (e.isPrimary){ fingers.clear(); pinch = null; onDrawing = false; }
+  if (e.target.closest('#lever,#cut')) return;
+  fingers.set(e.pointerId, stagePt(e)); onDrawing = onDrawing || e.target === canvas; if (fingers.size < 2 || !onDrawing || enlarged()) return;
   if (fingers.size === 2){ endPointer(null); const q = between(); pinch = {d:q.d, m:q.m, z:ZM.tz}; }
   e.stopImmediatePropagation();
 }, true);
-canvas.addEventListener('pointermove', e => {
+stage.addEventListener('pointermove', e => {
   if (!fingers.has(e.pointerId)) return; fingers.set(e.pointerId, stagePt(e)); if (!pinch || fingers.size !== 2) return;
   const q = between(); if (ZM.tz > 1.05){ ZM.tfx = clamp(ZM.tfx - (q.m[0] - pinch.m[0])/(ZM.tz - 1), ZB.x0, ZB.x1); ZM.tfy = clamp(ZM.tfy - (q.m[1] - pinch.m[1])/(ZM.tz - 1), ZB.y0, ZB.y1); }
   pinch.m = q.m; zoomAt(q.m[0], q.m[1], pinch.z*q.d/pinch.d); e.stopImmediatePropagation();
 }, true);
 const liftFinger = e => { if (!fingers.delete(e.pointerId) || !pinch) return; if (!fingers.size) pinch = null; e.stopImmediatePropagation(); };   // the finger that stays down after a pinch turns nothing
-canvas.addEventListener('pointerup', liftFinger, true);
-canvas.addEventListener('pointercancel', liftFinger, true);
+stage.addEventListener('pointerup', liftFinger, true);
+stage.addEventListener('pointercancel', liftFinger, true);
 const endPan = e => { if (!panDrag) return; panDrag = null; canvas.classList.remove('grabbing'); if (e) e.stopImmediatePropagation(); };
 canvas.addEventListener('pointerup', endPan, true);
 canvas.addEventListener('pointercancel', endPan, true);

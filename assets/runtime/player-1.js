@@ -147,8 +147,11 @@ const COL = {paper:'#ffffff', ink:LOOK.ink.line, inkQ:LOOK.ink.quiet, cut:LOOK.c
 
 /* ---------------- renderer, camera ---------------- */
 const canvas = $('gl');
+// the window, and the scale at which the whole page fits it (not innerWidth: some phones shrink that while the reader enlarges the page)
+const winW = () => document.documentElement.clientWidth, winH = () => document.documentElement.clientHeight;
+const winFit = () => Math.max(0.1, Math.min(winW()/W, winH()/H));
 // supersampled (see fit): the browser's downscale smooths the edges, so the costly multisampling is left off
-const SUPER = (window.devicePixelRatio || 1)*Math.max(0.4, Math.min(innerWidth/W, innerHeight/H)) < 2.4;
+const SUPER = (window.devicePixelRatio || 1)*winFit() < 2.4;
 let renderer;
 try { renderer = new T.WebGLRenderer({canvas, antialias:!SUPER, alpha:true, premultipliedAlpha:true}); }
 catch (e) { fail('This browser could not start WebGL, which the drawing needs. Try another browser or turn on hardware acceleration.'); }
@@ -196,22 +199,22 @@ const sun = new T.DirectionalLight(0xffffff, 0.62*Math.PI); scene.add(sun); scen
 let scale = 1, stageX = 0, stageY = 0;
 const stage = $('stage');
 function fit(){
-  const s = Math.min(innerWidth/W, innerHeight/H);
-  scale = Math.max(0.4, s);
-  const x = Math.max(0,(innerWidth - W*scale)/2), y = Math.max(0,(innerHeight - H*scale)/2);
+  scale = winFit();
+  const x = Math.max(0,(winW() - W*scale)/2), y = Math.max(0,(winH() - H*scale)/2);
   stage.style.transform = 'translate('+x+'px,'+y+'px) scale('+scale+')';
   stageX = x; stageY = y; cover(ZM.on);
 }
 function cover(all){
   const x = all ? Math.min(0, -stageX/scale) : 0, y = all ? Math.min(0, -stageY/scale) : 0;
-  VR.all = all; VR.x = x; VR.y = y; VR.w = all ? Math.max(W, (innerWidth - stageX)/scale) - x : W; VR.h = all ? Math.max(H, (innerHeight - stageY)/scale) - y : H;
+  VR.all = all; VR.x = x; VR.y = y; VR.w = all ? Math.max(W, (winW() - stageX)/scale) - x : W; VR.h = all ? Math.max(H, (winH() - stageY)/scale) - y : H;
   Object.assign(canvas.style, all ? {left:x+'px', top:y+'px', width:VR.w+'px', height:VR.h+'px'} : {left:'', top:'', width:'', height:''});
   RES.value.set(VR.w, VR.h); ZM.applied = 0;
   // the ink pass draws hard one-pixel edges, so the drawing is made larger than the screen and scaled down
   const base = (window.devicePixelRatio||1)*scale;
   const ss = base < 1.6 ? 2 : base < 2.4 ? 1.5 : 1;
+  // (on a phone's small, fine screen two for each page px are plenty)
   // close up the drawing fills the canvas and every pixel is worked on: fewer of them, and fewer still while something moves
-  const full = Math.min(4, base*ss), some = Math.sqrt((VR.still ? CLOSE_PX[1] : CLOSE_PX[0])/(VR.w*VR.h));
+  const full = Math.min(scale < 0.6 ? 2 : 4, base*ss), some = Math.sqrt((VR.still ? CLOSE_PX[1] : CLOSE_PX[0])/(VR.w*VR.h));
   renderer.setPixelRatio(all ? Math.min(full, Math.max(0.8*base, some)) : full);
   renderer.setSize(VR.w, VR.h, false);
   PXR.value = renderer.getPixelRatio();

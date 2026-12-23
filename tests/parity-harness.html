@@ -4,7 +4,7 @@
 <body>
 <p>Every page listed here was passed by the build. Each is loaded in a frame, driven (every step, a pinned part, inspect,
 switched off) and checked by its own rule set at several moments (the streaks move between them), in windows of several
-sizes, some smaller than the page's design size. Any problem the page reports is a disagreement with the build. Each page is
+sizes, some smaller than the page's design size, down to a phone's; the whole page must fit every one. Any problem the page reports is a disagreement with the build. Each page is
 also opened the way a reader opens it: no check may run and no banner may show; with <code>#check</code> the banner must.
 Every thin line is routed in every state a reader can reach (steps, after Pause, off, picked parts, three cutaway positions, turned to
 each limit) and must keep clear of all text and of the other lines. The small labels that show are those the build planned. The side pictures must be there right after the first frame, also when
@@ -14,7 +14,7 @@ the page was opened out of sight and shown later.
 <script>
 'use strict';
 const PAGES = ['jet-engine', 'ducted-fan', 'hair-dryer', 'water-pump', 'blender', 'kettle', 'petrol-engine', 'submarine'].map(n => '../examples/' + n + '.html');
-const SIZES = [[1024, 768], [1280, 800], [1920, 1080], [900, 620]];
+const SIZES = [[1024, 768], [1280, 800], [1920, 1080], [900, 620], [390, 844], [844, 390]];
 const PARITY = [];
 const fresh = (url, hash) => url + (url.includes('?') ? '&' : '?') + 't=' + Date.now() + (hash || '');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -32,6 +32,7 @@ async function checkPage(url, snaps, w, h, noLines){
     if (win.__illustrateFailed){ out.failed = win.__illustrateFailed; return out; }
     const A = win.__illustrate, n = win.document.querySelectorAll('.thumb').length;
     if (A.frames().some(q => q.on)) out.bad.push('the page opens with a frame of its strip marked');
+    { const r = win.document.getElementById('stage').getBoundingClientRect(), d = win.document.documentElement; if (r.left < -0.5 || r.top < -0.5 || r.right > w + 0.5 || r.bottom > h + 0.5 || d.scrollWidth > w || d.scrollHeight > h) out.bad.push('the page does not fit the window: it lies at ' + [r.left, r.top, r.right, r.bottom].map(Math.round)); }
     A.advance(300); A.paintPictures();
     // the small labels: in every plain view the page shows just those that the build found room for
     const names = where => A.names().forEach(q => { if (q.shown !== q.planned) out.bad.push(where + ': the small label "' + q.name + '" is ' + (q.shown ? 'shown, not planned' : 'planned, not shown')); });
@@ -107,6 +108,8 @@ async function checkClose(url, w, h){
     const x = w/2, y = h*0.45; go('pointerdown', 11, x - 40, y, true); go('pointerdown', 12, x + 40, y, true); for (let i=1;i<=20;i++){ go('pointermove', 11, x - 40 - 3*i, y, true); go('pointermove', 12, x + 40 + 3*i, y, true); A.advance(16); } const z = A.zm().tz; go('pointerup', 12, x + 100, y, true); const v1 = A.view().join(); go('pointermove', 11, x + 90, y, true); A.advance(32); say(A.view().join() === v1, 'the finger left after a pinch turns the machine'); go('pointerup', 11, x + 90, y, true);
     say(z > 2.2 && z <= 2.6, 'two fingers apart zoom to ' + z); say(A.pinned() === null, 'a pinch picks a part'); const t0 = A.view()[0]; drag(200, 0, true); say(Math.abs(A.view()[0] - t0) > 60, 'one finger does not turn it');
     go('pointerdown', 11, x - 150, y, true); go('pointerdown', 12, x + 150, y, true); for (let i=1;i<=20;i++){ go('pointermove', 11, x - 150 + 6*i, y, true); go('pointermove', 12, x + 150 - 6*i, y, true); A.advance(16); } go('pointerup', 12, x, y, true); go('pointerup', 11, x, y, true); back('pinched together');
+    // a finger that slips by a few px still taps
+    { const r = stage.getBoundingClientRect(), k = r.width/1280; let q = null; for (let v=200;v<540 && !q;v+=10) for (let u=400;u<960 && !q;u+=10) if (A.pick(u, v)) q = [r.left + u*k, r.top + v*k]; go('pointerdown', 11, q[0], q[1], true); go('pointermove', 11, q[0] + 5, q[1] + 3, true); go('pointerup', 11, q[0], q[1], true); say(A.pinned() !== null, 'an unsteady tap picks nothing'); A.pin(null); A.advance(600); }
     // playing: the steps wait while the reader looks closely
     if (/submarine|kettle/.test(url)){ D.getElementById('play').click(); A.advance(1500); const s = A.model().step; A.zoomAt(640, 350, 2); A.advance(300); await sleep(4700); say(A.model().step === s && A.zm().on, 'a playing page moves on while the reader looks closely'); A.zoomAt(640, 350, 1); A.advance(1500); await sleep(4700); say(A.model().step === s + 1, 'the page does not play on after the close look'); D.getElementById('play').click(); }
   } catch (e) { out.failed = 'harness: ' + (e && e.message); }
@@ -146,7 +149,7 @@ async function runParity(snaps, sizes){
   for (const [w, h] of sizes || SIZES) for (const u of PAGES) note(await checkPage(u, snaps || 3, w, h));
   // the older way of drawing the side pictures: the same page and its cards (the page's lines are the same in both)
   for (const [w, h] of sizes || SIZES) for (const u of PAGES) note(await checkPage(u + '?side=scene', 1, w, h, true));
-  for (const [w, h] of [[1600, 800], [900, 1000]]) for (const u of PAGES) note(await checkClose(u, w, h));      // wider and taller than the page
+  for (const [w, h] of [[1600, 800], [900, 1000], [390, 844]]) for (const u of PAGES) note(await checkClose(u, w, h));      // wider and taller than the page, and a phone
   for (const [w, h] of [[1024, 640], [1280, 800]]) for (const u of PAGES) note(await checkBanner(u, w, h));
   for (const u of PAGES){ note(await checkPictures(u)); note(await checkPictures(u + '?side=scene')); }
   return PARITY.map(r => [r.url, r.failed, r.problems.length, r.problems[0] || '', r.bad[0] || '']);
