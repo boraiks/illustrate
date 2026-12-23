@@ -16,9 +16,9 @@ const LOOK = {
   system:{blue:'#a6c4f4', red:'#ff9e8c', yellow:'#ffe48a', green:'#b8dcae', plain:'#ececf4'},
   ghost:0.5,
   lens:{cx:1140, cy:312, r:100, half:[-100, 80]},
-  view:{az:-25, el:15, azMin:-12, azMax:22, elMin:-5, elMax:5, fov:16, ox:-62, oy:70, fit:[0.011, 0.012, 0.06, 0.004, 20]},
+  view:{az:-25, el:15, azMin:-12, azMax:22, elMin:-5, elMax:5, free:[-25, 70], fov:16, ox:-62, oy:70, fit:[0.011, 0.012, 0.06, 0.004, 20]},
   // an upright subject stands on its base: a little more from the side, a narrower hero in the middle of the stage
-  viewUp:{az:-28, el:14, azMin:-14, azMax:18, elMin:-4, elMax:6, fov:16, ox:-20, oy:70, fit:[0.011, 0.012, 0.06, 0.004, 20]}
+  viewUp:{az:-28, el:14, azMin:-14, azMax:18, elMin:-4, elMax:6, free:[-25, 70], fov:16, ox:-20, oy:70, fit:[0.011, 0.012, 0.06, 0.004, 20]}
 };
 const UP = DATA.orientation === 'upright';
 if (UP) LOOK.view = LOOK.viewUp;
@@ -169,12 +169,16 @@ let VOFF_X = LOOK.view.ox - VIEW_OFF[0], VOFF_Y = LOOK.view.oy - VIEW_OFF[1];
 camera.setViewOffset(W, H, VOFF_X, VOFF_Y, W, H);
 // inspect: a bounded zoom into the picture about a page point that always stays inside the hero's area
 const ZOOM_MAX = 2.6, ZOOM_ON = 1.02;
-const ZM = {z:1, fx:640, fy:400, tz:1, tfx:640, tfy:400, on:false};
+const ZM = {z:1, fx:640, fy:400, tz:1, tfx:640, tfy:400, on:false, home:null};   // home: the view the page is waiting for, once the reader has turned the enlarged machine
 const ZB = UP ? {x0:420, x1:900, y0:110, y1:580} : {x0:330, x1:1000, y0:150, y1:560};
+// the piece of the page that the canvas covers, in page px: the page itself or, while the reader inspects, the whole window,
+// so that the enlarged drawing ends at the window's edge and nowhere before it
+const CLOSE_PX = [3.2e6, 6e6];
+const VR = {x:0, y:0, w:W, h:H, all:false, still:true}, RES = {value:new T.Vector2(W, H)};
 function applyZoomView(){
   const z = ZM.z, k = 1 - 1/z;
-  if (z === 1) camera.setViewOffset(W, H, VOFF_X, VOFF_Y, W, H);
-  else camera.setViewOffset(W, H, VOFF_X + ZM.fx*k, VOFF_Y + ZM.fy*k, W/z, H/z);
+  if (z === 1 && !VR.all) camera.setViewOffset(W, H, VOFF_X, VOFF_Y, W, H);
+  else camera.setViewOffset(W, H, VOFF_X + ZM.fx*k + VR.x/z, VOFF_Y + ZM.fy*k + VR.y/z, VR.w/z, VR.h/z);
 }
 const engine = new T.Group(); scene.add(engine); if (MECH) MECH.mount(engine);
 if (UP) engine.position.y = -S_MID;   // the axis stands up: s is height
@@ -189,18 +193,27 @@ if (UP){
 const amb = new T.AmbientLight(0xffffff, 0.42*Math.PI); scene.add(amb);
 const sun = new T.DirectionalLight(0xffffff, 0.62*Math.PI); scene.add(sun); scene.add(sun.target);
 
-let scale = 1;
+let scale = 1, stageX = 0, stageY = 0;
 const stage = $('stage');
 function fit(){
   const s = Math.min(innerWidth/W, innerHeight/H);
   scale = Math.max(0.4, s);
   const x = Math.max(0,(innerWidth - W*scale)/2), y = Math.max(0,(innerHeight - H*scale)/2);
   stage.style.transform = 'translate('+x+'px,'+y+'px) scale('+scale+')';
+  stageX = x; stageY = y; cover(ZM.on);
+}
+function cover(all){
+  const x = all ? Math.min(0, -stageX/scale) : 0, y = all ? Math.min(0, -stageY/scale) : 0;
+  VR.all = all; VR.x = x; VR.y = y; VR.w = all ? Math.max(W, (innerWidth - stageX)/scale) - x : W; VR.h = all ? Math.max(H, (innerHeight - stageY)/scale) - y : H;
+  Object.assign(canvas.style, all ? {left:x+'px', top:y+'px', width:VR.w+'px', height:VR.h+'px'} : {left:'', top:'', width:'', height:''});
+  RES.value.set(VR.w, VR.h); ZM.applied = 0;
   // the ink pass draws hard one-pixel edges, so the drawing is made larger than the screen and scaled down
   const base = (window.devicePixelRatio||1)*scale;
   const ss = base < 1.6 ? 2 : base < 2.4 ? 1.5 : 1;
-  renderer.setPixelRatio(Math.min(4, base*ss));
-  renderer.setSize(W, H, false);
+  // close up the drawing fills the canvas and every pixel is worked on: fewer of them, and fewer still while something moves
+  const full = Math.min(4, base*ss), some = Math.sqrt((VR.still ? CLOSE_PX[1] : CLOSE_PX[0])/(VR.w*VR.h));
+  renderer.setPixelRatio(all ? Math.min(full, Math.max(0.8*base, some)) : full);
+  renderer.setSize(VR.w, VR.h, false);
   PXR.value = renderer.getPixelRatio();
 }
 
@@ -973,6 +986,17 @@ function handleGeo(sh){
   const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); return g;
 }
 
+// faces that only a reader who has gone close and turned the machine can look at: where a handle ends (it may stand on glass) and
+// the inner side of a spout. They are there while the reader inspects, so the page itself is drawn as if there were none
+const INNER = [];
+function inner(src, geo){ const m = new T.Mesh(geo, src.material); m.userData.part = src.userData.part; m.visible = false; src.parent.add(m); INNER.push([m, src]); return src; }
+function handleEnds(g){
+  const p = g.attributes.position, row = 17, pos = [], idx = [];
+  [0, p.count - row].forEach(o => [0, 1].forEach(side => { const b = pos.length/3; for (let i=0;i<row-1;i++) pos.push(p.getX(o + i), p.getY(o + i), p.getZ(o + i)); for (let i=1;i<row-2;i++) idx.push(b, b + (side ? i : i + 1), b + (side ? i + 1 : i)); }));
+  const e = new T.BufferGeometry(); e.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); e.setIndex(idx); e.computeVertexNormals(); return e;
+}
+function turnedOver(g){ const e = g.clone(), x = e.index.array, n = e.attributes.normal.array; for (let i=0;i<x.length;i+=3){ const t = x[i+1]; x[i+1] = x[i+2]; x[i+2] = t; } for (let i=0;i<n.length;i++) n[i] = -n[i]; return e; }
+
 // a pipe or wire closed at both ends: nothing on the page can be looked into and found empty
 function capped(g, curve, sides){
   const p = g.attributes.position, row = sides + 1, last = p.count - row, pos = [], idx = []; const disc = (o, c, flip) => { const b = pos.length/3; pos.push(c.x, c.y, c.z); for (let i=0;i<row;i++) pos.push(p.getX(o + i), p.getY(o + i), p.getZ(o + i)); for (let i=0;i<sides;i++) idx.push(b, ...(flip ? [b + 2 + i, b + 1 + i] : [b + 1 + i, b + 2 + i])); };
@@ -1191,8 +1215,8 @@ function buildShape(part, sh){
   if (sh.type === 'charge'){ makeCharge(part, sh, N, C); return; }
   if (sh.type === 'spark'){ makeSpark(part, sh, N); return; }
   if (sh.type === 'knob'){ put(shapeGeo(Object.assign({}, sh, {shape:'custom', geo:knobGeo(sh), axis:sh.axis || 'radial'})), sh.material); return; }
-  if (sh.type === 'spout'){ put(shapeGeo(Object.assign({}, sh, {shape:'custom', geo:spoutGeo(sh), axis:'radial'})), sh.material); return; }
-  if (sh.type === 'handle'){ put(handleGeo(sh), sh.material); return; }
+  if (sh.type === 'spout'){ const g = shapeGeo(Object.assign({}, sh, {shape:'custom', geo:spoutGeo(sh), axis:'radial'})); inner(put(g, sh.material), turnedOver(g)); return; }
+  if (sh.type === 'handle'){ const g = handleGeo(sh); inner(put(g, sh.material), handleEnds(g)); return; }
   if (sh.type === 'coil'){
     // a helix of wire round the axis, optionally wound on a former (a cross of two flat plates, or a thin tube)
     const n = Math.max(24, Math.round(sh.turns*28)), pts = [];
@@ -1428,8 +1452,13 @@ function applyCut(s){
 let CAM = {az:AZ0, el:EL0};
 let az = AZ0, el = EL0, pan = 0, viewAnim = null;   // pan: where the view centres along the axis
 function viewDist(){   // a large hero eases back a little when turned toward the angles where it would reach the text
-  const F = LOOK.view.fit;
-  const ao = (az - AZ0)/D2R, eo = (el - EL0)/D2R;
+  const F = LOOK.view.fit, V = LOOK.view;
+  let ao = (az - AZ0)/D2R, eo = (el - EL0)/D2R;
+  if (ZM.home){      // turned freely: as far back as at the end of the page's own range, all the way round without a jump
+    const away = (((ao - V.azMax) % 360) + 360) % 360, gap = 360 - (V.azMax - V.azMin), over = away < gap ? away/gap : -1;
+    if (over >= 0) return CAM_D*(1 + F[1]*clamp(eo, 0, V.elMax) + F[3]*clamp(-eo, 0, -V.elMin) + lerp(F[2]*(V.azMax - (F[4] ?? 18)), F[0]*(-3 - V.azMin), smooth(over)));
+    ao = away - gap + V.azMin; eo = clamp(eo, V.elMin, V.elMax);
+  }
   return CAM_D*(1 + F[0]*Math.max(0, -3 - ao) + F[1]*Math.max(0, eo) + F[2]*Math.max(0, ao - (F[4] ?? 18)) + F[3]*Math.max(0, -eo));
 }
 function updateCamera(){
@@ -1437,13 +1466,13 @@ function updateCamera(){
   const c = Math.cos(el), D = viewDist();
   camera.position.set(TARGET.x + D*c*Math.sin(az), TARGET.y + D*Math.sin(el), TARGET.z + D*c*Math.cos(az));
   camera.lookAt(TARGET); camera.updateMatrixWorld();
-  if (ZM.z !== 1 || ZM.applied !== 1){ applyZoomView(); ZM.applied = ZM.z; }
+  if (ZM.z !== 1 || ZM.applied !== 1 || VR.all){ applyZoomView(); ZM.applied = ZM.z; }
   const right = new T.Vector3(Math.cos(az), 0, -Math.sin(az)), back = new T.Vector3(Math.sin(az), 0, Math.cos(az));
   sun.position.copy(TARGET).addScaledVector(right, -60).addScaledVector(back, 70).add(new T.Vector3(0, 95, 0));
   sun.target.position.copy(TARGET); sun.target.updateMatrixWorld();
 }
 const tmpV = new T.Vector3();
-function projW(v){ tmpV.copy(v).project(camera); return [(tmpV.x*0.5+0.5)*W, (-tmpV.y*0.5+0.5)*H]; }
+function projW(v){ tmpV.copy(v).project(camera); return [(tmpV.x*0.5+0.5)*VR.w + VR.x, (-tmpV.y*0.5+0.5)*VR.h + VR.y]; }
 function eWorld(r, s, ph){ return eLocal(r, s, ph).applyMatrix4(engine.matrixWorld); }
 function projE(r, s, ph){ return projW(eWorld(r, s, ph)); }
 let clockOffset = 0; const clock = () => performance.now() + clockOffset;

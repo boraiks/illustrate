@@ -142,7 +142,7 @@ ${ifWhite(`  // white against white paper: the outer edge gets a whole pen line,
     comp.uniforms.near.value = cam.near; comp.uniforms.far.value = cam.far;
     const ac = renderer.autoClear; renderer.autoClear = false; renderer.render(quadScene, quadCam); renderer.autoClear = ac;
   }
-  // the part of the page that ink can fall on: a frame round every solid just drawn, in page px, or null for all of it.
+  // the part of the page that ink can fall on: a frame round every solid just drawn, in px of the canvas, or null for all of it.
   // The ink pass reads some twenty places for each pixel, and most of the canvas is blank paper
   const box = new T.Box3(), one = new T.Box3(), pvm = new T.Matrix4(), at = new T.Matrix4(), cn = new T.Vector4(), INKED = 12;
   function boxOf(o){
@@ -160,7 +160,7 @@ ${ifWhite(`  // white against white paper: the outer edge gets a whole pen line,
       for (let j=0;j<8;j++){ cn.set(j & 1 ? b.max.x : b.min.x, j & 2 ? b.max.y : b.min.y, j & 4 ? b.max.z : b.min.z, 1).applyMatrix4(at); if (!(cn.w > 0.1)) return null;
         const x = cn.x/cn.w, y = cn.y/cn.w; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
     }
-    const l = Math.max(0, Math.floor((x0 + 1)/2*W - INKED)), r = Math.min(W, Math.ceil((x1 + 1)/2*W + INKED)), t = Math.max(0, Math.floor((1 - y1)/2*H - INKED)), d = Math.min(H, Math.ceil((1 - y0)/2*H + INKED));
+    const l = Math.max(0, Math.floor((x0 + 1)/2*VR.w - INKED)), r = Math.min(VR.w, Math.ceil((x1 + 1)/2*VR.w + INKED)), t = Math.max(0, Math.floor((1 - y1)/2*VR.h - INKED)), d = Math.min(VR.h, Math.ceil((1 - y0)/2*VR.h + INKED));
     return r > l && d > t ? [l, t, r - l, d - t] : [0, 0, 1, 1];
   }
   return {
@@ -172,9 +172,9 @@ ${ifWhite(`  // white against white paper: the outer edge gets a whole pen line,
       renderer.render(scene, camera);
       if (WHITE) comp.uniforms.sheet.value = Math.max(...Object.values(parts).map(p => p.w || 0));
       const f = inkFrame(camera);
-      if (f){ renderer.setScissor(f[0], H - f[1] - f[3], f[2], f[3]); renderer.setScissorTest(true); }
+      if (f){ renderer.setScissor(f[0], VR.h - f[1] - f[3], f[2], f[3]); renderer.setScissorTest(true); }
       composite(camera);
-      if (f){ renderer.setScissorTest(false); renderer.setScissor(0, 0, W, H); }
+      if (f){ renderer.setScissorTest(false); renderer.setScissor(0, 0, VR.w, VR.h); }
     },
     region(cam, x, y, w, h, after){
       const pr = renderer.getPixelRatio(), gy = H - y - h;
@@ -492,8 +492,8 @@ function checkNow(min){
   const arrowBoxes = [...$('arrows').querySelectorAll('path')].filter(p => +p.getAttribute('opacity') > 0.05).map(p => designRect(p, sr));
   bl.forEach(b => {
     const m1 = min - 0.5;   // half a design pixel of slack for rounding at any window size
-    const x0 = Math.ceil(clamp((b.r.left-m1)/W*bw, 0, bw)), x1 = Math.floor(clamp((b.r.right+m1)/W*bw, 0, bw));
-    const y0 = Math.ceil(clamp((b.r.top-m1)/H*bh, 0, bh)), y1 = Math.floor(clamp((b.r.bottom+m1)/H*bh, 0, bh));
+    const x0 = Math.ceil(clamp((b.r.left-m1-VR.x)/VR.w*bw, 0, bw)), x1 = Math.floor(clamp((b.r.right+m1-VR.x)/VR.w*bw, 0, bw));
+    const y0 = Math.ceil(clamp((b.r.top-m1-VR.y)/VR.h*bh, 0, bh)), y1 = Math.floor(clamp((b.r.bottom+m1-VR.y)/VR.h*bh, 0, bh));
     let hits = 0;
     const lc = (LENS && b.name === 'lens') ? [(LENS.box.x + LENS.box.w/2)*bw/W, (LENS.box.y + LENS.box.h/2)*bh/H, (LENS.box.w/2 + 2)*bw/W] : null;
     for (let y=y0;y<y1;y++){ const row = (bh-1-y)*bw*4; for (let x=x0;x<x1;x++) if (px[row+x*4+3] > 90 && !(lc && Math.hypot(x - lc[0], y - lc[1]) < lc[2])) hits++; }
@@ -612,7 +612,8 @@ function agree(){   // compare the page with the model
     const want = stepCutTarget(overview ? -1 : stepIdx);
     Object.keys(want).forEach(k => { if (Math.abs(want[k][0] - LAYER[k][0]) > 1e-6 || Math.abs(want[k][1] - LAYER[k][1]) > 1e-6) bad.push('cut layer '+k); });
   }
-  if (ZM.on !== (ZM.tz > ZOOM_ON || ZM.z > ZOOM_ON) || stage.classList.contains('inspect') !== ZM.on) bad.push('inspect state');
+  if (ZM.on !== (close() || ZM.z > ZOOM_ON || !!ZM.home) || stage.classList.contains('inspect') !== ZM.on || VR.all !== ZM.on) bad.push('inspect state');
+  if (!ZM.on && (az < AZ_MIN - 1e-6 || az > AZ_MAX + 1e-6 || el < EL_MIN - 1e-6 || el > EL_MAX + 1e-6)) bad.push('the page is shown from a side it was not laid out for');
   if (emphId() !== pinned || cardSel() !== pinned) bad.push('hover changes the drawing or the card');
   if (!emphId()){
     const zone = (stepIdx >= 0 && !overview) ? STEPS[stepIdx].zone : [];
@@ -694,6 +695,8 @@ window.__illustrate = {
   frames:()=>FRAMES.map(F => ({el:F.el, step:F.f.step, drive:F.f.drive, on:F.on})), press:i=>pressFrame(FRAMES[i]),
   fact:()=>({shown:factShown, sel:cardSel(), ret:factReturn}), showFact,
   overview:()=>overview, pinned:()=>pinned, lens:()=>LENS ? LENS.state() : null,
+  // the enlarged view: turned to an angle round the upright axis and a tilt, in degrees from the base view; what the canvas covers; whether it waits for the page's view
+  turnTo:(a, e)=>{ if (close()){ viewAnim = null; turnTo(CAM.az + a*D2R, CAM.el + (e||0)*D2R); } }, cover:()=>[VR.x, VR.y, VR.w, VR.h], away:()=>!!ZM.home, freeTilt:()=>FREE_EL.map(e => (e - CAM.el)/D2R),
   zm:()=>({z:+ZM.z.toFixed(3), tz:+ZM.tz.toFixed(3), fx:+ZM.fx.toFixed(1), fy:+ZM.fy.toFixed(1), on:ZM.on}), zoomAt:(x, y, z)=>zoomAt(x, y, z), leaveInspect:(v)=>leaveInspect(!!v),
   zoom:(x,y,k)=>{ if(!k){ fit(); return; } stage.style.transform='translate('+(-x*k)+'px,'+(-y*k)+'px) scale('+k+')'; scale=k; renderer.setPixelRatio((window.devicePixelRatio||1)*k); renderer.setSize(W,H,false); PXR.value = renderer.getPixelRatio(); },
   paintPictures:()=>{ if (!picT0) picT0 = performance.now(); PICQ.forEach(q => { if (!q.shown) paintPic(q, true); }); return PICQ.length; },

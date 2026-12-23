@@ -19,7 +19,7 @@ function release(){
 const emphSpool = () => pinned ? pinnedSpool : null;
 function updateEmphasis(dt){
   if (pinned !== lastPinShown){ lastPinShown = pinned;
-    $('pickhint').textContent = ZM.on ? 'Right-drag to move. Esc to go back.'
+    $('pickhint').textContent = ZM.on ? (byTouch ? 'Drag to turn it. Two fingers move it.' : 'Drag to turn it, right-drag to move it.')
       : pinned ? 'Click it again, or empty space, to see all.' : 'Scroll to zoom. Click a part to single it out.';
     LABELS.concat(NAMES).forEach(L => L.el && L.el.setAttribute('aria-pressed', String(pinned === L.id))); }
   const em = emphId(), zone = (!em && stepIdx >= 0 && !overview) ? STEPS[stepIdx].zone : [];
@@ -98,6 +98,7 @@ function stepView(i){
 }
 function camTo(a, e, dur, p){
   if (p === undefined) p = pan;
+  if (ZM.home){ ZM.home = {az:a, el:e, pan:p}; az -= TAU*Math.round((az - a)/TAU); }   // from wherever the reader has turned it, the short way round
   if (RM || !dur){ az = a; el = e; pan = p; bump(); viewAnim = null; return; }
   viewAnim = {az0:az, el0:el, az1:a, el1:e, p0:pan, p1:p, t0:clock(), dur}; bump();
 }
@@ -507,7 +508,7 @@ void main(){
   for (let i=0;i<N;i++){ [[0,-1],[0,1],[1,-1],[1,1]].forEach((c, k) => corner.setXY(4*i+k, c[0], c[1])); const b = 4*i; idx.push(b, b+2, b+1, b+1, b+2, b+3); }
   g.setAttribute('position', tail); g.setAttribute('tail', tail); g.setAttribute('head', head); g.setAttribute('corner', corner);
   g.setAttribute('rgba', rgba); g.setAttribute('wid', wid); g.setIndex(idx);
-  const mat = new T.ShaderMaterial({uniforms:{res:{value:new T.Vector2(W, H)}}, vertexShader:VS, fragmentShader:FS, transparent:true, depthWrite:false});
+  const mat = new T.ShaderMaterial({uniforms:{res:RES}, vertexShader:VS, fragmentShader:FS, transparent:true, depthWrite:false});
   const mesh = new T.Mesh(g, mat); mesh.frustumCulled = false; mesh.renderOrder = 2; engine.add(mesh);
   const hot = new T.Color(F.col.hot), c = new T.Color();
   const colOf = {}; FLOWS.forEach(fl => { colOf[fl.id] = new T.Color(F.col[fl.kind] || F.col.cold); });
@@ -562,18 +563,36 @@ function goneLines(){
 function drawArrows(){
   if (STREAKS) STREAKS.draw();
   let html = WINDOWED.length ? goneLines() : '';
-  const TU = LOOK.turn, run = smooth(runningQ()*10);
+  const TU = LOOK.turn, run = smooth(runningQ()*10); if (ZM.home) lookAtMarks();
   STEPS.forEach((S, k) => {
     if (!S.marks || !S.marks.length) return;
     const w0 = (stepIdx === k ? stepBlend : (prevStep === k ? 1 - stepBlend : 0))*run;
     if (w0 <= 0.02) return;
     S.marks.forEach(mk => {
-      const w = mk.by ? w0*clamp(Q[mk.by] || 0, 0, 1) : w0; if (w <= 0.02) return;
+      const w = (mk.by ? w0*clamp(Q[mk.by] || 0, 0, 1) : w0)*(ZM.home ? mk.__seen ?? 1 : 1); if (w <= 0.02) return;
       if (mk.type === 'push'){ const a = pointOf(mk.from), b = pointOf(mk.to); html += fineArrow([projE(a[0], a[1], a[2]*D2R), projE(b[0], b[1], b[2]*D2R)], TU.col, w, TU.push[0], TU.push[1], TU.push[2]); }
       else { const pts = []; for (let i=0;i<=24;i++){ const ph = (mk.from + (mk.to - mk.from)*i/24)*D2R; pts.push(mk.about ? projW(eLocal(radius(mk.r, mk.s), mk.s, ph).applyMatrix4(MECH.frame(mk.about)).applyMatrix4(engine.matrixWorld)) : projE(radius(mk.r, mk.s), mk.s, ph)); } html += fineArrow(pts, TU.col, w, TU.w, TU.hl, TU.hw); }
     });
   });
   $('arrows').innerHTML = html;
+}
+// the red marks are drawn over the machine, for the side that the page shows. Once the reader has turned it, a mark shows as far
+// as it could be seen from there: one that the machine now hides fades, and comes back with the page's view
+let marksKey = '', marksT = 0, marksAt = 0;
+function markPoints(mk){
+  if (mk.type === 'push'){ const a = pointOf(mk.from), b = pointOf(mk.to); return [0.1, 0.5, 0.9].map(u => eWorld(a[0] + (b[0] - a[0])*u, a[1] + (b[1] - a[1])*u, (a[2] + (b[2] - a[2])*u)*D2R)); }
+  const F = mk.about ? MECH.frame(mk.about) : null, r = radius(mk.r, mk.s); return [0.05, 0.3, 0.55, 0.8, 1].map(u => { const p = eLocal(r, mk.s, (mk.from + (mk.to - mk.from)*u)*D2R); return (F ? p.applyMatrix4(F) : p).applyMatrix4(engine.matrixWorld); });
+}
+function lookAtMarks(){
+  const now = clock(), key = [stepIdx, az.toFixed(2), el.toFixed(2)].join(), list = STEPS.flatMap((S, k) => k === stepIdx && S.marks ? S.marks : []);
+  if (key !== marksKey && now - marksT > 60 && list.length){ marksT = now; if (marksAt >= list.length - 1) marksKey = key;
+    const behind = Math.cos(az - ZM.home.az) < 0.1;
+    const near = pickables.filter(o => !o.isInstancedMesh), mk = list[marksAt = (marksAt + 1) % list.length];      // one mark at a time; blades are too many to ask, and never all that stands in the way
+    { const P = markPoints(mk), free = P.map(p => { const d = p.clone().sub(camera.position), L = d.length(); ray.set(camera.position, d.normalize()); ray.near = 0; ray.far = L - 0.02*EXTENT.R;
+        return !ray.intersectObjects(near, false).some(h => !h.object.userData.air && !(h.object.userData.outer && !shellPick) && !cutAway(h) && blocks(h.object)); }).filter(Boolean).length/P.length;
+      // a mark that lies inside a solid (on the axis of a piston) is in nobody's sight: it goes with the side it was drawn for
+      if (mk.__open === undefined) mk.__open = free; mk.__want = mk.__open > 0.3 ? Math.min(1, free/mk.__open) : behind ? 0 : 1; } }
+  list.forEach(mk => { const s = mk.__seen ?? 1; mk.__seen = s + ((mk.__want ?? 1) - s)*0.2; });
 }
 
 /* ---------------- fun facts: one short sentence, a picture that carries it, and where it comes from ---------------- */
@@ -794,8 +813,9 @@ function showAll(){
 function togglePlay(){
   if (playing){ stopPlay(); showAll(); return; }
   playing = true; $('playIcon').innerHTML = PAUSE_SVG; $('play').setAttribute('aria-label','Pause');
-  goStep(stepIdx < 0 || opening ? 0 : stepIdx + 1); playTimer = setInterval(() => goStep(stepIdx + 1), 4200);
+  goStep(stepIdx < 0 || opening ? 0 : stepIdx + 1); playOn();
 }
+function playOn(){ clearInterval(playTimer); if (playing && !ZM.on) playTimer = setInterval(() => goStep(stepIdx + 1), 4200); }   // while the reader looks closely the steps wait
 $('prev').onclick = () => { stopPlay(); goStep(stepIdx < 0 || opening ? NSTEP-1 : stepIdx - 1); };
 $('next').onclick = () => { stopPlay(); goStep(stepIdx < 0 || opening ? 0 : stepIdx + 1); };
 $('play').onclick = togglePlay;
@@ -810,13 +830,14 @@ document.addEventListener('keydown', e => {
 
 /* ---------------- pointer: hover, pick, turn, turn by hand ---------------- */
 const ndc = new T.Vector2();
+const aim = (px, py) => { ndc.set((px - VR.x)/VR.w*2-1, -((py - VR.y)/VR.h*2-1)); ray.setFromCamera(ndc, camera); };   // the line of sight through a point of the page
 const PSIZE = {};   // each part's size (its bounding sphere), so picking can prefer the small part behind the glass
 let psized = false;
 function sizeParts(){ psized = true; pickables.forEach(o => { if (!o.geometry || !o.geometry.attributes || !o.geometry.attributes.position) return; o.geometry.computeBoundingSphere(); const r = o.geometry.boundingSphere ? o.geometry.boundingSphere.radius : 0; const id = o.userData.part; PSIZE[id] = Math.max(PSIZE[id] || 0, isFinite(r) ? r : 0); }); }
 function pick(px, py){
   if (!psized) sizeParts();
   scene.updateMatrixWorld(); camera.updateMatrixWorld();
-  ndc.set(px/W*2-1, -(py/H*2-1)); ray.setFromCamera(ndc, camera); ray.near = 0; ray.far = Infinity;
+  aim(px, py); ray.near = 0; ray.far = Infinity;
   const hits = ray.intersectObjects(pickables, false);
   let inAir = null, seeThrough = null;
   const clearOf = o => { const ms = Array.isArray(o.material) ? o.material : [o.material]; return ms.every(m => m && m.userData && m.userData.clear); };
@@ -837,7 +858,7 @@ const HS = HAND ? SPOOLS[HAND.spool] : null;
 const canHandSpin = () => !!HS && !eng.fuelOn && Object.values(SPOOLS).every(S => S === HS || Math.abs(Q[S.speed] || 0) < 0.01) && Math.abs(Q[HS.speed] || 0) < HAND.max + 0.02;
 const invE = new T.Matrix4();
 function handAngle(px, py){   // where the pointer meets the plane of the hand-turned rotor, as an angle round the axis
-  ndc.set(px/W*2-1, -(py/H*2-1)); ray.setFromCamera(ndc, camera);
+  aim(px, py);
   invE.copy(MECH && HS.linked ? new T.Matrix4().multiplyMatrices(engine.matrixWorld, MECH.frame(HS.axis)) : engine.matrixWorld).invert();
   const o = ray.ray.origin.clone().applyMatrix4(invE), d = ray.ray.direction.clone().transformDirection(invE);
   if (Math.abs(d.y) < 1e-4) return null;
@@ -845,16 +866,40 @@ function handAngle(px, py){   // where the pointer meets the plane of the hand-t
   const x = o.x + d.x*t, z = o.z + d.z*t; return Math.atan2(x, z);
 }
 const handPart = id => HAND && HAND.parts.includes(id);
+/* Up close the machine turns all the way round its upright axis, and tips from a little below to well above (never over
+   the top, where left and right would change places). It turns about the piece of it that stood in the middle of the view
+   when the reader last zoomed or moved it, so what is looked at stays there and a whole turn ends where it began. ZM.home keeps the view the page is waiting for: zooming out, a step or Pause brings the
+   machine back to it by the short way, and only then do labels, lines and close-ups return. */
+const FREE_EL = [LOOK.view.free[0]*D2R, LOOK.view.free[1]*D2R];
+let pivot = null;
+function middle(){      // the point on the main axis beside what stands in the middle of the view
+  const c = [VR.x + VR.w/2, VR.y + VR.h/2]; aim(c[0], c[1]); ray.near = 0; ray.far = Infinity;
+  const hit = ray.intersectObjects(pickables, false).find(h => !h.object.userData.air && !cutAway(h)); invE.copy(engine.matrixWorld).invert(); let s;
+  if (hit) s = hit.point.clone().applyMatrix4(invE).y;
+  else { const o = ray.ray.origin.clone().applyMatrix4(invE), d = ray.ray.direction.clone().transformDirection(invE), q = 1 - d.y*d.y; s = q > 1e-3 ? o.y - d.y*(o.x*d.x + o.z*d.z)/q : S_MID; }
+  return eLocal(0, clamp(s, EXTENT.s0, EXTENT.s1), 0).applyMatrix4(engine.matrixWorld);
+}
+const flatAt = P => { updateCamera(); const p = projW(P), k = 1 - 1/ZM.z; return [ZM.fx*k + p[0]/ZM.z, ZM.fy*k + p[1]/ZM.z]; };   // where a point would be on the page, not enlarged
+function turnTo(a, e, from){
+  if (!ZM.home){ ZM.home = from || {az, el, pan}; marksKey = ''; STEPS.forEach(S => (S.marks || []).forEach(mk => { mk.__seen = mk.__want = 1; })); }
+  const k = 1 - 1/ZM.tz;
+  if (!pivot || pivot.k !== k){ const P = middle(), q = flatAt(P); pivot = {P, k, off:[q[0] - ZM.tfx*k, q[1] - ZM.tfy*k]}; }
+  az = a; el = clamp(e, FREE_EL[0], FREE_EL[1]); const q = flatAt(pivot.P);
+  ZM.tfx = ZM.fx = clamp((q[0] - pivot.off[0])/k, ZB.x0, ZB.x1); ZM.tfy = ZM.fy = clamp((q[1] - pivot.off[1])/k, ZB.y0, ZB.y1); bump();
+}
+const close = () => ZM.tz > ZOOM_ON;
 let drag = null;
 canvas.addEventListener('pointerdown', e => {
+  if (ZM.home && !close()) return;   // on its way back to the page
   const p = stagePt(e), hit = pick(p[0], p[1]);
   try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
   if (hit && handPart(hit.id) && canHandSpin()){
     const a = handAngle(p[0], p[1]);
     if (a !== null){ hand = {a, target:HS.angle, t:clock(), w:0}; hover = null; canvas.classList.add('grabbing'); bump(); return; }
   }
+  const from = viewAnim ? {az:viewAnim.az1, el:viewAnim.el1, pan:viewAnim.p1} : {az, el, pan};
   viewAnim = null;
-  drag = {x:p[0], y:p[1], az:az, el:el, moved:false};
+  drag = {x:p[0], y:p[1], az:az, el:el, moved:false, from};
 });
 canvas.addEventListener('pointermove', e => {
   const p = stagePt(e);
@@ -862,7 +907,8 @@ canvas.addEventListener('pointermove', e => {
   if (drag){
     const dx = p[0]-drag.x, dy = p[1]-drag.y;
     if (!drag.moved && Math.hypot(dx,dy) > 4){ drag.moved = true; canvas.classList.add('grabbing'); }
-    if (drag.moved){ az = clamp(drag.az - dx*0.0065, AZ_MIN, AZ_MAX); el = clamp(drag.el + dy*0.0045, EL_MIN, EL_MAX); bump(); }
+    if (drag.moved && close()) turnTo(drag.az - dx*0.0065, drag.el + dy*0.0045, drag.from);
+    else if (drag.moved){ az = clamp(drag.az - dx*0.0065, AZ_MIN, AZ_MAX); el = clamp(drag.el + dy*0.0045, EL_MIN, EL_MAX); bump(); }
     return;
   }
   const hit = pick(p[0], p[1]);
@@ -884,12 +930,13 @@ document.addEventListener('click', e => { if (e.target === document.body || e.ta
 
 /* ---------------- inspect: zoom and move about the hero ----------------
    The wheel zooms toward the point under the pointer, up to ZOOM_MAX. Above 1x the page around the drawing goes
-   away so the drawing may grow over it; the title, caption, transport and cutaway keep a paper backing. A plain
-   drag still turns the drawing; a right-, middle- or Shift-drag moves the enlarged view. Back to the page: wheel
+   away and the canvas covers the whole window, so the drawing may grow over all of it; the title, caption, transport
+   and cutaway keep a paper backing. A plain drag turns the drawing, all the way round; a right-, middle- or Shift-drag
+   moves the enlarged view. On a touch screen one finger turns, two zoom and move. Back to the page: wheel or pinch
    out, Back to page, Escape, a step, Play or Pause. */
-let panDrag = null, lastPtr = [0, 0];
+let panDrag = null, lastPtr = [0, 0], byTouch = false;
 function zoomAt(px, py, z1){
-  z1 = clamp(z1, 1, ZOOM_MAX); const z0 = ZM.tz;
+  z1 = clamp(z1, 1, ZOOM_MAX); const z0 = ZM.tz; pivot = null;
   if (z1 > 1.0005){
     const k0 = 1 - 1/z0, k1 = 1 - 1/z1;
     ZM.tfx = clamp((ZM.tfx*k0 + px/z0 - px/z1)/k1, ZB.x0, ZB.x1);
@@ -897,6 +944,8 @@ function zoomAt(px, py, z1){
     if (z0 === 1){ ZM.fx = ZM.tfx; ZM.fy = ZM.tfy; }
     ZM.tz = z1;
   } else ZM.tz = 1;
+  if (ZM.home && !close() && !viewAnim){      // out again: the machine goes back to the page's view
+    const h = ZM.home, t = Math.abs(az - h.az - TAU*Math.round((az - h.az)/TAU))/D2R; ZM.tz = 1; drag = null; canvas.classList.remove('grabbing'); camTo(h.az, h.el, 420 + 4*t, h.pan); }
   bump();
 }
 function leaveInspect(view){
@@ -909,15 +958,18 @@ function stepZoom(dt){
   ZM.z += (ZM.tz - ZM.z)*k; ZM.fx += (ZM.tfx - ZM.fx)*k; ZM.fy += (ZM.tfy - ZM.fy)*k;
   if (Math.abs(ZM.z - ZM.tz) < 0.0008){ ZM.z = ZM.tz; ZM.fx = ZM.tfx; ZM.fy = ZM.tfy; }
   if (ZM.z !== z0) bump();
-  const on = ZM.tz > ZOOM_ON || ZM.z > ZOOM_ON;
-  if (on !== ZM.on){ ZM.on = on; stage.classList.toggle('inspect', on); $('reset').textContent = on ? 'Back to page' : 'Reset view'; lastPinShown = undefined; }
+  if (ZM.home && !close() && !viewAnim){ const h = ZM.home; az = h.az; el = h.el; pan = h.pan; ZM.home = null; bump(); }
+  const on = close() || ZM.z > ZOOM_ON || !!ZM.home, still = clock() - lastMotion > 260;
+  if (on !== ZM.on){ ZM.on = on; VR.still = still; cover(on); playOn(); stage.classList.toggle('inspect', on); $('reset').textContent = on ? 'Back to page' : 'Reset view'; lastPinShown = undefined; }
+  if (on && still !== VR.still){ VR.still = still; cover(true); }
+  INNER.forEach(([m, src]) => { m.visible = on && src.visible; });
   if (on){ const t = ZM.tz.toFixed(1)+'\u00d7'; if ($('zoomInd').textContent !== t) $('zoomInd').textContent = t; }
   else if ($('zoomInd').textContent) $('zoomInd').textContent = '';
   const id = on ? (hover || pinned) : null, tag = $('partTag');
   if (id){
     const nm = PART[id] ? PART[id].name : id;
     if (tag.textContent !== nm) tag.textContent = nm;
-    tag.style.left = Math.min(W - 160, lastPtr[0] + 14).toFixed(0)+'px'; tag.style.top = Math.min(H - 30, lastPtr[1] + 18).toFixed(0)+'px';
+    tag.style.left = Math.min(VR.x + VR.w - 160, lastPtr[0] + 14).toFixed(0)+'px'; tag.style.top = Math.min(VR.y + VR.h - 30, lastPtr[1] + 18).toFixed(0)+'px';
     tag.classList.add('show');
   } else tag.classList.remove('show');
 }
@@ -937,11 +989,29 @@ canvas.addEventListener('pointerdown', e => {
 canvas.addEventListener('pointermove', e => {
   lastPtr = stagePt(e);
   if (!panDrag) return;
-  const z = Math.max(ZM.tz, 1.05), p = lastPtr;
+  const z = Math.max(ZM.tz, 1.05), p = lastPtr; pivot = null;
   ZM.tfx = ZM.fx = clamp(panDrag.fx - (p[0] - panDrag.x)/(z - 1), ZB.x0, ZB.x1);
   ZM.tfy = ZM.fy = clamp(panDrag.fy - (p[1] - panDrag.y)/(z - 1), ZB.y0, ZB.y1);
   bump(); e.stopImmediatePropagation();
 }, true);
+// two fingers: apart and together zooms about the point between them, and moving them moves the enlarged view
+const fingers = new Map(); let pinch = null;
+const between = () => { const [a, b] = [...fingers.values()]; return {d:Math.max(20, Math.hypot(a[0] - b[0], a[1] - b[1])), m:[(a[0] + b[0])/2, (a[1] + b[1])/2]}; };
+canvas.addEventListener('pointerdown', e => {
+  if (byTouch !== (e.pointerType === 'touch')){ byTouch = !byTouch; lastPinShown = undefined; }
+  if (!byTouch) return; if (e.isPrimary) fingers.clear();
+  fingers.set(e.pointerId, stagePt(e)); if (fingers.size < 2) return;
+  if (fingers.size === 2){ endPointer(null); const q = between(); pinch = {d:q.d, m:q.m, z:ZM.tz}; }
+  e.stopImmediatePropagation();
+}, true);
+canvas.addEventListener('pointermove', e => {
+  if (!fingers.has(e.pointerId)) return; fingers.set(e.pointerId, stagePt(e)); if (!pinch || fingers.size !== 2) return;
+  const q = between(); if (ZM.tz > 1.05){ ZM.tfx = clamp(ZM.tfx - (q.m[0] - pinch.m[0])/(ZM.tz - 1), ZB.x0, ZB.x1); ZM.tfy = clamp(ZM.tfy - (q.m[1] - pinch.m[1])/(ZM.tz - 1), ZB.y0, ZB.y1); }
+  pinch.m = q.m; zoomAt(q.m[0], q.m[1], pinch.z*q.d/pinch.d); e.stopImmediatePropagation();
+}, true);
+const liftFinger = e => { if (!fingers.delete(e.pointerId) || !pinch) return; if (!fingers.size) pinch = null; e.stopImmediatePropagation(); };   // the finger that stays down after a pinch turns nothing
+canvas.addEventListener('pointerup', liftFinger, true);
+canvas.addEventListener('pointercancel', liftFinger, true);
 const endPan = e => { if (!panDrag) return; panDrag = null; canvas.classList.remove('grabbing'); if (e) e.stopImmediatePropagation(); };
 canvas.addEventListener('pointerup', endPan, true);
 canvas.addEventListener('pointercancel', endPan, true);

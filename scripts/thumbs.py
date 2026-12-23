@@ -123,6 +123,21 @@ def path_of(cells):
     return " ".join(d)
 
 
+# where the drawing is coloured by system, so is its thumbnail: yellow would name a system there. (fill, line); the first is for parts in none
+SORTED = {None: ("#868da0", "#3f4657"), "blue": ("#8eabe6", "#2f4f94"), "red": ("#e08c80", "#8a2f26"), "yellow": ("#e3cb74", "#80600e"), "green": ("#9cc291", "#3a6a34")}
+
+
+def zone_paths(d, zone, masks):
+    """the step's parts, filled: all in one yellow or, with systems, each in its system's colour, the largest first"""
+    if not d.get("systems"):
+        return [{"piece": "path", "d": path_of(fill_holes(set().union(*[masks[z] for z in zone]))), "fill": "url(#b7yellow)", "line": "#8a5a06", "w": 0.8}]
+    of = {p: s.get("color") for s in d["systems"] for p in s["parts"]}
+    sets = {}
+    for z in zone:
+        sets.setdefault(of.get(z), set()).update(masks[z])
+    return [{"piece": "path", "d": path_of(fill_holes(m)), "fill": SORTED[c][0], "line": SORTED[c][1], "w": 0.8} for c, m in sorted(sets.items(), key=lambda kv: -len(kv[1]))]
+
+
 def key_mark(d, step, i, n):
     if step.get("mark"):
         return step["mark"]
@@ -210,7 +225,7 @@ def make(d, center, dist, off):
             zh = (max(c[1] for c in zc) - min(c[1] for c in zc)) / 2
             if mark == "heat":
                 items.append({"piece": "glow", "cx": round(cx, 1), "cy": round(cy, 1), "rx": 18, "ry": 12})
-            items.append({"piece": "path", "d": path_of(zc), "fill": "url(#b7yellow)", "line": "#8a5a06", "w": 0.8})
+            items += zone_paths(d, zone, masks)
         else:
             cx, cy, zh = VIEW[2] / 2, VIEW[3] / 2, 20
         if mark == "in":

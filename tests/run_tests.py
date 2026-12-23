@@ -412,6 +412,7 @@ def system_tests():
     import re
     import route as RO
     import systems as SY
+    import thumbs as TH
     bad = 0
 
     def say(ok, what):
@@ -429,7 +430,9 @@ def system_tests():
         if R.errors:
             moved.append("%s: %s" % (name, R.errors[0]))
             continue
-        moved += ["%s %s" % (name, k) for k in sorted(set(out) | set(plain)) if k not in ("systems", "legend") and out.get(k) != plain.get(k)]
+        painted = {"url(#b7yellow)"} | {f for f, _ in TH.SORTED.values()}      # the step's parts in its thumbnail: only their colour may differ
+        bare = lambda q, k: q.get(k) if k != "steps" else [dict(st, thumb=dict(st["thumb"], items=[it for it in st["thumb"]["items"] if it.get("fill") not in painted])) for st in q[k]]
+        moved += ["%s %s" % (name, k) for k in sorted(set(out) | set(plain)) if k not in ("systems", "legend") and bare(out, k) != bare(plain, k)]
         notes += [x for x in R.notes if "coloured by system" in x]
         if "legend" not in out:
             tight.append(name + " has none")
@@ -463,6 +466,10 @@ def system_tests():
     own = re.search(r"function tinted\(.*?return sp;", js, re.S).group(0)
     ok = all(("role === '%s'" % r in own) and not SY.paintable({"materials": {}}, {"material": r}) for r in ("marking", "oil")) and SY.paintable({"materials": {}}, {"material": "casing"})
     bad += say(ok, "page and build agree that lettering and oil keep their own colour")
+    fills = lambda n: [{it["fill"] for it in st["thumb"]["items"] if it["piece"] == "path"} for st in validate.validate(json.loads((ROOT / "examples" / (n + ".json")).read_text(encoding="utf-8")))[1]["steps"]]
+    pump, fan, S = fills("water-pump"), fills("ducted-fan"), {c: v[0] for c, v in TH.SORTED.items()}
+    ok = not any("yellow" in f for t in pump for f in t) and S["blue"] in pump[1] and S["yellow"] in pump[2] and {S[None], S["yellow"]} <= pump[0] and all("url(#b7yellow)" in t for t in fan)
+    bad += say(ok, "the thumbnails take the systems' colours, and yellow stays the mark of a step where there are none" + ("" if ok else ": %s" % pump))
     return bad
 
 

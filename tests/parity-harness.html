@@ -80,6 +80,39 @@ async function checkPage(url, snaps, w, h, noLines){
   finally { const win = f.contentWindow; if (win && win.__illustrateFailed && !out.failed) out.failed = win.__illustrateFailed; f.remove(); }
   return out;
 }
+// close up: the drawing reaches the window's edge, turns all the way round by mouse and by finger, and comes back to the very view it left
+async function checkClose(url, w, h){
+  const out = {url:url + ' close up at ' + w + 'x' + h, failed:null, problems:[], bad:[]}, f = await open(fresh(url), w, h);
+  try {
+    const win = f.contentWindow, A = win.__illustrate, D = win.document, gl = D.getElementById('gl'), stage = D.getElementById('stage'), say = (ok, t) => { if (!ok) out.bad.push(t); };
+    const cam = () => A.dbg.camera.matrixWorld.elements.concat(A.dbg.camera.projectionMatrix.elements).map(v => v.toFixed(9)).join(), size = () => [gl.width, gl.height, gl.style.width, gl.style.left].join();
+    const go = (type, id, x, y, touch, more) => gl.dispatchEvent(new win.PointerEvent(type, Object.assign({pointerId:id, isPrimary:id < 12, pointerType:touch ? 'touch' : 'mouse', clientX:x, clientY:y, button:0, buttons:1, bubbles:true, cancelable:true}, more)));
+    const drag = (dx, dy, touch, more) => { const x = w/2, y = h*0.45; go('pointerdown', 11, x, y, touch, more); for (let i=1;i<=24;i++){ go('pointermove', 11, x + dx*i/24, y + dy*i/24, touch, more); A.advance(16); } go('pointerup', 11, x + dx, y + dy, touch, more); A.advance(400); };
+    const covers = where => { const r = gl.getBoundingClientRect(); say(r.left <= 0.5 && r.top <= 0.5 && r.right >= w - 0.5 && r.bottom >= h - 0.5, where + ': the drawing is cut off before the edge of the window'); };
+    const back = where => { A.advance(1700); say(!A.zm().on && !A.away() && A.stateKey() === key && cam() === was && size() === sz, where + ': the page did not come back to the view it was left in'); const b = A.agree().bad; say(!b.length, where + ': ' + b[0]);
+      say(D.getElementById('labels').getBoundingClientRect().width === 0 || win.getComputedStyle(D.getElementById('labels')).pointerEvents !== 'none', where + ': the labels stay away'); };
+    A.goStep(1); A.advance(4000); const key = A.stateKey(), was = cam(), sz = size(); say(key === 's1', 'step 2 is not in its plain view');
+    A.zoomAt(500, 300, 2.4); A.advance(1500); say(A.zm().on, 'zooming in does not open the close view'); covers('zoomed in');
+    A.zoomAt(500, 300, 1); back('zoomed in and out without turning');
+    // by mouse, past the back and round to the front
+    A.zoomAt(640, 350, 1.8); A.advance(900); const v0 = A.view(), turned = () => ((A.view()[0] - v0[0]) % 360 + 360) % 360;
+    const due = 360 - 260/(stage.getBoundingClientRect().width/1280)*0.0065*180/Math.PI; drag(260, 0); say(Math.abs(turned() - due) < 1, 'a drag of 260 px turned it by ' + turned().toFixed(0) + ' degrees, not ' + due.toFixed(0)); covers('turned'); { const b = A.agree().bad; say(!b.length, 'turned: ' + b[0]); }
+    drag(0, 900); const top = A.view()[1]; drag(0, -1200); const low = A.view()[1]; say(Math.abs(top - 70) < 0.6 && Math.abs(low + 25) < 0.6, 'the tilt goes from ' + low + ' to ' + top); drag(100, 40);
+    A.zoomAt(640, 350, 1); A.advance(120); say(A.away() && stage.classList.contains('inspect'), 'the labels came back before the machine did'); back('turned, then zoomed out');
+    // with a part picked and the cut half open, all the way round
+    const id = A.data().labels[0].part; A.zoomAt(640, 350, 2.6); A.pin(id); A.advance(600); A.setCut(0.5); for (let a=0;a<360;a+=45){ A.turnTo(a, a % 90 ? 40 : -20); A.advance(64); } A.setCut(1); for (let a=0;a<=360;a+=45){ A.turnTo(a, 0); A.advance(64); } say(A.pinned() === id, 'turning lets go of the picked part'); { const b = A.agree().bad; say(!b.length, 'picked and turned: ' + b[0]); } A.pin(null);
+    // a step, Pause and the button bring it home too
+    A.turnTo(170, 20); A.advance(300); A.goStep(1); back('turned, then a step pressed'); A.zoomAt(640, 350, 2); A.advance(600); A.turnTo(-140, 0); A.advance(300); D.getElementById('reset').click(); back('turned, then Back to page');
+    // by finger: one turns, two zoom and move, and what one finger does after that is nothing
+    const x = w/2, y = h*0.45; go('pointerdown', 11, x - 40, y, true); go('pointerdown', 12, x + 40, y, true); for (let i=1;i<=20;i++){ go('pointermove', 11, x - 40 - 3*i, y, true); go('pointermove', 12, x + 40 + 3*i, y, true); A.advance(16); } const z = A.zm().tz; go('pointerup', 12, x + 100, y, true); const v1 = A.view().join(); go('pointermove', 11, x + 90, y, true); A.advance(32); say(A.view().join() === v1, 'the finger left after a pinch turns the machine'); go('pointerup', 11, x + 90, y, true);
+    say(z > 2.2 && z <= 2.6, 'two fingers apart zoom to ' + z); say(A.pinned() === null, 'a pinch picks a part'); const t0 = A.view()[0]; drag(200, 0, true); say(Math.abs(A.view()[0] - t0) > 60, 'one finger does not turn it');
+    go('pointerdown', 11, x - 150, y, true); go('pointerdown', 12, x + 150, y, true); for (let i=1;i<=20;i++){ go('pointermove', 11, x - 150 + 6*i, y, true); go('pointermove', 12, x + 150 - 6*i, y, true); A.advance(16); } go('pointerup', 12, x, y, true); go('pointerup', 11, x, y, true); back('pinched together');
+    // playing: the steps wait while the reader looks closely
+    if (/submarine|kettle/.test(url)){ D.getElementById('play').click(); A.advance(1500); const s = A.model().step; A.zoomAt(640, 350, 2); A.advance(300); await sleep(4700); say(A.model().step === s && A.zm().on, 'a playing page moves on while the reader looks closely'); A.zoomAt(640, 350, 1); A.advance(1500); await sleep(4700); say(A.model().step === s + 1, 'the page does not play on after the close look'); D.getElementById('play').click(); }
+  } catch (e) { out.failed = 'harness: ' + (e && e.message); }
+  finally { const win = f.contentWindow; if (win && win.__illustrateFailed && !out.failed) out.failed = win.__illustrateFailed; f.remove(); }
+  return out;
+}
 // the banner: nothing for a reader, the result for an author
 async function checkBanner(url, w, h){
   const out = {url:url + ' banner at ' + w + 'x' + h, failed:null, problems:[], bad:[]};
@@ -113,6 +146,7 @@ async function runParity(snaps, sizes){
   for (const [w, h] of sizes || SIZES) for (const u of PAGES) note(await checkPage(u, snaps || 3, w, h));
   // the older way of drawing the side pictures: the same page and its cards (the page's lines are the same in both)
   for (const [w, h] of sizes || SIZES) for (const u of PAGES) note(await checkPage(u + '?side=scene', 1, w, h, true));
+  for (const [w, h] of [[1600, 800], [900, 1000]]) for (const u of PAGES) note(await checkClose(u, w, h));      // wider and taller than the page
   for (const [w, h] of [[1024, 640], [1280, 800]]) for (const u of PAGES) note(await checkBanner(u, w, h));
   for (const u of PAGES){ note(await checkPictures(u)); note(await checkPictures(u + '?side=scene')); }
   return PARITY.map(r => [r.url, r.failed, r.problems.length, r.problems[0] || '', r.bad[0] || '']);

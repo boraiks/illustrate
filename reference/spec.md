@@ -126,7 +126,7 @@ A machine is easier to read when a colour means something. `systems` names two t
 - **The legend** is a chip of colour and a name for each system. It is placed last of all, after the small labels, in room that is free on the opening page, in every step and from every side the reader can turn to. Nothing moves for it. If there is no such room it is left out, and the build's notes say so; the colours stay.
 - **In a step** the systems it is about stay dark in the legend and the others turn grey. A picked part ghosts the rest as on any page, keeps its system's colour, and leaves only its own system dark in the legend.
 - **With `"outsideStep": "white"`** the two work as one: in a step only its parts have colour, and the colour says which system they belong to. The opening page shows all systems at once.
-- **Close-ups** show the same colours. The `machine` prop in a strip has its own `paint` list: use the same colour words there.
+- **Close-ups and the thumbnails of the steps** show the same colours. The `machine` prop in a strip has its own `paint` list: use the same colour words there.
 
 The build refuses one system alone, more than four, a system without parts, a part in two systems, the same colour or name twice, and a mixed colour (`#a0b1c2`). It warns when nothing of a system can be seen on the opening page.
 
