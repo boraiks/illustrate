@@ -584,7 +584,7 @@ def slider(R, d, m, k, x, names, p):
     if lean > 30:
         R.err(p + "/rod", "the rod (%g) is too short for the crank (throw %g): it would lean %d degrees and hit the cylinder" % (L, R_, round(lean)), "Real engines have a rod of three to four throws: about %g." % round(3.4 * R_, 2))
         return
-    bore = names.get(x["bore"])
+    bore = names.get(x["bore"]) if isinstance(x["bore"], str) else None
     if not bore or bore.get("type") != "revolve" or bore.get("about") or bore.get("rides"):
         R.err(p + "/bore", "should name the turned shape on the main axis that the piston slides in, not %r" % (x["bore"],), "Give the cylinder's shape a name and write it here.")
         return

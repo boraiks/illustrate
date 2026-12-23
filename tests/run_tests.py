@@ -114,7 +114,7 @@ def main():
         n = sum(x.startswith("=") for x in names) + 40
         lines, bare = [ex.submit(one, x) for x in names[:n]], [ex.submit(build_one, (x, {"names": None})) for x in NAMED]
         ready = dict([(x[1:] + "{}", r.result()[3]) for x, r in zip(names, lines) if x.startswith("=")] + [r.result() for r in bare])
-        longer = [ex.submit(aside, (t, ready)) for t in ("name_tests", "lens_gate_tests", "window_tests", "line_tests", "runtime_checks", "mech_tests", "change_tests", "follow_tests", "steam_tests", "closeup_tests", "surround_tests")]
+        longer = [ex.submit(aside, (t, ready)) for t in ("name_tests", "lens_gate_tests", "window_tests", "line_tests", "runtime_checks", "mech_tests", "change_tests", "follow_tests", "steam_tests", "closeup_tests", "surround_tests", "hidden_tests")]
         lines += [ex.submit(one, x) for x in names[n:]]
         for line, bad, sets, _ in (r.result() for r in lines):
             print(line, flush=True)
@@ -404,6 +404,57 @@ def change_tests():
     pts = [q[1] for q in OL.sample_parts({"walls": {}, "parts": [p for p in out["parts"] if p["id"] in ("spring", "lever")]}, 0.5, 24, sweep=True) if q[3] == "spring"]
     bad += say(sp["held"] == "from" and sp["to"] - sp["from"] - 4.4 > 2.05 * sp["wire"] * sp["turns"] and min(pts) < sp["from"] + 0.1, "the toaster's spring is held at its lower end, and shortest it still has room for its %d turns" % sp["turns"])
     bad += say(out["materials"]["slice"] == {"role": "bread", "becomes": "toast", "by": "crust"} and "crust" in [g["of"] for g in out["motion"]["gauges"]], "the bread's colour follows a quantity that a gauge shows")
+    return bad
+
+
+def hidden_tests():
+    """what a caption names is not left behind another part of the same subject; a borrowed view shows its own step's flow"""
+    import lens as LN
+    bad = 0
+
+    def say(ok, what):
+        print(("PASS" if ok else "FAIL") + "  hidden: " + what)
+        return not ok
+    load = lambda p: json.loads((ROOT / p).read_text(encoding="utf-8"))
+
+    def lenses(d, on=True):
+        keep = LN.unhidden
+        if not on:
+            LN.unhidden = lambda *a: None
+        try:
+            R, out = validate.validate(copy.deepcopy(d))
+        finally:
+            LN.unhidden = keep
+        return R, out
+    steam = load("tests/fixtures/steam-both-sides.json")
+    (_, new), (_, old) = lenses(steam), lenses(steam, False)
+    same = [json.dumps(a["lens"]["eye"]) == json.dumps(b["lens"]["eye"]) for a, b in zip(new["steps"], old["steps"])]
+    crank = new["steps"][2]["lens"]
+    names = {sh.get("name"): p["id"] for p in steam["parts"] for sh in p["shapes"]}
+    F = LN.OL.Frame(new)
+    E, T = (LN.OL.loc(*F.point(crank[k])) for k in ("eye", "at"))
+    unob = lambda L: LN.measure_view(new, L, {n for n, p in names.items() if p in ("crank", "rod")})["unob"]
+    LN.MX.attach(new)
+    a, b = unob(old["steps"][2]["lens"]), unob(crank)
+    LN.MX.detach(new)
+    bad += say(a < 0.6 and b > 0.75 and E[1] > T[1] - 0.1 * LN.math.dist(E, T) and {"postLeft", "postRight"} <= {x["use"] for x in crank["show"]}, "the crank and its rod come out from behind the post of the frame, which is still there (%.0f%% of them to be seen, before %.0f%%)" % (100 * b, 100 * a))
+    bad += say(same == [True, True, False, True, True, True], "the other close-ups of that engine stay as they were: a valve in its open chest is in plain view")
+    rate = lambda i: [m["rate"] for m in new["steps"][i]["lens"].get("marks") or [] if m["type"] == "flow"]
+    bad += say(rate(1) == ["steamTop"] and rate(4) == ["steamLow"] and rate(3) == ["steamLow"] and new["steps"][1]["lens"]["eye"] == new["steps"][4]["lens"]["eye"], "a borrowed view shows what flows in its own step: steam above in 'Down', below in 'Up'")
+    bad += say(all(lenses(load("examples/%s.json" % n))[1]["steps"] == lenses(load("examples/%s.json" % n), False)[1]["steps"] for n in ("ducted-fan", "kettle")), "a core inside its coil hides nothing: the examples keep their views")
+    d = load("tests/fixtures/door-chime.json")
+    d["parts"].append({"id": "cover", "name": "Cover", "shapes": [{"type": "box", "name": "hood", "at": [0, 5.6, 0], "size": [3.4, 4.0, 3.4], "material": "metal-brushed"}]})
+    d["steps"][0].update(zone=["coil", "cover"], lens={"caption": "The coil under its cover", "look": ["coil", "cover"]})
+    R, out = lenses(d)
+    told = [w for w in R.warnings if w.startswith("steps/0/lens")]
+    bad += say(out and len(told) == 1 and "the cover stands in front" in told[0] and '"look": ["coil"]' in told[0] and "behind" not in out["steps"][0]["lens"], "a coil under a closed cover: no direction helps, and the build says so")
+    d["steps"][0]["lens"]["look"] = ["coil"]
+    R, out = lenses(d)
+    pipe = load("tests/fixtures/door-chime.json")
+    pipe["parts"].append({"id": "can", "name": "Can", "shapes": [{"type": "tube", "name": "canWall", "radius": 1.5, "bore": 1.36, "material": "metal-brushed", "path": [[0, 3.77, 0], [0, 5.6, 0], [0, 7.43, 0]]}]})
+    pipe["steps"][0].update(zone=["coil", "can"], lens={"caption": "The coil in its can", "look": ["coil", "can"]})
+    bad += say(any("the can stands in front" in w for w in lenses(pipe)[0].warnings), "a wide pipe round it counts as a wall, not as a line")
+    bad += say(out and not [w for w in R.warnings if w.startswith("steps/0/lens")] and "hood" not in {x["use"] for x in out["steps"][0]["lens"]["show"]}, "and what it advises works")
     return bad
 
 

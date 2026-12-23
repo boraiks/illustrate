@@ -1,0 +1,14 @@
+{
+ "about": "a list where a side picture names its setting",
+ "base": "blender",
+ "expect": "boxes/0/picture/set",
+ "patch": [
+  {
+   "set": "boxes/0/picture/set",
+   "value": [
+    1,
+    2
+   ]
+  }
+ ]
+}

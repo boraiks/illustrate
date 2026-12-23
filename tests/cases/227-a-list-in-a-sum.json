@@ -1,0 +1,14 @@
+{
+ "about": "a list where a sum names its quantity",
+ "base": "jet-engine",
+ "expect": "motion/quantities/core",
+ "patch": [
+  {
+   "set": "motion/quantities/core/terms/0/0",
+   "value": [
+    1,
+    2
+   ]
+  }
+ ]
+}

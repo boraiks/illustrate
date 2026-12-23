@@ -2930,6 +2930,11 @@ def resolve(R, d, ext):
                 s_["lens"] = {"eye": [10, 0, 0], "at": [0, 0, 0], "fov": 30, "spot": [0, 0, 0], "caption": cap, "show": []}
                 continue
             prev = tuple(view.pop("chain", view["dir"]))
+            behind = view.pop("behind", None)
+            if behind:
+                who = names.get(behind[0], behind[0]).lower()
+                R.warn("steps/%d/lens" % i, "in the close-up of step %d the %s stands in front of what the caption names: only %.0f%% of it is free, from every side" % (i + 1, who, behind[2] * 100),
+                       "Write \"look\": %s in this step's lens: what stands in front is then left out. Or let the cut open '%s' (a turned shape with a \"layer\", not \"whole\")." % (json.dumps(behind[3]), behind[1]))
             view["caption"] = cap
             view["marks"] = L.get("marks") or LN.auto_marks(d, view, set(L["look"]), s_)
             d.setdefault("_lens_metrics", {})[i] = m
@@ -2947,6 +2952,12 @@ def resolve(R, d, ext):
         L = dict(steps[j]["lens"])
         if cap:
             L["caption"] = cap
+        asked = (d.get("_lens_words") or {}).get(j)
+        if asked and not asked.get("marks") and isinstance(steps[i], dict) and "eye" in L:      # the view is borrowed, what flows and moves in it is this step's own
+            MX.use(d, MX.ref(d, steps[i]))
+            MV.look(d, steps[i])
+            L["marks"] = LN.auto_marks(d, L, set(asked["look"]), dict(steps[i], lens=L))
+            MX.use(d, None)
         steps[i]["lens"] = L
         if j in (d.get("_lens_metrics") or {}):
             d["_lens_metrics"][i] = d["_lens_metrics"][j]
@@ -3122,9 +3133,9 @@ def _validate(d):
             if t == "table":
                 table(R, qp + "/points", q.get("points"), "table")
             for r_ in refs:
-                if t == "lag" and r_ in qs:
+                if t == "lag" and isinstance(r_, str) and r_ in qs:
                     continue
-                if r_ not in seen:
+                if not isinstance(r_, str) or r_ not in seen:
                     R.err(qp, "refers to '%s' before it is defined" % r_, "List quantities in order, each after the ones it reads (drive comes first); a lag may follow a later target.")
             seen.add(k)
         if mo.get("running") not in C.quantities:

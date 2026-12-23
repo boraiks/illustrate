@@ -67,7 +67,7 @@ def half_of(d, sh):
 class Pts:
     """sampled points of the shapes a view may draw, tagged with what they are"""
 
-    def __init__(self, d, items, size):
+    def __init__(self, d, items, size, faces=False):
         self.pts = []   # (x, y, z, key, kind, spacing) kind: target, context, clear, soft (a liquid in the lens)
         F = OL.Frame(d)
         for pid, sh, kind, half in items:
@@ -96,14 +96,22 @@ class Pts:
                     for pe in HW:
                         a = math.radians(pe)
                         self.pts.append((q[0] * math.sin(a), q[1], q[0] * math.cos(a), sh["name"] + "#cap", kind if kind != "clear" else "clear", size / 22))
+            start, open_ = len(self.pts), False
             for p in dense(d, pid, sh, size):
                 if half and HW[0] <= math.degrees(math.atan2(p[0], p[2])) <= HW[1]:
                     continue
                 if flat and flat[0] < math.degrees(math.atan2(p[0], p[2])) < flat[1]:
+                    if faces:       # what is cut away in front leaves its cut face behind
+                        open_ = True
+                        a = math.radians((flat[0] + flat[1]) / 2)
+                        w = p[0] * math.sin(a) + p[2] * math.cos(a)
+                        self.pts.append((p[0] - w * math.sin(a), p[1], p[2] - w * math.cos(a), sh["name"] + "#cap", kind, size / 22))
                     continue
                 k = "clear" if role in CLEAR and kind != "target" else ("soft" if role in CLEAR else kind)
                 self.pts.append((p[0], p[1], p[2], sh["name"], k, max(size / 30, 2 * math.pi * math.hypot(p[0], p[2]) / 36)))
                 n += 1
+            if open_ and kind == "target":      # and that face is what the reader has to see of it, not the metal behind
+                self.pts[start:] = [p for p in self.pts[start:] if p[3].endswith("#cap")]
         if len(self.pts) > 1800:
             step = len(self.pts) // 1800 + 1
             self.pts = [p[:5] + (p[5] * math.sqrt(step),) for p in self.pts[::step]]
@@ -638,7 +646,7 @@ def solve(d, target_ids, hints=None, prev=None, ext=None):
                     sc = full(m, v, fill)
                     cands.append((sc, mode, v, E, m, items, Ta, fill, P))
     # the best few, with what stands in front of the subject left out, as the book's cutaways do
-    sibling = {sh2["name"] for p2, sh2 in allsh if p2 in {pid for pid, _ in target}}   # the subject's own part stays whole
+    sibling = {sh2["name"] for p2, sh2 in allsh if p2 in {pid for pid, _ in target} | set(hints.get("_only") or [])}   # the subject's own part stays whole
     said = set(re.findall(r"[a-z]+", str(hints.get("caption") or "").lower()))       # and so does a moving piece that the caption names
     sibling |= {sh2["name"] for p2, sh2 in allsh if sh2.get("_move") and said & (set(re.findall(r"[a-z]+", re.sub(r"([A-Z])", r" \1", sh2["name"]).lower())) | {p2.lower()})}
 
@@ -702,7 +710,80 @@ def solve(d, target_ids, hints=None, prev=None, ext=None):
         if side and not side[2]:
             side[0]["chain"] = got[0]["dir"]        # the next step's view leans toward the one it always leaned toward
             got = side
+    if not got[2] and "_only" not in hints:
+        better = unhidden(d, got[0], order, hints, prev, ext)
+        if better and better[1]:
+            better[0].setdefault("chain", got[0].get("chain", got[0]["dir"]))
+            got = better
+        elif better:
+            got[0]["behind"] = better[0]["behind"]
     return (tidied(d, got[0], got[1], set(order), set(hints.get("_zone") or []), bool(wraps)) if not got[2] else got[:2]) + (got[2],)
+
+
+HIDDEN = {"seen": 0.6, "enough": 0.8}      # when less than this of what the caption names is free of the subject's other parts, look from elsewhere; how much has to be free there
+
+
+def unhidden(d, view, order, hints, prev, ext):
+    """what the caption names may stand behind another part of the same subject (a crank behind the post of its frame). Then
+    the best view of the named parts from elsewhere, with the other part still there: whole, or cut open as the big drawing
+    cuts it. (view, metrics, []), None when nothing is hidden, or the old view with "behind" when nothing helps"""
+    head = set(caption_head(hints.get("caption")))
+    named = [x for x in order if head & vocab(d, {x}, None)]
+    if not named or len(named) == len(order):
+        return None
+    own = {sh.get("name"): (pid, sh) for pid, sh in _shapes(d)}
+
+    def seen(v):
+        """(how much of the named parts has no other part of the subject in front of it, the pieces that stand there)"""
+        E, T = (OL.loc(*OL.Frame(d).point(v[k])) for k in ("eye", "at"))
+        f = _n(tuple(T[k] - E[k] for k in range(3)))
+        side = _n(_cross(f, (0.0, 1.0, 0.0) if abs(f[1]) < 0.9 else (1.0, 0.0, 0.0)))
+        top, t, far, G = _cross(side, f), math.tan(math.radians(v["fov"]) / 2), math.dist(E, T), 48
+        use = [(x, own[x["use"]]) for x in v["show"] if x["use"] in own and (own[x["use"]][0] in order or x["use"] in order)]
+        mine = [q for q in use if q[1][0] in named or q[0]["use"] in named]
+        if not mine:
+            return 0.0, {}
+        lo, hi = _bbox([p for x, (pid, sh) in mine for p in _cached(d, pid, sh, far * t / 12, True)] or [T])
+        size = max(hi[k] - lo[k] for k in range(3)) or 1e-3
+
+        def spots(items, kind):
+            wide = {sh["name"]: 2 * math.pi * sh["radius"] / 12 for _, (_, sh) in items if sh.get("type") == "tube"}      # a tube is sampled in 12 directions: each point stands for its share of the wall
+            for p in Pts(d, [(pid, sh, kind, bool(x.get("section") or x.get("clip"))) for x, (pid, sh) in items], size, True).pts:
+                q = tuple(p[k] - E[k] for k in range(3))
+                z = _dot(q, f)
+                if z > 1e-6:
+                    a, b = _dot(q, side) / (z * t), _dot(q, top) / (z * t)
+                    if a * a + b * b <= 1:
+                        yield int((a + 1) * G / 2), int((b + 1) * G / 2), z, p[3].split("#")[0], min(6, int(max(p[5], wide.get(p[3], 0.0)) / (z * t) * G / 4 + 0.5))
+
+        def held(pid, sh):      # what a part holds within itself does not hide it: the core of a coil, a shaft in its motor
+            b = _bbox(_cached(d, pid, sh, far * t / 12, True) or [T])
+            return all(lo[k] - 0.02 * size <= b[0][k] and b[1][k] <= hi[k] + 0.02 * size for k in range(3))
+        front = {}
+        for a, b, z, n, r in spots([q for q in use if q not in mine and not held(*q[1])], "context"):
+            for c in ((a + x, b + y) for x in range(-r, r + 1) for y in range(-r, r + 1)):
+                if c not in front or z < front[c][0]:
+                    front[c] = (z, n)
+        all_, over = 0, {}
+        for a, b, z, n, r in spots(mine, "target"):
+            all_ += 1
+            g = front.get((a, b))
+            if g and g[0] < z - 0.02 * far:       # clearly in front, not beside it in the same plane
+                over[g[1]] = over.get(g[1], 0) + 1
+        return 1 - sum(over.values()) / max(1, all_), over
+    was, over = seen(view)
+    if was >= HIDDEN["seen"] or not over:
+        return None
+    others = [x for x in order if x not in named]
+    found, _, fails = solve(d, named, dict(hints, _only=others), prev, ext)
+    if found and not fails:
+        have = {x["use"] for x in found["show"]}
+        full = dict(found, show=found["show"] + [x for x in view["show"] if x["use"] in own and (own[x["use"]][0] in others or x["use"] in others) and x["use"] not in have])
+        m = measure_view(d, full, set(order))
+        if seen(full)[0] >= max(HIDDEN["enough"], was + 0.15) and not gate_fails(m):
+            return full, m, []
+    worst = max(over, key=over.get)
+    return dict(view, behind=(own[worst][0], worst, was, named)), None, []        # nothing helps: the build says so
 
 
 ROUND = {"shows": 0.025, "context": 0.08, "stump": 0.7, "apart": 1.5}   # what stands round a subject: from what share of the circle a stray piece bothers; how much context has to stay; a piece that shows less of itself than this is a stump; the gap to the eye, in cells of the measuring grid

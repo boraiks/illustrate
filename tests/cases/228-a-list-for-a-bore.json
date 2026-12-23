@@ -1,0 +1,14 @@
+{
+ "about": "a list where a piston names its cylinder",
+ "base": "petrol-engine",
+ "expect": "links/piston/bore",
+ "patch": [
+  {
+   "set": "links/piston/bore",
+   "value": [
+    1,
+    2
+   ]
+  }
+ ]
+}

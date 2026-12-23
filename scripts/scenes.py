@@ -72,7 +72,7 @@ def check_scene(R, path, pic, w=214):
         if k in pic and not (is_num(pic[k]) and lo <= pic[k] <= hi):
             R.err(path + "/" + k, "should be a number from %s to %s, got %r" % (lo, hi, pic[k]), "Leave it out for the default.")
     st = pic.get("set", "studio")
-    if st not in SETS:
+    if not isinstance(st, str) or st not in SETS:
         R.err(path + "/set", "unknown setting %r" % (st,), "Use one of %s." % ", ".join(SETS))
         st = "studio"
     if "sky" in pic and pic["sky"] not in LIB["skies"]:
