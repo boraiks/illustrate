@@ -184,6 +184,8 @@ def find(d, on):
                 if sh.get("name") == on:
                     return sh
                 if p.get("id") == on and not sh.get("spool"):
+                    if not sh.get("profile"):         # empty: refused in plain words by the check of its shape
+                        continue
                     r = max(q[0] for q in sh["profile"])
                     if best is None or r > best[0]:
                         best = (r, sh)

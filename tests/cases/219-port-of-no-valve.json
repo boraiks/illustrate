@@ -1,0 +1,11 @@
+{
+ "about": "a port quantity that names the piston",
+ "base": "../tests/fixtures/steam-both-sides",
+ "expect": "is no slide valve",
+ "patch": [
+  {
+   "set": "motion/quantities/topOpen/valve",
+   "value": "piston"
+  }
+ ]
+}

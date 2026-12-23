@@ -14,7 +14,7 @@ Read `reference/spec.md` (the complete format: every key, type, range and defaul
 **Does well**
 
 - Machines built round one axis that something flows through or turns round, lying down (jet engine, turbine, fan, pump, motor, hair dryer, drill) or standing up with `"orientation": "upright"` (blender, kettle, mixer, coffee grinder, juicer), with see-through jars and tanks, liquid and pieces moving inside.
-- An upright machine with **one** cylinder and a crank: petrol, diesel or gas engine, steam engine with a slide valve and its eccentric, piston pump; with cams, valves and plain gears. `reference/spec.md`, Machines with more than one axis; start from `examples/petrol-engine.json` or the second example there.
+- An upright machine with **one** cylinder and a crank: petrol, diesel or gas engine, steam engine with a slide valve, its eccentric and steam on both sides of the piston, piston pump; with cams, valves and plain gears. `reference/spec.md`, Machines with more than one axis; start from `examples/petrol-engine.json` or the second example there.
 - Round bodies with rooms (a submarine), opened by stepped windows. `reference/spec.md`, Windows; `examples/submarine.json`.
 
 **Does roughly** (readable and true, but plainer)

@@ -114,7 +114,7 @@ def main():
         n = sum(x.startswith("=") for x in names) + 40
         lines, bare = [ex.submit(one, x) for x in names[:n]], [ex.submit(build_one, (x, {"names": None})) for x in NAMED]
         ready = dict([(x[1:] + "{}", r.result()[3]) for x, r in zip(names, lines) if x.startswith("=")] + [r.result() for r in bare])
-        longer = [ex.submit(aside, (t, ready)) for t in ("name_tests", "lens_gate_tests", "window_tests", "line_tests", "runtime_checks", "mech_tests", "change_tests", "follow_tests")]
+        longer = [ex.submit(aside, (t, ready)) for t in ("name_tests", "lens_gate_tests", "window_tests", "line_tests", "runtime_checks", "mech_tests", "change_tests", "follow_tests", "steam_tests")]
         lines += [ex.submit(one, x) for x in names[n:]]
         for line, bad, sets, _ in (r.result() for r in lines):
             print(line, flush=True)
@@ -162,8 +162,8 @@ def runtime_checks():
     kept = lambda n: json.loads((HERE / "fixtures" / (n + ".json")).read_text(encoding="utf-8"))
     a, b = shown("## Machines that are not round"), kept("door-chime")
     bad += say(a["cut"] == b["cut"] and a["parts"][0] == b["parts"][0], "spec: the box-shaped case in the text is the one that builds (tests/fixtures/door-chime.json)")
-    a, b = shown("### A second example"), kept("steam-engine")
-    bad += say(all(b[k] == v for k, v in a.items()), "spec: the steam engine in the text is the one that builds (tests/fixtures/steam-engine.json)")
+    a, b = shown("### A second example"), kept("steam-both-sides")
+    bad += say(all(b[k] == v for k, v in a.items()), "spec: the steam engine in the text is the one that builds (tests/fixtures/steam-both-sides.json)")
     props = "".join((rt / f).read_text(encoding="utf-8") for f in ("props.js", "props-book.js", "props-states.js", "strips.js"))
     missing = [k for k in scenes.PROPS if not re.search(r"\b%s\(P" % k, props)]
     bad += say(not missing, "props: all %d props of the list are drawn by the runtime%s" % (len(scenes.PROPS), " (missing: %s)" % ", ".join(missing) if missing else ""))
@@ -404,6 +404,73 @@ def change_tests():
     pts = [q[1] for q in OL.sample_parts({"walls": {}, "parts": [p for p in out["parts"] if p["id"] in ("spring", "lever")]}, 0.5, 24, sweep=True) if q[3] == "spring"]
     bad += say(sp["held"] == "from" and sp["to"] - sp["from"] - 4.4 > 2.05 * sp["wire"] * sp["turns"] and min(pts) < sp["from"] + 0.1, "the toaster's spring is held at its lower end, and shortest it still has room for its %d turns" % sp["turns"])
     bad += say(out["materials"]["slice"] == {"role": "bread", "becomes": "toast", "by": "crust"} and "crust" in [g["of"] for g in out["motion"]["gauges"]], "the bread's colour follows a quantity that a gauge shows")
+    return bad
+
+
+def steam_tests():
+    """steam on both sides of a piston: what the build derives from a slide valve, measured again on the drawn valve itself"""
+    import mech as MX
+    import steam as ST
+    bad = 0
+
+    def say(ok, what):
+        print(("PASS" if ok else "FAIL") + "  steam: " + what)
+        return not ok
+    d = json.loads((HERE / "fixtures" / "steam-both-sides.json").read_text(encoding="utf-8"))
+    m, z = MX.Mech(d), d["links"]["valve"]["slide"]
+    plate = next(sh for p in d["parts"] for sh in p["shapes"] if sh.get("rides") == "valve" and sh["type"] == "plate")["outline"]
+    face = min(q[1] for q in plate) + 0.02          # just under the face that lies on the ports
+
+    def metal(s):
+        """is there metal over a port's mouth at the height s of the undisplaced valve? A ray across the drawn outline"""
+        return sum((a[0] > s) != (b[0] > s) and a[1] + (s - a[0]) * (b[1] - a[1]) / (b[0] - a[0]) > face for a, b in zip(plate, plate[1:] + plate[:1])) % 2 == 1
+    lo, hi = min(q[0] for q in plate), max(q[0] for q in plate)
+    worst, both = 0.0, 0
+    for th in range(0, 360, 3):
+        v = m.pose("valve", th)[1][1]
+        for side, (i, e) in ST.openings(m, "valve", th).items():
+            a, b = z[side]
+            at = [a + (b - a) * (n + 0.5) / 80 - v for n in range(80)]
+            fresh = sum(not metal(s) and not lo < s < hi for s in at) / 80
+            old = sum(not metal(s) and lo < s < hi for s in at) / 80
+            worst, both = max(worst, abs(i - fresh), abs(e - old)), both + (fresh > 0 and old > 0)
+    bad += say(worst < 0.03 and not both, "each port is open as far as the drawn valve leaves it (at most %.3f off at 120 angles), and never to steam and exhaust at once" % worst)
+    R, out = validate.validate(copy.deepcopy(d))
+    q, rooms = out["motion"]["quantities"], {sh.get("side", "above"): sh for p in out["parts"] for sh in p["shapes"] if sh["type"] == "charge"}
+
+    def at(points, th):
+        P = points
+        k = next(k for k in range(1, len(P)) if P[k][0] >= th)
+        return P[k - 1][1] + (P[k][1] - P[k - 1][1]) * (th - P[k - 1][0]) / (P[k][0] - P[k - 1][0])
+    axis = m.frames["crank"][1][1]
+    pin = lambda th: axis + MX.slide(1.7, 6.0, th)
+    right = wrong = 0
+    for th in range(0, 360):
+        down, up = at(q["pushDown"]["points"], th), at(q["pushUp"]["points"], th)
+        going = pin(th + 0.5) - pin(th - 0.5)
+        if max(down, up) > 0.3:
+            right, wrong = right + ((down > up) == (going < 0)), wrong + ((down > up) != (going < 0))
+    bad += say(right > 290 and wrong < 25, "the side with the higher pressure pushes the way the piston goes at %d degrees of the turn; just before the ends, at %d, it already holds the piston back" % (right, wrong))
+    kind = lambda S, th: ([s for s in S if s[0] <= th] or [S[-1]])[-1][1]
+    one = sum(kind(rooms["above"]["states"], th) != kind(rooms["below"]["states"], th) for th in range(360))
+    bad += say(one > 320, "one room is warm with fresh steam and the other pale with spent steam at %d of 360 degrees" % one)
+    MX.attach(out)
+    off = 0.0
+    for th in range(0, 360, 5):
+        for s, sh in rooms.items():
+            a, b = MX.frozen(sh, th)
+            off = max(off, abs((a if s == "above" else b) - pin(th) - sh["crown"]), abs((b if s == "above" else a) - sh["top" if s == "above" else "bottom"]))
+    MX.detach(out)
+    bad += say(off < 1e-9, "both rooms reach from the piston's face to the cover all the way round")
+    n = next(x for x in R.notes if x.startswith("fresh steam comes in"))
+    bad += say("above the piston from 358 to 142" in n and "below the piston from 184 to 316" in n, "the build tells the angles: " + n)
+    bad += say(out.get("names") and all(all(r["names"]) for r in out["routes"].values()), "every small label stands where its line stays clear all the way round (%d labels, %d views)" % (len(out.get("names") or []), len(out["routes"])))
+    turned = copy.deepcopy(d)
+    turned["links"]["valve"]["highest"] = 70
+    fix = " ".join(validate.validate(turned)[0].errors)
+    best = re.search(r'"highest": (\d+)', fix)
+    turned["links"]["valve"]["highest"] = int(best.group(1)) if best else 0
+    bad += say(bool(best) and not validate.validate(turned)[0].errors, "an eccentric set the wrong way is refused with an angle that works (%s)" % (best and best.group(1)))
     return bad
 
 

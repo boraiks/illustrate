@@ -1,0 +1,11 @@
+{
+ "about": "the room below the piston starts under the piston's underside",
+ "base": "../tests/fixtures/steam-both-sides",
+ "expect": "the drawn piston's underside",
+ "patch": [
+  {
+   "set": "parts/1/shapes/4/crown",
+   "value": 4.9
+  }
+ ]
+}

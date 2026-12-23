@@ -1,0 +1,32 @@
+{
+ "about": "steam above the piston alone, by a list of states",
+ "base": "../tests/fixtures/steam-engine",
+ "expect": "pass",
+ "patch": [
+  {
+   "set": "parts/1/shapes/3/states",
+   "value": [
+    [
+     0,
+     "steam",
+     1
+    ],
+    [
+     165,
+     "steam",
+     0.7
+    ],
+    [
+     190,
+     "spent",
+     0.4
+    ],
+    [
+     345,
+     "steam",
+     1
+    ]
+   ]
+  }
+ ]
+}

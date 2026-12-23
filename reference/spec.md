@@ -194,7 +194,7 @@ A machine need not have a turned shape in it. A toaster, a radio, a sewing machi
 Kept current each round.
 
 - Draws well: machines built round one axis that something flows through or turns round, lying down (jet and rocket engines, turbines, fans, pumps, motors, hair dryers, drills, heaters) or standing up (blenders, kettles, mixers, coffee grinders, juicers, water heaters); see-through jars and tanks with liquid and loose pieces inside; round hulls with rooms, opened by windows (a submarine).
-- Draws with `axes` and `links` (see Machines with more than one axis): one crank, rod and piston in one upright cylinder; cams with valves that slide along the cylinder, and an eccentric that moves a slide valve; pairs of plain gears on parallel shafts; a belt or chain only when it is hidden behind a cover. So: a petrol, diesel or gas engine with one cylinder, a steam engine with one upright cylinder and a slide valve, a piston pump.
+- Draws with `axes` and `links` (see Machines with more than one axis): one crank, rod and piston in one upright cylinder; cams with valves that slide along the cylinder, and an eccentric that moves a slide valve with steam on both sides of the piston; pairs of plain gears on parallel shafts; a belt or chain only when it is hidden behind a cover. So: a petrol, diesel or gas engine with one cylinder, a steam engine with one upright cylinder and a slide valve, a piston pump.
 - Draws boxy machines (see Machines that are not round) from plates: a toaster, a radio, a door chime. Their edges are plain; there is no automatic detail for them beyond screws and grips.
 - Draws roughly: parts off the axis (handles, feet, knobs, spouts, brackets) as plates, paths and small shapes; flattened nozzles; a lever or a latch as one piece that shifts or tips between two positions (`move`), not as a linkage that passes motion on.
 - Not supported yet, and refused by the build: several cylinders; engines with a swinging rotor; belts and chains in view; bevel, worm, planetary and shifting gears; clockwork (escapements, pendulums, balance wheels); the bodies of cars and other vehicles.
@@ -212,7 +212,7 @@ An engine is not built round one line: its crank lies across the cylinder and it
   - `"rides": "piston"`: s = 0 is the piston's pin. `"rides": "piston.rod"`: a cross plate whose [0, 0] is the crankpin and [0, rod] the piston's pin. `"rides": "inlet"`: along the valve's own axis, as it stands when shut.
 - **`links`**: a `slider` (crank, throw, rod, the cylinder it runs in), a `follower` (a cam and its valve), `gears` (two plain gears on parallel shafts), and `timing` (a belt or chain hidden behind a drawn cover, which is never drawn itself).
 - **Shapes of links**: `cam`, `roller` and `gear` take their outline from their link; `charge` is the gas in the cylinder, `spark` the flash at the plug; a `coil` with `squeeze` is a valve's spring.
-- **The cut** is one flat plane through the cylinder and the shafts seen end on: one layer `[-90, 90]`. The cylinder is an ordinary turned shape with that `layer`; blocks, cases, pipes and the piston name it as `clip` and get a true section face. Leave the crank, the rod, the valves and the cams whole, as books do. What is let into a block (a `bore` pipe, a seat, a guide) opens the block by itself.
+- **The cut** is one flat plane through the cylinder and the shafts seen end on: one layer `[-90, 90]`. The cylinder is an ordinary turned shape with that `layer`; blocks, cases, pipes and the piston name it as `clip` and get a true section face. Leave the crank, the rod, the valves and the cams whole, as books do (a slide valve is the exception: cut, it shows its hollow). What is let into a block (a `bore` pipe, a seat, a guide) opens the block by itself.
 - **Quantities**: `cycle` follows the crank, for a flow that runs only while its valve is open, a spark, or a pressure gauge. Multiply it by one that is 1 while the machine runs.
 - **Steps**: `crank` is the stretch of the turn a step tells, `moment` the angle its thumbnail and close-up are checked at. Marks take `by`, so that an arrow shows only in its own stroke.
 - **The hand**: `motion.hand` on the crank's spool lets the reader turn the engine slowly while it is off.
@@ -234,16 +234,28 @@ One cylinder on top, the crank below it, a crosshead between them (a block that 
  "axes": {"crank": {"at": [0, 4.7, 0], "toward": 90}, "middle": {"at": [0, 0, 0], "toward": 180}, "valve-line": {"at": [4.2, 0, 90], "toward": "along"}},
  "spools": {"crank": {"speed": "spin", "max": 0.8, "dir": 1, "axis": "crank"}},
  "links": {"piston": {"type": "slider", "crank": "crank", "throw": 1.7, "rod": 6.0, "bore": "barrel"},
-           "valve": {"type": "follower", "cam": "crank", "axis": "valve-line", "lift": 1.2, "base": 1.2, "rod": 4.6, "highest": 250}},
+           "valve": {"type": "follower", "cam": "crank", "axis": "valve-line", "lift": 1.2, "base": 1.2, "rod": 4.6, "highest": 250,
+                     "slide": {"body": [14.8, 18.2], "hollow": [15.4, 17.6], "above": [17.6, 18.0], "below": [15.0, 15.4]}}},
  "cycle": {"crank": "crank", "kind": "turn", "start": 70}}
 ```
 
 - **The crank's axis points to the right** (`"toward": 90`), so the shaft is seen from its side: the eccentric stands to the right of the crank at s = 4.2, exactly under the valve's line (`"at": [4.2, 0, 90]`), and the flywheel to the left at s = -4.2.
 - **`middle`** is an axis that nothing turns on. Upright plates that stand still are drawn about it: with `"plane": "cross", "about": "middle"` their outline is [to the right, up], as on a sheet of paper that faces the reader.
-- **Crosshead**: a part of its own whose block and pin have `"rides": "piston"`, s = 0 being the pin. The piston's body and its long rod ride the same link, higher up (the body at s = 5.3 to 6.2, its rod from 0.8 to 5.35). The connecting rod rides `"piston.rod"` as always.
+- **Crosshead**: a part of its own whose block and pin have `"rides": "piston"`, s = 0 being the pin. The piston's body and its long rod ride the same link, higher up (the body at s = 5.3 to 6.3, its rod from 0.8 to 5.35). The connecting rod rides `"piston.rod"` as always.
 - **Slide valve**: a block with a hollow in its face, its rod and a pin at the rod's lower end (at s = 4.7 + 4.6, the shaft's height plus the eccentric's rod), all with `"rides": "valve"`; the disc is a `cam` with `"link": "valve"` on the crank's shaft, the ring a cross plate with `"rides": "valve.rod"` and a hole a little wider than the disc.
-- **Its timing**: the block must cover both ports when it stands in the middle. Steam then goes in at the top while the valve is low, about a quarter turn ahead of the piston: `"highest"` is 270 less the 20 degrees by which the steam goes in early. Read the times of the flows off that motion.
-- **Steam** runs as flows whose `rate` is a `cycle` quantity (1 while that passage is open) times one that is 1 while the control is on. What fills the cylinder above the piston is a `charge` with the state `"steam"`: `"states": [[0, "steam", 1], [165, "steam", 0.7], [345, "steam", 1]]`.
+- **What the valve does** is said once, in the link's `slide`: where its body and its hollow begin and end, and where the two ports lie, all with the valve in the middle of its travel, where it covers both. Fresh steam stands round the valve, so a port that the body uncovers lets it in; a port that the hollow reaches is joined to the exhaust. From that the build works out, for every degree of the crank, which port is open, what fills each room and which side pushes, and it prints the angles.
+  - Give the valve's body `"clip": "block"`: cut open like the cylinder, it shows its hollow and the open port. Its rod stays whole. Labels on the valve and the piston want `anchors` on their cut faces (on the plane phi 90 or -90, where they stand at the opening page's angle).
+  - `"highest"` is 270 less the 20 degrees by which the steam goes in early.
+- **Steam on both sides** is two `charge` shapes in the cylinder, each with `"valve": "valve"` in place of `states`. Fresh steam is warm and dense, spent steam pale blue and thin, so that a still shows which side is pushing:
+
+```json
+[{"type": "charge", "link": "piston", "valve": "valve", "side": "above", "r": 1.88, "crown": 6.3, "top": 18.92, "clip": "block", "by": "on"},
+ {"type": "charge", "link": "piston", "valve": "valve", "side": "below", "r": 1.88, "crown": 5.3, "bottom": 14.12, "clip": "block", "by": "on"}]
+```
+
+- **Flows and arrows** follow the valve too, through quantities of type `port`: `{"type": "port", "valve": "valve", "side": "above", "shows": "in"}` for the fresh steam's flow, `"out"` for the spent steam's, `"push"` for the red arrow on the piston. Multiply each by one that is 1 while the control is on. Four flows make it whole: in above, in below, out above, out below, the last two through the hollow into the exhaust pipe.
+- **Steps**: tell the two strokes in two steps that borrow one view (`"lens": {"same": 2}`), with the cylinder in both zones; the reader then sees the steam change sides.
+- **What is refused** here, with the numbers to change: a valve whose travel never opens a port; metal at its ends that is narrower than the port, so that steam would blow straight through; steam that comes in on the side the piston is moving toward; a drawn valve whose edges lie elsewhere than `slide` says; a port at which no drawn passage begins; a room that ends inside the piston's travel, or that does not start at the drawn piston's face.
 
 A piston pump is the same without the valve's drive: the same `slider`, driven by a motor's shaft, and the liquid as flows.
 
@@ -468,9 +480,23 @@ Before the book style the side pictures were small lit scenes: props in a settin
 | `pushes` | "down" or "up" | down for a cam above the crank | which way the cam pushes the valve |
 | `rod` | number | none | makes it an eccentric, without opens, closes and roller: the length from the disc's middle to the valve's pin |
 | `highest` | crank degrees | required with rod | when it stands furthest from the shaft |
+| `slide` | object | none | what a slide valve covers and opens (needs rod): see links.NAME.slide |
 
 ```json
 {"type": "follower", "cam": "cam-in", "axis": "inlet-line", "job": "intake", "opens": -12, "closes": 222, "lift": 0.6, "base": 0.78, "roller": 0.36}
+```
+
+### links.NAME.slide (a slide valve that feeds both sides of a piston)
+
+| key | type and range | default | meaning |
+|---|---|---|---|
+| `body` | [low, high] | required | where the valve's body begins and ends, along the machine, with the valve in the middle of its travel; fresh steam stands round it |
+| `hollow` | [low, high] | required | the hollow in its face, always open to the exhaust |
+| `above` | [low, high] | required | the mouth of the passage to the room above the piston |
+| `below` | [low, high] | required | and of the one to the room below |
+
+```json
+{"body": [14.8, 18.2], "hollow": [15.4, 17.6], "above": [17.6, 18.0], "below": [15.0, 15.4]}
 ```
 
 ### links.NAME gears (two plain gears that mesh)
@@ -654,6 +680,19 @@ Before the book style the side pictures were small lit scenes: props in a settin
 
 ```json
 {"type": "cycle", "points": [[0, 0], [20, 1], [165, 1], [200, 0], [720, 0]]}
+```
+
+### quantity: port (what a slide valve lets through)
+
+| key | type and range | default | meaning |
+|---|---|---|---|
+| `type` | "port" | required |  |
+| `valve` | follower link with slide | required | the valve it follows |
+| `side` | "above" or "below" | required | which side of the piston |
+| `shows` | "in", "out" or "push" | required | in: how far the port is open to fresh steam; out: to the exhaust; push: how much harder this side pushes than the other |
+
+```json
+{"type": "port", "valve": "valve", "side": "below", "shows": "in"}
 ```
 
 ### motion.glow
@@ -1208,13 +1247,16 @@ Before the book style the side pictures were small lit scenes: props in a settin
 |---|---|---|---|
 | `type` | "charge" | required |  |
 | `name` | text | partid-N |  |
-| `link` | slider link | required | it fills the room above the piston |
+| `link` | slider link | required | it fills the room between the piston and the end of the cylinder |
+| `side` | "above" or "below" | "above" | of the piston |
 | `r` | number | required | just inside the bore |
-| `crown` | number | required | the piston's top above its pin |
-| `top` | s | required | the underside of the head |
+| `crown` | number | required | the piston's top above its pin; for the room below, its underside |
+| `top` | s | required above | the underside of the head |
+| `bottom` | s | required below | the inside of the lower cover |
+| `valve` | follower link with slide | this or states | a steam engine: what fills the room follows from the valve |
 | `by` | quantity name | always | shown while this is above 0 |
 | `clip` | cut layer | none | the cylinder's |
-| `states` | [[crank degrees, what, 0..1], ...], rising | required | what: none, air, mixture, squeezed, fire, burnt, steam; then how dense. Colour and density change smoothly from one to the next |
+| `states` | [[crank degrees, what, 0..1], ...], rising | this or valve | what: none, air, mixture, squeezed, fire, burnt, steam (fresh), spent (steam that has done its work); then how dense. Colour and density change smoothly from one to the next |
 
 ```json
 {"type": "charge", "link": "piston", "r": 2.48, "crown": 1.46, "top": 17, "clip": "block", "states": [[0, "mixture", 0.25], [335, "squeezed", 0.95], [360, "fire", 1], [520, "burnt", 0.5]]}

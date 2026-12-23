@@ -1,0 +1,14 @@
+{
+ "about": "a port where no drawn passage begins",
+ "base": "../tests/fixtures/steam-both-sides",
+ "expect": "no drawn passage begins",
+ "patch": [
+  {
+   "set": "links/valve/slide/above",
+   "value": [
+    17.62,
+    17.72
+   ]
+  }
+ ]
+}

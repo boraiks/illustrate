@@ -1,0 +1,14 @@
+{
+ "about": "the room below the piston ends at a bottom, not at a top",
+ "base": "../tests/fixtures/steam-both-sides",
+ "expect": "the room below the piston ends at its",
+ "patch": [
+  {
+   "delete": "parts/1/shapes/4/bottom"
+  },
+  {
+   "set": "parts/1/shapes/4/top",
+   "value": 14.12
+  }
+ ]
+}

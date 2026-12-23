@@ -80,7 +80,12 @@ SECTIONS = [
   ("lift", N, "required", "how far it opens; of an eccentric, the whole way from lowest to highest"), ("base", N, "required", "radius of the cam's round back, or of the eccentric's disc"), ("roller", N, "required for a cam", "radius of the roller the cam runs on; smaller than the base"),
   ("job", "\"intake\" or \"exhaust\"", "none", "its timing is then checked"), ("pushes", "\"down\" or \"up\"", "down for a cam above the crank", "which way the cam pushes the valve"),
   ("rod", N, "none", "makes it an eccentric, without opens, closes and roller: the length from the disc's middle to the valve's pin"), ("highest", "crank degrees", "required with rod", "when it stands furthest from the shaft"),
+  ("slide", "object", "none", "what a slide valve covers and opens (needs rod): see links.NAME.slide"),
  ], '{"type": "follower", "cam": "cam-in", "axis": "inlet-line", "job": "intake", "opens": -12, "closes": 222, "lift": 0.6, "base": 0.78, "roller": 0.36}'),
+ ("slide", "links.NAME.slide (a slide valve that feeds both sides of a piston)", [
+  ("body", "[low, high]", "required", "where the valve's body begins and ends, along the machine, with the valve in the middle of its travel; fresh steam stands round it"), ("hollow", "[low, high]", "required", "the hollow in its face, always open to the exhaust"),
+  ("above", "[low, high]", "required", "the mouth of the passage to the room above the piston"), ("below", "[low, high]", "required", "and of the one to the room below"),
+ ], '{"body": [14.8, 18.2], "hollow": [15.4, 17.6], "above": [17.6, 18.0], "below": [15.0, 15.4]}'),
  ("link-gears", "links.NAME gears (two plain gears that mesh)", [
   ("type", "\"gears\"", "required", ""), ("from", "spool name", "required", "the driving gear's shaft"), ("to", "spool name", "required", "the driven gear's; it turns the other way"),
   ("teeth", "[8..160, 8..160]", "required", "their numbers of teeth set the speeds"), ("module", N, "required", "the size of a tooth: distance between the shafts = module x (sum of the teeth) / 2"),
@@ -143,6 +148,10 @@ SECTIONS = [
  ("q-cycle", "quantity: cycle", [
   ("type", "\"cycle\"", "required", ""), ("points", "[[crank degrees, value], ...], rising, 0 to the end of the cycle", "required", "a value that follows the crank; the end joins the beginning"),
  ], '{"type": "cycle", "points": [[0, 0], [20, 1], [165, 1], [200, 0], [720, 0]]}'),
+ ("q-port", "quantity: port (what a slide valve lets through)", [
+  ("type", "\"port\"", "required", ""), ("valve", "follower link with slide", "required", "the valve it follows"), ("side", "\"above\" or \"below\"", "required", "which side of the piston"),
+  ("shows", "\"in\", \"out\" or \"push\"", "required", "in: how far the port is open to fresh steam; out: to the exhaust; push: how much harder this side pushes than the other"),
+ ], '{"type": "port", "valve": "valve", "side": "below", "shows": "in"}'),
  ("glow", "motion.glow", [
   ("by", Q, "required", "how hot (0..1)"),
   ("s", "[rise from, full at, full until, gone at], rising", "required", "where along the axis hot metal glows"),
@@ -323,9 +332,10 @@ SECTIONS = [
   ("s", N, "required", "its middle, along its own axis; the same for both when their axes start side by side"), ("thickness", N, "required", ""), ("inner", N, "0", "radius of the hole"), ("material", "material or role", "required", ""), ("loose", "a reason in words", "none", "see revolve"),
  ], '{"type": "gear", "link": "camgears", "end": "from", "s": 1.75, "thickness": 0.5, "material": "drum-dark"}'),
  ("shape:charge", "shape: charge (the gas in the cylinder)", [
-  ("type", "\"charge\"", "required", ""), ("name", "text", "partid-N", ""), ("link", "slider link", "required", "it fills the room above the piston"), ("r", N, "required", "just inside the bore"),
-  ("crown", N, "required", "the piston's top above its pin"), ("top", "s", "required", "the underside of the head"), ("by", Q, "always", "shown while this is above 0"), ("clip", "cut layer", "none", "the cylinder's"),
-  ("states", "[[crank degrees, what, 0..1], ...], rising", "required", "what: none, air, mixture, squeezed, fire, burnt, steam; then how dense. Colour and density change smoothly from one to the next"),
+  ("type", "\"charge\"", "required", ""), ("name", "text", "partid-N", ""), ("link", "slider link", "required", "it fills the room between the piston and the end of the cylinder"), ("side", "\"above\" or \"below\"", "\"above\"", "of the piston"), ("r", N, "required", "just inside the bore"),
+  ("crown", N, "required", "the piston's top above its pin; for the room below, its underside"), ("top", "s", "required above", "the underside of the head"), ("bottom", "s", "required below", "the inside of the lower cover"),
+  ("valve", "follower link with slide", "this or states", "a steam engine: what fills the room follows from the valve"), ("by", Q, "always", "shown while this is above 0"), ("clip", "cut layer", "none", "the cylinder's"),
+  ("states", "[[crank degrees, what, 0..1], ...], rising", "this or valve", "what: none, air, mixture, squeezed, fire, burnt, steam (fresh), spent (steam that has done its work); then how dense. Colour and density change smoothly from one to the next"),
  ], '{"type": "charge", "link": "piston", "r": 2.48, "crown": 1.46, "top": 17, "clip": "block", "states": [[0, "mixture", 0.25], [335, "squeezed", 0.95], [360, "fire", 1], [520, "burnt", 0.5]]}'),
  ("shape:pool", "shape: pool (water in a tank of a machine that lies down)", [
   ("type", "\"pool\"", "required", ""), ("name", "text", "partid-N", ""), ("outer", "wall name or radius", "required", "the tank's outside"), ("inner", "wall name or radius", "0", "what stands in its middle: the hull, a tube"),

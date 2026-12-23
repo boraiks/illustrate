@@ -1293,14 +1293,14 @@ function boredTube(curve, segs, ro, ri, sides){
 }
 /* what fills the cylinder: a see-through body between the piston's crown and the head, whose colour tells what it is.
    states: [crank angle, what, how dense]; between two of them colour and density change smoothly */
-const GAS = {none:'#ffffff', air:'#a9d3f5', mixture:'#7fc4d8', squeezed:'#3f9fb4', fire:'#ff9a1f', burnt:'#7d7480', steam:'#f4f9fd'}, CHARGES = [];
+const GAS = {none:'#ffffff', air:'#a9d3f5', mixture:'#7fc4d8', squeezed:'#3f9fb4', fire:'#ff9a1f', burnt:'#7d7480', steam:'#f2b79a', spent:'#9fc0d6'}, CHARGES = [];
 function makeCharge(part, sh, N, C){
   const m = clearMat(part.id, {c:GAS.mixture, body:0.4, rim:0.15}); m.userData.gas = true; const g = new T.CylinderGeometry(sh.r, sh.r, 1, 72, 1, false); g.translate(0, 0.5, 0); m.side = T.BackSide;
   if (C){ m.clippingPlanes = C.planes; m.clipIntersection = true; }
   const o = new T.Mesh(g, m); o.userData.part = part.id; o.userData.noInk = true; o.renderOrder = 1; pickables.push(o); N.meshes.push(o);
   const room = new T.Group(); room.add(o); engine.add(room);      // what moves is the group, so that the close-up's copy goes with it
   const k = MECH.links[sh.link], axis = new T.Vector3().setFromMatrixPosition(MECH.frame(DATA.spools[k.crank].axis)).y, a = new T.Color(), b = new T.Color(), S = sh.states;
-  const set = th => { const low = axis + MECH.slide(k.throw, k.rod, th) + sh.crown; room.position.y = low; room.scale.y = Math.max(1e-3, sh.top - low);
+  const set = th => { const low = axis + MECH.slide(k.throw, k.rod, th) + sh.crown; if (sh.side === 'below'){ room.position.y = sh.bottom; room.scale.y = Math.max(1e-3, low - sh.bottom); } else { room.position.y = low; room.scale.y = Math.max(1e-3, sh.top - low); }
     const t = ((th % MECH.cyc) + MECH.cyc) % MECH.cyc; let i = 0; while (i < S.length && S[i][0] <= t) i++; const p = i ? S[i-1] : [S[S.length-1][0] - MECH.cyc].concat(S[S.length-1].slice(1)), q = i < S.length ? S[i] : [S[0][0] + MECH.cyc].concat(S[0].slice(1)), f = (t - p[0])/((q[0] - p[0]) || 1);
     m.color.copy(a.set(GAS[p[1]])).lerp(b.set(GAS[q[1]]), f); G.dense = p[2] + (q[2] - p[2])*f; };
   const G = {g:room, m, sh, dense:0}; set(MECH.theta()); MECH.each.push(set); CHARGES.push(G);

@@ -1,0 +1,11 @@
+{
+ "about": "two charges above the piston",
+ "base": "../tests/fixtures/steam-both-sides",
+ "expect": "is filled twice",
+ "patch": [
+  {
+   "copy": "parts/1/shapes",
+   "index": 3
+  }
+ ]
+}

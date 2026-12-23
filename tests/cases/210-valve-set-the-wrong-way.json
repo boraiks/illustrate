@@ -1,0 +1,11 @@
+{
+ "about": "the eccentric set half a turn off: steam would come in on the side the piston moves toward",
+ "base": "../tests/fixtures/steam-both-sides",
+ "expect": "the steam comes in on the wrong side",
+ "patch": [
+  {
+   "set": "links/valve/highest",
+   "value": 70
+  }
+ ]
+}

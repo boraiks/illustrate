@@ -21,7 +21,7 @@ ROOT = HERE.parent
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(ROOT / "scripts"))
 
-EXAMPLES = ["ducted-fan", "hair-dryer", "water-pump", "blender", "jet-engine", "kettle", "petrol-engine", "submarine", "../tests/fixtures/toaster", "../tests/fixtures/steam-engine"]
+EXAMPLES = ["ducted-fan", "hair-dryer", "water-pump", "blender", "jet-engine", "kettle", "petrol-engine", "submarine", "../tests/fixtures/toaster", "../tests/fixtures/steam-engine", "../tests/fixtures/steam-both-sides"]
 OTHER = [None, True, False, 0, -1, 1e6, 0.5, -3.7, "", "x", "word " * 60, [], {}, [1, 2], [[0, 0]], [[0, 0, 0]], {"a": 1}, "\u2603\U0001F600", "<b>x</b>"]
 
 
@@ -319,6 +319,34 @@ def change_variant(d, rnd):
     return "material -> %s" % json.dumps(d["materials"]["turner"])
 
 
+def steam_variant(d, rnd):
+    """slide valves, their ports, the rooms on both sides and what follows them, with other or impossible values"""
+    k = next(k for k in d["links"].values() if "slide" in k)
+    c = rnd.random()
+    if c < 0.4:
+        s = rnd.choice(["body", "hollow", "above", "below"])
+        k["slide"][s] = rnd.choice([[14.6, 18.4], [15.5, 17.5], [17.7, 17.9], [17, 17.4], [15.1, 15.3], [15, 15], [18, 14], [0, 1e6], [None, 2], "x", None, [1, 2, 3], []]) if rnd.random() < 0.7 else [v + rnd.uniform(-0.3, 0.3) for v in k["slide"][s]]
+        return "slide %s -> %r" % (s, k["slide"][s])
+    if c < 0.6:
+        n = rnd.choice(["highest", "lift", "rod"])
+        k[n] = rnd.choice([0, 0.2, 0.8, 1.4, 4.4, 70, 200, 250, 270, 300, -110, "x", None])
+        return "valve %s -> %r" % (n, k[n])
+    if c < 0.8:
+        rooms = [s for p in d["parts"] for s in p["shapes"] if s.get("type") == "charge"]
+        s = rnd.choice(rooms)
+        n = rnd.choice(["side", "crown", "top", "bottom", "valve", "states", "r", "by", "link"])
+        if n in s and rnd.random() < 0.3:
+            s.pop(n)
+            return "charge without %s" % n
+        s[n] = rnd.choice(["above", "below", "left", "valve", "piston", "on", 0, 5.3, 6.3, 14.12, 18.92, 40, None, [[0, "steam", 1], [180, "spent", 0.3]], [[0, "ice", 1]]])
+        return "charge %s -> %r" % (n, s[n])
+    q = d["motion"]["quantities"]
+    p = q[rnd.choice([n for n, v in q.items() if v.get("type") == "port"])]
+    n = rnd.choice(["valve", "side", "shows"])
+    p[n] = rnd.choice(["above", "below", "in", "out", "push", "valve", "piston", "nope", 3, None, []])
+    return "port %s -> %r" % (n, p[n])
+
+
 def follow_variant(d, rnd):
     """parts that move farther, less, round another point or by another quantity, and points and sweeps that go with them"""
     p = rnd.choice([p for p in d["parts"] if isinstance(p.get("move"), dict)])
@@ -341,6 +369,8 @@ def follow_variant(d, rnd):
 
 def mutate(base, rnd):
     d = copy.deepcopy(base)
+    if any(isinstance(k, dict) and "slide" in k for k in (d.get("links") or {}).values()) and rnd.random() < 0.6:
+        return d, steam_variant(d, rnd)
     if any(isinstance(p, dict) and isinstance(p.get("move"), dict) for p in d.get("parts", [])) and rnd.random() < 0.35:
         return d, follow_variant(d, rnd)
     if any(isinstance(m, dict) and "becomes" in m for m in (d.get("materials") or {}).values()) or any(isinstance(k, dict) and "highest" in k for k in (d.get("links") or {}).values()):

@@ -360,16 +360,34 @@ def place(V, R, d, center, dist, off, scene, states, sight):
             beside[(j, a, k, b)] = V.gap(r, q) >= 16 and not any(RO.hits(u, v, q, RO.M) for p in P for u, v in zip(p, p[1:])) and not any(RO.hits(u, v, r, RO.M) for p in S for u, v in zip(p, p[1:])) \
                 and all(RO.line_gap(p, s) >= RO.LINE["apart"] for p in P for s in S)
         return beside[(j, a, k, b)]
-    beam = [(0.0, ())]          # the first names count most: a later one is left out before an earlier one
     n = len(names)
-    for j in range(n):
-        nxt = []
-        for cost, got in beam:
-            nxt += [(cost + options[j][a][0], got + (a,)) for a in range(len(options[j])) if all(b is None or together(j, a, k, b) for k, b in enumerate(got))]
-            nxt.append((cost + 1000.0 * 2 ** (n - 1 - j), got + (None,)))
-        nxt.sort(key=lambda q: q[0])
-        beam = nxt[:SPEC["beam"]]
-    best = [None if a is None else options[j][a] for j, a in enumerate(beam[0][1])]
+
+    def choose():
+        beam = [(0.0, ())]      # the first names count most: a later one is left out before an earlier one
+        for j in range(n):
+            nxt = []
+            for cost, got in beam:
+                nxt += [(cost + options[j][a][0], got + (a,)) for a in range(len(options[j])) if all(b is None or together(j, a, k, b) for k, b in enumerate(got))]
+                nxt.append((cost + 1000.0 * 2 ** (n - 1 - j), got + (None,)))
+            nxt.sort(key=lambda q: q[0])
+            beam = nxt[:SPEC["beam"]]
+        return [None if a is None else options[j][a] for j, a in enumerate(beam[0][1])]
+    best = choose()
+    if d.get("_mech"):          # a place whose line is crossed as the crank turns is no place: then only those that stay clear all the way round
+        seen_, turns_ = {}, V.round_of(d["_mech"], None)
+
+        def clear(j, o):
+            k = (j, str(o[1]), str(o[3]))
+            if k not in seen_:
+                E = [e for g in ends(j, op, "open") for e in g]
+                tied = [(P, next((e["a"] for e in E if math.dist(e["p"], P[-1]) < 1e-6), None)) for P in o[3]]
+                seen_[k] = clear_round(d, F, op, tied, list(op.get("tied") or []), o[1], op["world"], turns_)
+                MX.use(d, op.get("theta"))
+            return seen_[k]
+        if any(o and not clear(j, o) for j, o in enumerate(best)):
+            options = [[o for o in L if clear(j, o)] or L for j, L in enumerate(options)]
+            beside.clear()
+            best = choose()
     # the turned views: where the drawing comes within 16 px of a name, the name goes while the reader looks from there
     pts, cell = {}, 4.0 / OL.scale_of(d, dist)
     for q in scene.parts + scene.flows.get(id(OL.OPENING), []):      # one point for every 4 px of the drawing's body is enough

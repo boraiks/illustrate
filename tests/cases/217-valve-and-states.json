@@ -1,0 +1,22 @@
+{
+ "about": "what fills a room is said twice",
+ "base": "../tests/fixtures/steam-both-sides",
+ "expect": "comes either from the slide valve",
+ "patch": [
+  {
+   "set": "parts/1/shapes/3/states",
+   "value": [
+    [
+     0,
+     "steam",
+     1
+    ],
+    [
+     180,
+     "spent",
+     0.4
+    ]
+   ]
+  }
+ ]
+}

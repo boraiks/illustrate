@@ -1,0 +1,14 @@
+{
+ "about": "the metal at the ends of the valve is narrower than its ports",
+ "base": "../tests/fixtures/steam-both-sides",
+ "expect": "at once",
+ "patch": [
+  {
+   "set": "links/valve/slide/hollow",
+   "value": [
+    15.1,
+    17.9
+   ]
+  }
+ ]
+}

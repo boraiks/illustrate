@@ -669,6 +669,7 @@ window.__illustrate = {
   lines:()=>LABELS.map(L=>[L.id, L.path]).concat(LENS ? [['lens', LENS.path()]] : [], BOXES.filter(B=>B.part).map(B=>['box '+B.part, B.path])), linesFrom:()=>linesFrom, placeMs:()=>{ const q = placeMs.slice().sort((x, y) => x - y); return {n:q.length, median:Math.round(q[q.length >> 1]), worst:Math.round(q[q.length - 1])}; }, lineProblems, sweepLines, stateKey,
   info:()=>({calls:renderer.info.render.calls, triangles:renderer.info.render.triangles}),
   // the crank: where it stands, set to an angle, and where the bodies it moves are (for the checks)
+  rooms:() => CHARGES.map(G => ({side:G.sh.side || 'above', low:G.g.position.y, high:G.g.position.y + G.g.scale.y, shows:G.g.visible, dense:G.dense, color:'#' + G.m.color.getHexString(), crown:G.sh.crown, end:G.sh.side === 'below' ? G.sh.bottom : G.sh.top, link:G.sh.link})),
   data:() => DATA, theta:() => MECH ? MECH.theta() : null,
   // the lines that go with a part between two positions: where each ends, where the drawn part has that point, how much of the line shows
   rides:() => { const on = +leadersEl.style.opacity || 0, out = [], add = (n, P, a, fa) => { const M0 = P && a && moverOf(a); if (!M0) return; const q = pointOf(a), w = projW(eLocal(q[0], q[1], q[2]*D2R).applyMatrix4(M0.g.matrixWorld)), e = P[P.length-1]; out.push({name:n, part:a[3].slice(5), v:M0.v, path:P.map(p => p.slice()), off:Math.hypot(w[0] - e[0], w[1] - e[1]), shows:on*(fa ?? 1)}); };

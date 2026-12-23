@@ -1,0 +1,15 @@
+{
+ "about": "a slide valve that never uncovers its ports",
+ "base": "../tests/fixtures/steam-both-sides",
+ "expect": "no fresh steam gets into",
+ "patch": [
+  {
+   "set": "links/valve/lift",
+   "value": 0.4
+  },
+  {
+   "set": "links/valve/base",
+   "value": 0.8
+  }
+ ]
+}

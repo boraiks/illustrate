@@ -12,6 +12,7 @@ import re
 
 import moves as MV
 import solids
+import steam as ST
 
 UNIT = ((1.0, 0.0, 0.0), (0.0, 1.0, 0.0), (0.0, 0.0, 1.0))
 STILL = (UNIT, (0.0, 0.0, 0.0))
@@ -19,7 +20,7 @@ FRAMED = ("revolve", "lathe", "plate", "box", "cylinder", "cone", "sphere", "rin
 LINKS = {"slider": ({"type", "crank", "throw", "rod", "bore"}, {"type", "crank", "throw", "rod", "bore"}),
          "gears": ({"type", "from", "to", "teeth", "module"}, {"type", "from", "to", "teeth", "module"}),
          "timing": ({"type", "from", "to", "ratio", "dir", "behind"}, {"type", "from", "to", "ratio", "behind"}),
-         "follower": ({"type", "cam", "axis", "opens", "closes", "lift", "base", "roller", "job", "pushes", "rod", "highest"}, {"type", "cam", "axis", "lift", "base"})}
+         "follower": ({"type", "cam", "axis", "opens", "closes", "lift", "base", "roller", "job", "pushes", "rod", "highest", "slide"}, {"type", "cam", "axis", "lift", "base"})}
 NOT_YET = {"belt": "belts", "chain": "chains", "bevel": "bevel gears", "worm": "worm gears", "rack": "racks", "escapement": "clockwork escapements", "ratchet": "ratchets",
            "geneva": "stepping (Geneva) wheels", "planetary": "planetary gears", "rocker": "rocker arms", "pushrod": "pushrods", "scotch": "scotch yokes", "clutch": "clutches",
            "differential": "differentials", "linkage": "free linkages", "lever": "levers", "screw": "lead screws"}
@@ -76,7 +77,7 @@ def scope(R, d):
             R.warn("meta/intro", "most car engines have several cylinders, and the page shows one", "Say so in the intro: 'here is one of its four cylinders'.")
 
 
-STATES = ("none", "air", "mixture", "squeezed", "fire", "burnt", "steam")
+STATES = ("none", "air", "mixture", "squeezed", "fire", "burnt", "steam", "spent")
 SWEEP = 24          # poses that stand for a whole cycle when the room it takes is measured
 
 
@@ -397,7 +398,7 @@ def frozen(sh, th=None):
     if sh["type"] == "charge":
         k = m.links[sh["link"]]
         low = m.frames[m.spools[k["crank"]]["axis"]][1][1] + slide(k["throw"], k["rod"], m.theta if th is None else th) + sh["crown"]
-        return low, max(low + 1e-3, sh["top"])
+        return (sh["bottom"], max(sh["bottom"] + 1e-3, low)) if sh.get("side") == "below" else (low, max(low + 1e-3, sh["top"]))
     if sh["squeeze"] not in m.links:        # tied to a moving part, not to a valve
         return MV.ends_of(sh)
     k = m.links[sh["squeeze"]]
@@ -471,6 +472,10 @@ def check_axes(R, C, d, num, check_keys, is_num):
                 R.err(p + "/axis", "unknown axis %r" % (x["axis"],), "The line the valve slides along: an axis from axes, \"toward\": \"along\".")
             if x.get("job") not in (None, "intake", "exhaust"):
                 R.err(p + "/job", "job is \"intake\" or \"exhaust\"", "Say which valve it is, so that its timing can be checked.")
+            if "slide" in x and "rod" not in x:
+                R.err(p + "/slide", "a slide valve never rests, so an eccentric moves it, not a cam", "Write \"rod\" and \"highest\" in place of opens, closes and roller.")
+            elif "slide" in x:
+                ST.form(R, p, x, is_num)
             if x.get("pushes") not in (None, "down", "up"):
                 R.err(p + "/pushes", "pushes is \"down\" or \"up\"", "Leave it out: a cam above its valve pushes it down.")
     sliders = [k for k, x in ln.items() if isinstance(x, dict) and x.get("type") == "slider"]
@@ -565,6 +570,8 @@ def check_links(R, d):
             follower(R, m, k, x, p)
     if m.kind == "four-stroke":
         strokes(R, d, m)
+    if len(R.errors) == n0:
+        ST.check(R, d, m)
     return m if len(R.errors) == n0 else None
 
 
@@ -678,8 +685,8 @@ def strokes(R, d, m):
 
 def charge_times(R, path, sh, m, jobs, spark):
     """what fills the cylinder has to agree with the valves and the spark"""
-    st = sh["states"]
-    if any(q[1] == "steam" for q in st):        # nothing burns in a steam engine's cylinder
+    st = sh.get("states") or [[0, "steam", 1]]
+    if any(q[1] in ("steam", "spent") for q in st):     # nothing burns in a steam engine's cylinder
         return
     fire = [q[0] for q in st if q[1] == "fire"]
     if spark is None:

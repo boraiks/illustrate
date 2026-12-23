@@ -28,6 +28,7 @@ import expand as EX  # noqa: E402
 import moves as MV  # noqa: E402
 import mech as MX  # noqa: E402
 import solids as SO  # noqa: E402
+import steam as ST  # noqa: E402
 import windows as WN  # noqa: E402
 import route as RO  # noqa: E402
 
@@ -40,7 +41,7 @@ ROLES = ["paint", "paint-cowl", "paint-inner", "acoustic-panel", "casing", "fram
          "metal-brushed", "brass", "ceramic", "wood", "plastic-clear", "forged", "hull-dark", "hull-plate", "hull-light", "room-ochre", "room-green", "room-blue", "bread", "toast"]
 SHAPE_TYPES = ["revolve", "lathe", "blades", "array", "tube", "coil", "ring", "box", "cylinder", "cone", "sphere", "plate", "loft", "flame", "spray",
                "contents", "knife", "toothed", "knob", "spout", "handle", "housing", "stand", "port", "cam", "roller", "gear", "charge", "spark", "pool"]
-QTYPES = ["table", "lag", "sum", "pow", "abs", "pos", "mul", "latch", "state", "cycle"]
+QTYPES = ["table", "lag", "sum", "pow", "abs", "pos", "mul", "latch", "state", "cycle", "port"]
 MOVE_SHAPES = {"box", "cylinder", "cone", "sphere", "knob", "spout", "handle", "plate", "tube", "ring", "lathe", "array", "knife", "toothed"}
 FLOW_KINDS = ["cold", "gas", "hot", "liquid", "electric", "oil", "smoke"]
 MARKS = ["in", "squeeze", "heat", "turn", "out"]
@@ -373,7 +374,7 @@ SHAPE_KEYS["port"] = (EX.PORT, {"type", "on", "s", "phi", "radius", "reach", "ma
 SHAPE_KEYS["cam"] = ({"type", "name", "link", "s", "thickness", "material"}, {"type", "link", "s", "thickness", "material"})
 SHAPE_KEYS["roller"] = ({"type", "name", "link", "length", "material"}, {"type", "link", "length", "material"})
 SHAPE_KEYS["gear"] = ({"type", "name", "link", "end", "s", "thickness", "inner", "material"}, {"type", "link", "end", "s", "thickness", "material"})
-SHAPE_KEYS["charge"] = ({"type", "name", "link", "r", "crown", "top", "states", "by", "clip"}, {"type", "link", "r", "crown", "top", "states"})
+SHAPE_KEYS["charge"] = ({"type", "name", "link", "side", "r", "crown", "top", "bottom", "states", "valve", "by", "clip"}, {"type", "link", "r", "crown"})
 SHAPE_KEYS["pool"] = ({"type", "name", "outer", "inner", "from", "to", "by", "liquid", "low", "high"}, {"type", "outer", "from", "to", "by"})
 SHAPE_KEYS["spark"] = ({"type", "name", "at", "size", "by"}, {"type", "at", "size", "by"})
 for k_ in MX.FRAMED[:12]:       # these may stand about another axis or ride a link
@@ -823,8 +824,16 @@ def off_axis(R, C, path, sh, t):
     if t == "spark":
         point3(R, C, path + "/at", sh.get("at"))
     if t == "charge":
-        st = sh.get("states")
-        if not (isinstance(st, list) and len(st) >= 2 and all(isinstance(q, list) and len(q) == 3 and is_num(q[0]) and 0 <= q[0] <= 720 and q[1] in MX.STATES and is_num(q[2]) and 0 <= q[2] <= 1 for q in st)
+        st, end = sh.get("states"), "bottom" if sh.get("side") == "below" else "top"
+        if sh.get("side") not in (None, "above", "below"):
+            R.err(path + "/side", "side is \"above\" or \"below\" the piston", "Leave it out for the room above.")
+        elif end not in sh or ("top" if end == "bottom" else "bottom") in sh:
+            R.err(path + "/" + end, "the room %s the piston ends at its \"%s\"" % (sh.get("side", "above"), end), "Write \"%s\": the s of the cover's inside%s." % (end, ", in place of the other one" if end not in sh and len({"top", "bottom"} & set(sh)) else ""))
+        if ("valve" in sh) == ("states" in sh):
+            R.err(path + "/states", "what fills the room comes either from the slide valve (\"valve\") or from a list of \"states\"", "For a steam engine name the valve's link; for an engine that burns fuel list the states.")
+        elif "valve" in sh and (not isinstance(sh["valve"], str) or "slide" not in ((C.d.get("links") or {}).get(sh["valve"]) or {})):
+            R.err(path + "/valve", "%r is no slide valve" % (sh["valve"],), "Name the follower link that has a \"slide\".")
+        if "states" in sh and not (isinstance(st, list) and len(st) >= 2 and all(isinstance(q, list) and len(q) == 3 and is_num(q[0]) and 0 <= q[0] <= 720 and q[1] in MX.STATES and is_num(q[2]) and 0 <= q[2] <= 1 for q in st)
                 and all(a[0] < b[0] for a, b in zip(st, st[1:]))):
             R.err(path + "/states", "should list [crank angle, what fills the cylinder, how dense 0..1], angles rising from 0 to 720", "What: %s. For example [[0, \"mixture\", 0.2], [350, \"fire\", 1], [500, \"burnt\", 0.6]]." % ", ".join(MX.STATES))
         if "clip" in sh and sh["clip"] not in C.layers:
@@ -3083,13 +3092,15 @@ def _validate(d):
             t = q["type"]
             keys = {"latch": ({"type", "of"}, {"of"}), "table": ({"type", "of", "points"}, {"of", "points"}), "lag": ({"type", "target", "up", "down", "off", "coast", "snap"}, {"target", "up", "down"}),
                     "sum": ({"type", "terms"}, {"terms"}), "pow": ({"type", "of", "exp", "scale"}, {"of", "exp"}), "abs": ({"type", "of", "scale"}, {"of"}),
-                    "pos": ({"type", "of", "scale"}, {"of"}), "mul": ({"type", "of"}, {"of"}), "state": ({"type", "start"}, set()), "cycle": ({"type", "points"}, {"points"})}[t]
+                    "pos": ({"type", "of", "scale"}, {"of"}), "mul": ({"type", "of"}, {"of"}), "state": ({"type", "start"}, set()), "cycle": ({"type", "points"}, {"points"}), "port": ({"type", "valve", "side", "shows"}, {"valve", "side", "shows"})}[t]
             if t == "cycle":
                 if "cycle" not in d:
                     R.err(qp + "/type", "a cycle quantity follows a crank, and this machine has none", "Use a table over the drive, or add axes, links and a cycle.")
                 pt = q.get("points")
                 if table(R, qp + "/points", pt, "cycle") and not (pt[0][0] >= 0 and pt[-1][0] <= 720):
                     R.err(qp + "/points", "crank angles run from 0 to 720 degrees (two turns)", "0: the top, as the cycle starts.")
+            if t == "port":
+                ST.quantity(R, qp, q, d.get("links"))
             if t == "state" and "start" in q:
                 num(R, qp + "/start", q["start"], -10, 10)
             check_keys(R, qp, q, keys[0], keys[1] | {"type"})
@@ -3636,6 +3647,9 @@ def _validate(d):
     EX.plan_cuts(R, d)
     out = copy.deepcopy(d)
     mech = MX.attach(out) if "axes" in d else None
+    timed = ST.expand(out, mech) if mech else None
+    if timed:
+        R.notes.append(timed)
     if boxy and not mech:
         out["_ext"], out["_boxy"] = ext_t, True
     if mech:        # its size is taken from everything that is drawn, everywhere it goes

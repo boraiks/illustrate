@@ -1,0 +1,28 @@
+{
+ "about": "a slide valve moved by a cam",
+ "base": "petrol-engine",
+ "expect": "an eccentric moves it",
+ "patch": [
+  {
+   "set": "links/inlet/slide",
+   "value": {
+    "body": [
+     14.8,
+     18.2
+    ],
+    "hollow": [
+     15.4,
+     17.6
+    ],
+    "above": [
+     17.6,
+     18.0
+    ],
+    "below": [
+     15.0,
+     15.4
+    ]
+   }
+  }
+ ]
+}

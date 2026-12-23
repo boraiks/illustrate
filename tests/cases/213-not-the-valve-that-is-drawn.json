@@ -1,0 +1,14 @@
+{
+ "about": "the described body is longer than the drawn one",
+ "base": "../tests/fixtures/steam-both-sides",
+ "expect": "has its nearest edge at",
+ "patch": [
+  {
+   "set": "links/valve/slide/body",
+   "value": [
+    14.6,
+    18.2
+   ]
+  }
+ ]
+}

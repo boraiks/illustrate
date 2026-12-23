@@ -67,6 +67,8 @@ An engine with one cylinder is built from the crank outward. Read `reference/spe
 
 **Other machines with a crank** (a steam engine, a piston pump) follow the same order without strokes and spark: `"kind": "turn"`, one `slider`, at most an eccentric for a slide valve. `reference/spec.md`, A second example, has the numbers.
 
+A steam engine pushes from both sides, and that is its story: describe the valve once (`slide`), fill both rooms from it, and tell the two strokes in two steps with one view, so that the reader sees the warm steam change sides. Draw the valve cut open. Never write the times of the ports by hand: `port` quantities take them from the valve.
+
 ## 5d. A body with rooms
 
 A submarine, a rocket or an airship is a skin with rooms in it. `reference/spec.md`, Windows, has the keys and sizes; this is the order that works.

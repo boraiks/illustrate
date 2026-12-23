@@ -1,0 +1,11 @@
+{
+ "about": "a turned shape without a single point, in a machine whose stand looks for a body to stand under",
+ "base": "water-pump",
+ "expect": "parts/5/shapes/1/profile",
+ "patch": [
+  {
+   "set": "parts/5/shapes/1/profile",
+   "value": []
+  }
+ ]
+}
