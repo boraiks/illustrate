@@ -7,30 +7,32 @@
 
 <p align="center">An agent skill: name a machine and get a page that explains it, with a drawing you can play, cut open and turn round.</p>
 
+<p align="center"><a href="https://boraiks.github.io/illustrate/">boraiks.github.io/illustrate</a></p>
+
 <p align="center">
   <img src="docs/media/tour.gif" alt="A tour of the petrol engine page: two steps play, a slider closes the engine and cuts it open again, two parts are picked, and the engine is turned once round">
 </p>
 
 ## Gallery
 
-These eight pages come with the skill. GitHub shows the source of an HTML file: download it and open it in a browser.
+These eight pages come with the skill.
 
 <table>
   <tr>
-    <td width="50%"><a href="examples/petrol-engine.html"><img src="docs/media/petrol-engine.png" alt="The petrol engine page"></a><br><a href="examples/petrol-engine.html">Petrol engine</a></td>
-    <td width="50%"><a href="examples/jet-engine.html"><img src="docs/media/jet-engine.png" alt="The jet engine page"></a><br><a href="examples/jet-engine.html">Jet engine</a></td>
+    <td width="50%"><a href="https://boraiks.github.io/illustrate/examples/petrol-engine.html"><img src="docs/media/petrol-engine.png" alt="The petrol engine page"></a><br><a href="https://boraiks.github.io/illustrate/examples/petrol-engine.html">Petrol engine</a></td>
+    <td width="50%"><a href="https://boraiks.github.io/illustrate/examples/jet-engine.html"><img src="docs/media/jet-engine.png" alt="The jet engine page"></a><br><a href="https://boraiks.github.io/illustrate/examples/jet-engine.html">Jet engine</a></td>
   </tr>
   <tr>
-    <td width="50%"><a href="examples/submarine.html"><img src="docs/media/submarine.png" alt="The submarine page"></a><br><a href="examples/submarine.html">Submarine</a></td>
-    <td width="50%"><a href="examples/water-pump.html"><img src="docs/media/water-pump.png" alt="The water pump page"></a><br><a href="examples/water-pump.html">Water pump</a></td>
+    <td width="50%"><a href="https://boraiks.github.io/illustrate/examples/submarine.html"><img src="docs/media/submarine.png" alt="The submarine page"></a><br><a href="https://boraiks.github.io/illustrate/examples/submarine.html">Submarine</a></td>
+    <td width="50%"><a href="https://boraiks.github.io/illustrate/examples/water-pump.html"><img src="docs/media/water-pump.png" alt="The water pump page"></a><br><a href="https://boraiks.github.io/illustrate/examples/water-pump.html">Water pump</a></td>
   </tr>
   <tr>
-    <td width="50%"><a href="examples/blender.html"><img src="docs/media/blender.png" alt="The blender page"></a><br><a href="examples/blender.html">Blender</a></td>
-    <td width="50%"><a href="examples/kettle.html"><img src="docs/media/kettle.png" alt="The electric kettle page"></a><br><a href="examples/kettle.html">Electric kettle</a></td>
+    <td width="50%"><a href="https://boraiks.github.io/illustrate/examples/blender.html"><img src="docs/media/blender.png" alt="The blender page"></a><br><a href="https://boraiks.github.io/illustrate/examples/blender.html">Blender</a></td>
+    <td width="50%"><a href="https://boraiks.github.io/illustrate/examples/kettle.html"><img src="docs/media/kettle.png" alt="The electric kettle page"></a><br><a href="https://boraiks.github.io/illustrate/examples/kettle.html">Electric kettle</a></td>
   </tr>
   <tr>
-    <td width="50%"><a href="examples/hair-dryer.html"><img src="docs/media/hair-dryer.png" alt="The hair dryer page"></a><br><a href="examples/hair-dryer.html">Hair dryer</a></td>
-    <td width="50%"><a href="examples/ducted-fan.html"><img src="docs/media/ducted-fan.png" alt="The ducted fan page"></a><br><a href="examples/ducted-fan.html">Ducted fan</a></td>
+    <td width="50%"><a href="https://boraiks.github.io/illustrate/examples/hair-dryer.html"><img src="docs/media/hair-dryer.png" alt="The hair dryer page"></a><br><a href="https://boraiks.github.io/illustrate/examples/hair-dryer.html">Hair dryer</a></td>
+    <td width="50%"><a href="https://boraiks.github.io/illustrate/examples/ducted-fan.html"><img src="docs/media/ducted-fan.png" alt="The ducted fan page"></a><br><a href="https://boraiks.github.io/illustrate/examples/ducted-fan.html">Ducted fan</a></td>
   </tr>
 </table>
 

@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>illustrate: machines you can play, cut open and turn round</title>
+<meta name="description" content="A gallery of pages that explain how machines work, each with a drawing you can play, cut open and turn round. Name a machine, and your agent makes the next one.">
+<link rel="canonical" href="https://boraiks.github.io/illustrate/">
+<link rel="icon" type="image/svg+xml" href="docs/media/icon.svg">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://boraiks.github.io/illustrate/">
+<meta property="og:title" content="illustrate">
+<meta property="og:description" content="Pages that explain how machines work, each with a drawing you can play, cut open and turn round.">
+<meta property="og:image" content="https://boraiks.github.io/illustrate/docs/media/preview.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="The word illustrate beside a petrol engine, cut open, with its parts named">
+<meta name="twitter:card" content="summary_large_image">
+<style>
+@font-face{font-family:"Illustrate Cabin";font-style:normal;font-weight:400 700;font-display:swap;src:url(assets/fonts/illustrate-cabin.woff) format("woff")}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:#fff;color:#222;font:18px/1.5 "Illustrate Cabin",Cabin,"Gill Sans Nova","Gill Sans MT","Gill Sans",Candara,"Trebuchet MS",sans-serif;-webkit-font-smoothing:antialiased}
+header,main,footer{max-width:1160px;margin:0 auto;padding:0 32px}
+header{padding-top:56px;text-align:center}
+h1{margin:0;line-height:0}
+h1 img{width:420px;max-width:100%;height:auto}
+.lead{max-width:34em;margin:22px auto 0;font-size:21px;line-height:1.45;text-wrap:balance}
+.tour{margin:36px 0 0}
+.tour img{display:block;width:800px;max-width:100%;height:auto;margin:0 auto}
+h2{margin:64px 0 22px;padding-top:18px;border-top:1px solid #c9cede;font-size:34px;line-height:1.2;letter-spacing:-.3px;color:#111}
+.gallery{display:grid;grid-template-columns:1fr 1fr;gap:30px}
+.card{display:block;padding:14px 16px 18px;border:1px solid #8ea3bf;color:inherit;text-decoration:none;transition:border-color .2s,box-shadow .2s}
+.card img{display:block;width:100%;height:auto}
+.card h3{margin:14px 2px 2px;font-size:23px;line-height:1.25;color:#111}
+.card p{margin:0 2px;color:#444}
+.card:hover{border-color:#3d5f8f;box-shadow:0 0 0 1px #3d5f8f}
+.card:hover h3{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:4px}
+a{color:#22508f;text-underline-offset:3px}
+a:focus-visible{outline:2px solid #22508f;outline-offset:4px}
+.make p{margin:0 0 12px}
+pre{max-width:720px;margin:0 0 22px;padding:13px 16px;border:1px solid #c9cede;white-space:pre-wrap;overflow-wrap:anywhere;font:15px/1.5 ui-monospace,SFMono-Regular,Consolas,"Liberation Mono",monospace}
+footer{margin-top:64px;padding-top:18px;padding-bottom:44px;font-size:15px;color:#666}
+@media (max-width:640px){header,main,footer{padding-left:18px;padding-right:18px}header{padding-top:34px}.lead{font-size:19px}.tour{margin:26px -18px 0}h2{margin-top:44px;font-size:28px}.gallery{grid-template-columns:1fr;gap:20px}.card{padding:10px 10px 14px}}
+</style>
+</head>
+<body>
+<header>
+  <h1><img src="docs/media/logo-light.svg" width="728" height="162" alt="illustrate"></h1>
+  <p class="lead">An agent skill: name a machine and get a page that explains it, with a drawing you can play, cut open and turn round.</p>
+  <div class="tour">
+    <picture>
+      <source media="(prefers-reduced-motion: reduce)" srcset="docs/media/petrol-engine.png" width="1280" height="800">
+      <img src="docs/media/tour.gif" width="800" height="558" alt="A tour of the petrol engine page: two steps play, a slider closes the engine and cuts it open again, two parts are picked, and the engine is turned once round">
+    </picture>
+  </div>
+</header>
+<main>
+  <h2>Gallery</h2>
+  <div class="gallery">
+    <!-- One card for each page. To add one, copy a card and change its address, picture, name and line. -->
+    <a class="card" href="examples/petrol-engine.html">
+      <img src="docs/media/petrol-engine.png" width="1280" height="800" alt="The petrol engine page">
+      <h3>Petrol engine</h3>
+      <p>Each bang pushes a piston down, and a crank turns that push into spinning.</p>
+    </a>
+    <a class="card" href="examples/jet-engine.html">
+      <img src="docs/media/jet-engine.png" width="1280" height="800" alt="The jet engine page">
+      <h3>Jet engine</h3>
+      <p>It burns fuel to spin a big fan, and throwing air backward pushes the engine, and the plane, forward.</p>
+    </a>
+    <a class="card" href="examples/submarine.html">
+      <img src="docs/media/submarine.png" width="1280" height="800" alt="The submarine page" loading="lazy">
+      <h3>Submarine</h3>
+      <p>It takes sea water into its tanks to dive, and blows it out to rise.</p>
+    </a>
+    <a class="card" href="examples/water-pump.html">
+      <img src="docs/media/water-pump.png" width="1280" height="800" alt="The water pump page" loading="lazy">
+      <h3>Water pump</h3>
+      <p>A wheel with vanes flings the water outward, and the casing round it steers the water out.</p>
+    </a>
+    <a class="card" href="examples/blender.html">
+      <img src="docs/media/blender.png" width="1280" height="800" alt="The blender page" loading="lazy">
+      <h3>Blender</h3>
+      <p>The spinning blades stir the food into a whirlpool and chop it smooth.</p>
+    </a>
+    <a class="card" href="examples/kettle.html">
+      <img src="docs/media/kettle.png" width="1280" height="800" alt="The electric kettle page" loading="lazy">
+      <h3>Electric kettle</h3>
+      <p>Electricity makes the heater hot, the water boils, and its steam switches the kettle off.</p>
+    </a>
+    <a class="card" href="examples/hair-dryer.html">
+      <img src="docs/media/hair-dryer.png" width="1280" height="800" alt="The hair dryer page" loading="lazy">
+      <h3>Hair dryer</h3>
+      <p>The fan pushes air over the glowing wire, and the warm air dries wet hair fast.</p>
+    </a>
+    <a class="card" href="examples/ducted-fan.html">
+      <img src="docs/media/ducted-fan.png" width="1280" height="800" alt="The ducted fan page" loading="lazy">
+      <h3>Ducted fan</h3>
+      <p>An electric motor spins it, and the air it throws backward pushes the fan forward.</p>
+    </a>
+  </div>
+  <section class="make">
+    <h2>Make your own</h2>
+    <p>illustrate is an agent skill for Claude Code. It needs Python 3 and no packages. Clone it into your skills directory:</p>
+    <pre>git clone https://github.com/boraiks/illustrate ~/.claude/skills/illustrate</pre>
+    <p>Then ask, for example:</p>
+    <pre>illustrate a water pump</pre>
+    <p><a href="https://github.com/boraiks/illustrate">The repository is on GitHub</a>.</p>
+  </section>
+</main>
+<footer>MIT licence. The typeface is Cabin, under the <a href="assets/fonts/OFL.txt">Open Font License</a>.</footer>
+</body>
+</html>
