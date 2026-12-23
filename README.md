@@ -6,13 +6,15 @@ The agent never writes drawing or page code. It writes one small JSON file that 
 
 ## Install
 
-The repository root is the skill folder. Clone it into your agent's skills directory:
+The repository root is the skill folder. Clone it into your Claude Code skills directory:
 
 ```
-git clone <repository-url> ~/.claude/skills/illustrate
+git clone https://github.com/boraiks/illustrate ~/.claude/skills/illustrate
 ```
 
 Update with `git pull`. The only requirement is Python 3 (standard library only). Nothing is installed or downloaded.
+
+The skill is written for and tested with Claude Code. Other agents are on the roadmap.
 
 ## Use
 
@@ -49,6 +51,17 @@ python tests/run_tests.py
 ## What it can draw today
 
 Machines built round one main axis, lying down or standing up: jet engines, fans, pumps, small appliances, vessels with liquid inside. Also upright machines with one cylinder and a crank (petrol, diesel or steam engine, piston pump) with cams, valves and plain gears; and a submarine, its hull opened by several windows. Boxy machines (a toaster, a radio) work too, drawn more plainly from flat plates. Several cylinders, belts, bevel gears, clockwork and vehicle bodies are not supported yet, and the build says so. `reference/spec.md` has the current scope.
+
+## Roadmap
+
+- A site that collects finished pages, like a small encyclopedia of how things work.
+- Larger pages that hold more information about a subject.
+- Support for agents other than Claude Code.
+- Spoken narration for the steps.
+
+## Licence
+
+MIT, see `LICENSE`. Bundled third-party files keep their own licences.
 
 ## Third-party
 
