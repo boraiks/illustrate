@@ -49,7 +49,7 @@ void main(){
 }`;
   const CFS = `
 uniform sampler2D tN; uniform sampler2D tD; uniform vec2 px; uniform float near; uniform float far; uniform float k;
-uniform vec3 inkC; uniform vec4 P;
+uniform vec3 inkC; uniform vec4 P;${ifWhite(` uniform float sheet;   // how far the parts outside the step have turned white`)}
 float lin(float d){ return near*far/(far - d*(far - near)); }
 void main(){
   vec2 vUv = gl_FragCoord.xy*px;
@@ -62,7 +62,9 @@ void main(){
     float d1 = texture2D(tD, vUv + dd*o*${I.silR.toFixed(3)}).r;
     if ((d1 > 0.99999) != bg) sil += bg ? ${I.silOut.toFixed(3)} : ${I.silIn.toFixed(3)};
   }
-  if (!bg){
+${ifWhite(`  // white against white paper: the outer edge gets a whole pen line, just inside the shape
+  if (!bg && sheet > 0.0){ float firm = 0.0; for (int i=0; i<8; i++){ float a = float(i)*0.7853982; if (texture2D(tD, vUv + vec2(cos(a), sin(a))*o).r > 0.99999) firm += 0.4; } sil = mix(sil, max(sil, firm), sheet); }
+`)}  if (!bg){
     vec2 ax[4]; ax[0] = vec2(1.0, 0.0); ax[1] = vec2(0.0, 1.0); ax[2] = vec2(0.7071, 0.7071); ax[3] = vec2(0.7071, -0.7071);
     for (int i=0; i<4; i++){
       vec2 dd = ax[i]*o;
@@ -97,6 +99,7 @@ void main(){
       near:{value:camera.near}, far:{value:camera.far}, k:{value:1}, inkC:{value:new T.Color(I.col)}, P:{value:new T.Vector4(I.ink, I.shadow, I.radius, I.crease)}},
     vertexShader:'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }', fragmentShader:CFS,
     transparent:true, depthTest:false, depthWrite:false});
+  if (WHITE) comp.uniforms.sheet = {value:0};
   const quadScene = new T.Scene(), quadCam = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   const quad = new T.Mesh(new T.PlaneGeometry(2, 2), comp); quad.frustumCulled = false; quadScene.add(quad);
   let oid = 0;
@@ -167,6 +170,7 @@ void main(){
       if (rt.width !== sz.x || rt.height !== sz.y) rt.setSize(sz.x, sz.y);
       normals(camera);
       renderer.render(scene, camera);
+      if (WHITE) comp.uniforms.sheet.value = Math.max(...Object.values(parts).map(p => p.w || 0));
       const f = inkFrame(camera);
       if (f){ renderer.setScissor(f[0], H - f[1] - f[3], f[2], f[3]); renderer.setScissorTest(true); }
       composite(camera);
@@ -179,6 +183,7 @@ void main(){
       normals(cam);
       renderer.clear();
       const ac = renderer.autoClear; renderer.autoClear = false; renderer.render(scene, cam); renderer.autoClear = ac;
+      if (WHITE) comp.uniforms.sheet.value = 0;   // a close-up is in full colour
       composite(cam);
       if (after) after(pr);
       rt.scissorTest = false; rt.scissor.set(0, 0, rt.width, rt.height); rt.viewport.set(0, 0, rt.width, rt.height);
@@ -237,7 +242,7 @@ const LENS = STEPS.every(S => S.lens) ? (function(){
   // solids cut by the flat of a layer stay cut open in the close-up, whatever the cutaway control does to the big drawing
   const openMats = new Map(), FLAT = MECH ? [new T.Plane(), new T.Plane()] : null;
   if (FLAT){ const a0 = HALF[0]*D2R, a1 = HALF[1]*D2R; FLAT[0].set(new T.Vector3(-Math.cos(a0), 0, Math.sin(a0)), 0).applyMatrix4(engine.matrixWorld); FLAT[1].set(new T.Vector3(Math.cos(a1), 0, -Math.sin(a1)), 0).applyMatrix4(engine.matrixWorld); }
-  function openMat(m){ if (!FLAT || Array.isArray(m) || !(m.clippingPlanes && m.clippingPlanes.length)) return m; if (!openMats.has(m)){ if (m.userData.clear){ m.userData.lensPlanes = FLAT; openMats.set(m, m); } else { const c = m.clone(); c.uniforms.pxr = PXR; c.uniforms.opacity = {value:1}; c.uniforms.quiet = {value:0}; c.clippingPlanes = FLAT; c.clipIntersection = true; c.userData = Object.assign({}, m.userData); c.color = c.uniforms.color.value; openMats.set(m, c); } } return openMats.get(m); }
+  function openMat(m){ if (!FLAT || Array.isArray(m) || !(m.clippingPlanes && m.clippingPlanes.length)) return m; if (!openMats.has(m)){ if (m.userData.clear){ m.userData.lensPlanes = FLAT; openMats.set(m, m); } else { const c = m.clone(); c.uniforms.pxr = PXR; c.uniforms.opacity = {value:1}; c.uniforms.quiet = {value:0}; if (WHITE) c.uniforms.white = {value:0}; c.clippingPlanes = FLAT; c.clipIntersection = true; c.userData = Object.assign({}, m.userData); c.color = c.uniforms.color.value; openMats.set(m, c); } } return openMats.get(m); }
   function copyOf(src, vi){ const m = new T.Mesh(src.geometry, openMat(src.material)); m.position.copy(src.position); m.quaternion.copy(src.quaternion); m.scale.copy(src.scale); m.userData.part = src.userData.part; return own(m, src.parent, vi); }
   const capM = capMaterial();
   // the half section, brought to the pipe that grows out of this wall (as the big drawing's cut is)
@@ -402,8 +407,8 @@ const LENS = STEPS.every(S => S.lens) ? (function(){
       const vis = heroR.map(o => o.visible); heroR.forEach(o => { o.visible = false; });
       const ks = kids[vi]; ks.forEach(o => { o.visible = o.userData.follow ? o.userData.follow.visible : true; });
       flameGroups.forEach((g, G) => { g.scale.copy(G.group.scale); });
-      const q = allMats.map(m => [m.uniforms.quiet.value, m.uniforms.ink.value.w, m.uniforms.opacity.value, m.depthWrite]);
-      allMats.forEach(m => { m.uniforms.quiet.value = 0; m.uniforms.ink.value.w = LENS_INK; m.uniforms.opacity.value = 1; m.depthWrite = true; });   // a light ink at the enlarged scale
+      const q = allMats.map(m => [m.uniforms.quiet.value, m.uniforms.ink.value.w, m.uniforms.opacity.value, m.depthWrite, m.uniforms.white ? m.uniforms.white.value : 0]);
+      allMats.forEach(m => { m.uniforms.quiet.value = 0; m.uniforms.ink.value.w = LENS_INK; m.uniforms.opacity.value = 1; m.depthWrite = true; if (m.uniforms.white) m.uniforms.white.value = 0; });   // a light ink at the enlarged scale
       const liq = allMats.filter(m => m.userData.clear && !m.userData.glass && !m.userData.gas), body = liq.map(m => m.uniforms.body.value);
       liq.forEach(m => { m.uniforms.body.value *= 0.45; });   // a liquid is clearer in the close-up, so what is in it shows
       lastDrawn = vi + ':' + ks.filter(o => o.visible).length;
@@ -413,7 +418,7 @@ const LENS = STEPS.every(S => S.lens) ? (function(){
           const ac = renderer.autoClear; renderer.autoClear = false; renderer.render(maskScene, qc); renderer.autoClear = ac;
         });
       } finally {
-        allMats.forEach((m, i) => { m.uniforms.quiet.value = q[i][0]; m.uniforms.ink.value.w = q[i][1]; m.uniforms.opacity.value = q[i][2]; m.depthWrite = q[i][3]; });
+        allMats.forEach((m, i) => { m.uniforms.quiet.value = q[i][0]; m.uniforms.ink.value.w = q[i][1]; m.uniforms.opacity.value = q[i][2]; m.depthWrite = q[i][3]; if (m.uniforms.white) m.uniforms.white.value = q[i][4]; });
         liq.forEach((m, i) => { m.uniforms.body.value = body[i]; });
         ks.forEach(o => { o.visible = false; });
         heroR.forEach((o, i) => { o.visible = vis[i]; });
@@ -611,7 +616,7 @@ function agree(){   // compare the page with the model
   if (emphId() !== pinned || cardSel() !== pinned) bad.push('hover changes the drawing or the card');
   if (!emphId()){
     const zone = (stepIdx >= 0 && !overview) ? STEPS[stepIdx].zone : [];
-    Object.values(parts).forEach(pp => { const want = zone.length ? (zone.includes(pp.id) ? 0 : LOOK.ghost/LOOK.ink.fade) : 0; if (Math.abs(pp.qt - want) > 1e-6) bad.push('spotlight '+pp.id); });
+    Object.values(parts).forEach(pp => { const out = zone.length > 0 && !zone.includes(pp.id), want = out && !WHITE ? LOOK.ghost/LOOK.ink.fade : 0; if (Math.abs(pp.qt - want) > 1e-6 || WHITE && pp.wt !== (out ? 1 : 0)) bad.push('spotlight '+pp.id); });
   }
   return {page:p, model:m, bad};
 }

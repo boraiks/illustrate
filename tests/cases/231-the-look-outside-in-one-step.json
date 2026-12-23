@@ -1,0 +1,11 @@
+{
+ "about": "the setting is for the whole page, not for one step",
+ "base": "ducted-fan",
+ "expect": "steps/1/outsideStep",
+ "patch": [
+  {
+   "set": "steps/1/outsideStep",
+   "value": "white"
+  }
+ ]
+}

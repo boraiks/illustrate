@@ -1,0 +1,31 @@
+{
+ "about": "white outside the step, and a step that names every part",
+ "base": "ducted-fan",
+ "warn": "nothing is left to turn white",
+ "patch": [
+  {
+   "set": "outsideStep",
+   "value": "white"
+  },
+  {
+   "set": "steps/0/zone",
+   "value": [
+    "duct",
+    "motor",
+    "rotor",
+    "vanes",
+    "shaft"
+   ]
+  },
+  {
+   "set": "steps/0/lens",
+   "value": {
+    "caption": "Coils round the spinning core",
+    "look": [
+     "motor",
+     "shaft"
+    ]
+   }
+  }
+ ]
+}

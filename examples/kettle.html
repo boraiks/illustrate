@@ -2339,6 +2339,9 @@ if (UP) LOOK.view = LOOK.viewUp;
    starts to lift, radius where it is gone, darkest, inner-face darkening], radii for a machine of radius AO_REF
    and scaled to the subject; warm: glows near the flame; le: bright leading edge on blades */
 const AO_REF = 12.1;
+// "outsideStep": "white": in a step, what the step is not about stands in white paper and ink, and only its own parts keep
+// their colour. A page without it gets the very same shader text as before
+const WHITE = DATA.outsideStep === 'white', ifWhite = glsl => WHITE ? glsl : '';
 const ROLES = {
   'paint':{c:'#f2f2f8', val:1.0, off:0.04, env:0.85, gloss:0.62, spec:0.5, ao:[0,0,1,0.55]},
   'paint-cowl':{c:'#f0f0f7', val:1.0, off:0.03, env:0.85, gloss:0.62, spec:0.5, ao:[0,0,1,0.55]},
@@ -2560,7 +2563,7 @@ float winD(vec3 p){ float best = 1e6, ph = atan(p.x, p.z);
 const METAL_FS = `
 #include <common>
 #include <clipping_planes_pars_fragment>
-uniform vec3 color; uniform float opacity; uniform vec3 paper; uniform float quiet;
+uniform vec3 color; uniform float opacity; uniform vec3 paper; uniform float quiet;${ifWhite(` uniform float white;   // 1: paper white, held by its ink lines and a breath of cool shade away from the light`)}
 uniform vec4 shade;      // value scale, value offset, share of chrome, gloss
 uniform float spec; uniform vec4 ao; uniform float warm; uniform float emit; uniform float glow; uniform float bend; uniform float le;
 uniform vec4 glowS; uniform vec2 glowR;   // where hot metal glows: along the axis and in radius
@@ -2611,7 +2614,7 @@ void main(){
   for (int i=0; i<BORE; i++){ float sb = sin(bore[i].x), cb = cos(bore[i].x), tb = vL.x*cb - vL.z*sb; if (vL.x*sb + vL.z*cb > bore[i].w && tb*tb + (vL.y - bore[i].y)*(vL.y - bore[i].y) < bore[i].z*bore[i].z) discard; }
   #endif
   #ifdef FILLED
-  if (!gl_FrontFacing){ gl_FragColor = vec4(mix(cutCol, paper, quiet), opacity);
+  if (!gl_FrontFacing){ gl_FragColor = vec4(mix(cutCol, paper, ${WHITE ? 'max(quiet, 0.45*white)' : 'quiet'}), opacity);
   #include <colorspace_fragment>
     return; }
   #endif
@@ -2644,7 +2647,8 @@ void main(){
   float big = smoothstep(2.0, 8.0, 1.0/fw.x);
   val = mix(val, 1.05, le*big*(1.0 - smoothstep(0.6, 2.2, vUv.x/fw.x))*smoothstep(0.08, 0.3, vUv.y));
   #endif
-  #ifdef RIBS
+${ifWhite(`  float plainVal = max(val, 0.05);
+`)}  #ifdef RIBS
   { float fs = fwidth(vL.y)*pxr; float q = (vL.y - ribs.x)/ribs.z;
     float inside = step(ribs.x, vL.y)*step(vL.y, ribs.y);
     float d = abs(fract(q + 0.5) - 0.5)*ribs.z;
@@ -2675,7 +2679,8 @@ void main(){
     float gr = sin(vL.y*9.0 + sin(an*5.0 + vL.y*1.3)*1.8 + rq*6.0);
     val *= 1.0 - tex.y*0.12*smoothstep(0.55, 1.0, gr); }
   #endif
-  val = ${LOOK.tone.lift.toFixed(3)} + ${(1 - LOOK.tone.lift).toFixed(3)}*pow(max(val, 0.0), ${LOOK.tone.gamma.toFixed(3)});
+${ifWhite(`  float marks = clamp(val/plainVal, 0.0, 1.0);   // ribs, rivets, slots: drawn on the surface, so they stay
+`)}  val = ${LOOK.tone.lift.toFixed(3)} + ${(1 - LOOK.tone.lift).toFixed(3)}*pow(max(val, 0.0), ${LOOK.tone.gamma.toFixed(3)});
   vec3 col = palette(val) * color;
   // hot metal glows faintly near the hot zone: glowR is [radius where it fades out, radius where it is full]
   // (either order), glowS [rise from, full at, full until, gone at] along the axis
@@ -2685,13 +2690,15 @@ void main(){
   // a heating element glows red hot as a whole, keeping its form shading lightly
   float eA = emit * clamp(glow/0.4, 0.0, 1.0);
   col = mix(col, mix(vec3(0.97, 0.30, 0.04), vec3(1.0, 0.86, 0.42), smoothstep(0.1, 0.95, val)), eA);
-  #ifdef SEAMS
+${ifWhite(`  vec3 sheet = mix(vec3(0.835, 0.85, 0.895), vec3(1.0), smoothstep(-0.6, 0.3, dot(n, L)))*(1.0 - 0.1*pow(1.0 - ndv, 3.0))*mix(0.5, 1.0, marks);
+  col = mix(col, sheet, white*(1.0 - 0.8*eA));
+`)}  #ifdef SEAMS
   float fs = max(fwidth(vL.y)*pxr, 1e-5), sl = 0.0;
   for (int i=0; i<4; i++){ if (seam[i] > 0.0) sl = max(sl, 1.0 - smoothstep(0.25, 0.9, abs(vL.y - seam[i])/fs)); }
   col = mix(col, inkCol, sl*0.6);
   #endif
   #ifdef WIN_N
-  { col = mix(col, winCol, 1.0 - smoothstep(winO.z - wf, winO.z + wf, wd)); }
+  { col = mix(col, ${WHITE ? 'mix(winCol, paper, 0.45*white)' : 'winCol'}, 1.0 - smoothstep(winO.z - wf, winO.z + wf, wd)); }
   #endif
   col = mix(col, col*1.22 + vec3(0.015), ink.w*0.8);
   col = mix(col, paper, quiet*(1.0 - 0.8*eA));
@@ -2717,6 +2724,7 @@ function metal(id, sp, o){
   if (o.bores && o.bores.length){ defines.BORE = o.bores.length; u.bore = {value:o.bores.map(b => new T.Vector4(...b))}; }
   if (o.vents){ const v = o.vents; defines.SLOTS = ''; u.slotA = {value:new T.Vector4(v.phi[0]*D2R, v.phi[1]*D2R, v.s[0], v.s[1])}; u.slotB = {value:new T.Vector3(v.count || 5, v.open ?? 0.5, v.run === 'axial' ? 1 : 0)}; }
   if (o.windows){ const W = o.windows; defines.WIN_N = W.pts.length; defines.WIN_C = W.list.length; u.winP = {value:W.pts}; u.winI = {value:W.idx}; u.winB = {value:W.box}; u.winO = W.open; u.winT = {value:W.table()}; u.winM = {value:W.map}; u.winCol = {value:CUTC.clone()}; }
+  if (WHITE) u.white = {value:0};
   if (o.clip && !o.blade){ defines.FILLED = ''; u.cutCol = {value:CUTC.clone()}; }
   const m = new T.ShaderMaterial({uniforms:u, vertexShader:METAL_VS, fragmentShader:METAL_FS, defines,
     polygonOffset:true, polygonOffsetFactor:1, polygonOffsetUnits:1, side:o.side || (o.clip && !o.blade ? T.DoubleSide : T.FrontSide), clipping:!!o.clip});
@@ -3975,10 +3983,13 @@ function updateEmphasis(dt){
     if (em){ p.qt = em !== p.id ? strong : 0; p.et = em === p.id ? 1 : 0; }
     else if (zone.length){ p.qt = zone.includes(p.id) ? 0 : LOOK.ghost/LOOK.ink.fade; p.et = zone.includes(p.id) ? 0.45 : 0; }
     else { p.qt = 0; p.et = 0; }
+    // white instead of faded; a picked part still ghosts the rest as ever
+    const w0 = p.w || 0; if (WHITE){ p.wt = !em && zone.length && !zone.includes(p.id) ? 1 : 0; if (p.wt) p.qt = 0; }
     const k = RM ? 1 : Math.min(1, dt*10), q0 = p.q, e0 = p.e;
     p.q += (p.qt - p.q)*k; p.e += (p.et - p.e)*k;
     if (Math.abs(p.q-p.qt) < 0.002) p.q = p.qt; if (Math.abs(p.e-p.et) < 0.002) p.e = p.et;
-    if (p.q === q0 && p.e === e0 && p.inited) return;
+    if (WHITE){ p.w = w0 + (p.wt - w0)*k; if (Math.abs(p.w - p.wt) < 0.002) p.w = p.wt; }
+    if (p.q === q0 && p.e === e0 && p.inited && (p.w || 0) === w0) return;
     p.inited = true;
     const fq = Math.min(0.92, LOOK.ink.fade*p.q);
     p.mats.forEach(m => { m.uniforms.quiet.value = fq; m.uniforms.ink.value.w = p.e;
@@ -3986,6 +3997,7 @@ function updateEmphasis(dt){
         if (m.userData.rim0 === undefined){ m.userData.rim0 = m.uniforms.rim.value; m.userData.body0 = m.uniforms.body.value; }
         m.uniforms.rim.value = m.userData.rim0*(1 + 1.8*p.e); m.uniforms.body.value = Math.min(0.95, m.userData.body0*(1 + 0.9*p.e)); } });
     p.capMat.color.copy(CUTC).lerp(PAPER, fq);
+    if (WHITE){ p.mats.forEach(m => { if (m.uniforms.white) m.uniforms.white.value = p.w; else m.uniforms.quiet.value = Math.max(fq, 0.7*p.w); }); p.capMat.color.lerp(PAPER, 0.45*p.w); }      // a cut face stays a little warm, so that it still reads as cut
   });
   LABELS.forEach(L => {
     const on = em === L.id || (!em && zone.includes(L.id)), q = (!!em && em !== L.id) || (!em && zone.length > 0 && !zone.includes(L.id));
@@ -4951,7 +4963,7 @@ void main(){
 }`;
   const CFS = `
 uniform sampler2D tN; uniform sampler2D tD; uniform vec2 px; uniform float near; uniform float far; uniform float k;
-uniform vec3 inkC; uniform vec4 P;
+uniform vec3 inkC; uniform vec4 P;${ifWhite(` uniform float sheet;   // how far the parts outside the step have turned white`)}
 float lin(float d){ return near*far/(far - d*(far - near)); }
 void main(){
   vec2 vUv = gl_FragCoord.xy*px;
@@ -4964,7 +4976,9 @@ void main(){
     float d1 = texture2D(tD, vUv + dd*o*${I.silR.toFixed(3)}).r;
     if ((d1 > 0.99999) != bg) sil += bg ? ${I.silOut.toFixed(3)} : ${I.silIn.toFixed(3)};
   }
-  if (!bg){
+${ifWhite(`  // white against white paper: the outer edge gets a whole pen line, just inside the shape
+  if (!bg && sheet > 0.0){ float firm = 0.0; for (int i=0; i<8; i++){ float a = float(i)*0.7853982; if (texture2D(tD, vUv + vec2(cos(a), sin(a))*o).r > 0.99999) firm += 0.4; } sil = mix(sil, max(sil, firm), sheet); }
+`)}  if (!bg){
     vec2 ax[4]; ax[0] = vec2(1.0, 0.0); ax[1] = vec2(0.0, 1.0); ax[2] = vec2(0.7071, 0.7071); ax[3] = vec2(0.7071, -0.7071);
     for (int i=0; i<4; i++){
       vec2 dd = ax[i]*o;
@@ -4999,6 +5013,7 @@ void main(){
       near:{value:camera.near}, far:{value:camera.far}, k:{value:1}, inkC:{value:new T.Color(I.col)}, P:{value:new T.Vector4(I.ink, I.shadow, I.radius, I.crease)}},
     vertexShader:'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }', fragmentShader:CFS,
     transparent:true, depthTest:false, depthWrite:false});
+  if (WHITE) comp.uniforms.sheet = {value:0};
   const quadScene = new T.Scene(), quadCam = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   const quad = new T.Mesh(new T.PlaneGeometry(2, 2), comp); quad.frustumCulled = false; quadScene.add(quad);
   let oid = 0;
@@ -5069,6 +5084,7 @@ void main(){
       if (rt.width !== sz.x || rt.height !== sz.y) rt.setSize(sz.x, sz.y);
       normals(camera);
       renderer.render(scene, camera);
+      if (WHITE) comp.uniforms.sheet.value = Math.max(...Object.values(parts).map(p => p.w || 0));
       const f = inkFrame(camera);
       if (f){ renderer.setScissor(f[0], H - f[1] - f[3], f[2], f[3]); renderer.setScissorTest(true); }
       composite(camera);
@@ -5081,6 +5097,7 @@ void main(){
       normals(cam);
       renderer.clear();
       const ac = renderer.autoClear; renderer.autoClear = false; renderer.render(scene, cam); renderer.autoClear = ac;
+      if (WHITE) comp.uniforms.sheet.value = 0;   // a close-up is in full colour
       composite(cam);
       if (after) after(pr);
       rt.scissorTest = false; rt.scissor.set(0, 0, rt.width, rt.height); rt.viewport.set(0, 0, rt.width, rt.height);
@@ -5139,7 +5156,7 @@ const LENS = STEPS.every(S => S.lens) ? (function(){
   // solids cut by the flat of a layer stay cut open in the close-up, whatever the cutaway control does to the big drawing
   const openMats = new Map(), FLAT = MECH ? [new T.Plane(), new T.Plane()] : null;
   if (FLAT){ const a0 = HALF[0]*D2R, a1 = HALF[1]*D2R; FLAT[0].set(new T.Vector3(-Math.cos(a0), 0, Math.sin(a0)), 0).applyMatrix4(engine.matrixWorld); FLAT[1].set(new T.Vector3(Math.cos(a1), 0, -Math.sin(a1)), 0).applyMatrix4(engine.matrixWorld); }
-  function openMat(m){ if (!FLAT || Array.isArray(m) || !(m.clippingPlanes && m.clippingPlanes.length)) return m; if (!openMats.has(m)){ if (m.userData.clear){ m.userData.lensPlanes = FLAT; openMats.set(m, m); } else { const c = m.clone(); c.uniforms.pxr = PXR; c.uniforms.opacity = {value:1}; c.uniforms.quiet = {value:0}; c.clippingPlanes = FLAT; c.clipIntersection = true; c.userData = Object.assign({}, m.userData); c.color = c.uniforms.color.value; openMats.set(m, c); } } return openMats.get(m); }
+  function openMat(m){ if (!FLAT || Array.isArray(m) || !(m.clippingPlanes && m.clippingPlanes.length)) return m; if (!openMats.has(m)){ if (m.userData.clear){ m.userData.lensPlanes = FLAT; openMats.set(m, m); } else { const c = m.clone(); c.uniforms.pxr = PXR; c.uniforms.opacity = {value:1}; c.uniforms.quiet = {value:0}; if (WHITE) c.uniforms.white = {value:0}; c.clippingPlanes = FLAT; c.clipIntersection = true; c.userData = Object.assign({}, m.userData); c.color = c.uniforms.color.value; openMats.set(m, c); } } return openMats.get(m); }
   function copyOf(src, vi){ const m = new T.Mesh(src.geometry, openMat(src.material)); m.position.copy(src.position); m.quaternion.copy(src.quaternion); m.scale.copy(src.scale); m.userData.part = src.userData.part; return own(m, src.parent, vi); }
   const capM = capMaterial();
   // the half section, brought to the pipe that grows out of this wall (as the big drawing's cut is)
@@ -5304,8 +5321,8 @@ const LENS = STEPS.every(S => S.lens) ? (function(){
       const vis = heroR.map(o => o.visible); heroR.forEach(o => { o.visible = false; });
       const ks = kids[vi]; ks.forEach(o => { o.visible = o.userData.follow ? o.userData.follow.visible : true; });
       flameGroups.forEach((g, G) => { g.scale.copy(G.group.scale); });
-      const q = allMats.map(m => [m.uniforms.quiet.value, m.uniforms.ink.value.w, m.uniforms.opacity.value, m.depthWrite]);
-      allMats.forEach(m => { m.uniforms.quiet.value = 0; m.uniforms.ink.value.w = LENS_INK; m.uniforms.opacity.value = 1; m.depthWrite = true; });   // a light ink at the enlarged scale
+      const q = allMats.map(m => [m.uniforms.quiet.value, m.uniforms.ink.value.w, m.uniforms.opacity.value, m.depthWrite, m.uniforms.white ? m.uniforms.white.value : 0]);
+      allMats.forEach(m => { m.uniforms.quiet.value = 0; m.uniforms.ink.value.w = LENS_INK; m.uniforms.opacity.value = 1; m.depthWrite = true; if (m.uniforms.white) m.uniforms.white.value = 0; });   // a light ink at the enlarged scale
       const liq = allMats.filter(m => m.userData.clear && !m.userData.glass && !m.userData.gas), body = liq.map(m => m.uniforms.body.value);
       liq.forEach(m => { m.uniforms.body.value *= 0.45; });   // a liquid is clearer in the close-up, so what is in it shows
       lastDrawn = vi + ':' + ks.filter(o => o.visible).length;
@@ -5315,7 +5332,7 @@ const LENS = STEPS.every(S => S.lens) ? (function(){
           const ac = renderer.autoClear; renderer.autoClear = false; renderer.render(maskScene, qc); renderer.autoClear = ac;
         });
       } finally {
-        allMats.forEach((m, i) => { m.uniforms.quiet.value = q[i][0]; m.uniforms.ink.value.w = q[i][1]; m.uniforms.opacity.value = q[i][2]; m.depthWrite = q[i][3]; });
+        allMats.forEach((m, i) => { m.uniforms.quiet.value = q[i][0]; m.uniforms.ink.value.w = q[i][1]; m.uniforms.opacity.value = q[i][2]; m.depthWrite = q[i][3]; if (m.uniforms.white) m.uniforms.white.value = q[i][4]; });
         liq.forEach((m, i) => { m.uniforms.body.value = body[i]; });
         ks.forEach(o => { o.visible = false; });
         heroR.forEach((o, i) => { o.visible = vis[i]; });
@@ -5513,7 +5530,7 @@ function agree(){   // compare the page with the model
   if (emphId() !== pinned || cardSel() !== pinned) bad.push('hover changes the drawing or the card');
   if (!emphId()){
     const zone = (stepIdx >= 0 && !overview) ? STEPS[stepIdx].zone : [];
-    Object.values(parts).forEach(pp => { const want = zone.length ? (zone.includes(pp.id) ? 0 : LOOK.ghost/LOOK.ink.fade) : 0; if (Math.abs(pp.qt - want) > 1e-6) bad.push('spotlight '+pp.id); });
+    Object.values(parts).forEach(pp => { const out = zone.length > 0 && !zone.includes(pp.id), want = out && !WHITE ? LOOK.ghost/LOOK.ink.fade : 0; if (Math.abs(pp.qt - want) > 1e-6 || WHITE && pp.wt !== (out ? 1 : 0)) bad.push('spotlight '+pp.id); });
   }
   return {page:p, model:m, bad};
 }

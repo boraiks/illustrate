@@ -14,6 +14,7 @@ SECTIONS = [
   ("orientation", "\"horizontal\" or \"upright\"", "\"horizontal\"", "upright: the axis stands up and s is the height from the base (a blender, a kettle); horizontal: the axis lies left to right"),
   ("detail", "\"auto\" or \"off\"", "\"auto\"", "automatic detailing (seams, bolts, vents, grips, clamps); off keeps only what you wrote"),
   ("sidePictures", "\"book\" or \"scene\"", "\"book\"", "how the pictures in the boxes and on the fact card are drawn: pen and wash on bare paper, or the older little lit settings. ?side=scene or ?side=book after the page's address overrides it"),
+  ("outsideStep", "\"faded\" or \"white\"", "\"faded\"", "how a step draws the parts it is not about: in their colours, paler, or as white paper held by ink lines, so that colour is left only on the parts in the step's zone. See What a step is not about"),
   ("meta", "object", "required", "title and text"),
   ("view", "object", "solved by the build", "leave out; the build frames the drawing"),
   ("walls", "object of tables", "none", "named radius tables {name: [[s, r], ...]}, s rising"),

@@ -24,6 +24,9 @@ if (UP) LOOK.view = LOOK.viewUp;
    starts to lift, radius where it is gone, darkest, inner-face darkening], radii for a machine of radius AO_REF
    and scaled to the subject; warm: glows near the flame; le: bright leading edge on blades */
 const AO_REF = 12.1;
+// "outsideStep": "white": in a step, what the step is not about stands in white paper and ink, and only its own parts keep
+// their colour. A page without it gets the very same shader text as before
+const WHITE = DATA.outsideStep === 'white', ifWhite = glsl => WHITE ? glsl : '';
 const ROLES = {
   'paint':{c:'#f2f2f8', val:1.0, off:0.04, env:0.85, gloss:0.62, spec:0.5, ao:[0,0,1,0.55]},
   'paint-cowl':{c:'#f0f0f7', val:1.0, off:0.03, env:0.85, gloss:0.62, spec:0.5, ao:[0,0,1,0.55]},
@@ -245,7 +248,7 @@ float winD(vec3 p){ float best = 1e6, ph = atan(p.x, p.z);
 const METAL_FS = `
 #include <common>
 #include <clipping_planes_pars_fragment>
-uniform vec3 color; uniform float opacity; uniform vec3 paper; uniform float quiet;
+uniform vec3 color; uniform float opacity; uniform vec3 paper; uniform float quiet;${ifWhite(` uniform float white;   // 1: paper white, held by its ink lines and a breath of cool shade away from the light`)}
 uniform vec4 shade;      // value scale, value offset, share of chrome, gloss
 uniform float spec; uniform vec4 ao; uniform float warm; uniform float emit; uniform float glow; uniform float bend; uniform float le;
 uniform vec4 glowS; uniform vec2 glowR;   // where hot metal glows: along the axis and in radius
@@ -296,7 +299,7 @@ void main(){
   for (int i=0; i<BORE; i++){ float sb = sin(bore[i].x), cb = cos(bore[i].x), tb = vL.x*cb - vL.z*sb; if (vL.x*sb + vL.z*cb > bore[i].w && tb*tb + (vL.y - bore[i].y)*(vL.y - bore[i].y) < bore[i].z*bore[i].z) discard; }
   #endif
   #ifdef FILLED
-  if (!gl_FrontFacing){ gl_FragColor = vec4(mix(cutCol, paper, quiet), opacity);
+  if (!gl_FrontFacing){ gl_FragColor = vec4(mix(cutCol, paper, ${WHITE ? 'max(quiet, 0.45*white)' : 'quiet'}), opacity);
   #include <colorspace_fragment>
     return; }
   #endif
@@ -329,7 +332,8 @@ void main(){
   float big = smoothstep(2.0, 8.0, 1.0/fw.x);
   val = mix(val, 1.05, le*big*(1.0 - smoothstep(0.6, 2.2, vUv.x/fw.x))*smoothstep(0.08, 0.3, vUv.y));
   #endif
-  #ifdef RIBS
+${ifWhite(`  float plainVal = max(val, 0.05);
+`)}  #ifdef RIBS
   { float fs = fwidth(vL.y)*pxr; float q = (vL.y - ribs.x)/ribs.z;
     float inside = step(ribs.x, vL.y)*step(vL.y, ribs.y);
     float d = abs(fract(q + 0.5) - 0.5)*ribs.z;
@@ -360,7 +364,8 @@ void main(){
     float gr = sin(vL.y*9.0 + sin(an*5.0 + vL.y*1.3)*1.8 + rq*6.0);
     val *= 1.0 - tex.y*0.12*smoothstep(0.55, 1.0, gr); }
   #endif
-  val = ${LOOK.tone.lift.toFixed(3)} + ${(1 - LOOK.tone.lift).toFixed(3)}*pow(max(val, 0.0), ${LOOK.tone.gamma.toFixed(3)});
+${ifWhite(`  float marks = clamp(val/plainVal, 0.0, 1.0);   // ribs, rivets, slots: drawn on the surface, so they stay
+`)}  val = ${LOOK.tone.lift.toFixed(3)} + ${(1 - LOOK.tone.lift).toFixed(3)}*pow(max(val, 0.0), ${LOOK.tone.gamma.toFixed(3)});
   vec3 col = palette(val) * color;
   // hot metal glows faintly near the hot zone: glowR is [radius where it fades out, radius where it is full]
   // (either order), glowS [rise from, full at, full until, gone at] along the axis
@@ -370,13 +375,15 @@ void main(){
   // a heating element glows red hot as a whole, keeping its form shading lightly
   float eA = emit * clamp(glow/0.4, 0.0, 1.0);
   col = mix(col, mix(vec3(0.97, 0.30, 0.04), vec3(1.0, 0.86, 0.42), smoothstep(0.1, 0.95, val)), eA);
-  #ifdef SEAMS
+${ifWhite(`  vec3 sheet = mix(vec3(0.835, 0.85, 0.895), vec3(1.0), smoothstep(-0.6, 0.3, dot(n, L)))*(1.0 - 0.1*pow(1.0 - ndv, 3.0))*mix(0.5, 1.0, marks);
+  col = mix(col, sheet, white*(1.0 - 0.8*eA));
+`)}  #ifdef SEAMS
   float fs = max(fwidth(vL.y)*pxr, 1e-5), sl = 0.0;
   for (int i=0; i<4; i++){ if (seam[i] > 0.0) sl = max(sl, 1.0 - smoothstep(0.25, 0.9, abs(vL.y - seam[i])/fs)); }
   col = mix(col, inkCol, sl*0.6);
   #endif
   #ifdef WIN_N
-  { col = mix(col, winCol, 1.0 - smoothstep(winO.z - wf, winO.z + wf, wd)); }
+  { col = mix(col, ${WHITE ? 'mix(winCol, paper, 0.45*white)' : 'winCol'}, 1.0 - smoothstep(winO.z - wf, winO.z + wf, wd)); }
   #endif
   col = mix(col, col*1.22 + vec3(0.015), ink.w*0.8);
   col = mix(col, paper, quiet*(1.0 - 0.8*eA));
@@ -402,6 +409,7 @@ function metal(id, sp, o){
   if (o.bores && o.bores.length){ defines.BORE = o.bores.length; u.bore = {value:o.bores.map(b => new T.Vector4(...b))}; }
   if (o.vents){ const v = o.vents; defines.SLOTS = ''; u.slotA = {value:new T.Vector4(v.phi[0]*D2R, v.phi[1]*D2R, v.s[0], v.s[1])}; u.slotB = {value:new T.Vector3(v.count || 5, v.open ?? 0.5, v.run === 'axial' ? 1 : 0)}; }
   if (o.windows){ const W = o.windows; defines.WIN_N = W.pts.length; defines.WIN_C = W.list.length; u.winP = {value:W.pts}; u.winI = {value:W.idx}; u.winB = {value:W.box}; u.winO = W.open; u.winT = {value:W.table()}; u.winM = {value:W.map}; u.winCol = {value:CUTC.clone()}; }
+  if (WHITE) u.white = {value:0};
   if (o.clip && !o.blade){ defines.FILLED = ''; u.cutCol = {value:CUTC.clone()}; }
   const m = new T.ShaderMaterial({uniforms:u, vertexShader:METAL_VS, fragmentShader:METAL_FS, defines,
     polygonOffset:true, polygonOffsetFactor:1, polygonOffsetUnits:1, side:o.side || (o.clip && !o.blade ? T.DoubleSide : T.FrontSide), clipping:!!o.clip});

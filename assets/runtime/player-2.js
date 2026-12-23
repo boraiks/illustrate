@@ -28,10 +28,13 @@ function updateEmphasis(dt){
     if (em){ p.qt = em !== p.id ? strong : 0; p.et = em === p.id ? 1 : 0; }
     else if (zone.length){ p.qt = zone.includes(p.id) ? 0 : LOOK.ghost/LOOK.ink.fade; p.et = zone.includes(p.id) ? 0.45 : 0; }
     else { p.qt = 0; p.et = 0; }
+    // white instead of faded; a picked part still ghosts the rest as ever
+    const w0 = p.w || 0; if (WHITE){ p.wt = !em && zone.length && !zone.includes(p.id) ? 1 : 0; if (p.wt) p.qt = 0; }
     const k = RM ? 1 : Math.min(1, dt*10), q0 = p.q, e0 = p.e;
     p.q += (p.qt - p.q)*k; p.e += (p.et - p.e)*k;
     if (Math.abs(p.q-p.qt) < 0.002) p.q = p.qt; if (Math.abs(p.e-p.et) < 0.002) p.e = p.et;
-    if (p.q === q0 && p.e === e0 && p.inited) return;
+    if (WHITE){ p.w = w0 + (p.wt - w0)*k; if (Math.abs(p.w - p.wt) < 0.002) p.w = p.wt; }
+    if (p.q === q0 && p.e === e0 && p.inited && (p.w || 0) === w0) return;
     p.inited = true;
     const fq = Math.min(0.92, LOOK.ink.fade*p.q);
     p.mats.forEach(m => { m.uniforms.quiet.value = fq; m.uniforms.ink.value.w = p.e;
@@ -39,6 +42,7 @@ function updateEmphasis(dt){
         if (m.userData.rim0 === undefined){ m.userData.rim0 = m.uniforms.rim.value; m.userData.body0 = m.uniforms.body.value; }
         m.uniforms.rim.value = m.userData.rim0*(1 + 1.8*p.e); m.uniforms.body.value = Math.min(0.95, m.userData.body0*(1 + 0.9*p.e)); } });
     p.capMat.color.copy(CUTC).lerp(PAPER, fq);
+    if (WHITE){ p.mats.forEach(m => { if (m.uniforms.white) m.uniforms.white.value = p.w; else m.uniforms.quiet.value = Math.max(fq, 0.7*p.w); }); p.capMat.color.lerp(PAPER, 0.45*p.w); }      // a cut face stays a little warm, so that it still reads as cut
   });
   LABELS.forEach(L => {
     const on = em === L.id || (!em && zone.includes(L.id)), q = (!!em && em !== L.id) || (!em && zone.length > 0 && !zone.includes(L.id));

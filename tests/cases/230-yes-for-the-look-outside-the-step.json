@@ -1,0 +1,11 @@
+{
+ "about": "true in place of a word",
+ "base": "ducted-fan",
+ "expect": "outsideStep is \"faded\" (the default) or \"white\"",
+ "patch": [
+  {
+   "set": "outsideStep",
+   "value": true
+  }
+ ]
+}

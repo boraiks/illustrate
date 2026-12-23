@@ -162,9 +162,13 @@ def stand(R, path, sh, d, check_keys):
                     "bevel": rr(0.02 * rad), "material": sh["material"]})
     pl = sh.get("plate")
     if pl is not None:
-        if not check_keys(R, path + "/plate", pl, {"s", "width", "thick"}, {"s"}) or not (isinstance(pl["s"], list) and len(pl["s"]) == 2 and all(is_num(x) for x in pl["s"])):
+        if not check_keys(R, path + "/plate", pl, {"s", "width", "thick"}, {"s"}) or not (isinstance(pl["s"], list) and len(pl["s"]) == 2 and all(is_num(x) for x in pl["s"]) and pl["s"][0] < pl["s"][1]):
             R.err(path + "/plate", "a plate is {\"s\": [from, to], \"width\": w, \"thick\": t}", "It lies under the feet.")
             return None
+        for k in ("width", "thick"):
+            if k in pl and not (is_num(pl[k]) and pl[k] > 0):
+                R.err(path + "/plate/" + k, "the plate's %s is a number above 0" % k, "Leave it out: the plate is then sized by the body it stands under.")
+                return None
         w, t = pl.get("width", 2 * h[0]), pl.get("thick", 0.09 * h[0])
         out.append({"type": "plate", "plane": "cross", "phi": phi, "s": rr(sum(pl["s"]) / 2), "thickness": rr(pl["s"][1] - pl["s"][0]), "bevel": rr(0.15 * t),
                     "outline": [[rr(-w / 2), rr(to - 0.02 * t)], [rr(w / 2), rr(to - 0.02 * t)], [rr(w / 2), rr(to + t)], [rr(-w / 2), rr(to + t)]], "material": sh["material"]})

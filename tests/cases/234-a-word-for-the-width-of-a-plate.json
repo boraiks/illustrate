@@ -1,0 +1,11 @@
+{
+ "about": "text where the plate under a stand has its width",
+ "base": "water-pump",
+ "expect": "the plate's width is a number above 0",
+ "patch": [
+  {
+   "set": "parts/5/shapes/4/plate/width",
+   "value": ""
+  }
+ ]
+}

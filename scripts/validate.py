@@ -2998,11 +2998,13 @@ def _validate(d):
     if not isinstance(d, dict):
         R.err("", "the file should hold one JSON object", "See the example in reference/spec.md.")
         return R, None
-    top = {"format", "orientation", "detail", "sidePictures", "meta", "view", "walls", "cut", "materials", "spools", "motion", "parts", "flows", "labels", "names", "steps", "lens", "boxes", "facts", "axes", "links", "cycle"}
+    top = {"format", "orientation", "detail", "sidePictures", "outsideStep", "meta", "view", "walls", "cut", "materials", "spools", "motion", "parts", "flows", "labels", "names", "steps", "lens", "boxes", "facts", "axes", "links", "cycle"}
     check_keys(R, "", d, top, {"format", "meta", "parts", "motion", "labels", "steps"})
     if d.get("orientation", "horizontal") not in ("horizontal", "upright"):
         R.err("orientation", "orientation is \"horizontal\" (the default: the axis lies left to right) or \"upright\" (the axis stands up, on a base)",
               "A blender, kettle or mixer is upright; a jet engine, hair dryer or pump lies down.")
+    if d.get("outsideStep", "faded") not in ("faded", "white"):
+        R.err("outsideStep", "outsideStep is \"faded\" (the default) or \"white\"", "Write \"white\" to draw what a step is not about in white paper and ink, or leave it out.")
     if d.get("sidePictures", "book") not in ("scene", "book"):
         R.err("sidePictures", "sidePictures is \"book\" (the default) or \"scene\"", "Leave it out: the side pictures are drawn like the books' own.")
     if d.get("detail", "auto") not in ("auto", "off"):
@@ -3416,6 +3418,8 @@ def _validate(d):
             for j, z in enumerate(s["zone"]):
                 if z not in C.parts:
                     R.err(sp + "/zone/%d" % j, "unknown part '%s'" % z, "Name a part id from parts.")
+            if d.get("outsideStep") == "white" and C.parts and not [p for p in C.parts if p not in s["zone"]]:
+                R.warn(sp + "/zone", "the step names every part, so nothing is left to turn white", "Name only the one or two parts the step is about.")
         if "camera" in s:
             if numlist(R, sp + "/camera", s["camera"], 2):
                 if not (-12 <= s["camera"][0] <= 22 and -5 <= s["camera"][1] <= 5):

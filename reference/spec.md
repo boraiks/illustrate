@@ -108,6 +108,28 @@ Every close-up, chosen or written by hand, is then measured by the same gate: sh
 
 To steer it: `look` (other parts), `hide`, `recipe` (`section`, `rotor`, `inside`, `whole`), `from`, `zoom`. `{"same": 2}` borrows step 2's view; the flow and the arrows in it are the borrowing step's own. Raw `eye`, `at`, `fov`, `show` remain the escape hatch, measured like the rest. The top-level `lens` picks which step's close-up the opening page and the switched-off page show.
 
+## What a step is not about
+
+In a step the parts in its `zone` keep their full colour. The rest steps back in one of two ways, chosen for the whole page with the top-level `outsideStep`:
+
+- `"faded"` (the default): the other parts keep their colours, paler.
+- `"white"`: the other parts become white paper with ink lines, and colour is left only on what the step is about. A breath of cool shade away from the light keeps them round, the outer edge gets a whole pen line, and cut faces stay a little warm, so that they still read as cut.
+
+```json
+{"format": "illustrate/1", "orientation": "upright", "outsideStep": "white", "meta": {"title": "Steam engine"}}
+```
+
+With `"white"`:
+
+- **The opening page and Pause** show the whole machine in full colour: the reader first meets the thing as it is, and sees every colour once before a step takes most of them away.
+- **A picked part** ghosts the rest exactly as on any other page. Letting go of it brings the white back.
+- **The cutaway slider** works as ever: a white casing closes over the step's parts, and thins out as it opens.
+- **Close-ups** are in full colour, all their parts included.
+- **What glows** (a hot wire, a flame) keeps its glow, and the flow dots and arrows keep their colours. Water, steam and glass of other parts stay as a faint tint.
+- **The `machine` prop** in a strip or a row has its own white drawing with its own `paint` list and is not changed by this. Name the same parts in `paint` as in the step's `zone`, and the two pictures speak alike.
+
+A step whose `zone` names every part leaves nothing to turn white; the build says so.
+
 ## Moments, events and parts that move
 
 - A step's `hold` sets the scene for its moment: `{"drive": 1, "heat": 0.6}` shows the water warming in step 3 and `{"heat": 1}` boiling in step 4. Held quantities ease to their values in about a second; the reader moving the control releases them.
@@ -347,6 +369,7 @@ Before the book style the side pictures were small lit scenes: props in a settin
 | `orientation` | "horizontal" or "upright" | "horizontal" | upright: the axis stands up and s is the height from the base (a blender, a kettle); horizontal: the axis lies left to right |
 | `detail` | "auto" or "off" | "auto" | automatic detailing (seams, bolts, vents, grips, clamps); off keeps only what you wrote |
 | `sidePictures` | "book" or "scene" | "book" | how the pictures in the boxes and on the fact card are drawn: pen and wash on bare paper, or the older little lit settings. ?side=scene or ?side=book after the page's address overrides it |
+| `outsideStep` | "faded" or "white" | "faded" | how a step draws the parts it is not about: in their colours, paler, or as white paper held by ink lines, so that colour is left only on the parts in the step's zone. See What a step is not about |
 | `meta` | object | required | title and text |
 | `view` | object | solved by the build | leave out; the build frames the drawing |
 | `walls` | object of tables | none | named radius tables {name: [[s, r], ...]}, s rising |

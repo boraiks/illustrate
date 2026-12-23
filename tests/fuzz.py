@@ -454,6 +454,9 @@ def main(argv):
         n = per // 2 if name in ("jet-engine", "petrol-engine", "submarine") else per
         for i in range(n):
             m, desc = mutate(base, rnd)
+            if rnd.random() < 0.25:         # what stands outside a step, in white or by a word that is none
+                m["outsideStep"] = rnd.choice(["white", "white", "white", "faded", "paper", True, 1, None, ["white"], {"white": 1}])
+                desc += " + outsideStep %s" % json.dumps(m["outsideStep"])
             tasks.append((name, i, m, desc))
     t0 = time.time()
     res = []
@@ -473,6 +476,8 @@ def main(argv):
     acc = [{"id": "%s-%d" % (r[0], r[1]), "desc": r[2], "data": r[5]} for r in res if r[3] == "accepted"]
     for m in acc[::2]:          # every other page draws its side pictures the older way
         m["data"]["sidePictures"] = "scene"
+    for m in acc[1::2]:         # and the others draw what a step is not about in white
+        m["data"]["outsideStep"] = "white"
     (out_dir / "mutants.json").write_text(json.dumps(acc, ensure_ascii=False), encoding="utf-8")
     import build
     tpl = build.assemble(json.loads((ROOT / "examples" / "ducted-fan.json").read_text(encoding="utf-8")), tokens=True)

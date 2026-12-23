@@ -1,0 +1,11 @@
+{
+ "about": "white outside the step is accepted",
+ "base": "ducted-fan",
+ "expect": "pass",
+ "patch": [
+  {
+   "set": "outsideStep",
+   "value": "white"
+  }
+ ]
+}
