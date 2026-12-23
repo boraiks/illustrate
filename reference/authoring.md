@@ -107,6 +107,7 @@ One control (`drive`), a target from a table, a `lag` toward it, a few derived q
 
 - Four to six steps, each one idea in one sentence. Name the parts in `zone`; the rest ghosts. Open a layer wider (`cut`) where the part hides behind a casing. Small camera nudges (`camera`, `pan`) are optional; the default view works.
 - Write only the close-up's caption, naming the subject plainly: `"lens": {"caption": "The toothed coupling"}`. The build searches about fifty views of the step's parts and keeps the one a reader can read (subject big, unobstructed, seen from its face, with a little context, housings cut open, a turn arrow or flow dots on it), then measures it; if no view reads, the error says why and gives a fix it has tried. Steer only when needed (`look`, `hide`, `recipe`, `from`, `zoom`); write `eye`, `at`, `fov` only as a last resort.
+- Name in the caption the piece that matters. A long part is then shown from its side, a switch from its face; `"from": "above"` or `"front"` asks for the end of a long part when the end is the point (the mouth of a pipe).
 - The top-level `lens` picks which step's close-up the opening page and the switched-off page show.
 
 ## 8. Framing and labels

@@ -114,7 +114,7 @@ def main():
         n = sum(x.startswith("=") for x in names) + 40
         lines, bare = [ex.submit(one, x) for x in names[:n]], [ex.submit(build_one, (x, {"names": None})) for x in NAMED]
         ready = dict([(x[1:] + "{}", r.result()[3]) for x, r in zip(names, lines) if x.startswith("=")] + [r.result() for r in bare])
-        longer = [ex.submit(aside, (t, ready)) for t in ("name_tests", "lens_gate_tests", "window_tests", "line_tests", "runtime_checks", "mech_tests", "change_tests", "follow_tests", "steam_tests")]
+        longer = [ex.submit(aside, (t, ready)) for t in ("name_tests", "lens_gate_tests", "window_tests", "line_tests", "runtime_checks", "mech_tests", "change_tests", "follow_tests", "steam_tests", "closeup_tests")]
         lines += [ex.submit(one, x) for x in names[n:]]
         for line, bad, sets, _ in (r.result() for r in lines):
             print(line, flush=True)
@@ -404,6 +404,64 @@ def change_tests():
     pts = [q[1] for q in OL.sample_parts({"walls": {}, "parts": [p for p in out["parts"] if p["id"] in ("spring", "lever")]}, 0.5, 24, sweep=True) if q[3] == "spring"]
     bad += say(sp["held"] == "from" and sp["to"] - sp["from"] - 4.4 > 2.05 * sp["wire"] * sp["turns"] and min(pts) < sp["from"] + 0.1, "the toaster's spring is held at its lower end, and shortest it still has room for its %d turns" % sp["turns"])
     bad += say(out["materials"]["slice"] == {"role": "bread", "becomes": "toast", "by": "crust"} and "crust" in [g["of"] for g in out["motion"]["gauges"]], "the bread's colour follows a quantity that a gauge shows")
+    return bad
+
+
+def closeup_tests():
+    """close-ups show a long part from its side, and only those that looked along one have changed"""
+    import math
+    import lens as LN
+    bad = 0
+
+    def say(ok, what):
+        print(("PASS" if ok else "FAIL") + "  close-ups: " + what)
+        return not ok
+    rod = [(0.3 * math.cos(a), 0.3 * math.sin(a), z / 10) for a in (0, 1.6, 3.1, 4.7) for z in range(80)]
+    disc = [(r * math.cos(a / 5), 0.05 * (r % 2), r * math.sin(a / 5)) for r in (1, 2, 3) for a in range(31)]
+    cube = [(x, y, z) for x in range(5) for y in range(5) for z in range(5)]
+    (v, n), (_, nd), (_, nc) = LN.long_axis(rod), LN.long_axis(disc), LN.long_axis(cube)
+    bad += say(abs(v[2]) > 0.999 and n > 5 and nd < 1.2 and nc < 1.2, "a rod is long, along itself; a disc and a cube are not (%.1f, %.2f, %.2f)" % (n, nd, nc))
+    bad += say(LN.end_on((0, 0, 1), v, n) and LN.end_on((0.5, 0, 0.87), v, n) and not LN.end_on((0.9, 0, 0.43), v, n) and not LN.end_on((0, 1, 0), LN.long_axis(disc)[0], nd), "end-on is a look along a long part, not one from its side, and a disc has no end")
+    kept, orig = {}, LN.solve
+
+    def spy(dd, ids, hints=None, prev=None, ext=None):
+        r = orig(dd, ids, hints, prev, ext)
+        if r[0]:
+            target = [(pid, sh) for pid, sh in LN._shapes(dd) if (pid in ids or sh.get("name") in ids) and not sh.get("auto")]
+            pts = LN._extent(dd, LN.said_shapes((hints or {}).get("caption"), target), 0.15)
+            kept[(hints or {}).get("caption")] = (r[0]["dir"], *LN.long_axis(pts), "chain" in r[0])
+        return r
+
+    def views(d):
+        kept.clear()
+        LN.solve = spy
+        try:
+            R, out = validate.validate(d)
+        finally:
+            LN.solve = orig
+        return out, dict(kept)
+    fixture = lambda n: json.loads((HERE / "fixtures" / (n + ".json")).read_text(encoding="utf-8"))
+    out, K = views(fixture("toaster"))
+    lever = K["The lever and its rack"]
+    side = abs(LN._dot(lever[0], lever[1]))
+    E = LN.OL.loc(*LN.OL.Frame(out).point(out["steps"][0]["lens"]["eye"]))
+    T = LN.OL.loc(*LN.OL.Frame(out).point(out["steps"][0]["lens"]["at"]))
+    show = {x["use"] for x in out["steps"][0]["lens"]["show"]}
+    bad += say(lever[2] > 1.7 and side <= 0.7 and E[1] > T[1] and {"handle", "rack"} <= show, "the toaster's lever is seen from its side and from above, with its handle and its rack (%.1f times longer than wide, %.2f along it)" % (lever[2], side))
+    way = lambda o, i: [m["points"][-1][1] - m["points"][0][1] for m in o["steps"][i]["lens"].get("marks") or [] if m.get("kind") == "move"]
+    names = [s["name"] for s in out["steps"]]
+    bad += say(way(out, names.index("Lower")) and max(way(out, names.index("Lower"))) < 0 < min(way(out, names.index("Pop")) or [-1]), "the arrow on a moving part points the way the step moves it: down as the lever goes down, up as the toast pops")
+    d = fixture("door-chime")
+    out, K = views(copy.deepcopy(d))
+    bars = [K["The upper bar"], K["The lower bar"]]
+    bad += say(all(b[2] > 2 and abs(LN._dot(b[0], b[1])) <= 0.7 and b[3] for b in bars), "both bars of the chime are seen from their side (%s)" % ", ".join("%.2f" % abs(LN._dot(b[0], b[1])) for b in bars))
+    bad += say(not K["The coil, switched off"][3] and not any("chain" in s["lens"] or "dir" in s["lens"] for s in out["steps"]), "a view that was not end-on is left as it was, and nothing of the search gets into the page")
+    d["steps"][1]["lens"]["from"] = "above"
+    out, K = views(d)
+    bad += say(K["The upper bar"][0][1] > 0.4 and not K["The upper bar"][3], "a side the author asks for with \"from\" is kept")
+    out, K = views(json.loads((ROOT / "examples" / "hair-dryer.json").read_text(encoding="utf-8")))
+    k = K["The switch in the handle"]
+    bad += say(k[2] < 1.7 and not k[3], "a caption that names a piece is about the piece: the dryer's switch faces the reader, though that is along the handle")
     return bad
 
 

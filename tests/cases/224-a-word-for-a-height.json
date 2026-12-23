@@ -1,0 +1,11 @@
+{
+ "about": "a word where the height of the room below the piston belongs",
+ "base": "../tests/fixtures/steam-both-sides",
+ "expect": "parts/1/shapes/4/bottom",
+ "patch": [
+  {
+   "set": "parts/1/shapes/4/bottom",
+   "value": "above"
+  }
+ ]
+}

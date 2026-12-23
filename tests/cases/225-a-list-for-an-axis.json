@@ -1,0 +1,15 @@
+{
+ "about": "a list where a follower names its axis",
+ "base": "../tests/fixtures/steam-both-sides",
+ "expect": "links/valve/axis",
+ "patch": [
+  {
+   "set": "links/valve/axis",
+   "value": [
+    4.2,
+    0,
+    90
+   ]
+  }
+ ]
+}

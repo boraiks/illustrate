@@ -468,7 +468,7 @@ def check_axes(R, C, d, num, check_keys, is_num):
             if len(cam_) + len(ecc) != len(cam_ or ecc) or len(cam_) not in (0, 3) or len(ecc) not in (0, 2) or not cam_ + ecc:
                 R.err(p, "a follower is either a cam (opens, closes, roller) or an eccentric (rod, highest), complete and not mixed", "A cam rests between its lifts: \"opens\": 110, \"closes\": 230, \"roller\": 0.3. An eccentric never rests: \"rod\": 6, \"highest\": 250.")
                 continue
-            if x["axis"] not in ax:
+            if not isinstance(x["axis"], str) or x["axis"] not in ax:
                 R.err(p + "/axis", "unknown axis %r" % (x["axis"],), "The line the valve slides along: an axis from axes, \"toward\": \"along\".")
             if x.get("job") not in (None, "intake", "exhaust"):
                 R.err(p + "/job", "job is \"intake\" or \"exhaust\"", "Say which valve it is, so that its timing can be checked.")

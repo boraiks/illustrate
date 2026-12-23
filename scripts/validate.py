@@ -814,7 +814,7 @@ def off_axis(R, C, path, sh, t):
     for k, lo in (("thickness", 1e-3), ("length", 1e-3), ("size", 1e-3), ("r", 1e-3), ("inner", 0)):
         if k in sh:
             num(R, path + "/" + k, sh[k], lo)
-    for k in ("s", "crown", "top"):
+    for k in ("s", "crown", "top", "bottom"):
         if k in sh:
             num(R, path + "/" + k, sh[k])
     if t == "gear" and sh.get("end") not in ("from", "to"):
@@ -2929,7 +2929,7 @@ def resolve(R, d, ext):
                 R.err("steps/%d/lens" % i, "the close-up of step %d cannot be made readable: %s" % (i + 1, fact), fix)
                 s_["lens"] = {"eye": [10, 0, 0], "at": [0, 0, 0], "fov": 30, "spot": [0, 0, 0], "caption": cap, "show": []}
                 continue
-            prev = tuple(view["dir"])
+            prev = tuple(view.pop("chain", view["dir"]))
             view["caption"] = cap
             view["marks"] = L.get("marks") or LN.auto_marks(d, view, set(L["look"]), s_)
             d.setdefault("_lens_metrics", {})[i] = m

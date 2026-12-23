@@ -428,6 +428,45 @@ def _wraps(d, X, tgt_pts):
     return inside >= 0.6 * len(pts)
 
 
+LONG = {"times": 1.7, "free": 0.7}      # from how many times longer than wide a part has an end and a side; how far a view may lean along it (0 from its side, 1 straight along)
+
+
+def long_axis(pts):
+    """the direction a part is longest in, and how many times longer than it is wide the other way (a plate, a disc and a ball are not long)"""
+    P = pts[:: max(1, len(pts) // 600)]
+    n = len(P)
+    if n < 4:
+        return (0.0, 1.0, 0.0), 1.0
+    c = [sum(p[k] for p in P) / n for k in range(3)]
+    C = [[sum((p[i] - c[i]) * (p[j] - c[j]) for p in P) / n for j in range(3)] for i in range(3)]
+
+    def widest(C, v):
+        m = 0.0
+        for _ in range(60):
+            w = [sum(C[i][j] * v[j] for j in range(3)) for i in range(3)]
+            m = math.sqrt(sum(x * x for x in w))
+            if m < 1e-12:
+                return v, 0.0
+            v = [x / m for x in w]
+        return v, m
+    v, l1 = widest(C, [0.6, 1.0, 0.4])
+    across = _n(_cross(v, (1.0, 0.0, 0.0) if abs(v[0]) < 0.6 else (0.0, 1.0, 0.0)))       # any two directions across it: one of them finds the wider
+    l2 = max(widest([[C[i][j] - l1 * v[i] * v[j] for j in range(3)] for i in range(3)], list(w))[1] for w in (across, _cross(v, across)))
+    return tuple(v), math.sqrt(l1 / max(l2, 1e-3 * l1, 1e-12)) if l1 > 0 else 1.0
+
+
+def end_on(v, axis, times):
+    """does this view look along a long part, so that only its end is seen?"""
+    return times >= LONG["times"] and abs(_dot(v, axis)) > LONG["free"]
+
+
+def said_shapes(cap, target):
+    """the pieces of the subject that the caption names first, when they are not all of it (the switch of a handle)"""
+    head = set(caption_head(cap))
+    own = [(pid, sh) for pid, sh in target if sh.get("name") and head & set(words_of(sh["name"]))]
+    return own if own and len(own) < len(target) and not any(head & set(words_of(pid)) for pid, _ in target) else target
+
+
 def solve(d, target_ids, hints=None, prev=None, ext=None):
     """the best readable close-up of the parts target_ids; returns (lens view, metrics, reasons it is not readable)"""
     hints = hints or {}
@@ -541,6 +580,7 @@ def solve(d, target_ids, hints=None, prev=None, ext=None):
         elif sh.get("type") in ("knob", "spout") and isinstance(sh.get("at"), list) and len(sh["at"]) == 3:
             a = math.radians(sh["at"][2])
             faces.append((math.sin(a), 0.0, math.cos(a)) if sh.get("axis", "radial") == "radial" else (0.0, 1.0, 0.0))
+    axis, times = long_axis(_extent(d, said_shapes(hints.get("caption"), target), L / 80) if said_shapes(hints.get("caption"), target) is not target else tp)
     aim = (min(0.6, 0.3 * zoom), min(0.85, 0.7 * zoom))
     liquid = any(sh.get("type") == "contents" for _, sh in target)
     cands = []
@@ -598,41 +638,71 @@ def solve(d, target_ids, hints=None, prev=None, ext=None):
                     sc = full(m, v, fill)
                     cands.append((sc, mode, v, E, m, items, Ta, fill, P))
     # the best few, with what stands in front of the subject left out, as the book's cutaways do
-    cands.sort(key=lambda x: -x[0])
     sibling = {sh2["name"] for p2, sh2 in allsh if p2 in {pid for pid, _ in target}}   # the subject's own part stays whole
     said = set(re.findall(r"[a-z]+", str(hints.get("caption") or "").lower()))       # and so does a moving piece that the caption names
     sibling |= {sh2["name"] for p2, sh2 in allsh if sh2.get("_move") and said & (set(re.findall(r"[a-z]+", re.sub(r"([A-Z])", r" \1", sh2["name"]).lower())) | {p2.lower()})}
-    fine = []
-    for sc, mode, v, E, m, items, Ta, fill, P in cands[:12]:
-        m = measure(P, E, Ta)
-        fine.append((full(m, v, fill), mode, v, E, m, items, Ta, fill))
-    cands = sorted(fine, key=lambda x: -x[0])
-    best = cands[0]
-    disc = math.pi * (GRID / 2) ** 2
-    for sc, mode, v, E, m, items, Ta, fill in cands[:4]:
+
+    def cleared(sc, v, E, m, items, Ta, fill, score_of, grid=GRID):
+        """the same view with what stands in front of the subject left out, as long as that makes it better"""
         for _ in range(2):
-            drop = {k for k, n in (m.get("occ") or {}).items() if n >= 0.02 * disc and k.split("#")[0] not in sibling}
+            drop = {k for k, n in (m.get("occ") or {}).items() if n >= 0.02 * math.pi * (grid / 2) ** 2 and k.split("#")[0] not in sibling}
             if not drop:
                 break
             items2 = [it for it in items if it[2] == "target" or it[1].get("name") not in drop]
-            m2 = measure(Pts(d, items2, size), E, Ta)
-            sc2 = full(m2, v, fill)
+            P2 = Pts(d, items2, size)
+            m2 = measure(P2.quick, E, Ta, FOV, grid) if grid != GRID else measure(P2, E, Ta)
+            sc2 = score_of(m2, v, fill)
             if sc2 <= sc:
                 break
             sc, m, items = sc2, m2, items2
+        return sc, m, items
+
+    def readable(top, best):
+        """the first of these views that passes the gate: (view, metrics, what fails, its direction)"""
+        first_view = None
+        for sc, mode, v, E, m, items, T, fill in [best] + [c for c in top[:10] if c is not best]:
+            view = _view_of(d, mode, v, E, items, T)
+            m = measure_view(d, view, set(order))
+            f = gate_fails(m)
+            if first_view is None:
+                first_view = (view, m, f, v)
+            if not f:
+                return view, m, f, v
+        return first_view
+    cands.sort(key=lambda x: -x[0])
+    top = []
+    for sc, mode, v, E, m, items, Ta, fill, P in cands[:12]:
+        m = measure(P, E, Ta)
+        top.append((full(m, v, fill), mode, v, E, m, items, Ta, fill))
+    top.sort(key=lambda x: -x[0])
+    best = top[0]
+    for sc, mode, v, E, m, items, Ta, fill in top[:4]:
+        sc, m, items = cleared(sc, v, E, m, items, Ta, fill, full)
         if sc > best[0]:
             best = (sc, mode, v, E, m, items, Ta, fill)
-    order_ = [best] + [c for c in cands[:10] if c is not best]
-    first_view = None
-    for sc, mode, v, E, m, items, T, fill in order_:
-        view = _view_of(d, mode, v, E, items, T)
-        m = measure_view(d, view, set(order))
-        f = gate_fails(m)
-        if first_view is None:
-            first_view = (view, m, f)
-        if not f:
-            return view, m, f
-    return first_view
+    got = readable(top, best)
+    if frm in (None, "side") and end_on(got[3], axis, times):        # the best view looks along a long part, and end-on a lever is a square: is there a readable one from its side?
+        up = (0.0, 1.0, 0.0) if OL.ORIENT["up"] else (-1.0, 0.0, 0.0)
+
+        def beside(m, v, fill):     # from where a reader stands: not from underneath, and not far from the big drawing's own view
+            return full(m, v, fill) + 0.5 * _dot(v, R0) - 2.0 * max(0.0, -_dot(v, up) - 0.05)
+        sides = []
+        for sc, mode, v, E, m, items, Ta, fill, P in cands:
+            if not end_on(v, axis, times):      # all of them with the way cleared first: from the side a case may hide everything
+                sc, m, items = cleared(beside(m, v, fill), v, E, m, items, Ta, fill, beside, 16)
+                sides.append((sc, mode, v, E, m, items, Ta, fill))
+        sides.sort(key=lambda x: -x[0])
+        fine = []
+        for sc, mode, v, E, m, items, Ta, fill in sides[:12]:
+            m = measure(Pts(d, items, size), E, Ta)
+            sc, m, items = cleared(beside(m, v, fill), v, E, m, items, Ta, fill, beside)
+            fine.append((sc, mode, v, E, m, items, Ta, fill))
+        fine.sort(key=lambda x: -x[0])
+        side = readable(fine, fine[0]) if fine else None
+        if side and not side[2]:
+            side[0]["chain"] = got[0]["dir"]        # the next step's view leans toward the one it always leaned toward
+            got = side
+    return got[:3]
 
 
 def _view_of(d, mode, v, E, items, T):
@@ -657,7 +727,7 @@ def auto_marks(d, view, target_ids, step):
     state = step_state(d, step)
     shapes = subject_shapes(d, target_ids)
     marks = fluid_marks(d, view, shapes, state)   # a liquid at this moment: loops, bubbles, steam
-    marks += move_marks(d, view, {pid for pid, _ in shapes} | set(step.get("zone") or []))   # a part that snaps or flips
+    marks += move_marks(d, view, {pid for pid, _ in shapes} | set(step.get("zone") or []), step)   # a part that snaps or flips
     F = OL.Frame(d)
     for p in d.get("parts", []):
         if p["id"] not in target_ids:
@@ -1066,10 +1136,19 @@ def fluid_marks(d, view, shapes, state):
     return marks[:3]
 
 
-def move_marks(d, view, parts):
+def move_marks(d, view, parts, step=None):
     """the way a moving part goes, drawn as a red track of dots from one position to the other"""
     with MV.resting(d):
-        return _move_marks(d, view, parts)
+        marks = _move_marks(d, view, parts)
+    ends = lambda s: [step_state(d, {"hold": dict(s.get("hold") or {}, **({s["sweep"]["of"]: s["sweep"][e]} if s.get("sweep") else {}))}) for e in ("from", "to")]
+    i = next((n for n, s in enumerate(d.get("steps") or []) if s is step), 0)
+    for k in marks if step else ():         # where the step brings the part back, the arrow points back: over its own sweep, else since the step before
+        a, b = ends(step)
+        if not step.get("sweep") and i:
+            a = ends(d["steps"][i - 1])[1]
+        if b.get(k["rate"], 0.0) < a.get(k["rate"], 0.0) - 1e-6:
+            k["points"].reverse()
+    return marks
 
 
 def _move_marks(d, view, parts):

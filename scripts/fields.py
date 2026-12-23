@@ -483,7 +483,7 @@ SECTIONS = [
  ], '{"look": ["fan"], "recipe": "rotor", "caption": "Fan blades pulling air in"}'),
  ("lens-caption", "steps[].lens with only a caption (the usual form)", [
   ("caption", "up to 6 words", "\"The <part>, close up\"", "names the subject plainly"), ("hide", "list of names", "none", "left out of the close-up"),
-  ("recipe", "section, rotor, inside, whole", "chosen by the build", "limit the build's search"), ("from", "side, front, back, front-quarter, back-quarter, above, below", "chosen", ""),
+  ("recipe", "section, rotor, inside, whole", "chosen by the build", "limit the build's search"), ("from", "side, front, back, front-quarter, back-quarter, above, below", "chosen", "where the eye is; without it a part much longer than wide is shown from its side when it can be"),
   ("zoom", "0.3..4", "1", "closer above 1"), ("marks", "list of lens marks", "placed by the build", "a turn arrow, a swirl or the flow"),
  ], '{"caption": "The toothed coupling"}'),
  ("q-latch", "quantity: latch", [("type", "\"latch\"", "required", ""), ("of", Q, "required", "follows it up, never down: chopped food stays chopped, toast stays brown; an event may set it back")], '{"type": "latch", "of": "chopNow"}'),
