@@ -1,0 +1,29 @@
+{
+ "about": "oil keeps the colour of oil, so a part that is all oil has no surface to colour",
+ "base": "ducted-fan",
+ "expect": "nothing of 'vanes' can take a colour",
+ "patch": [
+  {
+   "set": "systems",
+   "value": [
+    {
+     "name": "Moves the air",
+     "parts": [
+      "rotor",
+      "shaft"
+     ]
+    },
+    {
+     "name": "Straightens it",
+     "parts": [
+      "vanes"
+     ]
+    }
+   ]
+  },
+  {
+   "set": "parts/3/shapes/0/material",
+   "value": "oil"
+  }
+ ]
+}

@@ -39,7 +39,7 @@ ROLES = ["paint", "paint-cowl", "paint-inner", "acoustic-panel", "casing", "fram
          "bolt", "bracket", "clamp-red", "fitting-brass", "copper", "rubber", "glass", "plastic-dark", "paint-red", "paint-blue", "paint-yellow",
          "paint-white", "paint-green", "plastic-light", "hot-wire", "mica", "wire",
          "plastic-red", "plastic-blue", "plastic-white", "plastic-grey", "plastic-black", "plastic-yellow", "plastic-green",
-         "metal-brushed", "brass", "ceramic", "wood", "plastic-clear", "forged", "hull-dark", "hull-plate", "hull-light", "room-ochre", "room-green", "room-blue", "bread", "toast"]
+         "metal-brushed", "brass", "ceramic", "wood", "plastic-clear", "forged", "hull-dark", "hull-plate", "hull-light", "room-ochre", "room-green", "room-blue", "bread", "toast", "oil"]
 SHAPE_TYPES = ["revolve", "lathe", "blades", "array", "tube", "coil", "ring", "box", "cylinder", "cone", "sphere", "plate", "loft", "flame", "spray",
                "contents", "knife", "toothed", "knob", "spout", "handle", "housing", "stand", "port", "cam", "roller", "gear", "charge", "spark", "pool"]
 QTYPES = ["table", "lag", "sum", "pow", "abs", "pos", "mul", "latch", "state", "cycle", "port"]

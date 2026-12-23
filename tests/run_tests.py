@@ -460,6 +460,9 @@ def system_tests():
     roles = set(re.findall(r"'[a-z-]+':\{c:'(#[0-9a-f]{6})'", js))
     ok = set(tints) == set(SY.COLOURS) | {"plain"} and all(tints[c] in roles for c in SY.COLOURS)
     bad += say(ok, "the page knows the same colours, and each is the tint of one of its painted materials" + ("" if ok else ": %s" % tints))
+    own = re.search(r"function tinted\(.*?return sp;", js, re.S).group(0)
+    ok = all(("role === '%s'" % r in own) and not SY.paintable({"materials": {}}, {"material": r}) for r in ("marking", "oil")) and SY.paintable({"materials": {}}, {"material": "casing"})
+    bad += say(ok, "page and build agree that lettering and oil keep their own colour")
     return bad
 
 

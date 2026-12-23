@@ -18,12 +18,12 @@ CLEAR = ("glass", "plastic-clear")
 
 
 def paintable(d, sh):
-    """does this shape take a colour? Not what is see-through, glows, or changes its colour by itself"""
+    """does this shape take a colour? Not what is see-through, glows, is a liquid, or changes its colour by itself"""
     mats = sh.get("materials") if isinstance(sh.get("materials"), list) else [sh.get("material")]
     for m in mats:
         v = (d.get("materials") or {}).get(m) if isinstance(m, str) else None
         role = v.get("role") if isinstance(v, dict) else m
-        if isinstance(role, str) and role not in CLEAR + ("hot-wire", "marking") and not (isinstance(v, dict) and "becomes" in v):
+        if isinstance(role, str) and role not in CLEAR + ("hot-wire", "marking", "oil") and not (isinstance(v, dict) and "becomes" in v):
             return True
     return False
 
@@ -76,7 +76,7 @@ def check(V, R, C, d):
             else:
                 owner[p] = (i, who)
                 if not any(isinstance(sh, dict) and paintable(d, sh) for sh in parts[p].get("shapes") or []):
-                    R.err(pp, "nothing of '%s' can take a colour: it is see-through, glows, or changes its colour by itself" % p, "Leave it out of the system: it keeps its own look.")
+                    R.err(pp, "nothing of '%s' can take a colour: it is see-through, glows, is a liquid, or changes its colour by itself" % p, "Leave it out of the system: it keeps its own look.")
     return len(R.errors) == n0
 
 

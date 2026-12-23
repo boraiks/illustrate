@@ -1,5 +1,6 @@
 {
  "format": "illustrate/1",
+ "outsideStep": "white",
  "meta": {
   "title": "Ducted fan",
   "language": "en",

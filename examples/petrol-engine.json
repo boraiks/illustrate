@@ -1,6 +1,12 @@
 {
  "format": "illustrate/1",
  "orientation": "upright",
+ "outsideStep": "white",
+ "systems": [
+  {"name": "Turns the wheel", "color": "red", "parts": ["piston", "rod", "crank", "flywheel"]},
+  {"name": "Opens the valves", "color": "yellow", "parts": ["cams", "inlet-valve", "exhaust-valve"]},
+  {"name": "Leads the gas", "color": "blue", "parts": ["intake", "outlet"]}
+ ],
  "meta": {
   "title": "Petrol engine",
   "language": "en",
@@ -712,7 +718,7 @@
      "about": "crank",
      "s": 1.46,
      "thickness": 2.86,
-     "material": "paint-yellow",
+     "material": "oil",
      "outline": [
       [
        -3.32,

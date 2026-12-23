@@ -1,5 +1,10 @@
 {
  "format": "illustrate/1",
+ "outsideStep": "white",
+ "systems": [
+  {"name": "Leads the water", "color": "blue", "parts": ["inlet", "volute", "outlet"]},
+  {"name": "Wheel and shaft", "color": "yellow", "parts": ["shaft", "impeller"]}
+ ],
  "meta": {
   "title": "Water pump",
   "language": "en",
@@ -198,7 +203,7 @@
   {"part": "motor", "text": "An electric motor that turns the shaft.", "anchors": [[4.3, 14.0, -140], [4.3, 14.0, 50], [3.8, 14.0, -60]]}
  ],
  "names": [
-  {"part": "motor", "shape": "windings", "name": "Copper windings"},
+  {"part": "motor", "shape": "windings", "name": "Windings"},
   {"part": "motor", "shape": "motorRotor", "name": "Rotor"},
   {"part": "impeller", "shape": "vanes", "fork": 2, "name": "Vanes"},
   {"part": "outlet", "anchors": [[8.9, 2.9, -90], [9.0, 4.4, -90], [9.0, 1.4, -90]], "name": "Flange"},

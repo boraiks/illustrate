@@ -1,6 +1,7 @@
 {
  "format": "illustrate/1",
  "orientation": "upright",
+ "outsideStep": "white",
  "meta": {
   "title": "Blender",
   "language": "en",

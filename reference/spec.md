@@ -49,7 +49,7 @@ A material names a `role` and may add `seams`, `ribs`, `rivets`; a shape may als
 - Blades: `fan-blade`, `blade-light`, `blade-dark`, `blade-hot`, `blade-warm`, `vane`, `vane-hot`, `vane-light`.
 - Hot metal in an engine: `liner`, `disc-warm`, `disc-hot`, `plug` (and the `-hot`, `-warm` blades) warm up inside the `motion.glow` region.
 - See-through: `glass` and `plastic-clear` are truly transparent, tinted, brighter at the rim, with a tinted cut face; what is inside shows through them and they hide nothing in a close-up.
-- Others: `rubber`, `ceramic`, `wood`, `mica`, `bread`, `toast`, `hot-wire`. `hot-wire` is a heating element: it glows red, then orange and yellow, with a haze, as `motion.glow.by` rises, wherever it is, in the drawing and in the lens.
+- Others: `rubber`, `ceramic`, `wood`, `mica`, `bread`, `toast`, `oil` (amber, for oil that stands in a sump or a tray and is drawn as a plate), `hot-wire`. `hot-wire` is a heating element: it glows red, then orange and yellow, with a haze, as `motion.glow.by` rises, wherever it is, in the drawing and in the lens.
 
 ## Shapes
 
@@ -121,7 +121,7 @@ A machine is easier to read when a colour means something. `systems` names two t
 
 - **You name systems, not shades.** The colours are the page's own calm tints: blue, red, yellow and green, handed out in that order. `"color": "yellow"` asks for one of them where it is the natural one (water blue, electricity yellow); each belongs to one system only. The first three can be told apart by colour-blind readers too, so with four systems let green and red stand on parts that are far apart or differ in shape.
 - **A part belongs to one system or to none.** A part in none keeps its lightness and finish and loses its tint: it is plain metal, so that no colour on the page is without a meaning. Seams, ribs, brushed and polished surfaces stay as they are, and so do cut faces.
-- **What shows a state keeps its own colour**, inside a system or not: a material that turns into another (`becomes`), a glowing wire, a flame, water, steam and glass. A part made only of such things cannot be in a system.
+- **What shows a state keeps its own colour**, inside a system or not: a material that turns into another (`becomes`), a glowing wire, a flame, water, oil, steam and glass. A part made only of such things cannot be in a system.
 - **Flows keep the colour of what flows** (blue air, orange heat). When the build picks a system's colour, it does not take the one that a flow of its parts (`flows[].parts`) already has, as long as another is free.
 - **The legend** is a chip of colour and a name for each system. It is placed last of all, after the small labels, in room that is free on the opening page, in every step and from every side the reader can turn to. Nothing moves for it. If there is no such room it is left out, and the build's notes say so; the colours stay.
 - **In a step** the systems it is about stay dark in the legend and the others turn grey. A picked part ghosts the rest as on any page, keeps its system's colour, and leaves only its own system dark in the legend.

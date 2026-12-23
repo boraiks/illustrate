@@ -1,5 +1,12 @@
 {
  "format": "illustrate/1",
+ "outsideStep": "white",
+ "systems": [
+  {"name": "Ballast tanks", "color": "blue", "parts": ["tanks", "vents"]},
+  {"name": "Squeezed air", "color": "green", "parts": ["air"]},
+  {"name": "Electric drive", "color": "yellow", "parts": ["battery", "motor", "screw"]},
+  {"name": "Steering", "color": "red", "parts": ["planes", "fins"]}
+ ],
  "meta": {
   "title": "Submarine",
   "language": "en",
@@ -5788,7 +5795,7 @@
        ],
        "level": 1,
        "paint": {
-        "pressure": "yellow",
+        "pressure": "steel",
         "tanks": "water"
        }
       }

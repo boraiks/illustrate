@@ -2331,8 +2331,9 @@ const LOOK = {
   flow:{across:2, per:4, len:1.3, rest:0.05, on:0.72, open:0.6, base:0.28,
         col:{cold:'#3f7fc6', hot:'#d8742c', gas:'#3f7fc6', liquid:'#2b8fa3', electric:'#d9a514', oil:'#8a5a1c', smoke:'#5f5a66'}, w:{cold:1.1}},
   turn:{w:1.5, hl:7, hw:7, push:[1.8, 9, 9], col:'#b3261e'},
-  // one colour for one system: the tints of the painted roles above, and the plain metal of everything that is in no system
-  system:{blue:'#93b8f2', red:'#ff8f7e', yellow:'#ffd96a', green:'#a7d995', plain:'#ececf4'},
+  // one colour for one system: the tints of the painted metals below (paint-blue and so on), no louder than one painted part
+  // on any page; and the plain metal of everything that is in no system
+  system:{blue:'#a6c4f4', red:'#ff9e8c', yellow:'#ffe48a', green:'#b8dcae', plain:'#ececf4'},
   ghost:0.5,
   lens:{cx:1140, cy:312, r:100, half:[-100, 80]},
   view:{az:-25, el:15, azMin:-12, azMax:22, elMin:-5, elMax:5, fov:16, ox:-62, oy:70, fit:[0.011, 0.012, 0.06, 0.004, 20]},
@@ -2421,6 +2422,7 @@ const ROLES = {
   'forged':{c:'#c4957a', val:0.86, off:0.16, env:0.5, gloss:0.5, spec:0.4},
   'bread':{c:'#f3e2bf', val:0.95, off:0.17, env:0.1, gloss:0.15, spec:0.04},
   'toast':{c:'#d6a062', val:0.95, off:0.17, env:0.1, gloss:0.15, spec:0.05},
+  'oil':{c:'#d08f45', val:0.92, off:0.12, env:0.5, gloss:0.7, spec:0.5},
   'mica':{c:'#f2e8cf', val:0.98, off:0.08, env:0.35, gloss:0.4, spec:0.25},
   'wire':{c:'#f0b48a', val:0.85, off:0.0, env:0.8, gloss:0.7, spec:0.6}
 };
@@ -2527,13 +2529,13 @@ const PAPER = new T.Color(COL.paper), INK = new T.Color(COL.ink), INKQ = new T.C
 const PXR = {value:1};   // device pixels per page pixel, for patterns drawn in screen space
 /* "systems": parts that do one job share one colour. Their finish stays (gloss, seams, ribs, brushed or smooth), only the
    tint is the system's; a part in no system keeps its lightness and loses its tint. What glows, is see-through or changes
-   its colour by itself (becomes) keeps its own look: there the colour tells a state. */
+   its colour by itself (becomes) keeps its own look: there the colour tells a state. So does oil, as water does. */
 const SYSTEMS = DATA.systems || null, SYSTEM_OF = {};
 if (SYSTEMS) SYSTEMS.forEach(s => s.parts.forEach(p => { SYSTEM_OF[p] = s; }));
 function tinted(id, sp, role, own){
-  if (!SYSTEMS || sp.glass || sp.emit || own || role === 'marking') return sp;
+  if (!SYSTEMS || sp.glass || sp.emit || own || role === 'marking' || role === 'oil') return sp;
   const s = SYSTEM_OF[id];
-  if (s) return Object.assign({}, sp, {c:LOOK.system[s.color], val:Math.max(sp.val ?? 1, 0.92), off:Math.max(sp.off ?? 0, 0.1), env:Math.min(sp.env ?? 0.5, 0.5), warm:0});
+  if (s) return Object.assign({}, sp, {c:LOOK.system[s.color], val:Math.max(sp.val ?? 1, 0.92), off:Math.max(sp.off ?? 0, 0.1), env:Math.min(sp.env ?? 0.5, 0.62), warm:0});
   const light = h => { const c = parseInt(h.slice(1), 16); return 0.2126*(c >> 16) + 0.7152*((c >> 8) & 255) + 0.0722*(c & 255); }, c0 = sp.c || '#ffffff', k = Math.min(1.05, light(c0)/light(LOOK.system.plain));
   return Object.assign({}, sp, {c:mixHex('#000000', LOOK.system.plain, Math.min(1, k))});
 }
