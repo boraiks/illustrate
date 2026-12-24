@@ -239,14 +239,15 @@ SECTIONS = [
  ], '{"by": "beat", "to": [[2.4, 13], [4.8, 7.4], [1.8, 0.7], [0, 0]], "thicker": 1.5}'),
  ("shape:vessels", "shape: vessels (a branching tree)", [
   ("type", "\"vessels\"", "required", ""), ("name", "text", "partid-N", "another name grows another tree"),
-  ("on", "name of a revolve, a coat, a limb or a body", "required", "the surface they run over (of a body that lies `over` another: the two together); they are cut, and they swell, with it"), ("side", "\"outer\" or \"inner\"", "\"outer\"", "inner: the side toward the hollow (not of a limb)"),
+  ("on", "name of a revolve, a coat, a limb, a body or a body's hollow", "required", "the surface they run over (of a body that lies `over` another: the two together); they are cut, and they swell, with it"), ("side", "\"outer\" or \"inner\"", "\"outer\"", "inner: the side toward the hollow (not of a limb)"),
   ("from", "[r, s, phi]", "required", "where the trunk enters"), ("to", "list of 1 to 12 points, or lists of points", "required", "a trunk runs to each, or through each list; every point is brought onto the surface"),
   ("width", N, "required", "of the trunk at its root; it thins out to the twigs"), ("twigs", "0..14", "6", "side shoots of each trunk"), ("branches", "0..3", "2", "how many times these branch again"),
   ("avoid", "list of [r, s, phi, how wide]", "none", "places without vessels"), ("material", "material or role", "required", "artery or vein"), ("clip", "cut layer", "that of the wall", ""),
  ], '{"type": "vessels", "on": "wall-muscle", "from": [3, 12.6, 100], "to": [[[5, 8, 70], [2.5, 1.5, 60]], [5, 8, 150]], "width": 0.4, "material": "artery"}'),
  ("shape:folds", "shape: folds (ridges round a ring)", [
   ("type", "\"folds\"", "required", ""), ("name", "text", "partid-N", ""), ("count", "3..160", "required", "round the whole ring"),
-  ("on", "name of a revolve, a coat, a hollow limb or a body's hollow", "on or outline", "they run along this wall, and swell with it; in a hollow they are cords of muscle that wander and tie together, 3 to 60"), ("side", "\"inner\" or \"outer\"", "\"inner\"", "with on"), ("height", N, "required with on", "how far they stand out"), ("between", "[from, to], shares of the wall's length", "[0.1, 0.9]", "with on"),
+  ("on", "name of a revolve, a coat, a hollow limb or a body's hollow", "on or outline", "they run along this wall, and swell with it; in a hollow they are cords of muscle that wander and tie together, 3 to 60"),
+  ("fine", "0..240", "0", "in a hollow: finer strands between the cords"), ("way", "\"along\" or \"round\"", "along", "in a hollow"), ("arc", "[from, to] degrees", "all round", "in a hollow: only there; 0 faces away from the main axis"), ("side", "\"inner\" or \"outer\"", "\"inner\"", "with on"), ("height", N, "required with on", "how far they stand out"), ("between", "[from, to], shares of the wall's length", "[0.1, 0.9]", "with on"),
   ("outline", "list of [r, s]", "on or outline", "one fold seen from its side, for folds that are no part of a wall's length"),
   ("thickness", N, "required", "in its middle; it thins out to its edge"), ("material", "material or role", "required", ""), ("clip", "cut layer", "that of the wall", ""),
  ], '{"type": "folds", "on": "lining", "count": 18, "height": 0.35, "thickness": 0.42, "material": "membrane"}'),
@@ -263,7 +264,7 @@ SECTIONS = [
   ("blend", N, "a quarter of the largest radius", "how far neighbouring limbs flow into one another; less leaves a deeper groove"),
   ("material", "material or role", "required", ""),
   ("clip", "cut layer", "none", "cut open by this layer, with the grain of its tissue along the wall; whole without it"),
-  ("lining", "{thickness, material}", "none", "a thin coat inside, on the cut face"),
+  ("lining", "{thickness, material}", "none", "a thin coat inside, on the cut face and on the rims of cut ends"),
   ("skin", "{thickness, material}", "none", "the same outside: the fat under a heart's own skin"),
   ("over", "name of another body", "none", "lies on that one and ends where it begins: fat in a groove"),
   ("loose", "a reason in words", "none", "only for a thing that really is apart")
@@ -274,6 +275,7 @@ SECTIONS = [
   ("name", "identifier", "none", "for `beside`, and for cords that run to a pillar"),
   ("ends", "two of \"round\", \"cut\"", "round", "cut: flat, as a vessel cut across; let the hollow run a little past it and it is open"),
   ("roll", "degrees", "0", "turns a flat one about its own line"),
+  ("material", "material or role", "that of the folds", "of a pillar: the hollow's own for a mere rim or edge"),
   ("swells", "{by, radius, path}", "none", "its second radius list, and its second path if it also moves, as the quantity goes to 1")
  ], '{"path": [[4, 12, 90], [5, 9, 90], [7, 3, 90]], "radius": [2, 2.4, 0.6], "swells": {"by": "squeeze", "radius": [2, 1.6, 0.3]}}'),
  ("body-hollow", "body.hollows[]", [
@@ -291,11 +293,10 @@ SECTIONS = [
   ("at", "[r, s, phi]", "required", "the middle of its ring"),
   ("toward", "[r, s, phi]", "required", "a point downstream: the way it lets things through"),
   ("radius", N, "required", "of its ring: as wide as the hollow there"),
-  ("leaves", "2..4", "required", ""),
-  ("length", N, "required", "of a leaf in its middle, 1 to 1.5 times the radius"),
+  ("leaves", "2..4, or [{arc, length}, ...]", "required", "alike, or each with its share of the ring in degrees (360 in all) and its length: the first in the middle of `turn`"),
+  ("length", N, "required with a number", "of a leaf in its middle, 1 to 1.5 times the radius"), ("ring", "{width, material}", "none", "the firm ring that it hangs from"), ("moves", "{by, to}", "none", "where the middle of its ring goes with a quantity, together with the limbs that end there"),
   ("turn", "degrees", "0", "turns the ring about its own line"),
   ("by", Q, "required", "0 shut, 1 open"),
-  ("thickness", N, "0.07 of the radius", ""),
   ("material", "material or role", "required", "`leaflet`"),
   ("clip", "cut layer", "none", "that of the body it stands in"),
   ("cords", "object", "none", "for leaves")

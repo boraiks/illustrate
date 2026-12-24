@@ -124,9 +124,10 @@ const ROLES = {
   'artery':{c:'#e44a3c', val:0.98, off:0.15, env:0.08, gloss:0.55, spec:0.3, cap:'#ea8074'},
   'vein':{c:'#6489d2', val:0.98, off:0.14, env:0.08, gloss:0.55, spec:0.3, cap:'#93aee2'},
   // the inside of a space that holds blood: spent on its way to the lungs, fresh on its way out
-  'lining-blue':{c:'#a9b4e6', val:0.98, off:0.14, env:0.08, gloss:0.55, spec:0.3, cap:'#8f9fd8'},
-  'lining-red':{c:'#f0907e', val:0.98, off:0.15, env:0.08, gloss:0.55, spec:0.3, cap:'#e98f7c'},
-  'leaflet':{c:'#fff1da', val:0.66, off:0.46, env:0.05, gloss:0.45, spec:0.2, cap:'#fbf1dc'},      // the thin leaf of a valve
+  'lining-blue':{c:'#ccd4ee', val:0.8, off:0.3, env:0.06, gloss:0.5, spec:0.25, cap:'#aab6e0'},
+  'lining-red':{c:'#ffb39c', val:0.78, off:0.32, env:0.06, gloss:0.5, spec:0.25, cap:'#f0a592'},
+  'cords':{c:'#e2917d', val:0.88, off:0.27, env:0.05, gloss:0.45, spec:0.22, cap:'#d98672'},      // cords and pillars of muscle inside a hollow
+  'leaflet':{c:'#fff4e0', val:0.6, off:0.5, env:0.05, gloss:0.45, spec:0.2, cap:'#fbf1dc'},      // the thin leaf of a valve
   'clear-tissue':{c:'#d3e8f6', val:1.0, off:0.08, env:0.8, gloss:0.9, spec:0.9, glass:true, body:0.26, cap:'#c4deee'},
   'jelly':{c:'#e2f1f8', val:1.0, off:0.08, env:0.6, gloss:0.8, spec:0.6, glass:true, body:0.07, cap:'#cfe7f3'},
   // the ground, and water that stands in a vessel which is not round (a plate or a box of it)
@@ -330,6 +331,9 @@ uniform vec4 slotA; uniform vec3 slotB;  // vent slots pressed into a wall: phi 
 #ifdef FIBRE
 uniform vec4 fib; uniform vec3 tendon;   // fibres of a muscle: lines round it, white tendon until and from (shares of its length), how strong
 #endif
+#ifdef TINTED
+uniform vec3 color2;                     // the same surface where cords of another tissue stand out of it (uv.x: how far)
+#endif
 #ifdef SLANT
 uniform vec2 slant;                      // fibres in a wall: lines round it, and how much they lean along it
 #endif
@@ -469,6 +473,9 @@ ${ifWhite(`  float plainVal = max(val, 0.05);
 ${ifWhite(`  float marks = clamp(val/plainVal, 0.0, 1.0);   // ribs, rivets, slots: drawn on the surface, so they stay
 `)}  val = ${LOOK.tone.lift.toFixed(3)} + ${(1 - LOOK.tone.lift).toFixed(3)}*pow(max(val, 0.0), ${LOOK.tone.gamma.toFixed(3)});
   vec3 col = palette(val) * color;
+  #ifdef TINTED
+  col = palette(val) * mix(color, color2, vUv.x);
+  #endif
   #ifdef FIBRE
   col = palette(val) * mix(color, tendon, te);
   #endif
@@ -521,13 +528,14 @@ function metal(id, sp, o){
   if (o.slant){ defines.SLANT = ''; u.slant = {value:new T.Vector2(...o.slant)}; }
   if (o.span){ defines.IRIS = ''; u.span = {value:new T.Vector2(...o.span)}; }
   if (WHITE) u.white = {value:0};
-  if (o.clip && !o.blade){ defines.FILLED = ''; u.cutCol = {value:sp.cap ? new T.Color(sp.cap) : CUTC.clone()}; if (o.grain){ defines.GRAIN = GRAINS[o.grain]; u.unit = {value:GRAIN_UNIT()}; }
+  if (o.tint){ defines.TINTED = ''; u.color2 = {value:new T.Color((ROLES[roleOf(o.tint)] || {}).c || '#ffffff')}; }
+  if (o.clip && !o.blade && !o.open){ defines.FILLED = ''; u.cutCol = {value:sp.cap ? new T.Color(sp.cap) : CUTC.clone()}; if (o.grain){ defines.GRAIN = GRAINS[o.grain]; u.unit = {value:GRAIN_UNIT()}; }
     if (o.side === T.BackSide) defines.BACKED = '';
     if (o.walls){ const W = o.walls, [a, b] = o.coats, own = {wHole:W.hole, wRind:W.rind, wBeat:W.beat, wLo:W.lo, wWide:W.wide}; defines.WALLED = ''; Object.assign(u, own, {wCoat:{value:new T.Vector4(a ? a.thickness : 0, b ? b.thickness : 0, 0, 0)}, wIn:{value:capOfRole(a ? a.material : 'membrane')}, wOut:{value:capOfRole(b ? b.material : 'membrane')}}); shared = own; } }
   const m = new T.ShaderMaterial({uniforms:u, vertexShader:METAL_VS, fragmentShader:METAL_FS, defines,
-    polygonOffset:true, polygonOffsetFactor:1, polygonOffsetUnits:1, side:o.side || (o.clip && !o.blade ? T.DoubleSide : T.FrontSide), clipping:!!o.clip});
+    polygonOffset:true, polygonOffsetFactor:1, polygonOffsetUnits:1, side:o.side || ((o.clip || o.open) && !o.blade ? T.DoubleSide : T.FrontSide), clipping:!!o.clip});
   if (shared) m.userData.shared = shared;
-  m.color = u.color.value; m.userData.windows = o.windows || null; m.userData.bores = o.bores && o.bores.length ? o.bores : null; m.userData.filled = !!(o.clip && !o.blade);
+  m.color = u.color.value; m.userData.windows = o.windows || null; m.userData.bores = o.bores && o.bores.length ? o.bores : null; m.userData.filled = !!(o.clip && !o.blade && !o.open);
   Object.defineProperty(m, 'opacity', {get(){ return u.opacity.value; }, set(v){ u.opacity.value = v; }, configurable:true});
   m.userData.base = m.color.clone(); if (sp.warm || sp.emit) hotMats.push(m);
   P(id).mats.push(m); return m;

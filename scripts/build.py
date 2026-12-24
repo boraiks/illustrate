@@ -86,7 +86,7 @@ def assemble(data, tokens=False):
     page = (RUNTIME / "shell.html").read_text(encoding="utf-8")
     runtime = "\n".join((RUNTIME / f).read_text(encoding="utf-8") for f in RUNTIME_FILES)
     layout = json.loads((RUNTIME / "layout.json").read_text(encoding="utf-8"))
-    runtime = runtime.replace("/*@@LAYOUT@@*/null", json.dumps({"slots": layout["slots"], "slotsUpright": layout["slotsUpright"], "slotsBoth": layout["slotsBoth"], "lines": layout["lines"], "wide": layout["wide"], "names": layout["names"]}))
+    runtime = runtime.replace("/*@@LAYOUT@@*/null", json.dumps({"slots": layout["slots"], "slotsUpright": layout["slotsUpright"], "slotsBoth": layout["slotsBoth"], "slotsNarrow": layout["slotsNarrow"], "lines": layout["lines"], "wide": layout["wide"], "names": layout["names"]}))
     three = classic_three((ROOT / "assets" / "three" / "three.module.min.js").read_text(encoding="utf-8"))
     font = font_css((ROOT / "assets" / "fonts" / "illustrate-cabin.woff").read_bytes())
     blob = json.dumps(data, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/").replace("<!--", "<\\!--")

@@ -11,7 +11,7 @@ import soft as SF
 COATS = {"type", "name", "outline", "coats", "swells"}
 COAT = {"name", "part", "thickness", "material", "layer", "from", "outer", "scallop"}
 VESSELS = {"type", "name", "on", "side", "from", "to", "width", "twigs", "branches", "avoid", "material", "clip"}
-FOLDS = {"type", "name", "count", "outline", "on", "side", "height", "between", "thickness", "material", "clip"}
+FOLDS = {"type", "name", "count", "outline", "on", "side", "height", "between", "thickness", "material", "clip", "fine", "way", "arc"}
 THREADS = {"type", "name", "count", "from", "to", "width", "material", "clip", "swells"}
 NEW = {"coats": (COATS, {"type", "outline", "coats"}), "vessels": (VESSELS, {"type", "on", "from", "to", "width", "material"}),
        "folds": (FOLDS, {"type", "count", "thickness", "material"}), "threads": (THREADS, {"type", "count", "from", "to", "width", "material"})}
@@ -470,6 +470,9 @@ def expand(R, d, F, check_keys):
                 R.err(path + "/count", "should be a whole number from 3 to %d" % (160 if t == "folds" else 700), "Folds: 40 to 80 round a ring. Threads: 150 to 400.")
                 continue
             if t == "folds":
+                if {"fine", "way", "arc"} & set(sh):
+                    R.err(path, "fine, way and arc are for folds in a hollow of a body", "Name a hollow in `on`, or leave them out.")
+                    continue
                 if ("on" in sh) == ("outline" in sh):
                     R.err(path, "folds have either an outline of their own or a wall that they run along", "\"outline\": [[r, s], ...] draws one fold from its side; \"on\": \"lining\", \"height\": 0.4 lets them run along that wall.")
                     continue
@@ -546,7 +549,7 @@ def vessels(R, d, F, path, sh, byname, near, no):
         if not SF.check_limb(R, path + "/on", host):
             return
     limb = isinstance(host, dict) and host.get("type") == "tube" and isinstance(host.get("path"), list) and host.get("radii")
-    mass = isinstance(host, dict) and host.get("type") == "body"
+    mass = isinstance(host, dict) and host.get("type") in ("body", "hollow")
     if not limb and not mass and not (isinstance(host, dict) and host.get("type") == "revolve" and pairs(host.get("profile"), 3)):
         R.err(path + "/on", "nothing turned, no body and no limb is called %r" % (sh["on"],), "Name the wall (a revolve, a coat, a limb or a body) that the vessels run over.")
         return
@@ -571,11 +574,11 @@ def vessels(R, d, F, path, sh, byname, near, no):
         R.err(path + "/width", "should be a number above 0: how wide the trunk is where it starts", "About 0.03 of the body's radius.")
         return
     P = [q[:2] for q in host["profile"]] if not limb and not mass else None
-    size = BD.reach(d, host) if mass else max(q[0] for q in P) if P else max(host["radii"])
+    size = BD.reach(d, host if host["type"] == "body" else BD.KNOWN[host["of"]]) if mass else max(q[0] for q in P) if P else max(host["radii"])
     if sh["width"] > 0.3 * size:
         R.err(path + "/width", "a vessel %g wide on a body of radius %g" % (sh["width"], size), "About %.2f." % (0.03 * size))
         return
-    S = BD.Surface(BD.solid(d, host)) if mass else Limb(F, host, size / 6) if limb else Turned(host, side)
+    S = BD.Surface(BD.solid(d, host if host["type"] == "body" else BD.KNOWN[host["of"]]), None if host["type"] == "body" else host["name"]) if mass else Limb(F, host, size / 6) if limb else Turned(host, side)
     if not limb and not mass and len(S.L) < 2:
         R.err(path + "/side", "the wall '%s' has no %s side to run over" % (sh["on"], side), "Take the other side.")
         return

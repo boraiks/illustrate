@@ -22,7 +22,7 @@ AZ0, EL0 = -25.0, 15.0
 TURN = [(-12, -5), (-12, 5), (22, -5), (22, 5)]   # the turning limits, degrees from the base view
 # an upright subject (the page's LOOK.viewUp): the axis is vertical, the drawing stands in the middle of the stage
 UPRIGHT = {"OX": -20.0, "OY": 70.0, "AZ0": -28.0, "EL0": 14.0, "TURN": [(-14, -4), (-14, 6), (18, -4), (18, 6)]}
-ORIENT = {"up": False, "face": None, "both": False, "close": False}
+ORIENT = {"up": False, "face": None, "both": False, "close": False, "narrow": False}
 # a machine with a face shows it: a lying one is seen from three quarters at that end ("start": s = 0, at the left; "end": at
 # the right), one that hangs is looked at from below. Each: the base view, and how far it turns (az from, to, el from, to)
 FACES = {"start": (-45.0, 13.0, -12, 22, -5, 5), "end": (45.0, 13.0, -22, 12, -5, 5), "below": (-28.0, -16.0, -14, 18, -6, 4)}
@@ -31,6 +31,8 @@ FACES = {"start": (-45.0, 13.0, -12, 22, -5, 5), "end": (45.0, 13.0, -22, 12, -5
 def set_orientation(d):
     ORIENT["up"] = isinstance(d, dict) and d.get("orientation") == "upright"
     v = d.get("view") if isinstance(d, dict) else None
+    # an organ that stands is about as wide as it is tall: its labels keep to narrower columns
+    ORIENT["narrow"] = ORIENT["up"] and any(isinstance(sh, dict) and sh.get("type") == "body" for p in d.get("parts") or [] if isinstance(p, dict) for sh in p.get("shapes") or [])
     ORIENT["both"] = isinstance(v, dict) and v.get("slots") == "both"
     b = v.get("base") if isinstance(v, dict) else None
     ORIENT["face"] = next((k for k, f in FACES.items() if isinstance(b, list) and list(f) == b), None)      # (a page that is built already)

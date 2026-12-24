@@ -365,7 +365,7 @@ SPARE = {"top": {"hangs", "systems", "outsideStep", "likeness", "floats"}, "meta
 NEEDS = {"crank": {"systems", "outsideStep", "hand", "crank", "moment"}, "rooms": {"systems", "outsideStep"}, "still": {"swells", "curved"}, "organ": {"swells", "curved", "likeness", "floats", "scallop", "bundles", "tendon", "ends", "roll", "hugs", "sheath"}}
 
 FEWER = {"organ": {"spool", "flow-band", "flow-part", "mark-turn", "radius-wall"}}      # tables that a kind has no use for: nothing in an organ turns
-FAR = {"organ": {"Vehicles and engines", "Tools and appliances"}}        # props that are far from its topics; --props finds them
+FAR = {"organ": {"Vehicles and engines", "Tools and appliances", "Outdoors", "Water"}}        # props that are far from its topics; --props finds them
 
 
 def keys_of(v):

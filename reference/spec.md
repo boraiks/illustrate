@@ -57,7 +57,7 @@ A material names a `role` and may add `seams`, `ribs`, `rivets`; a shape may als
 - Blades: `fan-blade`, `blade-light`, `blade-dark`, `blade-hot`, `blade-warm`, `vane`, `vane-hot`, `vane-light`.
 - <!-- guide: round crank -->Hot metal in an engine: `liner`, `disc-warm`, `disc-hot`, `plug` (and the `-hot`, `-warm` blades) warm up inside the `motion.glow` region.<!-- /guide -->
 - See-through: `glass`, `plastic-clear`<!-- guide: box still organ -->, `water` (a `plate` or `box` of it in a square tank)<!-- /guide --> are truly transparent, tinted, brighter at the rim; what is inside shows through them and they hide nothing in a close-up.
-- <!-- guide: organ -->Tissue, in the colours of anatomy books, each with a cut face of its own: `muscle` (red-brown), `tendon`, `bone` (ivory), `cartilage` (pale blue-white), `fat` (yellow), `skin`, `membrane` (a thin pink lining), `tissue`, `tissue-dark`, `tissue-white`, `gland`, `nerve` (yellow), `artery` (red), `vein` (blue), `iris`, `leaflet` (the pale leaf of a valve), `lining-blue` and `lining-red` (the inside of a room with used or fresh blood); the cut face shows the grain of each (fibres in muscle, sponge in bone, lobes in fat, layers in a lining, cut vessels in `tissue-dark`); and see-through: `clear-tissue` (a cornea, a lens), `jelly` (all but invisible).<!-- /guide -->
+- <!-- guide: organ -->Tissue, in the colours of anatomy books, each with a cut face of its own: `muscle` (red-brown), `tendon`, `bone` (ivory), `cartilage` (pale blue-white), `fat` (yellow), `skin`, `membrane` (a thin pink lining), `tissue`, `tissue-dark`, `tissue-white`, `gland`, `nerve` (yellow), `artery` (red), `vein` (blue), `iris`, `leaflet` (the pale leaf of a valve), `cords` (muscle that stands out inside a hollow), `lining-blue` and `lining-red` (the inside of a room with used or fresh blood); the cut face shows the grain of each (fibres in muscle, sponge in bone, lobes in fat, layers in a lining, cut vessels in `tissue-dark`); and see-through: `clear-tissue` (a cornea, a lens), `jelly` (all but invisible).<!-- /guide -->
 - <!-- guide: still -->Ground: `rock`, `rock-dark`, `soil`, `lava`.<!-- /guide -->
 - Others: `rubber`, `ceramic`, `wood`, `mica`, `bread`, `toast`, `oil` (amber, for oil that stands in a sump or a tray and is drawn as a plate), `hot-wire`. `hot-wire` is a heating element: it glows red, then orange and yellow, with a haze, as `motion.glow.by` rises, wherever it is, in the drawing and in the lens.
 
@@ -210,9 +210,9 @@ An organ that is no turned shape (a heart, a stomach, a kidney, a lung) is a **`
 
 - **One wall between two rooms**: the wall is what the hollows leave. A hollow that names a limb as `beside` keeps clear of it and wraps round it as a crescent: the right room of a heart round the wall of the left one.
 - **Ways through**: a hollow whose limb runs into the next hollow opens into it; one that runs out of the body is an opening, for a vessel that begins there. A vessel is a `body` too, with a limb for each branch and `"ends": ["round", "cut"]`.
-- **Each hollow may have a `part`**: its own label, step and close-up. `pillars` stand up in it; `folds` `on` its name line it with cords of muscle.
+- **Each hollow may have a `part`**: its own label, step and close-up. `pillars` stand up in it; `folds` `on` its name line it with cords of muscle (`cords`), with `fine` strands between them, all round or over an `arc`; `vessels` run over its wall too.
 - **It beats**: limbs, hollows and pillars take `swells` with up to three quantities in one body. The vessels on it, the fat `over` it, its cut face and its folds go along.
-- **`valve`**: `leaves` with cords between two rooms, `pockets` where a vessel begins; `by` 0 is shut, 1 open.
+- **`valve`**: `leaves` with cords between two rooms, `pockets` where a vessel begins; `by` 0 is shut, 1 open. Its leaves may be unlike one another, it hangs from a `ring`, and `moves` with the limbs that end there.
 - **`clock`**: goes round from 0 to 1. A table of it for every chamber, valve and flow gives each its moment, and steps that `sweep` the clock, one stretch each, tell the round in order:
 
 ```json
@@ -223,7 +223,7 @@ An organ that is no turned shape (a heart, a stomach, a kidney, a lung) is a **`
  "let-out": {"type": "table", "of": "beat", "points": [[0, 0], [0.53, 0], [0.58, 1], [0.75, 1], [0.8, 0], [1, 0]]}}}
 ```
 
-- The checks see a body at rest (every quantity at 0). Keep about 0.3 of a radius between a hollow and the outside, and let vessels that stand whole begin just above the cut opening, with a flow only where a room is open to the eye.
+- The checks see a body at rest (every quantity at 0). Let vessels that stand whole begin just above the cut opening, and keep their stumps short: a wide drawing is a small one.
 - `examples/heart.json` is a finished one.
 
 ## Likeness
@@ -1226,7 +1226,7 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 |---|---|---|---|
 | `type` | "vessels" | required |  |
 | `name` | text | partid-N | another name grows another tree |
-| `on` | name of a revolve, a coat, a limb or a body | required | the surface they run over (of a body that lies `over` another: the two together); they are cut, and they swell, with it |
+| `on` | name of a revolve, a coat, a limb, a body or a body's hollow | required | the surface they run over (of a body that lies `over` another: the two together); they are cut, and they swell, with it |
 | `side` | "outer" or "inner" | "outer" | inner: the side toward the hollow (not of a limb) |
 | `from` | [r, s, phi] | required | where the trunk enters |
 | `to` | list of 1 to 12 points, or lists of points | required | a trunk runs to each, or through each list; every point is brought onto the surface |
@@ -1249,6 +1249,9 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 | `name` | text | partid-N |  |
 | `count` | 3..160 | required | round the whole ring |
 | `on` | name of a revolve, a coat, a hollow limb or a body's hollow | on or outline | they run along this wall, and swell with it; in a hollow they are cords of muscle that wander and tie together, 3 to 60 |
+| `fine` | 0..240 | 0 | in a hollow: finer strands between the cords |
+| `way` | "along" or "round" | along | in a hollow |
+| `arc` | [from, to] degrees | all round | in a hollow: only there; 0 faces away from the main axis |
 | `side` | "inner" or "outer" | "inner" | with on |
 | `height` | number | required with on | how far they stand out |
 | `between` | [from, to], shares of the wall's length | [0.1, 0.9] | with on |
@@ -1290,7 +1293,7 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 | `blend` | number | a quarter of the largest radius | how far neighbouring limbs flow into one another; less leaves a deeper groove |
 | `material` | material or role | required |  |
 | `clip` | cut layer | none | cut open by this layer, with the grain of its tissue along the wall; whole without it |
-| `lining` | {thickness, material} | none | a thin coat inside, on the cut face |
+| `lining` | {thickness, material} | none | a thin coat inside, on the cut face and on the rims of cut ends |
 | `skin` | {thickness, material} | none | the same outside: the fat under a heart's own skin |
 | `over` | name of another body | none | lies on that one and ends where it begins: fat in a groove |
 | `loose` | a reason in words | none | only for a thing that really is apart |
@@ -1308,6 +1311,7 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 | `name` | identifier | none | for `beside`, and for cords that run to a pillar |
 | `ends` | two of "round", "cut" | round | cut: flat, as a vessel cut across; let the hollow run a little past it and it is open |
 | `roll` | degrees | 0 | turns a flat one about its own line |
+| `material` | material or role | that of the folds | of a pillar: the hollow's own for a mere rim or edge |
 | `swells` | {by, radius, path} | none | its second radius list, and its second path if it also moves, as the quantity goes to 1 |
 
 ```json
@@ -1339,11 +1343,12 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 | `at` | [r, s, phi] | required | the middle of its ring |
 | `toward` | [r, s, phi] | required | a point downstream: the way it lets things through |
 | `radius` | number | required | of its ring: as wide as the hollow there |
-| `leaves` | 2..4 | required |  |
-| `length` | number | required | of a leaf in its middle, 1 to 1.5 times the radius |
+| `leaves` | 2..4, or [{arc, length}, ...] | required | alike, or each with its share of the ring in degrees (360 in all) and its length: the first in the middle of `turn` |
+| `length` | number | required with a number | of a leaf in its middle, 1 to 1.5 times the radius |
+| `ring` | {width, material} | none | the firm ring that it hangs from |
+| `moves` | {by, to} | none | where the middle of its ring goes with a quantity, together with the limbs that end there |
 | `turn` | degrees | 0 | turns the ring about its own line |
 | `by` | quantity name | required | 0 shut, 1 open |
-| `thickness` | number | 0.07 of the radius |  |
 | `material` | material or role | required | `leaflet` |
 | `clip` | cut layer | none | that of the body it stands in |
 | `cords` | object | none | for leaves |

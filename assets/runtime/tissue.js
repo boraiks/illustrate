@@ -174,12 +174,12 @@ function buildTissue(part, sh, X){
   if (sh.type === 'tube'){
     const curve = pathCurve(sh), role = roleOf(sh.material);
     if (sh.bundles && role === 'nerve'){ put(cordsGeo(curve, sh), sh.material); return true; }
-    const L = limbShape(curve, sh), m = put(L.body, sh.material), big = sh.swells ? limbShape(curve, Object.assign({}, sh, {radii:sh.swells.radii, deeps:sh.swells.deeps})) : null, both = (g, to) => morphs(g, {pos:g.attributes.position.array.slice(), nor:g.attributes.normal.array.slice()}, {[sh.swells.by]:{pos:to.attributes.position.array, nor:to.attributes.normal.array}}, sh.name), look = {c:(ROLES[role] || {}).cap || LOOK.cut.color, grain:role === 'muscle' ? 'bundles' : GRAIN_OF[role]};
+    const L = limbShape(curve, sh), m = put(L.body, sh.material), big = sh.swells ? limbShape(curve, Object.assign({}, sh, {radii:sh.swells.radii, deeps:sh.swells.deeps})) : null, both = (g, to) => morphs(g, {pos:g.attributes.position.array.slice(), nor:g.attributes.normal.array.slice()}, [sh.swells.by], () => ({[sh.swells.by]:{pos:to.attributes.position.array, nor:to.attributes.normal.array}}), sh.name), look = {c:(ROLES[role] || {}).cap || LOOK.cut.color, grain:role === 'muscle' ? 'bundles' : GRAIN_OF[role]};
     if (big) both(L.body, big.body); L.ends.forEach((g, k) => { if (big) both(g, big.ends[k]); const o = new T.Mesh(g, capOf(id, look)); o.userData.part = id; parent.add(o); pickables.push(o); N.meshes.push(o); }); return true;
   }
   if (sh.type === 'vessels'){
     const bold = 0.24*GRAIN_UNIT(), wide = sh.lines.map(L => Math.max(...L.map(p => p[3])) >= bold);
-    [wide, wide.map(w => !w)].forEach((only, thin) => { if (!only.some(Boolean)) return; const m = put(vesselGeo(sh.lines, only), sh.material); m.userData.wall = true; if (thin) fine(m); if (BODY_OF[sh.on]){ m.userData.open = sh.clip; carriedOn(sh.on, m.geometry); } if (!sh.swells) return;      // on a wall that swells they go along with it
+    [wide, wide.map(w => !w)].forEach((only, thin) => { if (!only.some(Boolean)) return; const m = put(vesselGeo(sh.lines, only), sh.material); m.userData.wall = true; if (thin) fine(m); if (BODY_OF[sh.on] || HOLLOW_OF[sh.on]){ m.userData.open = sh.clip; carriedOn(sh.on, m.geometry); } if (!sh.swells) return;      // on a wall that swells they go along with it
       m.frustumCulled = false; lerped(m.geometry, vesselGeo(sh.swells.lines, only), sh); });
     return true;
   }
@@ -193,5 +193,5 @@ function buildTissue(part, sh, X){
 }
 const roleOf = name => ((DATA.materials || {})[name] || {}).role || name;
 // (on a piece cut open by planes there is no telling where in the wall a point lies: tissues whose grain needs that are dotted)
-const FLAT_GRAIN = {muscle:'fibre', tendon:'lamella', 'tissue-white':'lamella', 'tissue-dark':'dots', membrane:'dots', skin:'dots', fat:'lobes', gland:'lobes', bone:'sponge', nerve:'bundles', cartilage:'dots', tissue:'dots'};
+const FLAT_GRAIN = {muscle:'fibre', tendon:'lamella', 'tissue-white':'lamella', 'tissue-dark':'dots', membrane:'dots', skin:'dots', fat:'lobes', gland:'lobes', bone:'sponge', nerve:'bundles', cartilage:'dots', tissue:'dots', cords:'fibre'};
 const GRAIN_OF = {muscle:'fibre', tendon:'lamella', 'tissue-white':'lamella', 'tissue-dark':'lumens', membrane:'strata', skin:'strata', fat:'lobes', gland:'lobes', bone:'sponge', nerve:'bundles', cartilage:'dots', tissue:'dots'};

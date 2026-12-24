@@ -46,7 +46,7 @@ ROLES = ["paint", "paint-cowl", "paint-inner", "acoustic-panel", "casing", "fram
          "paint-white", "paint-green", "plastic-light", "hot-wire", "mica", "wire",
          "plastic-red", "plastic-blue", "plastic-white", "plastic-grey", "plastic-black", "plastic-yellow", "plastic-green",
          "metal-brushed", "brass", "ceramic", "wood", "plastic-clear", "forged", "hull-dark", "hull-plate", "hull-light", "room-ochre", "room-green", "room-blue", "bread", "toast", "oil",
-         "muscle", "tendon", "bone", "cartilage", "fat", "skin", "membrane", "tissue", "tissue-dark", "tissue-white", "gland", "nerve", "artery", "vein", "lining-blue", "lining-red", "leaflet", "iris", "jelly", "clear-tissue",
+         "muscle", "tendon", "bone", "cartilage", "fat", "skin", "membrane", "tissue", "tissue-dark", "tissue-white", "gland", "nerve", "artery", "vein", "lining-blue", "lining-red", "cords", "leaflet", "iris", "jelly", "clear-tissue",
          "rock", "rock-dark", "soil", "lava", "water"]
 SHAPE_TYPES = ["revolve", "lathe", "blades", "array", "tube", "coil", "ring", "box", "cylinder", "cone", "sphere", "plate", "loft", "flame", "spray",
                "contents", "knife", "toothed", "knob", "spout", "handle", "housing", "stand", "port", "guard", "cam", "roller", "gear", "charge", "spark", "pool",
@@ -413,10 +413,10 @@ def check_shape(R, C, path, sh, pid, extents):
         if isinstance(sh.get("name"), str):
             C.names.setdefault(sh["name"], []).append((t, sh))
         mat_ok(R, C, path + "/material", sh.get("material"))
-        for q in (sh.get("lining"), sh.get("skin"), sh.get("cords")):
+        for q in (sh.get("lining"), sh.get("skin"), sh.get("cords"), sh.get("ring"), *[r for h in sh.get("hollows") or [] for r in h.get("ridges") or []]):
             if isinstance(q, dict) and "material" in q:
                 mat_ok(R, C, path + "/material", q["material"])
-        for k in sh.get("by") or [] if t == "body" else [sh.get("by")] if t == "valve" else []:
+        for k in sh.get("by") or [] if t == "body" else [sh.get("by")] + ([sh["moves"]["by"]] if "moves" in sh else []) if t == "valve" else []:
             if k not in C.quantities:
                 R.err(path + ("/by" if t == "valve" else "/limbs"), "unknown quantity %r" % (k,), "Name a quantity from motion.quantities: at 0 a limb is as written and a valve shut, at 1 it has its second shape and stands open.")
         if t == "body":
@@ -1178,7 +1178,7 @@ def frame_lines(bx, f, n):
 
 
 def slots_of(d):
-    return LAYOUT["slotsUpright"] if d.get("orientation") == "upright" else LAYOUT["slotsBoth"] if OL.ORIENT["both"] else LAYOUT["slots"]
+    return LAYOUT["slotsNarrow" if OL.ORIENT["narrow"] else "slotsUpright"] if d.get("orientation") == "upright" else LAYOUT["slotsBoth"] if OL.ORIENT["both"] else LAYOUT["slots"]
 
 
 def limits_of(d):
@@ -1443,6 +1443,12 @@ def gap(a, b):
 
 STAGE = (300, 44, 1030, 600)   # the room the hero has between the side columns, above the thumbnails
 STAGE_UP = (490, 30, 830, 600)  # an upright hero stands between the two label columns
+STAGE_NARROW = (446, 30, 872, 600)      # an organ that stands, between narrower ones
+
+
+def stage_now():
+    return STAGE_NARROW if OL.ORIENT["narrow"] else STAGE_UP if OL.ORIENT["up"] else STAGE
+
 FILL_WARN = 0.40
 
 
@@ -1453,7 +1459,7 @@ def fill_of(scene):
     ys = [c[1] for cell in v["occ"].values() for c in cell]
     if not xs:
         return 0.0
-    st = STAGE_UP if OL.ORIENT["up"] else STAGE
+    st = stage_now()
     w = min(max(xs), st[2]) - max(min(xs), st[0])
     h = min(max(ys), st[3]) - max(min(ys), st[1])
     return max(0.0, w) * max(0.0, h) / ((st[2] - st[0]) * (st[3] - st[1]))
@@ -1467,7 +1473,7 @@ def overhang(scene):
     def box(pts):
         q = [p for p in cam.project(pts) if p]
         return [min(p[0] for p in q), min(p[1] for p in q), max(p[0] for p in q), max(p[1] for p in q)] if q else None
-    a, st, worst = box(scene.parts), STAGE_UP if OL.ORIENT["up"] else STAGE, None
+    a, st, worst = box(scene.parts), stage_now(), None
     for i, s in enumerate(scene.d["steps"]):
         b = box(scene.flows.get(id(s)) or [])
         if not a or not b:
@@ -1600,7 +1606,7 @@ def heart(occ):
 def room_middle(d, slots):
     """the middle of the free stage: across, between the columns; up and down, between the labels above the machine (or
     the top of the page) and the step thumbnails"""
-    st, table = STAGE_UP if OL.ORIENT["up"] else STAGE, slots_of(d)
+    st, table = stage_now(), slots_of(d)
     top = max([label_rect(d, d["labels"][i], s_)[0][3] for i, s_ in slots.items() if table[s_]["side"] == "T"] or [st[1]])
     return MIDDLE, (top + st[3]) / 2
 
@@ -4484,8 +4490,8 @@ def _validate(d):
         return R, None
     out.pop("_lens_words", None); out.pop("_lens_metrics", None); out.pop("_touch", None)
     out["view"] = {"center": round(center, 4), "distance": dist}
-    if OL.ORIENT["both"]:
-        out["view"]["slots"] = "both"
+    if OL.ORIENT["both"] or OL.ORIENT["narrow"]:
+        out["view"]["slots"] = "both" if OL.ORIENT["both"] else "narrow"
     if OL.ORIENT["face"]:
         out["view"]["base"] = list(OL.FACES[OL.ORIENT["face"]])
     if off != (0, 0) and off != (0.0, 0.0):

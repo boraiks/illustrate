@@ -8,12 +8,12 @@ import math
 
 import soft as SF
 
-LIMB = {"name", "path", "radius", "roll", "ends", "swells"}
+LIMB = {"name", "path", "radius", "roll", "ends", "swells", "material"}
 BODY = {"type", "name", "material", "clip", "blend", "limbs", "hollows", "lining", "skin", "over", "loose"}
 HOLLOW = {"name", "part", "material", "limbs", "beside", "pillars"}
-VALVE = {"type", "name", "kind", "at", "toward", "radius", "leaves", "length", "turn", "by", "thickness", "material", "clip", "cords"}
+VALVE = {"type", "name", "kind", "at", "toward", "radius", "leaves", "length", "turn", "by", "material", "clip", "cords", "ring", "moves"}
 CORDS = {"to", "count", "width", "material"}
-NEW = {"body": (BODY, {"type", "name", "material", "limbs"}), "valve": (VALVE, {"type", "kind", "at", "toward", "radius", "leaves", "length", "by", "material"})}
+NEW = {"body": (BODY, {"type", "name", "material", "limbs"}), "valve": (VALVE, {"type", "kind", "at", "toward", "radius", "leaves", "by", "material"})}
 is_num = SF.is_num
 
 
@@ -138,14 +138,16 @@ def solid(d, sh):
 class Surface:
     """the outside of a body, for what runs over it (tissue.py, tree)"""
 
-    def __init__(self, S):
+    def __init__(self, S, hollow=None):
         self.S, self.e, self.cell, self.kept = S, 0.02 * S.size, 0.045 * S.size, {}
+        h = next((x for x in S.hollows if x[0] == hollow), None)
+        self.f = (lambda p: -S.hollow(h, p)) if h else S.skin       # (over the wall of a hollow the way out is into it)
 
     def slope(self, p):
         """how far outside, and the way out: worked out once for each small cell, and straight on from there within it"""
         k = (round(p[0] / self.cell), round(p[1] / self.cell), round(p[2] / self.cell))
         if k not in self.kept:
-            f, e = self.S.skin, self.e
+            f, e = self.f, self.e
             v = f(p)
             g = (f((p[0] + e, p[1], p[2])) - v, f((p[0], p[1] + e, p[2])) - v, f((p[0], p[1], p[2] + e)) - v)
             n = math.sqrt(g[0] ** 2 + g[1] ** 2 + g[2] ** 2) or 1.0
@@ -266,7 +268,7 @@ def leaf_points(F, sh):
     import outline as OL
     at, to = OL.loc(*F.point(sh["at"])), OL.loc(*F.point(sh["toward"]))
     t, a, b = frame(at, to, sh.get("turn", 0))
-    R, L, out = sh["radius"], sh["length"], []
+    R, L, out = sh["radius"], sh.get("length") or sum(q["length"] for q in sh["leaves"]) / len(sh["leaves"]), []
     for i in range(24):
         w = 2 * math.pi * i / 24
         for v in (0.0, 0.35, 0.7, 1.0):
@@ -435,7 +437,11 @@ def expand(R, d, check_keys):
             if not isinstance(sh.get("count"), int) or not 3 <= sh["count"] <= 60 or not (is_num(sh.get("height")) and sh["height"] > 0) or not (isinstance(b, list) and len(b) == 2 and all(is_num(x) for x in b) and 0 <= b[0] < b[1] <= 1):
                 R.err(path, "folds along a hollow have a count of 3 to 60, a height above 0, and run between two shares of its length", "For example {\"type\": \"folds\", \"on\": \"%s\", \"count\": 16, \"height\": 0.4, \"between\": [0.3, 1]}." % sh["on"])
                 continue
-            H[sh["on"]][0]["ridges"] = {"count": sh["count"], "height": sh["height"], "between": b}
+            arc = sh.get("arc")
+            if sh.get("way", "along") not in ("along", "round") or not (arc is None or isinstance(arc, list) and len(arc) == 2 and all(is_num(x) for x in arc) and 0 < arc[1] - arc[0] <= 360) or not (isinstance(sh.get("fine", 0), int) and 0 <= sh.get("fine", 0) <= 240):
+                R.err(path, "folds in a hollow run \"along\" it (the default) or \"round\" it, all round or over an arc of [from, to] degrees (0 faces away from the main axis), with 0 to 240 fine strands between them", "For example \"fine\": 90, \"way\": \"round\", \"arc\": [-60, 60].")
+                continue
+            H[sh["on"]][0].setdefault("ridges", []).append(dict({k: sh[k] for k in ("count", "height", "material")}, between=b, **{k: sh[k] for k in ("fine", "way", "arc") if k in sh}))
         p["shapes"][:] = keep
     import outline as OL
     F = OL.Frame(d)
@@ -453,14 +459,25 @@ def expand(R, d, check_keys):
                 R.err("parts", "the hollow '%s' lies outside its body '%s'" % (h[0], k), "Lead a limb of the body round it.")
 
 
+def leaves_ok(sh):
+    v = sh["leaves"]
+    if isinstance(v, int) and not isinstance(v, bool):
+        return 2 <= v <= 4 and is_num(sh.get("length")) and sh["length"] > 0
+    return isinstance(v, list) and 2 <= len(v) <= 4 and all(isinstance(q, dict) and set(q) == {"arc", "length"} and all(is_num(x) and x > 0 for x in q.values()) for q in v) and abs(sum(q["arc"] for q in v) - 360) < 1
+
+
 def valve(R, F, path, sh, H, check_keys):
     pt = lambda q: isinstance(q, list) and len(q) == 3 and all(is_num(v) for v in q) and q[0] >= 0
     if sh["kind"] not in ("leaves", "pockets"):
         R.err(path + "/kind", "a valve has \"leaves\" that swing on cords or \"pockets\" that fill", "Between two chambers of a heart: leaves. Where a vessel begins: pockets.")
     elif not pt(sh["at"]) or not pt(sh["toward"]) or sh["at"] == sh["toward"]:
         R.err(path, "a valve stands `at` a point, and lets things through `toward` another", "Both are [r, s, phi]: the middle of its ring, and a point downstream.")
-    elif not all(is_num(sh[k]) and sh[k] > 0 for k in ("radius", "length")) or not isinstance(sh["leaves"], int) or not 2 <= sh["leaves"] <= 4 or not is_num(sh.get("turn", 0)):
-        R.err(path, "a valve has a ring of a radius, 2 to 4 leaves, and leaves of a length", "The ring is as wide as the hollow there; the leaves are 1 to 1.5 times its radius long.")
+    elif not (is_num(sh["radius"]) and sh["radius"] > 0) or not is_num(sh.get("turn", 0)) or not leaves_ok(sh):
+        R.err(path, "a valve has a ring of a radius and 2 to 4 leaves: a number and one `length`, or a list of {\"arc\": degrees, \"length\": l} that go once round", "The ring is as wide as the hollow there; the leaves are 1 to 1.5 times its radius long. A large and a small one: [{\"arc\": 140, \"length\": 3.2}, {\"arc\": 220, \"length\": 2}].")
+    elif "ring" in sh and not (isinstance(sh["ring"], dict) and set(sh["ring"]) == {"width", "material"} and is_num(sh["ring"]["width"]) and sh["ring"]["width"] > 0):
+        R.err(path + "/ring", "the ring of a valve is {\"width\": number, \"material\": role}", "For example {\"width\": 0.3, \"material\": \"tendon\"}.")
+    elif "moves" in sh and not (isinstance(sh["moves"], dict) and set(sh["moves"]) == {"by", "to"} and pt(sh["moves"]["to"])):
+        R.err(path + "/moves", "a valve moves with its wall: {\"by\": quantity, \"to\": [r, s, phi]}, where the middle of its ring then is", "The same place that the limbs of the hollows go to.")
     elif "cords" in sh:
         c = sh["cords"]
         if not check_keys(R, path + "/cords", c, CORDS, {"to", "count", "width"}):

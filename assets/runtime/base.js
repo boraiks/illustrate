@@ -38,6 +38,6 @@ const DATA = (function(){
 if (!T || !T.WebGLRenderer) fail('The drawing library did not load.');
 const LAYOUT = /*@@LAYOUT@@*/null;
 // an upright subject (standing on its base) uses its own label slots: two columns either side of a tall drawing
-if (LAYOUT && typeof DATA !== 'undefined' && DATA && DATA.orientation === 'upright' && LAYOUT.slotsUpright) LAYOUT.slots = LAYOUT.slotsUpright;
+if (LAYOUT && typeof DATA !== 'undefined' && DATA && DATA.orientation === 'upright' && LAYOUT.slotsUpright) LAYOUT.slots = DATA.view && DATA.view.slots === 'narrow' ? LAYOUT.slotsNarrow : LAYOUT.slotsUpright;
 // and a lying one that is drawn tall and narrow has places on both sides of it as well
 else if (LAYOUT && typeof DATA !== 'undefined' && DATA && DATA.view && DATA.view.slots === 'both') LAYOUT.slots = LAYOUT.slotsBoth;

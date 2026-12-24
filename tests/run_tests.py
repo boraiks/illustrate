@@ -721,7 +721,7 @@ def body_tests():
     say(a > 2.9 * b > 0, "the wall round a hollow is measured: the left one three times the right one", (a, b))
     v = S["two-leaf"][1]
     say(len(v["cords"]["points"]) == 2 and v["cords"]["points"][0] == next(l for h in body.KNOWN["heart-wall"]["hollows"] for l in h.get("pillars") or [] if l["name"] == "side-pillar")["path"][-1], "cords run to the tips of the pillars they name")
-    ridges = next(h for h in body.KNOWN["heart-wall"]["hollows"] if h["name"] == "left-ventricle")["ridges"]
+    ridges = next(h for h in body.KNOWN["heart-wall"]["hollows"] if h["name"] == "left-ventricle")["ridges"][0]
     said = next(sh for p in heart["parts"] for sh in p["shapes"] if sh.get("on") == "left-ventricle")
     say(ridges["count"] == said["count"] and ridges["height"] == said["height"] and not any(sh["type"] == "folds" for _, sh in S.values()), "folds along a hollow are its own ridges", ridges)
 
@@ -750,11 +750,25 @@ def body_tests():
             (lambda s, b, d: [l.update(swells={"by": "q%d" % i, "radius": l["radius"]}) for i, l in enumerate(b["limbs"][:4])], "quantities", "one body follows at most three quantities"),
             (lambda s, b, d: s["groove-fat"].update(over="nobody"), "is no body of its own", "what lies over a body names it"),
             (lambda s, b, d: s["two-leaf"].update(kind="flaps"), "a valve has", "a valve has leaves or pockets"),
+            (lambda s, b, d: s["two-leaf"].update(leaves=[{"arc": 90, "length": 2}, {"arc": 90, "length": 2}]), "go once round", "leaves of unlike breadth share the whole ring"),
+            (lambda s, b, d: s["two-leaf"].update(leaves=2), "one `length`", "leaves that are alike have one length"),
+            (lambda s, b, d: s["two-leaf"].update(ring=0.3), "the ring of a valve is", "a ring has a width and a material"),
+            (lambda s, b, d: s["two-leaf"].update(moves={"by": "squeeze"}), "a valve moves with its wall", "a valve that moves says where to"),
+            (lambda s, b, d: s["left-ridges"].update(way="across"), "folds in a hollow run", "folds in a hollow run along it or round it"),
             (lambda s, b, d: s["two-leaf"]["cords"].update(to=["nobody"]), "cords run to one to four pillars", "cords are tied to something"),
             (lambda s, b, d: s["left-ridges"].update(count=200), "count of 3 to 60", "a hollow has so many ridges and no more"),
             (lambda s, b, d: b.update(lining=0.2), "lining is {", "a lining has a thickness and a material")]:
         e = errors(change)
         say(any(words in x for x in e), text, e[:2])
+    import outline
+    said = []
+    for q in (heart, start.load("organ"), start.load("jar")):
+        outline.set_orientation(q)
+        said.append((outline.ORIENT["narrow"], validate.slots_of(q)["left-1"]["w"]))
+    say([w for w, _ in said] == [True, False, False] and said[0][1] < said[1][1], "a standing body has its labels in narrower columns, so that it can be drawn larger; other pages keep theirs", said)
+    moved = S["two-leaf"][1]["moves"]["to"]
+    ends = [l["swells"]["path"][k] for h in S["heart-wall"][1]["hollows"] for l in h["limbs"] if l.get("swells") for k in (0, -1)]
+    say(moved in ends, "the ring of a leaf valve goes to where the limbs of its rooms go", moved)
     organ = start.load("organ")
     organ["motion"]["quantities"]["round"]["seconds"] = [2, 1]
     say(any("a clock goes round" in e for e in validate.validate(organ)[0].errors), "a clock with two speeds says by what")
@@ -764,7 +778,7 @@ def body_tests():
     d = {"parts": [{"id": "bag", "shapes": [copy.deepcopy(tube), {"type": "folds", "on": "bag", "count": 9, "height": 0.3, "thickness": 0.3, "material": "membrane"}]}]}
     R = made(d)
     B = body.KNOWN.get("bag") or {}
-    say(not R.errors and B.get("by") == ["beat"] and B["hollows"][0]["limbs"][0]["swells"]["radius"][1] == 1.2 and B["hollows"][0]["ridges"]["count"] == 9, "a hollow limb that swells is a body, and its folds go along", R.errors[:1])
+    say(not R.errors and B.get("by") == ["beat"] and B["hollows"][0]["limbs"][0]["swells"]["radius"][1] == 1.2 and B["hollows"][0]["ridges"][0]["count"] == 9, "a hollow limb that swells is a body, and its folds go along", R.errors[:1])
     strap = {"type": "tube", "name": "strap", "path": [[4, 2, 90], [4, 6, 90], [4, 10, 90]], "radius": [[0.6, 0.3], [1, 0.6], [0.6, 0.3]], "swells": {"by": "beat", "radius": [[0.6, 0.3], [1.5, 1.2], [0.6, 0.3]]}, "material": "muscle"}
     d = {"parts": [{"id": "arm", "shapes": [strap, {"type": "vessels", "name": "twigs", "on": "strap", "from": [4.6, 2.5, 90], "to": [[4.6, 9, 90]], "width": 0.1, "material": "artery"}]}]}
     R = made(d)
