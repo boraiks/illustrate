@@ -2,6 +2,7 @@
 page shows: a part that would hang in the air is found here, with the gap measured and a fix. Shapes are compared
 by exact distance (a profile, a box, a pipe), sampled only on one side of each pair. Python standard library only.
 """
+import json
 import math
 
 import expand as EX
@@ -604,6 +605,44 @@ def beside(skin, n, tol):
     return any(not WN.inside(skin.sh, p[1], deg(p)) for p in near) or not near
 
 
+def nudge(p):
+    """a pipe or a handle that stops short of what should hold it: (which end, the point as written, how far, which way)"""
+    path, near, F = p["node"].sh.get("path"), p["near"], p.get("frame")
+    if not near or not F or not isinstance(path, list) or len(path) < 2:
+        return None
+    here = lambda q: near.dist(OL.loc(*q))
+    try:
+        ends = [(here(F.point(path[i])), i) for i in (0, -1)]
+        d0, i = min(ends)
+        q, step = list(F.point(path[i])), round(p["gap"] + 0.005, 2) + 2 * p["tol"]
+        ways = {"inward (a smaller r)": (-step, 0), "outward (a larger r)": (step, 0), "along the machine (a larger s)": (0, step), "along the machine (a smaller s)": (0, -step)}
+        way = min(ways, key=lambda k: here((max(0.0, q[0] + ways[k][0]), q[1] + ways[k][1], q[2])))
+        if here((max(0.0, q[0] + ways[way][0]), q[1] + ways[way][1], q[2])) >= d0:
+            return None
+    except (TypeError, ValueError, KeyError):
+        return None
+    return "last" if i else "first", json.dumps(path[i]), "%.2f" % step, way
+
+
+def beside_it(p, w):
+    """the piece sits on the wall inside the wedge: which angle, and a wedge that leaves it its wall"""
+    n, near = p["node"], p["near"]
+    q = sorted((near.dist(x), k) for k, x in enumerate(n.pts) if math.hypot(x[0], x[2]) > 1e-6)
+    foot = [deg(n.pts[k]) for v, k in q if v <= q[0][0] + 2 * p["tol"]] if q else []
+    layer = near.layer or near.clip
+    if not foot:
+        return ""
+    a, b = w
+    off = [(f - a) % 360 for f in foot]          # how far into the wedge, from its first angle
+    inside = [f for f in off if 0 < f < (b - a)]
+    if len(inside) < 0.5 * len(off):
+        return ""
+    lo, hi = math.floor(a + min(inside) - 8), math.ceil(a + max(inside) + 8)
+    new = (hi, b) if b - hi >= lo - a else (a, lo)
+    say = "It sits on the wall at phi %d, and the wedge of the layer '%s' (cut.layers.%s: %g to %g) takes that wall away." % (round((a + sum(inside) / len(inside) + 180) % 360 - 180), layer, layer, a, b)
+    return say + (" End the wedge beside it: [%g, %g]." % new if new[1] - new[0] >= 45 else "") + " Or move the piece to an angle outside the wedge, or write \"with\": \"%s\" to let it be taken away with the wall." % layer
+
+
 def fix_for(p):
     n, sh, t = p["node"], p["node"].sh, p["node"].sh["type"]
     near = label(p["near"]) if p["near"] else "the machine"
@@ -616,7 +655,8 @@ def fix_for(p):
             if inner >= wide - p["tol"] and abs(s + th - low) <= max(4 * p["tol"], p["gap"]):
                 return "The shelf at s = %g does not reach under it: its `inner` is the radius of the shelf's inner edge (%g), and this piece is only %.2f wide from the axis. Write \"inner\": %.2f or less." % (s, inner, wide, 0.8 * wide)
         if t in ("tube", "handle"):
-            return "Start its path %s further in, so that it runs into %s. A pipe or stub that leaves a casing is a \"port\": it grows out of the wall with a proper joint and is cut open with it." % (g, near)
+            end = nudge(p)
+            return (("Move the %s point of its path, %s, %s %s: then it runs into %s." % (*end, near)) if end else "Lengthen its path by %s, so that it runs into %s." % (g, near)) + " A pipe or stub that leaves a casing is a \"port\": it grows out of the wall with a proper joint and is cut open with it."
         if t in ("box", "cylinder", "cone", "sphere", "array", "knob", "spout"):
             return "Move its `at` by %s toward %s so that they overlap (`at` is the centre; \"anchor\": \"base\" makes it start there). Feet and brackets: use \"feet\" on a \"housing\", or a \"stand\"." % (g, near)
         if t in ("revolve", "lathe", "loft", "housing"):
@@ -628,6 +668,9 @@ def fix_for(p):
     where = " (%g to %g)" % tuple(w) if w else ""
     if t == "array":
         return "The cut%s takes away what these pieces sit on. Write \"with\": \"%s\" so that they go with the cut, or place them outside the wedge." % (where, (p["near"].layer if p["near"] and p["near"].layer else "layer"))
+    turn = beside_it(p, w) if w else ""
+    if turn:
+        return turn
     return "The cut%s takes away what holds it. Place it outside the wedge (on the wall that stays), turn the wedge away from it, or write \"with\": \"%s\" so that it is taken away with the wall." % (where, (p["near"].layer if p["near"] and p["near"].layer else "layer"))
 
 
@@ -725,5 +768,5 @@ def check(R, d, ext):
             what = "%s%s hangs in the air: the nearest solid, %s, is %.2f away" % (label(n), more, label(p["near"]) if p["near"] else "none", p["gap"])
         else:
             what = "%s%s is left hanging in the air in %s: what holds it is cut away there" % (label(n), more, p["state"])
-        R.err("parts/%d/shapes/%d" % (pi, idx), what[0].upper() + what[1:], fix_for(p))
+        R.err("parts/%d/shapes/%d" % (pi, idx), what[0].upper() + what[1:], fix_for(dict(p, frame=OL.Frame(d))))
     return problems

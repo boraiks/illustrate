@@ -1,0 +1,15 @@
+{
+ "base": "kettle",
+ "about": "a title that says how a machine works still names it: the intro is asked for a kettle, not for a how",
+ "warn": "does not say what a kettle is; the machine's name is taken from the title",
+ "patch": [
+  {
+   "set": "meta/title",
+   "value": "How a kettle works"
+  },
+  {
+   "set": "meta/intro",
+   "value": "This boils water for tea. A hot plate under the water does it."
+  }
+ ]
+}

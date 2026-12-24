@@ -657,7 +657,7 @@ function selfCheck(now){
   SELF.ready = true;
   // the side pictures first: they need the page to be free, and the sweep that follows keeps it busy for seconds
   const t1 = performance.now(), go = () => {
-    const blank = document.hidden ? [] : PICQ.filter(q => !q.shown); if (blank.length && performance.now() - t1 < 4000){ setTimeout(go, 100); return; }
+    const blank = document.hidden ? [] : PICQ.filter(q => !q.shown); if (blank.length && performance.now() - t1 < 15000){ setTimeout(go, 100); return; }
     const show = () => { if (ASKED) goStep(clamp(ASKED, 1, NSTEP) - 1); }; if (!CHECKING){ show(); return; }      // (the check first: it looks at every step itself)
     const r = checkAll(), a = agree().bad.concat(blank.map(q => 'side picture (' + q.name + ') is still blank')); showBanner(r.problems.concat(a), !r.problems.length && !a.length); show(); };
   if (CHECKING || ASKED) go();

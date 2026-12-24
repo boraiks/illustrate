@@ -16,7 +16,7 @@ Walls are radius tables `[[s, r], ...]` shared by blades, flows and pipes, so th
 
 - A `revolve` profile is the part's section in the (r, s) half plane, traced once round. A thin wall is a closed band: out along the outer surface, across the end, back along the inner surface. Mark rounded corners with a third number 1.
 - Every cut shape names a `layer`. Layers are wedges cut toward the reader: an outer skin wide (`[-130, 40]`), inner casings narrower (`[-100, 10]`), so the drawing opens in depth like a book cutaway. `whole: true` for a part never cut. `outer: true` on skins that turn see-through with the slider.
-- A nozzle that flattens is a `loft`: sections from `{"s": 16.5, "w": 4, "h": 4, "round": 1}` to `{"s": 22.4, "w": 3.3, "h": 1, "round": 0.25}`; `w` across toward the reader, `h` up and down.
+- A nozzle that flattens is a `loft`: sections from `{"s": 16.5, "w": 4, "h": 4, "round": 1}` to `{"s": 22.4, "w": 3.3, "h": 1, "round": 0.25}`; `w` is half its size toward the reader, `h` half its size across that: up and down in a lying machine, left and right in one that stands. It is an open tube: close an end with sections that shrink almost to nothing, or with a turned disc inside it.
 - A shaft or hub that turns is a `lathe` on a spool.
 
 ## 4. Blade rows
@@ -41,7 +41,7 @@ Rotors get a `spool`; fixed rows get `cutWith`. Rows alternate rotor and stator 
 - <!-- guide: - -->An inlet, outlet or boss is a `port` on its wall. A machine that lies down stands on a `stand`.<!-- /guide -->
 - A handle, bracket or fin is a `plate` in the side plane at the `phi` it points to (90 hangs down). Write its outline in `[s, r]` as you would draw it beside the axis, starting at the body's radius so it touches; lean it to angle it.
 - <!-- guide: round jar box -->A heating element is a `coil` of `hot-wire` on a `former`; drive `motion.glow.by` with a heat quantity that lags behind the switch.<!-- /guide -->
-- Leave the small things to the build: seams, rivets, ribs, bolt circles on flanges, vents and screws on plastic housings, a rubber grip on a plastic handle, clamps on pipes, a lip on a nozzle, stripes on shafts. Choose roles that say what things are made of (`plastic-red` for a moulded body, `casing` for cast metal, `metal-brushed` for a motor can, `brass` for an impeller) and the detail follows. Add your own only where it tells the story.
+- <!-- guide: - -->Leave the small things to the build: seams, rivets, ribs, bolt circles on flanges, vents and screws on plastic housings, a rubber grip on a plastic handle, clamps on pipes, a lip on a nozzle, stripes on shafts. Choose roles that say what things are made of (`plastic-red` for a moulded body, `casing` for cast metal, `metal-brushed` for a motor can, `brass` for an impeller) and the detail follows. Add your own only where it tells the story.<!-- /guide -->
 - <!-- guide: - -->Pieces stay whole unless they name `clip` (cut through) or `with` (taken away with the wall they sit on). Never clip coils or wires.<!-- /guide -->
 
 ## 5b. Upright machines and what is inside them
@@ -100,7 +100,7 @@ A drill, a vacuum cleaner or a leaf blower is a round case with something at its
 - <!-- guide: canister -->**A hose** is a `tube` in `rubber` with six to ten points. Let it rise and bend back over the machine: a hose that runs straight ahead makes everything small. It starts inside a cuff or a `port`, so that it is held. A flow inside rubber is not seen. For a flow that shows, make the hose of `plastic-clear` and give it the wire of a real one: `"wound": {"turns": 28}`; the flow's `path` then goes through the same points.<!-- /guide -->
 - <!-- guide: hand-tool -->**A drill** from the back (s = 0) to the front, with `"face": "end"`: the motor with its coils, a cooling fan, the gears (spec, Gears in a machine that lies down), the chuck with three jaws, the bit (a `lathe` with two `coil`s on the same spool, half a turn apart, for its grooves). So the tool points to the right and the room below it is free for labels. The trigger is a `plate` in front of the grip, and `move`s with the control.<!-- /guide -->
 - <!-- guide: hand-tool -->**What to keep of the starter.** Its grip is cut open (`"clip": "grip"`) on a hollow plate with the switch and the wire: never close it, and leave `"detail": "off"` on it. Its first step has a close-up written by hand that shows the trigger on its switch: keep that `lens` and change its caption. No case before the motor is wider than the motor's case. Give the body one strong colour and the grip a middle one: black on dark grey is a hole in the drawing. Change sizes and outlines, a few pieces at a time, and look after each build.<!-- /guide -->
-- <!-- guide: hand-tool -->**A cordless one.** Take out `axes`, `links`, `cycle`, the `axis` of both spools, the piece `front-bearing` and the piece `cord`. Give the pieces of these names these keys, put the two pieces of `gears` in place of that part's own, add the part `battery` (its cells 2 to 4 stand at 2.65, 4.35 and 6.05), and let the flow `power` take this `path` with `battery` in its `parts`:
+- <!-- guide: hand-tool -->**A cordless one.** (1) Take out `axes`, `links`, `cycle`, and the pieces `front-bearing` (of `case`) and `cord` (of `handle`). (2) Take the rest from here: `spools` whole; the `profile` of the piece `case-wall`; `gears` as all the `shapes` of the part `gears`; `battery` as a new part, the last in `parts`, with its four cells; `path` for the flow `power`, whose `parts` become `battery` and `motor`; `name` in place of "Power cord" in `names`; `lens` as the whole `lens` of step 3 (the old one looks for gears that are gone):
 
 ```json
 {"spools": {"rotor": {"speed": "spin", "max": 0.9, "dir": -1}, "slow": {"speed": "spin", "max": 0.25, "dir": -1}},
@@ -111,11 +111,16 @@ A drill, a vacuum cleaner or a leaf blower is a round case with something at its
   {"type": "plate", "name": "pack", "phi": 90, "outline": [[-0.4, 11.9], [-0.4, 15.2], [7.4, 15.2], [7.4, 11.9]], "thickness": 3.6, "bevel": 0.3, "clip": "grip", "material": "plastic-red"},
   {"type": "plate", "name": "pack-hollow", "phi": 90, "outline": [[0, 12.3], [0, 14.8], [7, 14.8], [7, 12.3]], "thickness": 0.2, "material": "plastic-dark"},
   {"type": "cylinder", "name": "cell-1", "at": [13.7, 0.95, 90], "axis": "radial", "radius": 0.75, "length": 2, "material": "plastic-green"},
+  {"type": "cylinder", "name": "cell-2", "at": [13.7, 2.65, 90], "axis": "radial", "radius": 0.75, "length": 2, "material": "plastic-green"},
+  {"type": "cylinder", "name": "cell-3", "at": [13.7, 4.35, 90], "axis": "radial", "radius": 0.75, "length": 2, "material": "plastic-green"},
+  {"type": "cylinder", "name": "cell-4", "at": [13.7, 6.05, 90], "axis": "radial", "radius": 0.75, "length": 2, "material": "plastic-green"},
   {"type": "plate", "name": "strip", "phi": 90, "outline": [[0.4, 12.5], [6.6, 12.5], [6.6, 12.75], [0.4, 12.75]], "thickness": 1, "material": "brass"}]},
- "path": [[12.6, 3, 86], [11, 3, 85.5], [9.02, 2.9, 86.19], [7.05, 3.4, 83.48], [4.08, 3.6, 78.69], [3.01, 3.8, 74.58]]}
+ "path": [[12.6, 3, 86], [11, 3, 85.5], [9.02, 2.9, 86.19], [7.05, 3.4, 83.48], [4.08, 3.6, 78.69], [3.01, 3.8, 74.58]],
+ "name": {"part": "battery", "shape": "cell-2", "name": "Battery cells"},
+ "lens": {"caption": "[The closed gear case]"}}
 ```
 
-  In `names`, "Power cord" becomes a battery cell; the step about the gears needs only a caption in its `lens`. The label says what is hidden: "Gears. Hidden gears swap the motor's speed for turning strength."<!-- /guide -->
+  Keep all four cells: one alone does not read as a battery. The label says what is hidden: "Gears. Hidden gears swap the motor's speed for turning strength."<!-- /guide -->
 - <!-- guide: - -->**A closed gear case** instead of the open pair: take out `axes`, `links`, `cycle`, every `axis` and `about`, and give the slow spool a `speed` and a smaller `max` of its own.<!-- /guide -->
 - <!-- guide: hand-tool canister -->**A handle, a floor head or a battery pack that shows its inside**: give it a cut layer of its own (`"grip": [48, 90]`; the wedge ends at 90, the middle of the plate) and let the plate name it as `clip`: its near half goes, with a pale face. A second plate at the same `phi`, 0.2 thick and a wall's width smaller all round, lies on that face and makes it look hollow; the switch, the wires or the air's way go on it. Round battery cells are `cylinder`s with `"axis": "round"`, joined by thin strips that touch them.<!-- /guide -->
 - <!-- guide: canister -->**A wheel at the side** is a short, wide `tube` straight across: two points with the same height below the axis and the same s, for example `[[5.26, 13, 51.2], [6.16, 13, 41.7]]`, with a small `bore`. For a height y and a distance z toward the reader, r is the root of y² + z², and phi the angle whose tangent is y / z.<!-- /guide -->
@@ -148,7 +153,7 @@ One control (`drive`), a target from a table, a `lag` toward it, a few derived q
 
 ## 8. Framing and labels
 
-Leave `view` out: the build finds the largest drawing that fits every step and reports how much of the stage it fills. Up to seven labels, one per part the steps talk about, each with two or three anchors facing the reader (phi between -70 and -20 is the upper front; through the cut, inner parts show at phi near -40; on a part at phi 90, its side is at about phi 80). Leave `slot` out. Leaders are routed for you: straight when nothing is in the way, else with one calm bend; the build adds further points of the part they may go to.
+Leave `view` out: the build finds the largest drawing that fits every step and reports how much of the stage it fills. Up to seven labels, one per part the steps talk about, each with two or three anchors facing the reader (phi between -70 and -20 is the upper front; through the cut, inner parts show at phi near -40; on a part at phi 90, its side is at about phi 80). Leave `slot` out. **Write about 7 words after the name**: 16 with the name is the most the page allows, but with five labels or a machine that fills the stage only the short ones find room. Leaders are routed for you: straight when nothing is in the way, else with one calm bend; the build adds further points of the part they may go to.
 
 **Small labels** (`names`) give a bare name to parts that deserve one but no sentence, as the books do between their full labels. Which is which:
 
@@ -194,23 +199,23 @@ Rules behind the table:
 
 ## 10. Side pictures
 
-Boxes and facts are pictures first: the reader looks, then reads. Each is a small pen and wash drawing on the bare paper, `bookPicture` (spec, Pictures). The books show **the thing, not the place**. Five compositions cover nearly all of their small pictures; pick one before choosing props:
+Boxes and facts are pictures first: the reader looks, then reads. <!-- guide: - -->Each is a small pen and wash drawing on the bare paper, `bookPicture` (spec, Pictures). The books show **the thing, not the place**. <!-- /guide -->A few compositions cover nearly all of their small pictures; pick one before choosing props:
 
 | composition | when | how |
 |---|---|---|
 | the thing alone | the words name one object | one prop in a three-quarter view, as large as the frame, one or two captions |
 | how it works | the words say what flows, turns or pushes | the machine and one to three `flowArrow`s, each colour one meaning (spec, Pictures); cut open if the library has it so |
-| the pair or row | kinds side by side, before and after, slow and fast | a strip or a row (below); in an ordinary box, two or three things level with each other |
+| the pair or row | kinds side by side, before and after, slow and fast | a strip or a row (below); in an ordinary box, two or three things level with each other |<!-- guide: - -->
 | hands doing it | something a person does, or can try at home | hands cropped at the sleeve and the thing they hold; no face, no room |
-| the slice | something under the ground, in water or in a wall | a block cut straight through (`groundBlock`, `wellSection`), arrows inside it |
+| the slice | something under the ground, in water or in a wall | a block cut straight through (`groundBlock`, `wellSection`), arrows inside it |<!-- /guide -->
 
-- Leave people out where the picture works without them: hands, or the tools they used, say it as well. A whole figure only when the person is the story.
+- <!-- guide: - -->Leave people out where the picture works without them: hands, or the tools they used, say it as well. A whole figure only when the person is the story.<!-- /guide -->
 - Things of like size in one picture. A mug beside a water tower disappears; a pump made large (`scale`) reads as the foreground.
 - Plain, strong colours: one main colour for the thing (red, blue, yellow, green), steel and white for the rest. A cut edge is red.
-- The subject of the page can appear in its own side pictures (the library has blenders, kettles, pumps, dryers, engines).
+- The page's own machine as a prop shows it as it is today: never under words about early ones, hand power or another kind. Draw what those words name.
 - <!-- guide: - -->Every picture on the page is another one. The build refuses the same prop drawn twice in the same state, and warns when a picture shows a thing the words do not name: a wind turbine is no picture of a fan.<!-- /guide -->
-- **Choose the story after looking at what can be drawn.** A fact about a law, a date, a sum of money or a chemical has no picture. Go through the props first, then look for a true story about one of them (`py scripts/start.py --props word word` finds props by their words).
-- **A thing the library lacks is `made` from solids**, six or more, until its outline alone would name it; two or three bare boxes and cylinders are refused. In this order: its body as one shaped solid (`turned` for what is round, `plate` for what is flat, `limb` for what is bent or soft); the two or three things one knows it by (a handle, wheels, a spout, a dark opening, bristles), each a solid of its own that touches the body; two or three colours, steel for metal. Its real size in metres. A coffee mill:
+- **Choose the story after looking at what can be drawn.** One good fact is enough for the card. A fact about a law, a date, a sum of money or a chemical has no picture. Go through the props first, then look for a true story about one of them (`py scripts/start.py --props word word` finds props by their words).
+- **A thing the library lacks is `made` from solids**, in a box or a fact alike, six or more, until its outline alone would name it; two or three bare boxes and cylinders are refused. In this order: its body as one shaped solid (`turned` for what is round, `plate` for what is flat, `limb` for what is bent or soft); the two or three things one knows it by (a handle, wheels, a spout, a dark opening, bristles), each a solid of its own that touches the body; two or three colours, steel for metal. Its real size in metres. A coffee mill:
 
 ```json
 {"prop": "made", "solids": [
@@ -223,8 +228,8 @@ Boxes and facts are pictures first: the reader looks, then reads. Each is a smal
 ```
 
 - Never invent how a historical thing looked. Draw what the source describes ("a two-bladed propeller on the shaft of an electric motor"), or a plain one of its kind.
-- One or two captions of two words name what the words under the picture talk about; the sentence itself stays under the picture.
-- Look at it in a browser when you can: is the thing in the words the first thing you see?
+- <!-- guide: - -->One or two captions of two words name what the words under the picture talk about; the sentence itself stays under the picture.<!-- /guide -->
+- <!-- guide: - -->Look at it in a browser when you can: is the thing in the words the first thing you see?<!-- /guide -->
 
 ### A strip or a row as the second box
 

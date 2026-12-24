@@ -197,12 +197,13 @@ COMMON = {"the", "and", "with", "for", "was", "its", "one", "that", "from", "are
           "empty", "front", "right", "left", "side", "seen", "made", "make", "use", "used", "using", "part", "thing", "put", "set", "machine", "electric", "plain", "work", "own", "while", "when", "where", "which", "what", "how", "why", "not", "all", "could", "would", "can", "ha", "wa"}
 
 
-def nearest(text, n=3, but=()):
-    """the props of the library that these words name or nearly name, best first: [name]. but: words that do not count"""
+def nearest(text, n=3, but=(), used=()):
+    """the props of the library that these words name or nearly name, best first: [name]. but: words that do not count;
+    used: props that the page shows already (all but those that change with a key of their own)"""
     W = told(text) - {w.rstrip("s") for w in COMMON} - set(but)
     score = {}
     for k, p in PROPS.items():
-        if k in HELPERS | HOLDS | {"made", "machine", "box", "pipe", "hose"}:
+        if k in HELPERS | HOLDS | {"made", "machine", "box", "pipe", "hose"} or k in used:
             continue
         lead, name = told(re.split(r"[:,]| with | in ", p["about"])[0]), told(k)
         q = sum(3 if w in name else 3 if w in told(p.get("words", "")) else 2 if w in lead else 1 if w in told(p["about"]) else 0 for w in W)
@@ -211,9 +212,12 @@ def nearest(text, n=3, but=()):
     return [k for k in sorted(score, key=lambda k: -score[k]) if score[k] >= 0.5 * max(score.values())][:n]
 
 
-def offer(text, but=()):
-    """a sentence for a message: what the library has for these words"""
-    got = nearest(text, but=but)
+VAGUE = {"hand", "power", "powered", "people", "person", "down", "back", "air", "warm", "hot", "cold", "metal", "held", "bring", "turn", "turned", "came", "come", "were", "be", "is", "it", "of", "by", "at", "on", "in", "as", "to", "or", "an", "no", "so", "up", "out", "worked", "spread", "end", "place", "room"}      # (they stand in many a prop's description, and make a poor offer)
+
+
+def offer(text, but=(), used=()):
+    """a sentence for a message: what the library has for these words and the page does not show yet"""
+    got = nearest(text, but=set(but) | VAGUE, used=used)
     return "For these words the library has %s." % ", ".join("`%s` (%s)" % (k, re.split(r"[:,]", PROPS[k]["about"])[0]) for k in got) if got else \
         "The library has nothing that these words name (py scripts/start.py --props word word lists what it has for other words)."
 
@@ -256,18 +260,28 @@ def things(pic):
     return sorted(out)
 
 
+PAST = re.compile(r"\bbefore (?:power|electric\w*|motors?|there|the|it)\b|\bearl(?:y|iest)\b|\bancient\b|\blong ago\b|\bby hand\b|\bhand[- ](?:power(?:ed)?|crank(?:ed)?|worked)\b|\bthe (?:very )?first (?:ones?|models?|machines?)\b|\bin 1[0-8]\d\d\b|\b1[0-9]th[- ]century\b|\bold(?:en)? days\b", re.I)
+
+
 def look_through(R, d):
     """the pictures of a page side by side: no picture stands there twice, and none shows a thing the words do not speak of"""
     title, seen = str((d.get("meta") or {}).get("title", "")), []
+    import mech
+    name = mech.heads(title)
     todo = [("boxes/%d" % i, b, " ".join([str(b.get("title"))] + [str(c) for c in b.get("captions") or []])) for i, b in enumerate(d.get("boxes") or [])]
     todo += [("facts/%d" % i, f, str(f.get("text"))) for i, f in enumerate(d["facts"] if isinstance(d.get("facts"), list) else [])]
+    shown = {}
+    for path, o, _ in todo:         # which props stand where: an offer never names one that another picture shows
+        for p in frame_pics(o) if is_wide(o) else [o["bookPicture"]] if "bookPicture" in o else []:
+            shown.setdefault(path, set()).update(i["prop"] for i in p.get("items") or [])
     for path, o, words in todo:
+        used = {k for q, S in shown.items() if q != path for k in S}
         pics = frame_pics(o) if is_wide(o) else [o["bookPicture"]] if "bookPicture" in o else []
         own = [things(p) for p in pics]
         for where, q in seen:
             if q and q in own:
                 R.err(path + ("" if is_wide(o) else "/bookPicture"), "this is the same picture as in %s (%s)" % (where, ", ".join(sorted({json.loads(x)["prop"] for x in q}))),
-                      "Every picture on the page shows another thing: draw what these words tell of, or the same thing in the state they describe (open, cut, blocked), not once more as it is.")
+                      "Change one of the two (a picture may stand only once): here, %s Else the same prop in another state (open, cut, filled), or a picture put together with \"made\", which a fact may have too." % (lambda t: t[0].lower() + t[1:])(offer(words, used=used)))
                 break
         seen += [(path, q) for q in own]
         for j, p in enumerate(pics):
@@ -277,14 +291,22 @@ def look_through(R, d):
                 kinds.sort(key=lambda k: -got[1].count(k))
                 said = words if not is_wide(o) else " ".join([str(o.get("title")), str((o["frames"][j] if j < len(o["frames"]) else {}).get("caption"))])
                 R.err(path + ("/frames/%d" % j if is_wide(o) else "/bookPicture"), "the picture is only %s, too little to be known for what the words tell of" % " and ".join("%d %s%s" % (got[1].count(k), k, "" if got[1].count(k) == 1 or k == "turned" else "es" if k == "box" else "s") for k in kinds),
-                      "%s Best: choose a fact or a topic that a prop shows. Else build the thing from six solids or more: its outline as one plate, turned shape or bent limb, then what one knows it by (a handle, wheels, a knob, an opening), in two or three colours." % offer(said))
+                      "%s Best: choose a fact or a topic that a prop shows. Else build the thing from six solids or more: its outline as one plate, turned shape or bent limb, then what one knows it by (a handle, wheels, a knob, an opening), in two or three colours." % offer(said, used=used))
                 break
         props = {json.loads(x)["prop"] for q in own for x in q}
         if not is_wide(o) and len(props) == 1:
             k = next(iter(props))
             if k not in HOLDS | {"made", "machine"} and not (told(k) | told(PROPS[k]["about"])) - {"the", "and", "with", "for", "one", "its", "from", "early", "plain", "left"} & told(words + " " + title):
                 R.warn(path + "/bookPicture", "the picture shows %s, and the words do not speak of one" % PROPS[k]["about"].split(",")[0],
-                       "%s Draw the thing the words tell of, or change the fact to one that can be drawn; a thing that is only like it misleads." % offer(words))
+                       "%s Draw the thing the words tell of, or change the fact to one that can be drawn; a thing that is only like it misleads." % offer(words, used=used))
+            # the page's own machine as it is today, under words about other days
+            when = PAST.search(words)
+            if when and k not in HOLDS and "early" not in PROPS[k]["about"] and told(k) & told(name) and told(k) | told(PROPS[k].get("words", "")) >= told(name) - {"electric"}:
+                R.warn(path + "/bookPicture", "the words tell of other days ('%s'), and the picture shows %s, the page's own machine as it is today" % (when.group(0), PROPS[k]["about"].split(",")[0]),
+                       "Draw what the words tell of. %s Or put it together with \"made\", or tell something that today's machine shows." % offer(words, used=used | {k}))
+            elif when and k not in HOLDS and re.search(r"\bby hand\b|\bhand[- ](?:power|crank|work)", words, re.I) and told(k) & told(name):
+                R.warn(path + "/bookPicture", "the words tell of work by hand, and the picture shows %s, which has a motor" % PROPS[k]["about"].split(",")[0],
+                       "Draw what the hand moved. %s Or put it together with \"made\"." % offer(words, used=used | {k}))
 
 
 # ---------------- strips and rows ----------------
@@ -619,6 +641,14 @@ def sense(R, path, pic, surface, w):
     items = pic["items"]
     bx = [bounds(i, surface) for i in items]
     real = [b for i, b in zip(items, bx) if i["prop"] not in HELPERS]
+    far = [(b, i["prop"]) for i, b in zip(items, bx) if i["prop"] in ("arrow", "flowArrow", "wind") and isinstance(i.get("points"), list)]
+    if far and "zoom" not in pic and path.endswith("bookPicture"):       # the page frames the arrows too
+        size = lambda B, k: max(b[k + 3] for b in B) - min(b[k] for b in B)
+        part = [size(real, k) / max(size(real + [b for b, _ in far], k), 1e-6) for k in (0, 1)]
+        if max(part) < 0.55 and part[0] * part[1] < 0.2:
+            lo, hi = [min(b[k] for b in real) for k in (0, 1)], [max(b[k + 3] for b in real) for k in (0, 1)]
+            R.warn(path + "/items", "the %s reaches so far out that the thing itself fills only about %d%% of the picture's width" % (far[0][1], round(100 * part[0])),
+                   "Bring it close: the thing stands from x = %.2g to %.2g and is %.2g high; let the arrow begin at it and be no longer than half of it." % (lo[0], hi[0], hi[1] - lo[1]))
     span = max(max(b[3] for b in real) - min(b[0] for b in real), max(b[4] for b in real) - min(b[1] for b in real), 1e-6)
     for i, (it, b) in enumerate(zip(items, bx)):
         ip = path + "/items/%d" % i

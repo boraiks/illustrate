@@ -1,0 +1,39 @@
+{
+ "base": "kettle",
+ "about": "the second picture of one fan is refused with what the library still has",
+ "expect": "`deskFan`",
+ "patch": [
+  {
+   "set": "facts/0/text",
+   "value": "A ceiling fan pushes air down."
+  },
+  {
+   "set": "facts/0/bookPicture",
+   "value": {
+    "turn": -24,
+    "tilt": 12,
+    "items": [
+     {
+      "prop": "ceilingFan"
+     }
+    ]
+   }
+  },
+  {
+   "set": "facts/1/text",
+   "value": "A fan needs a motor."
+  },
+  {
+   "set": "facts/1/bookPicture",
+   "value": {
+    "turn": -24,
+    "tilt": 12,
+    "items": [
+     {
+      "prop": "ceilingFan"
+     }
+    ]
+   }
+  }
+ ]
+}

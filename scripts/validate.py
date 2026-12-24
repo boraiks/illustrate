@@ -1099,18 +1099,20 @@ def page_blocks(d, step_index=None):
                 h = (bx.get("bookPicture") or {}).get("height")
                 b["the side box 2"] = [wide["box"][0], wide["box"][1], wide["box"][0] + wide["box"][2], wide["box"][1] + 9 + 23.1 + 6 + (h if SC.is_num(h) else SC.FRAME_H) + 5 + lines * size * 1.24 + 10 + 2]
                 continue
-            inner = w - 30
-            ph = SC.height_of(bx, 108)
-            caps = bx.get("captions") or []
-            ncol = max(1, len(caps))
-            colw = (inner - (12 if ncol == 2 else 16 if ncol == 3 else 0)) / ncol
-            size = 11.5 if ncol == 3 else 12
-            lines = max([wrap_lines(c.replace("**", ""), colw * 0.94, size) for c in caps] or [0])   # wrap a little early: the page's font runs wider than the table
-            hgt = 9 + 23.1 + 6 + ph + lines * size * 1.28 + 5 + 10 + 2
+            lines, size = caption_lines(bx, i)
+            hgt = 9 + 23.1 + 6 + SC.height_of(bx, 108) + max(lines or [0]) * size * 1.28 + 5 + 10 + 2
             b["the side box %d" % (i + 1)] = [x0, y0, x0 + w, y0 + hgt]
     if d.get("facts"):
         b["the fun-fact card"] = [40, 446, 284, 688]
     return b
+
+
+def caption_lines(b, i):
+    """([how many lines each column of captions takes], their letter size) of side box i"""
+    n = max(1, len(b.get("captions") or []))
+    col = ((244, 272)[i] - 30 - (12 if n == 2 else 16 if n == 3 else 0)) / n
+    size = 11.5 if n == 3 else 12
+    return [wrap_lines(c.replace("**", ""), col * 0.94, size) for c in b.get("captions") or []], size     # wrap a little early: the page's font runs wider than the table
 
 
 def fit_pictures(d):
@@ -1119,12 +1121,8 @@ def fit_pictures(d):
     for i, b in enumerate(d["boxes"] if isinstance(d.get("boxes"), list) else []):
         p = b.get("bookPicture") if isinstance(b, dict) else None
         if i < 2 and isinstance(p, dict) and "height" not in p and not SC.is_wide(b) and isinstance(b.get("captions"), list) and all(isinstance(c, str) for c in b["captions"]):
-            w = (244, 272)[i] - 30
-            n = max(1, len(b["captions"]))
-            col = (w - (12 if n == 2 else 16 if n == 3 else 0)) / n
-            size = 11.5 if n == 3 else 12
-            lines = max([wrap_lines(c.replace("**", ""), col * 0.94, size) for c in b["captions"]] or [0])
-            room = (446 - 16 - 200, 786 - 584)[i] - (9 + 23.1 + 6 + lines * size * 1.28 + 5 + 10 + 2)
+            lines, size = caption_lines(b, i)
+            room = (446 - 16 - 200, 786 - 584)[i] - (9 + 23.1 + 6 + max(lines or [0]) * size * 1.28 + 5 + 10 + 2)
             if room < 108:
                 p["height"] = max(72, math.floor(room))
     for f in d["facts"] if isinstance(d.get("facts"), list) else []:
@@ -1650,6 +1648,20 @@ def _frame(R, C, d, ext):
     return None
 
 
+def smaller(d, i, need):
+    """how to make a side box this much lower: the height its picture has now (the build may have chosen it) and the caption
+    that sets the box's height, both as numbers to write"""
+    b = d["boxes"][i]
+    wide = SC.is_wide(b)
+    lines = [frame_lines(b, f, len(b["frames"])) for f in b["frames"]] if wide else caption_lines(b, i)[0]
+    now = SC.height_of(b, SC.FRAME_H if wide else 108)
+    to, most = math.floor(now - need), max(lines or [0])
+    cut = "shorten the caption%s of %s %s, now %d lines (the longest sets the box's height, a line is 15 px)" % ("s" if lines.count(most) > 1 else "", "frame" if wide else "column", " and ".join(str(i + 1) for i, v in enumerate(lines) if v == most), most)
+    if to < SC.RANGES["height"][0]:
+        return "A lower picture cannot make up for that (it is %d px high now, at least %d): %s." % (now, SC.RANGES["height"][0], cut)
+    return "Write \"height\": %d or less in its bookPicture (it is %d now; left out, the build chooses it, and a larger number makes the box longer), or %s." % (to, now, cut)
+
+
 def check_blocks(R, d, slots):
     """the page's own first rule, on the build side: every text block and control keeps 16 px from every other, in
     the opening view and in every step (the labels in their slots, the measured title, intro, boxes and captions)"""
@@ -1657,13 +1669,7 @@ def check_blocks(R, d, slots):
     low = page_blocks(d).get("the side box 2")
     foot = LAYOUT["wide"]["bottom"] if SC.is_wide((d.get("boxes") or [0, 0])[1]) else 786
     if low and low[3] > foot:
-        fix = "Give its picture a \"height\" %d less, or shorten its captions." % math.ceil(low[3] - foot)
-        if SC.is_wide(d["boxes"][1]):       # the longest caption sets the height
-            fr = d["boxes"][1]["frames"]
-            ln = [frame_lines(d["boxes"][1], f, len(fr)) for f in fr]
-            fix = "Give bookPicture a \"height\" of %d or less, or shorten the caption of frame %s, now %d lines (one line is 15 px)." % (
-                math.floor((d["boxes"][1].get("bookPicture") or {}).get("height", SC.FRAME_H) - (low[3] - foot)), " and ".join(str(i + 1) for i, v in enumerate(ln) if v == max(ln)), max(ln))
-        R.err("boxes/1", "the second box runs %.0f px past the bottom of the page" % (low[3] - foot), fix)
+        R.err("boxes/1", "the second box runs %.0f px past the bottom of the page" % math.ceil(low[3] - foot), smaller(d, 1, low[3] - foot))
     for k in [None, "off"] + list(range(len(d["steps"]))):
         bl = page_blocks(d, k)
         for i, l in enumerate(d["labels"]):
@@ -1678,9 +1684,7 @@ def check_blocks(R, d, slots):
                     where = "the opening page" if k is None else "the switched-off page" if k == "off" else "step %d" % (k + 1)
                     fix = fix_for(names[x], names[y])
                     if "side box" in names[x] + names[y]:   # say how much to cut
-                        need = 16 - g
-                        ln = math.ceil(need / 15.4)
-                        fix = "Cut about %d words from that box's caption (%d line%s), or make its picture's \"height\" about %d less (left out, the build takes the largest that fits)." % (ln * 6, ln, "" if ln == 1 else "s", math.ceil(need))
+                        fix = smaller(d, 0 if "side box 1" in names[x] + names[y] else 1, 16 - g)
                     R.err("layout", "in %s, %s and %s are %.0f px apart (16 needed)" % (where, names[x], names[y], g), fix)
 
 
@@ -1862,7 +1866,7 @@ UNIT_RE = re.compile(r"\b\d[\d.,]*\s?(rpm|km/h|mph|km|kg|mm|cm|m|kw|kW|W|watts?|
 MAGNITUDE_RE = re.compile(r"\b(hundreds|thousands|millions|billions|dozens|tens of thousands) of\b|\b\d[\d,]* times (a|per|each) (second|minute|hour)\b", re.I)
 
 
-UPRIGHT_WORDS = ("blender", "shaver", "razor", "trimmer", "hair clipper", "frother", "kettle", "mixer", "coffee maker", "coffee machine", "grinder", "juicer", "food processor", "water heater", "boiler",
+UPRIGHT_WORDS = ("blender", "shaver", "razor", "trimmer", "hair clipper", "frother", "kettle", "mixer", "coffee maker", "coffee machine", "(?<!angle )grinder", "juicer", "food processor", "water heater", "boiler",
                  "lamp", "lighthouse", "water tower", "toothbrush", "drill press", "cocktail shaker")
 OUT_OF_SCOPE = ("camera", "phone", "computer", "robot")        # (what is refused outright is in mech.SUBJECTS)
 
@@ -1988,7 +1992,9 @@ def hidden_flows(R, d):
                 who[n] = who.get(n, 0) + 1
         close = [(s["lens"].get("look") if isinstance(s.get("lens"), dict) else None) or s["zone"] for s in d["steps"] if any(x["flow"] == f["id"] for x in s.get("flows") or [])]
         if inside >= 0.6 * len(P) and not any({k for k, _ in who} >= set(z) for z in close):
+            thick = max(r for _, n, r, _ in pipes if any(n == m for _, m in who))
             R.warn("flows/%d/path" % i, "the flow '%s' runs inside %s, which is not see-through, so the reader never sees it" % (f["id"], " and ".join("'%s'" % n for _, n in who)),
+                   "A current is drawn on the outside of its cord or wire: move the points of the path toward the reader by its radius (%.2f), which is a few degrees of phi, as the starter `hand-tool` does." % thick if f.get("kind") == "electric" else
                    "Make the pipe of plastic-clear, cut it open (\"bore\" and \"clip\"), or give the flow a step whose zone is that pipe alone: its close-up then shows the stream.")
 
 
@@ -2035,7 +2041,7 @@ def held_tool(R, d):
 def stands_up(title):
     """does the machine this names stand upright? (start.py says the same before the first line is written)"""
     t = title.lower()
-    return "angle grinder" not in t and any(re.search(r"\b%ss?\b" % w, t) for w in UPRIGHT_WORDS)
+    return any(re.search(r"\b%ss?\b" % w, t) for w in UPRIGHT_WORDS)
 
 
 def check_scope(R, d):
@@ -2071,10 +2077,12 @@ def check_words(R, d):
             R.warn("labels/%d/text" % i, "the label only names the part or says too little", "Say what it does, with a verb: 'Pulls air in and pushes it forward.'")
     meta = d.get("meta") or {}
     if isinstance(meta.get("title"), str) and isinstance(meta.get("intro"), str):
-        key = meta["title"].split()[-1].lower().rstrip("s") if meta["title"].split() else ""
+        name = MX.heads(meta["title"])          # ("How a vacuum cleaner works" names a vacuum cleaner)
+        key = name.split()[-1].rstrip("s") if name else ""
         first = re.split(r"(?<=[.!?])\s", meta["intro"])[0].lower()
         if key and key not in first:
-            R.warn("meta/intro", "the intro's first sentence does not say what a %s is" % meta["title"].lower(), "Start with what the thing is: 'A hair dryer is ...'.")
+            one = name if name.endswith("s") else "%s %s" % ("an" if name[0] in "aeiou" else "a", name)
+            R.warn("meta/intro", "the intro's first sentence does not say what %s is; the machine's name is taken from the title '%s'" % (one, meta["title"]), "Start with what the thing is: '%s is ...'." % (one[0].upper() + one[1:]))
 
 
 def tie_of(sh):
@@ -3531,6 +3539,8 @@ def _validate(d):
         else:
             for i, x in enumerate(g):
                 if check_keys(R, "motion/gauges/%d" % i, x, {"name", "of"}, {"name", "of"}):
+                    if isinstance(mo.get("drive"), dict) and str(x.get("name")).strip().lower() == str(mo["drive"].get("name", "")).strip().lower():
+                        R.warn("motion/gauges/%d/name" % i, "the control and the gauge beside it are both called '%s'" % x.get("name"), "Call the gauge by what it shows ('Fan speed', 'Air flow', 'Turning'), and the control by what the hand moves ('Switch', 'Speed').")
                     check_text(R, "motion/gauges/%d/name" % i, x.get("name"), 3, name="gauge name")
                     if x.get("of") not in C.quantities:
                         R.err("motion/gauges/%d/of" % i, "unknown quantity %r" % x.get("of"), "Name a quantity (0..1, shown as a percentage).")

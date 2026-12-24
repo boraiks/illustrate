@@ -1,0 +1,25 @@
+{
+ "base": "electric-drill",
+ "about": "today's machine is no picture of the days before it",
+ "warn": "the page's own machine as it is today",
+ "patch": [
+  {
+   "set": "facts/0/text",
+   "value": "Before power, a drill was turned by hand."
+  },
+  {
+   "set": "facts/0/bookPicture",
+   "value": {
+    "turn": -24,
+    "tilt": 12,
+    "items": [
+     {
+      "prop": "drill",
+      "color": "red",
+      "cord": true
+     }
+    ]
+   }
+  }
+ ]
+}

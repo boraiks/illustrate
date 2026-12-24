@@ -1,0 +1,23 @@
+{
+ "base": "vacuum-cleaner",
+ "about": "work by hand is not shown by a machine with a motor, and the offer names what is",
+ "warn": "`bellows`",
+ "patch": [
+  {
+   "set": "facts/0/text",
+   "value": "Early cleaners were worked by hand, with bellows."
+  },
+  {
+   "set": "facts/0/bookPicture",
+   "value": {
+    "turn": -24,
+    "tilt": 12,
+    "items": [
+     {
+      "prop": "vacuum"
+     }
+    ]
+   }
+  }
+ ]
+}

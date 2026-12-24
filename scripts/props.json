@@ -447,6 +447,20 @@
     0.36
    ]
   },
+  "eggBeater": {
+   "group": "Kitchen and food",
+   "about": "a hand-cranked egg beater with two whisks",
+   "params": {
+    "color": "color"
+   },
+   "required": [],
+   "size": [
+    0.17,
+    0.33,
+    0.09
+   ],
+   "words": "whisk beaters mixer whip cream"
+  },
   "flask": {
    "group": "Laboratory and desk",
    "about": "a glass flask of liquid",
@@ -1004,6 +1018,77 @@
    ],
    "words": "soap crate wooden carton chest"
   },
+  "ceilingFan": {
+   "group": "Tools and appliances",
+   "about": "a ceiling fan hanging on its rod",
+   "params": {
+    "color": "color"
+   },
+   "required": [],
+   "size": [
+    1.16,
+    0.46,
+    1.16
+   ],
+   "words": "wooden blades winter summer"
+  },
+  "handDrill": {
+   "group": "Tools and appliances",
+   "about": "a hand drill turned by a crank, its bit pointing down",
+   "params": {
+    "color": "color"
+   },
+   "required": [],
+   "size": [
+    0.2,
+    0.36,
+    0.09
+   ],
+   "words": "drills crank wheel"
+  },
+  "brace": {
+   "group": "Tools and appliances",
+   "about": "a carpenter's wooden brace: a drill turned by its bent handle, its bit pointing down",
+   "params": {
+    "color": "color"
+   },
+   "required": [],
+   "size": [
+    0.17,
+    0.42,
+    0.07
+   ],
+   "words": "drills hand auger bit bow"
+  },
+  "bellows": {
+   "group": "Tools and appliances",
+   "about": "bellows squeezed by hand to blow air, their nozzle to the right",
+   "params": {
+    "color": "color",
+    "open": "unit"
+   },
+   "required": [],
+   "size": [
+    0.6,
+    0.2,
+    0.2
+   ],
+   "words": "bellow blowing fire blacksmith"
+  },
+  "broom": {
+   "group": "Tools and appliances",
+   "about": "a broom, its bristles on the floor",
+   "params": {
+    "color": "color"
+   },
+   "required": [],
+   "size": [
+    0.3,
+    0.99,
+    0.12
+   ],
+   "words": "brush sweep sweeping dust"
+  },
   "gears": {
    "group": "Parts of machines",
    "about": "a big and a small gear wheel in mesh, facing the reader",
@@ -1353,6 +1438,20 @@
     1.2,
     3.03
    ]
+  },
+  "leafPile": {
+   "group": "Outdoors",
+   "about": "a heap of fallen leaves",
+   "params": {
+    "width": "num"
+   },
+   "required": [],
+   "size": [
+    0.9,
+    0.35,
+    0.7
+   ],
+   "words": "leaves autumn rake garden"
   },
   "car": {
    "group": "Vehicles and engines",
@@ -1864,7 +1963,7 @@
   },
   "dustBag": {
    "group": "Things with states",
-   "about": "the paper bag of a vacuum cleaner: fill 0 flat, 1 stuffed",
+   "about": "the paper bag of a vacuum cleaner: fill 0 flat, 1 stuffed; turn it 60 to see it swell",
    "params": {
     "fill": "unit",
     "color": "color"

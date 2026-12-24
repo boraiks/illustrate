@@ -1,7 +1,7 @@
 """Quotes, word for word: show a page's own sentences, and check that every quote of a subject file stands on its page.
 
-    py scripts/quotes.py https://en.wikipedia.org/wiki/Kettle whistle steam     the sentences of that page with any of these words
-    py scripts/quotes.py https://en.wikipedia.org/wiki/Kettle                   the whole text of that page
+    py scripts/quotes.py "https://en.wikipedia.org/wiki/Kettle" whistle steam   the sentences of that page with any of these words
+    py scripts/quotes.py "https://en.wikipedia.org/wiki/Kettle"                 the whole text of that page
     py scripts/quotes.py subject.json                                           look up every source and find its quote there
 
 It reads the page itself, not a summary of it. A page that cannot be reached is reported as NOT CHECKED and is no error; a
@@ -129,6 +129,7 @@ def check(d, get=fetch):
     """print a line for every quote; returns (found, missing, not checked)"""
     pages, n = {}, [0, 0, 0]
     for path, s in sources(d):
+        many = isinstance(s, dict) and isinstance(s.get("quote"), list) and len(s["quote"]) > 1
         if not isinstance(s, dict) or not isinstance(s.get("url"), str):
             continue
         u = s["url"]
@@ -137,20 +138,21 @@ def check(d, get=fetch):
                 pages[u] = get(u)
             except (OSError, ValueError, LookupError) as e:
                 pages[u] = e
-        for q in s["quote"] if isinstance(s.get("quote"), list) else [s.get("quote")]:
+        for k, q in enumerate(s["quote"] if isinstance(s.get("quote"), list) else [s.get("quote")]):
             if not isinstance(q, str):
                 continue
+            at = "%s, excerpt %d of %d (\"%s ...\")" % (path, k + 1, len(s["quote"]), " ".join(q.split()[:5])) if many else path
             t = pages[u]
             if not isinstance(t, str) or not t:
                 n[2] += 1
-                print("NOT CHECKED %s: %s could not be read (%s)" % (path, u, t or "it is empty"))
+                print("NOT CHECKED %s: %s could not be read (%s)" % (at, u, t or "it is empty"))
             elif on_page(q, t):
                 n[0] += 1
-                print("OK %s: on the page, word for word" % path)
+                print("OK %s: on the page, word for word" % at)
             else:
                 n[1] += 1
                 near = nearest(q, t)
-                print("NOT THERE %s: %s does not say \"%s\"\n   %s" % (path, u, q, "The nearest sentence there: \"%s\"" % near if near else "Nothing like it is there."))
+                print("NOT THERE %s: %s does not say \"%s\"\n   %s" % (at, u, q, "The nearest sentence there: \"%s\"" % near if near else "Nothing like it is there."))
     if n[1]:
         print("%d quote%s not on the page. Copy the page's own sentence, or, if it does not support your words, change the words or choose another fact. Never keep a quote that is not there." % (n[1], " is" if n[1] == 1 else "s are"))
     if n[2]:

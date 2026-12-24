@@ -1,0 +1,11 @@
+{
+ "base": "kettle",
+ "about": "a control and the gauge beside it must not share one name",
+ "warn": "are both called 'Switch'",
+ "patch": [
+  {
+   "set": "motion/gauges/0/name",
+   "value": "Switch"
+  }
+ ]
+}

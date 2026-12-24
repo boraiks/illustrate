@@ -413,6 +413,44 @@ A drill or an electric screwdriver has a fast motor and a slow shaft, with gears
 - A machine lies down with `axes` only when every one is `"toward": "along"` and every link is `gears`. With a crank, a cam or a hidden belt it has to stand.
 - Labels of turning parts far from the axis (jaws, a chuck) may find no line that stays clear all the way round: make them small labels under `names`.
 
+## Two beaters side by side
+
+A hand mixer: two beaters on shafts of their own turn opposite ways, driven through one closed gear case. In a real one a worm on the motor's shaft turns two gear wheels; a worm cannot be drawn, so the case stays closed, it joins the motor to both shafts, and its label says what is hidden: "Gear case. Hidden gears turn the two beaters opposite ways." Begin from the starter `jar` and put these in:
+
+```json
+{"walls": {"bowlIn": [[0.6, 2.6], [1, 3.3], [2.2, 4], [4.6, 4.45]]},
+ "cut": {"layers": {"case": [-85, 35], "bowl": [-80, 30]}},
+ "axes": {"left": {"at": [1.15, 0, -90], "toward": "along"}, "right": {"at": [1.15, 0, 90], "toward": "along"}},
+ "spools": {"left": {"speed": "spin", "max": 1.6, "dir": 1, "axis": "left"}, "right": {"axis": "right"}},
+ "links": {"pair": {"type": "gears", "from": "left", "to": "right", "teeth": [20, 20], "module": 0.115}},
+ "cycle": {"crank": "left", "kind": "turn"},
+ "body": [
+  {"type": "revolve", "name": "deck", "profile": [[0, 10.85], [2.95, 10.85], [2.95, 11.1], [0, 11.1]], "layer": "case", "material": "casing"},
+  {"type": "loft", "name": "shell", "sections": [{"s": 9.1, "w": 2.9, "h": 3.6, "round": 0.8}, {"s": 10.4, "w": 3, "h": 4.7, "round": 0.7}, {"s": 12.7, "w": 2.6, "h": 4.6, "round": 0.8}, {"s": 13.7, "w": 1.6, "h": 3.6, "round": 1}, {"s": 14.1, "w": 0.35, "h": 0.9, "round": 1}], "thickness": 0.25, "layer": "case", "outer": true, "material": "plastic-red"},
+  {"type": "handle", "name": "grip", "path": [[4.3, 12.6, -90], [3.6, 15, -90], [2, 15.9, -90], [2, 15.9, 90], [3.6, 15, 90], [4.3, 12.6, 90]], "width": 1.1, "depth": 0.8, "material": "plastic-red"},
+  {"type": "tube", "name": "cord", "path": [[4.4, 11.6, -90], [5.8, 11.8, -90], [6.6, 13, -90], [6.6, 14.6, -90]], "radius": 0.28, "material": "rubber"},
+  {"type": "knob", "name": "dial", "at": [0, 14.3, 0], "radius": 0.85, "length": 0.7, "axis": "axial", "notches": 12, "material": "plastic-white"}],
+ "motor": [
+  {"type": "cylinder", "name": "motor-can", "at": [0, 12, 90], "axis": "radial", "radius": 1.2, "length": 4, "sides": 36, "material": "metal-brushed"}],
+ "gears": [
+  {"type": "box", "name": "gear-case", "at": [0, 10.1, 0], "size": [5.2, 1.7, 2.6], "material": "casing"}],
+ "beaters": [
+  {"type": "lathe", "name": "left-shaft", "profile": [[0.18, 5.1], [0.18, 9.3]], "spool": "left", "material": "polished"},
+  {"type": "plate", "name": "left-loop-1", "phi": 0, "outline": [[1, 0], [1.6, 0.75], [3.2, 1], [4.8, 0.6], [5.4, 0.15], [5.4, -0.15], [4.8, -0.6], [3.2, -1], [1.6, -0.75]], "holes": [[[1.3, 0], [1.75, 0.55], [3.2, 0.76], [4.7, 0.42], [5.1, 0], [4.7, -0.42], [3.2, -0.76], [1.75, -0.55]]], "thickness": 0.1, "spool": "left", "material": "polished"},
+  {"type": "plate", "name": "left-loop-2", "phi": 90, "outline": [[1, 0], [1.6, 0.75], [3.2, 1], [4.8, 0.6], [5.4, 0.15], [5.4, -0.15], [4.8, -0.6], [3.2, -1], [1.6, -0.75]], "holes": [[[1.3, 0], [1.75, 0.55], [3.2, 0.76], [4.7, 0.42], [5.1, 0], [4.7, -0.42], [3.2, -0.76], [1.75, -0.55]]], "thickness": 0.1, "spool": "left", "material": "polished"},
+  {"type": "lathe", "name": "right-shaft", "profile": [[0.18, 5.1], [0.18, 9.3]], "spool": "right", "material": "polished"},
+  {"type": "plate", "name": "right-loop-1", "phi": 0, "outline": [[1, 0], [1.6, 0.75], [3.2, 1], [4.8, 0.6], [5.4, 0.15], [5.4, -0.15], [4.8, -0.6], [3.2, -1], [1.6, -0.75]], "holes": [[[1.3, 0], [1.75, 0.55], [3.2, 0.76], [4.7, 0.42], [5.1, 0], [4.7, -0.42], [3.2, -0.76], [1.75, -0.55]]], "thickness": 0.1, "spool": "right", "material": "polished"},
+  {"type": "plate", "name": "right-loop-2", "phi": 90, "outline": [[1, 0], [1.6, 0.75], [3.2, 1], [4.8, 0.6], [5.4, 0.15], [5.4, -0.15], [4.8, -0.6], [3.2, -1], [1.6, -0.75]], "holes": [[[1.3, 0], [1.75, 0.55], [3.2, 0.76], [4.7, 0.42], [5.1, 0], [4.7, -0.42], [3.2, -0.76], [1.75, -0.55]]], "thickness": 0.1, "spool": "right", "material": "polished"}],
+ "bowl": [
+  {"type": "revolve", "name": "glass", "profile": [[0, 0], [2.6, 0, 1], [3.7, 0.7, 1], [4.45, 2.2, 1], [4.9, 4.8], [4.65, 4.8], [4.2, 2.3, 1], [3.5, 1.1, 1], [2.6, 0.6, 1], [0, 0.6]], "layer": "bowl", "material": "glass", "loose": "a mixing bowl, which stands under the mixer"}],
+ "cream": [
+  {"type": "contents", "name": "fill", "wall": "bowlIn", "from": 0.6, "level": 3, "liquid": "milk", "motion": ["vortex", "circulate"], "by": "speed", "layer": "bowl"}]}
+```
+
+- `walls`, `cut`, `axes`, `spools`, `links` and `cycle` replace the starter's. The link `pair` gives the second beater its turn, the other way round; its wheels are not drawn. The distance between the shafts is module x (sum of the teeth) / 2: here 2.3, twice the `r` of each axis.
+- `body`, `motor`, `gears`, `beaters`, `bowl` and `cream` are the `shapes` of six parts of these ids, in place of the starter's; name the third "Gear case". The motor sits on the shelf `deck`, the gear case hangs from it, and both shafts end inside the case.
+- `labels` go to the motor, the gear case, the beaters, the bowl and the cream; `names` to the `grip` ("Handle"), the `cord` ("Power cord") and the `dial`. The steps' `zone`s: the motor with the gears (`"look": ["motor", "gears"]`, so that the close-up shows them joined), the gears with the beaters, the beaters, the cream with the beaters.
+
 ## Pictures
 
 The pictures of the two side boxes and the fact card are drawn like the small pictures of the reference books: pen and wash. A firm dark line, a thin colour that leaves the paper white where light falls, and **the thing itself, not the place**: it floats on the page with no room, sky or landscape behind it. Each box and each fact describes its own, `bookPicture`:
@@ -1187,7 +1225,7 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 |---|---|---|---|
 | `type` | "loft" | required |  |
 | `name` | text | partid-N |  |
-| `sections` | 2 or more {s, w, h, round}, s rising | required | the section along the axis |
+| `sections` | 2 or more {s, w, h, round}, s rising | required | the section along the axis. Both ends are open: let the last sections shrink almost to nothing, or close the end with a disc |
 | `thickness` | number | required | wall thickness |
 | `segments` | 8..360 | 72 | steps round |
 | `material` | material or role | required |  |
@@ -1206,8 +1244,8 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 | key | type and range | default | meaning |
 |---|---|---|---|
 | `s` | number | required | position along the axis |
-| `w` | number above thickness | required | half width toward the reader |
-| `h` | number above thickness | required | half height |
+| `w` | number above thickness | required | half its size toward the reader (phi 0), lying or standing |
+| `h` | number above thickness | required | half its size along phi 90: up and down in a lying machine, left and right in one that stands |
 | `round` | 0..1 | 1 | 1 an ellipse, 0 a slot |
 
 ```json

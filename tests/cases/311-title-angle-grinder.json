@@ -1,0 +1,10 @@
+{
+ "about": "a tool that turns its shaft round a corner by bevel gears is refused by its title",
+ "expect": "round a corner by a pair of bevel gears",
+ "patch": [
+  {
+   "set": "meta/title",
+   "value": "Cordless angle grinder"
+  }
+ ]
+}

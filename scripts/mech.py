@@ -33,6 +33,10 @@ SUBJECTS = [
     (r"(?:wankel|rotary)(?: [a-z-]+)? engine", "engines whose rotor swings round an eccentric shaft are", "Offer the petrol engine with one cylinder instead."),
     (r"conveyor(?: belt)?|belt drive|drive belt|fan belt|timing belt|timing chain|chain drive|chain hoist|escalator|treadmill|belt sander|chain ?saw|moving walkway", "belts and chains are", "Offer the motor or the engine that drives it."),
     (r"(?:bevel|worm|planetary) gears?|differential|(?<!reduction )gear ?box|transmission|egg beater", "bevel, worm, planetary and shifting gears are", "Only pairs of plain gears on parallel shafts can be drawn. Offer the engine or the motor instead."),
+    (r"(?:[a-z0-9-]+ ){0,3}(?:angle grinder|(?:right[ -]angle|angle) (?:drill|driver|wrench|impact driver|polisher))", "tools that turn their shaft round a corner by a pair of bevel gears are",
+     "Offer a drill, which is built alike (a motor in a hand-held case, one pair of plain gears, a turning tool), or the electric motor inside it."),
+    (r"(?:[a-z0-9-]+ ){0,2}(?:stand mixer|planetary mixer)", "mixers whose beater travels round the bowl while it turns (planetary gears) are", "Offer a hand mixer with its two beaters, or a blender."),
+    (r"(?:[a-z0-9-]+ ){0,2}(?:garage door opener|worm drive|gear motor|geared motor)", "machines that work by a worm gear are", "Offer the electric motor that drives it."),
     (r"(?:[a-z-]+ )?(?:clock|watch)|wristwatch|stopwatch|metronome|music box|escapement|clockwork(?: [a-z-]+)?|kitchen timer", "clockwork (escapements, pendulums, balance wheels) is", "Offer a subject from SKILL.md, What it can draw."),
     (r"(?:[a-z-]+ ){0,2}(?:car|automobile|lorry|truck|van|bus|tractor|motor ?bike|motorcycle|moped|scooter|bicycle|bike|train|locomotive|tram|digger|excavator|bulldozer|forklift|aeroplane|airplane|aircraft|plane|airliner|helicopter)",
      "the bodies of cars and other vehicles are", "Offer the machine inside it: its engine, a fan, a pump."),
@@ -54,8 +58,9 @@ def cycle_of(d):
 def heads(title):
     """what a title names: its words before any 'of', 'in', 'for'... ("The cooling fan of a car" names a fan)"""
     t = re.sub(r"\s+", " ", re.sub(r"\(.*?\)|[^a-z0-9 -]", " ", str(title).lower())).strip()
+    t = re.sub(r" (?:works?|is (?:made|built)|moves|turns|spins|flies|runs)$", "", re.sub(r"^(?:how (?:does |do )?|inside )(?:(?:an?|the|your) )?", "", t)) if re.match(r"(?:how|inside) ", t) else t
     t = re.split(r" (?:of|in|for|from|on|inside|behind|under|with) ", t)[0]
-    return re.sub(r"^(?:an?|the|how|inside) ", "", re.sub(r"^how (?:an?|the) ", "", t)).removesuffix(" works").strip()
+    return re.sub(r"^(?:an?|the) ", "", t).removesuffix(" works").strip()
 
 
 def scope(R, d):

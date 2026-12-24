@@ -21,7 +21,7 @@
     "rises": {"type": "cycle", "points": [[185, 0], [230, 1], [330, 1], [355, 0]]},
     "press": {"type": "mul", "of": ["rises", "on"]}},
   "running": "spin",
-  "gauges": [{"name": "Speed", "of": "spin"}, {"name": "Pressure", "of": "press"}],
+  "gauges": [{"name": "Engine speed", "of": "spin"}, {"name": "Pressure", "of": "press"}],
   "hand": {"spool": "crank", "parts": ["crank", "flywheel"], "plane": 0, "max": 0.4}},
 "parts": [
   {"id": "case", "name": "Crankcase", "shapes": [

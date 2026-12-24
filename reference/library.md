@@ -60,6 +60,7 @@ Every prop also takes `at`, `turn`, `tip`, `scale` and `floor` (spec, scene.item
 | `beerMug` | a glass mug of beer | 0.13 x 0.12 x 0.084 | none |
 | `fridge` | a fridge | 0.62 x 1.8 x 0.68 | `color` (colour) |
 | `gasRing` | one burner of a gas cooker, lit; a pan stands on it at 0.073 | 0.36 x 0.076 x 0.36 | `color` (colour) |
+| `eggBeater` | a hand-cranked egg beater with two whisks | 0.17 x 0.33 x 0.09 | `color` (colour) |
 
 ### Laboratory and desk
 
@@ -116,6 +117,11 @@ Every prop also takes `at`, `turn`, `tip`, `scale` and `floor` (spec, scene.item
 | `drill` | a pistol drill on its battery, its bit to the right; cord: true gives it a cord instead | 0.32 x 0.24 x 0.074 | `color` (colour); `cord` (true/false) |
 | `leafBlower` | a leaf blower held in the hand, blowing to the right | 0.83 x 0.35 x 0.16 | `color` (colour) |
 | `crate` | an open box of wooden boards | 0.42 x 0.26 x 0.3 | `color` (colour); `width` (number); `tall` (number); `depth` (number) |
+| `ceilingFan` | a ceiling fan hanging on its rod | 1.2 x 0.46 x 1.2 | `color` (colour) |
+| `handDrill` | a hand drill turned by a crank, its bit pointing down | 0.2 x 0.36 x 0.09 | `color` (colour) |
+| `brace` | a carpenter's wooden brace: a drill turned by its bent handle, its bit pointing down | 0.17 x 0.42 x 0.07 | `color` (colour) |
+| `bellows` | bellows squeezed by hand to blow air, their nozzle to the right | 0.6 x 0.2 x 0.2 | `color` (colour); `open` (0 to 1) |
+| `broom` | a broom, its bristles on the floor | 0.3 x 0.99 x 0.12 | `color` (colour) |
 
 ### Parts of machines
 
@@ -156,6 +162,7 @@ Every prop also takes `at`, `turn`, `tip`, `scale` and `floor` (spec, scene.item
 | `fish` | a fish | 0.3 x 0.14 x 0.056 | `color` (colour) |
 | `peak` | one snowy peak by itself, its foot lost in the paper | 2.4 x 1 x 1.7 | `color` (colour); `tall` (number) |
 | `groundBlock` | a slice of ground with grass on it, to stand things on in a diagram | 10 x 1.2 x 3 | `width` (number); `depth` (number); `deep` (number) |
+| `leafPile` | a heap of fallen leaves | 0.9 x 0.35 x 0.7 | `width` (number) |
 
 ### Vehicles and engines
 
@@ -205,7 +212,7 @@ Every prop also takes `at`, `turn`, `tip`, `scale` and `floor` (spec, scene.item
 | `tap` | a water tap: open 0 shut, 1 running full | 0.2 x 0.28 x 0.1 | `open` (0 to 1); `color` (colour) |
 | `flapValve` | a pipe cut open with a one-way flap in it: open 0 shut, 1 wide; the flow goes to the right | 0.26 x 0.12 x 0.11 | `open` (0 to 1); `color` (colour) |
 | `umbrella` | an umbrella: open 0 shut, 1 open; bend 1 as it should be, -1 blown inside out | 1 x 0.83 x 1 | `open` (0 to 1); `bend` (-1 to 1); `color` (colour) |
-| `dustBag` | the paper bag of a vacuum cleaner: fill 0 flat, 1 stuffed | 0.23 x 0.25 x 0.1 | `fill` (0 to 1); `color` (colour) |
+| `dustBag` | the paper bag of a vacuum cleaner: fill 0 flat, 1 stuffed; turn it 60 to see it swell | 0.23 x 0.25 x 0.1 | `fill` (0 to 1); `color` (colour) |
 | `batteryPack` | the battery pack of a cordless tool, cut open on its cells: level 0 empty, 1 full | 0.12 x 0.1 x 0.084 | `level` (0 to 1); `color` (colour) |
 
 <!-- props:end -->

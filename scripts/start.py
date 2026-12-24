@@ -5,6 +5,7 @@
     py scripts/start.py KIND subject.json       write subject.json (the starter) and subject-guide.md (what to read)
     py scripts/start.py --table loft coil       print field tables that the guide leaves out (a shape by its type)
     py scripts/start.py --props soap box        what the picture library has for these words
+    py scripts/start.py --section "Two beaters" print one section of the references, by the first words of its heading
 
 The starter builds as it is. Every text in it stands in [square brackets] and says what belongs there; the build makes a draft
 of it while the title is still one of these, and refuses the page when the title is written and other brackets, the starter's
@@ -21,6 +22,10 @@ ROOT = HERE.parent
 STARTERS = ROOT / "starters"
 HOLD = re.compile(r"\[[^\[\]]{3,}\]")      # a text that still says what belongs there
 SAME = 0.6          # so many of its shapes untouched, and the machine is still the starter's
+# what each starter is a true, plain drawing of as it stands: under such a title its shapes may stay, sizes changed only for the
+# sake of change make nothing better. (`round` and `crank` are no machine in particular)
+SELF = {"hand-tool": r"(?:(?:hand|cordless|electric|power|pistol-grip) )*drill(?:[- ]driver)?", "canister": r"(?:(?:canister|cylinder|household|electric|bagged) )*(?:vacuum(?: cleaner)?|hoover)", "jar": r"(?:(?:jug|kitchen|electric|countertop) )*blender",
+        "open-blades": r"(?:(?:desk|table|electric|cooling) )*fan", "hanging": r"(?:electric )?ceiling fan", "hand-pump": r"(?:bicycle|bike|floor|tyre|tire)(?: air)? pump", "box": r"(?:electric )?door ?(?:chime|bell)", "rooms": "submarine"}
 ALIKE = 0.55        # so many of the starter's pieces still about where they were, and the machine still has the starter's outline
 
 # for each kind: the machines it is for; the sections of spec.md and authoring.md it needs beside the common ones; the field
@@ -32,7 +37,7 @@ KINDS = {
                   ["Gears in a machine that lies down"], ["3.", "5.", "5f."], ["shape:port", "shape:handle", "shape:blades", "shape:toothed", "wound"]),
     "canister": ("a case on wheels that draws air in through a hose: a vacuum cleaner, a dust extractor",
                  [], ["3.", "4.", "5.", "5f."], ["shape:port", "shape:box", "shape:stand", "shape:coil"]),
-    "jar": ("a base and a jar, a tank or a bowl on it, standing, with food or liquid in it: a blender, a kettle, a mixer, a coffee grinder, a juicer. Not for every machine with a bin",
+    "jar": ("a base and a jar, a tank or a bowl on it, standing, with food or liquid in it: a blender, a kettle, a coffee grinder, a juicer, a hand mixer. Not for every machine with a bin",
             ["What a liquid's motion looks like", "Moments, events and parts that move"], ["3.", "5.", "5b."], ["contents-pieces", "shape:toothed"]),
     "box": ("a case with flat sides: a toaster, a radio, a door chime, a clock radio",
             ["Machines that are not round", "Moments, events and parts that move"], ["5e."], ["shape:knob", "shape:array", "small"]),
@@ -50,7 +55,7 @@ WORDS = {
     "round": "hair ?dryer|blow ?dryer|heat gun|(?:leaf |air )?blower|(?:water |garden |pool |centrifugal |fuel |electric |submersible |circulation )?pump|motor|generator|dynamo|alternator|(?:jet |rocket |turbofan |turbojet |turboprop )engine|turbofan|turbojet|turboprop|ducted fan|duct fan|exhaust fan|extractor fan|(?:gas |steam |water )turbine|turbine|turbocharger|compressor|torch|flashlight|(?:electric |sonic )*toothbrush|(?:electric |beard )*(?:shaver|razor|trimmer)|(?:electric )?hair clipper|(?:milk )?frother",
     "hand-tool": "(?:hand |cordless |electric |power |hammer |impact |pistol-grip )*drill(?! press)(?:[- ]driver)?|(?:electric |cordless |power )+screwdriver|(?:cordless |electric )*impact (?:driver|wrench)",
     "canister": "(?:canister |cylinder |household |electric |hand-?held |hand |cordless )*vacuum(?: cleaner)?|hoover|shop ?vac|dust extractor",
-    "jar": "blender|smoothie maker|kettle|mixer|(?:coffee |spice |pepper )?(?<!angle )grinder|juicer|food processor|coffee (?:maker|machine)|humidifier|water heater|boiler|percolator",
+    "jar": "blender|smoothie maker|kettle|mixer|(?:coffee |spice |pepper )?grinder|juicer|food processor|coffee (?:maker|machine)|humidifier|water heater|boiler|percolator",
     "box": "toaster|radio|door ?(?:chime|bell)|loudspeaker|speaker|space heater|fan heater",
     "crank": "(?:petrol|gasoline|diesel|gas|steam|stirling|four-stroke|combustion|piston) engine|(?:piston|reciprocating|steam) (?:water )?pump",
     "rooms": "submarine|submersible|airship|zeppelin|tank wagon|space ?station|bathyscaphe",
@@ -64,6 +69,7 @@ HINTS = {
     "hoover": "The hose comes in at s = 0, then the bag or the bin, a filter, the fan, the motor, and the air leaves at the back.",
     "(?<!cordless )drill(?! press)": "With a cord it has one pair of plain gears, as the starter has. With a battery its gears are closed in: ask for \"cordless drill\".",
     "cordless (?:\\w+[- ])*(?:drill|screwdriver|driver|wrench)": "The guide has the exact edit, A cordless one: the cord and the pair of gears go, a closed gear case and a battery under the grip come. Keep the grip cut open.",
+    "(?:hand |handheld |hand-held |electric )*mixer": "It has two beaters on shafts of their own, turning opposite ways, which the starter has not: py scripts/start.py --section \"Two beaters\" prints the exact pieces to put in. The worm gear of a real one is not drawn: a closed gear case stands for it.",
     "electric screwdriver": "As a drill with a short blade in place of the bit; with a battery its gears are closed in (guide, A cordless one).",
     "toothbrush|shaver|razor|trimmer|clipper": "Its brush or its blade goes to and fro: guide, A part that rocks or vibrates.",
     "dryer": "Air goes straight through its case, so the kind is this one and not `hand-tool`; its handle is a plate that hangs at phi 90, with the switch on it.",
@@ -200,6 +206,15 @@ def still(R, d):
     old, now = set(shapes(s)), shapes(d)
     who = [x.get("name") or "a %s of '%s'" % (x.get("type"), p.get("id")) for p in d.get("parts") or [] if isinstance(p, dict) for x in p.get("shapes") or [] if isinstance(x, dict)]
     same = [n for n, x in zip(who, now) if x in old]
+    import mech
+    name = mech.heads(title)
+    if kind in SELF and re.fullmatch(SELF[kind], name):
+        if "cordless" in name.split() and "cord" in who:
+            R.err("parts", "the title says %s, but the drawing still has the starter's power cord" % title, "Make it a cordless one: the guide has the exact edit (A cordless one).")
+        looks = lambda q: json.dumps([[{k: v for k, v in x.items() if k != "name"} for x in p.get("shapes") or []] for p in q.get("parts") or [] if isinstance(p, dict)] + [q.get("materials")], sort_keys=True)
+        if looks(d) == looks(s):
+            R.warn("parts", "the drawing is the starter piece for piece, in its colours: true, but the same for every %s" % name, "Look at the real object you chose and give it what one would know it by: its colour, a piece it has, an outline of its own. Do not change sizes only to change them.")
+        return False
     if now and len(same) >= SAME * len(now):
         R.err("parts", "the machine is still the starter's: %d of its %d shapes are as they were (%s)" % (len(same), len(now), ", ".join(same)),
               "Give at least %d more of them the sizes and the outline of the real object you chose, and add the pieces it has. The starter only shows how the pieces hold together." % (len(same) - math.ceil(SAME * len(now)) + 1))
@@ -222,6 +237,12 @@ def sections(name, kind=None):
     for i, (p, h) in enumerate(at):
         out[h] = text[p:at[i + 1][0] if i + 1 < len(at) else len(text)].strip()
     return out
+
+
+def section(words):
+    """the sections of the references whose heading begins with these words"""
+    got = [t for f in ("spec.md", "authoring.md") for h, t in sections(f).items() if re.sub(r"^\d+[a-z]?\. ", "", h).lower().startswith(words.lower())]
+    return "\n\n".join(re.sub(r"<!--.*?-->", "", t, flags=re.S) for t in got[:3])
 
 
 def pick(have, want):
@@ -344,18 +365,26 @@ def guide(kind, subject="subject.json"):
 
 For %s.
 
-**Read this file to its end, and nothing else before the first build**: it holds what this kind of page needs. Leave `reference/`, `examples/` and the code closed until a build message names a section. A field table or key that is not here: `py scripts/start.py --table loft coil`; there are also: %s. Delete this file when the page is done.
+**Make a first build before you read on.** `%s` is a complete, valid file, and this page is enough to begin:
 
-**Is this the right kind?** If your machine only shares a part with the ones above (a bin, a handle, a motor), run `py scripts/start.py "name of the machine"`. The starter shows how pieces are held together; it is no outline to rename, and a page that is still its outline under another name is refused.
+1. `py scripts/build.py %s -o %s` (`python3` elsewhere), and look at the draft: which of its pieces does your real machine have?
+2. Take away the pieces it does not have, with their `labels`, `names` and `zone`s.
+3. Give the outer case (%s) the real object's outline, and the inside table in `walls` the same bend.
+4. Give it its own colours (`material`), then the pieces the starter lacks, one or two at a time.
+5. End the wedge in `cut` beside whatever sits on the wall (a handle at phi -90: `[-75, 35]`), else that piece loses its hold.
 
-**In this order**
+**Build after every one of these.** While the title stands in [square brackets] each build makes a draft. When a change makes the picture worse or the message long, take it back.
 
-1. `%s` is a complete, valid file. Shape the machine first, with the real object's own numbers: take away what it does not have, add what it has. When 6 in 10 pieces are still exactly the starter's, the finished page is refused.
-2. **Build after each change of a few pieces**: `py scripts/build.py %s -o %s` (`python3` elsewhere). While the title stands in [square brackets] this makes a draft to look at. When a change makes the picture worse or the message long, take that change back.
-3. Then the words: every text in [square brackets] says what belongs there.
-4. Boxes and facts: **first look at what can be drawn** (the props at the end; `py scripts/start.py --props word word` finds some by their words), then look for a true story about one of these things. `py scripts/quotes.py ADDRESS word word` prints a page's own sentences with those words, `py scripts/quotes.py %s` checks your quotes.
-5. The title last. From then on the build refuses what is left of the starter: brackets, cardboard boxes, untouched shapes.
-""" % (kind, about, ", ".join(k.replace("shape:", "") for k in rest), subject, subject, out, subject)
+**Then read this file to its end**, and nothing else: leave `reference/`, `examples/` and the code closed until a build message names a section. A field table or key that is not here: `py scripts/start.py --table loft coil`; there are also: %s. Delete this file when the page is done.
+
+**Is this the right kind?** If your machine only shares a part with the ones above (a bin, a handle, a motor), run `py scripts/start.py "name of the machine"`. A page that is still this starter under another machine's name is refused, and so is one with 6 in 10 pieces untouched. Only the very machine that the starter draws may keep its pieces: then change what the real one has otherwise, never a size for the sake of change.
+
+**Then the words**
+
+1. Every text in [square brackets] says what belongs there.
+2. Boxes and facts: **first look at what can be drawn** (the props at the end; `py scripts/start.py --props word word`), then look for a true story about one of these things. `py scripts/quotes.py "ADDRESS" word word` prints a page's own sentences, `py scripts/quotes.py %s` checks your quotes.
+3. The title last. From then on the build refuses what is left of the starter: brackets, cardboard boxes, untouched pieces.
+""" % (kind, about, subject, subject, out, next(("`%s`" % s["name"] for p in d["parts"] for s in p["shapes"] if s.get("name") and (s.get("outer") or s["type"] == "housing")), "its largest piece"), ", ".join(k.replace("shape:", "") for k in rest), subject)
     bare = lambda t: re.sub(r"^(#+ )\d+[a-z]?\. ", r"\1", t)        # (the numbers of authoring.md's sections: a guide has only some of them)
     near = lambda t: re.sub(r"`reference/spec\.md`, ([^,.]+)[,.]", lambda m: "%she section %s above" % ("T" if m.start() == 0 or t[m.start() - 2:m.start()] == ". " else "t", m.group(1)) if m.group(1) in s_ else m.group(0), t)
     parts = [top] + [S[h] for h in s_] + [near(bare(A[h])) for h in a_] + ["## Field tables\n\nEach line: the key, its type or range, required or its default, what it does. Every shape begins with its `type`. What the starter already shows is left out; what is needed `rarely` is only named (--table prints it).\n\n**Keys that many shapes share** (each shape's line says which it takes)\n" + "\n".join(line(r) for r in shared) + "\n\n" + "\n\n".join(table(k, shared if k.startswith("shape:") else (), linked(kind, d), kind, uses) for k in tabs),
@@ -430,6 +459,10 @@ def main(argv):
         got = scenes.nearest(" ".join(argv[2:]), 8)
         print("\n".join("%s: %s%s" % (k, scenes.PROPS[k]["about"], " [%s]" % ", ".join(scenes.PROPS[k]["params"]) if scenes.PROPS[k]["params"] else "") for k in got) if got else "The library has nothing for these words. Try others for the same thing, choose a fact that a prop shows, or put the thing together with \"made\" (guide, Side pictures).")
         return 0
+    if argv[1] == "--section" and len(argv) > 2:
+        got = section(" ".join(argv[2:]))
+        print(got or "No heading of the references begins with these words.")
+        return 0 if got else 2
     if len(argv) == 2 and argv[1] not in KINDS and not argv[1].startswith("-") and not argv[1].endswith(".json"):
         return find(argv[1])
     if len(argv) != 3 or argv[1] not in KINDS or not argv[2].endswith(".json"):
@@ -445,7 +478,7 @@ def main(argv):
     to.write_text((STARTERS / (argv[1] + ".json")).read_text(encoding="utf-8"), encoding="utf-8", newline="\n")
     text = guide(argv[1], to.name)
     g.write_text(text, encoding="utf-8", newline="\n")
-    print("OK: wrote %s (the starter) and %s (%d KB: the one thing to read now, all of it; it is yours to delete when the page is done)" % (to, g, round(len(text.encode("utf-8")) / 1000)))
+    print("OK: wrote %s (the starter) and %s (%d KB: its first page is enough for a first build, then read all of it; it is yours to delete when the page is done)" % (to, g, round(len(text.encode("utf-8")) / 1000)))
     return 0
 
 

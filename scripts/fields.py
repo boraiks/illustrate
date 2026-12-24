@@ -273,7 +273,7 @@ SECTIONS = [
  ], '{"type": "guard", "profile": [[2.6, 5.5], [7.6, 6], [8.6, 8.2], [7.6, 10.6], [1.6, 11.6]], "layer": "guard", "material": "polished"}'),
  ("shape:loft", "shape: loft (round to slot)", [
   ("type", "\"loft\"", "required", ""), ("name", "text", "partid-N", ""),
-  ("sections", "2 or more {s, w, h, round}, s rising", "required", "the section along the axis"),
+  ("sections", "2 or more {s, w, h, round}, s rising", "required", "the section along the axis. Both ends are open: let the last sections shrink almost to nothing, or close the end with a disc"),
   ("thickness", N, "required", "wall thickness"), ("segments", "8..360", "72", "steps round"),
   ("material", "material or role", "required", ""), ("layer", "cut layer", "none (whole)", "cut with that wedge"),
   ("clip", "cut layer", "none", "same as layer"), ("outer", "true", "false", "turns see-through with the slider"),
@@ -281,8 +281,8 @@ SECTIONS = [
   ("loose", "a reason in words", "none", "only for a thing that really is apart (a lid shown lifted off); everything else must touch the machine"),
  ], '{"type": "loft", "sections": [{"s": 16.5, "w": 4, "h": 4, "round": 1}, {"s": 22.4, "w": 3.3, "h": 1, "round": 0.25}], "thickness": 0.22, "material": "plastic-black"}'),
  ("loft-section", "loft.sections[]", [
-  ("s", N, "required", "position along the axis"), ("w", "number above thickness", "required", "half width toward the reader"),
-  ("h", "number above thickness", "required", "half height"), ("round", "0..1", "1", "1 an ellipse, 0 a slot"),
+  ("s", N, "required", "position along the axis"), ("w", "number above thickness", "required", "half its size toward the reader (phi 0), lying or standing"),
+  ("h", "number above thickness", "required", "half its size along phi 90: up and down in a lying machine, left and right in one that stands"), ("round", "0..1", "1", "1 an ellipse, 0 a slot"),
  ], '{"s": 22.4, "w": 3.3, "h": 1.0, "round": 0.25}'),
  ("shape:coil", "shape: coil", [
   ("type", "\"coil\"", "required", ""), ("name", "text", "partid-N", ""), ("r", R_, "required", "helix radius"),

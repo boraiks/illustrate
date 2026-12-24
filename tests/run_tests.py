@@ -220,7 +220,7 @@ def starter_tests():
             or ([] if "starter" not in out else ["the page's data still names the starter"])
         text = start.guide(k, "fan.json")
         have = {t for t in start.used(d) if "**%s**" % start.rows_of(t)[0] in text}
-        lost = [t for t in start.used(d) if t not in have] + [h for h in start.KINDS[k][1] if "## " + h not in text] + ([] if "Leave `reference/`, `examples/` and the code closed" in text[:1500] and "`fan.json`" in text[:2500] else ["the reading list at its top"])
+        lost = [t for t in start.used(d) if t not in have] + [h for h in start.KINDS[k][1] if "## " + h not in text] + ([] if "leave `reference/`, `examples/` and the code closed" in text[:2500] and "`fan.json`" in text[:500] and "first build" in text[:500] else ["the reading list at its top"])
         n = len(text.encode("utf-8"))
         if n > 66000:       # one reading: an agent's tools show about this much of a file at once
             lost.append("it is %d bytes long" % n)
@@ -248,13 +248,13 @@ def starter_tests():
             start.main([""] + list(a))
         return t.getvalue()
     # a machine asked for by its name
-    want = {"canister vacuum cleaner": "canister", "hand-held vacuum": "canister", "vacuum pump": "round", "cordless drill": "hand-tool", "electric screwdriver": "hand-tool", "An electric motor": "round", "stand mixer": "jar", "ceiling fan": "hanging", "desk fan": "open-blades", "the fan of a hair dryer": "open-blades", "hair dryer": "round", "bicycle pump": "hand-pump",
+    want = {"canister vacuum cleaner": "canister", "hand-held vacuum": "canister", "vacuum pump": "round", "cordless drill": "hand-tool", "electric screwdriver": "hand-tool", "An electric motor": "round", "hand mixer": "jar", "ceiling fan": "hanging", "desk fan": "open-blades", "the fan of a hair dryer": "open-blades", "hair dryer": "round", "bicycle pump": "hand-pump",
             "water pump": "round", "piston pump": "crank", "diesel engine": "crank", "submarine": "rooms", "two-slot toaster": "box", "popcorn maker": None, "stapler": None}
     bad = {t: start.named(t) for t, k in want.items() if start.named(t) != k}
     lists = {k: re.split(r",? or |, ", v[0].split(": ")[-1].split(". ")[0]) for k, v in start.KINDS.items()}
     bad.update({w: k for k, L in lists.items() for w in L if w.startswith(("a ", "an ")) and w != "a petrol" and not start.named(w, k)})
     say(not bad, "each request leads to its kind, and every machine a kind lists is known to it", bad)
-    bad = [t for t in ("sewing machine", "washing machine", "bicycle", "wall clock", "V8 engine", "padlock", "laser printer") if "NOT DRAWN" not in told(t)] + [t for t in ("vacuum cleaner", "stapler", "electric motor") if "NOT DRAWN" in told(t)]
+    bad = [t for t in ("sewing machine", "washing machine", "bicycle", "wall clock", "V8 engine", "padlock", "laser printer", "angle grinder", "cordless angle grinder", "right-angle drill", "stand mixer") if "NOT DRAWN" not in told(t)] + [t for t in ("vacuum cleaner", "stapler", "electric motor", "coffee grinder", "hand mixer", "drill") if "NOT DRAWN" in told(t)]
     say(not bad and "`canister`" in told("vacuum cleaner") and "`hand-tool`" in told("drill") and "hose" not in told("vacuum pump") and "No kind names" in told("popcorn maker"), "a machine that cannot be drawn is said to be so before anything is written", bad)
     say("**shape: box**" in told("--table", "box") and "**boxes[]**" in told("--table", "box") and "array.shapes[]" in told("--table", "array.shapes") and "**shape: cylinder and cone**" in told("--table", "cone") and "There is no table" in told("--table", "nonsense"), "a table is found by the word an author uses")
     # another machine made from a starter's pieces under new names
@@ -304,10 +304,24 @@ def starter_tests():
     say("wound" not in hose and 0.9 * hose["radius"] < min(off) and max(off) < 1.02 * hose["radius"], "the wire of a hose lies in the hose's wall from end to end", (min(off), max(off)))
     # what is unchanged is named, and how many more to change
     d = json.loads(re.sub(r"\[([^\[\]\"]*[A-Za-z][^\[\]\"]*)\]", r"\1", json.dumps(start.load("jar"))))
-    d["meta"]["title"], R = "Blender", validate.Report()
+    d["meta"]["title"], R = "Kettle", validate.Report()
     start.still(R, d)
     e = next((e for e in R.errors if "still the starter's" in e and "shapes" in e), "")
     say("cutter" in e and "at least" in e, "the refusal of an unchanged machine names its shapes", e or R.errors[:1])
+    # the very machine that the starter draws may keep its shapes; one that is changed in nothing at all is only warned about
+    got = {}
+    for t in ("Blender", "How a blender works", "Kettle"):
+        for paint in ("plastic-red", "plastic-green"):
+            k, R = json.loads(json.dumps(d).replace("plastic-red", paint)), validate.Report()
+            k["meta"]["title"] = t
+            start.still(R, k)
+            got[t, paint] = (sum("still the starter's: " in e for e in R.errors), len(R.warnings))
+    want = {(t, p): (1, 0) if t == "Kettle" else (0, int(p == "plastic-red")) for t, p in got}
+    say(got == want, "the machine that the starter draws may keep its shapes, another of its kind may not", got)
+    k, R = json.loads(re.sub(r"\[([^\[\]\"]*[A-Za-z][^\[\]\"]*)\]", r"\1", json.dumps(start.load("hand-tool")))), validate.Report()
+    k["meta"]["title"] = "Cordless drill"
+    start.still(R, k)
+    say(any("power cord" in e for e in R.errors), "a cordless drill with the starter's cord is refused", R.errors)
     # the guide's own gears, set into the lying starter as they stand there
     d = start.load("round")
     snip = json.loads(re.search(r"```json\n(.*?)```", start.sections("spec.md")["Gears in a machine that lies down"], re.S).group(1))
@@ -339,14 +353,33 @@ def starter_tests():
     d["spools"], P["gears"]["shapes"] = E["spools"], E["gears"]
     for p in P.values():
         p["shapes"] = [dict(sh, **E.get(sh["name"], {})) if sh["name"] == "case-wall" else sh for sh in p["shapes"] if sh["name"] not in ("front-bearing", "cord")]
-    cell = next(sh for sh in E["battery"]["shapes"] if sh["name"] == "cell-1")
-    E["battery"]["shapes"] += [dict(cell, name="cell-%d" % (i + 2), at=[13.7, s, 90]) for i, s in enumerate((2.65, 4.35, 6.05))]
     d["parts"].append(E["battery"])
     d["flows"][0].update(path=E["path"], parts=[{"part": "battery"}, {"part": "motor"}])
-    d["names"] = [dict(q, part="battery", shape="cell-1", name="Battery cell") if q.get("name") == "Power cord" else q for q in d["names"]]
-    d["steps"][2]["lens"] = {"caption": "The gears [what to see]"}
+    d["names"] = [E["name"] if q.get("name") == "Power cord" else q for q in d["names"]]
+    d["steps"][2]["lens"] = E["lens"]
     R, out = validate.validate(json.loads(json.dumps(d)))
     say(out and not R.errors and len(R.warnings) == 1, "the cordless drill of the guide builds from the starter without a warning", (R.errors + R.warnings[1:])[:2])
+    say(sum(sh["type"] == "cylinder" for sh in E["battery"]["shapes"]) == 4, "its battery has a full row of cells as it stands in the guide")
+    # the two beaters of a hand mixer, set into the starter `jar` as the section says it
+    B = json.loads(re.search(r"```json\n(.*?)```", told("--section", "two beaters"), re.S).group(1))
+    k = start.load("jar")
+    k.update({q: B[q] for q in ("walls", "cut", "axes", "spools", "links", "cycle")})
+    k["parts"] = [{"id": q, "name": "Gear case" if q == "gears" else q.capitalize(), "shapes": B[q]} for q in ("body", "motor", "gears", "beaters", "bowl", "cream")]
+    k["labels"] = [{"part": q, "text": "[What it does, with a verb.]"} for q in ("motor", "gears", "beaters", "bowl", "cream")]
+    k["names"] = [{"part": "body", "shape": q, "name": n} for q, n in (("grip", "Handle"), ("cord", "Power cord"), ("dial", "Speed dial"))]
+    for q, z in zip(k["steps"], (["motor", "gears"], ["gears", "beaters"], ["beaters"], ["cream", "beaters"])):
+        q.update(zone=z, lens=dict({"caption": "The %s [what to see]" % z[0]}, **({"look": z} if z[0] == "motor" else {})))
+    R, out = validate.validate(k)
+    say(out and not R.errors and len(R.warnings) == 1, "the two beaters of the reference build from the starter without a warning", (R.errors + R.warnings[1:])[:2])
+    say("Two beaters" in told("hand mixer") and "drill" in told("angle grinder") and "No heading" in told("--section", "nonsense"), "a hand mixer is led to its pieces, an angle grinder to the nearest thing", told("hand mixer"))
+    # what hangs in the air is told which way to go, and which wedge took its wall
+    def handled(up, wedge):
+        k = start.load("round")
+        k["cut"]["layers"]["case"] = wedge
+        k["parts"].append({"id": "handle", "name": "Handle", "shapes": [{"type": "handle", "name": "grip", "path": [[3.2 + up, 3.6, -90], [5 + up, 3.9, -90], [5 + up, 6.9, -90], [3.2 + up, 7.2, -90]], "width": 0.7, "material": "plastic-black"}]})
+        return (validate.validate(k)[0].errors or [""])[0]
+    far, cut = handled(1, [-75, 35]), handled(0, [-125, 35])
+    say("inward (a smaller r)" in far and "cut.layers.case: -125 to 35" in cut and "[-75, 35]" in cut and "handle" not in handled(0, [-75, 35]).lower(), "a handle in the air is told which way to go, or which wedge took its wall, and the wedge named works", (far, cut))
     # and what spoils it: a gear case like a disc, a grip that is a closed block
     d["meta"] = {"title": "Cordless drill", "intro": "", "drawingLabel": ""}
     R = validate.Report()
@@ -413,6 +446,13 @@ def starter_tests():
     d["boxes"][0]["captions"] = ["Caption of about fourteen words, which are rather long ones, filling many short lines"] * 2
     R, out = validate.validate(d)
     say(not R.errors and out["boxes"][0]["bookPicture"]["height"] < 108, "a side picture without a height takes what its place has room for", R.errors[:1])
+    # a box that is too long: the height or the shorter caption that the message names is one that works
+    d["boxes"][1] = dict(d["boxes"][0], bookPicture={"height": 120, "items": [{"prop": "box"}]}, captions=["Caption of about ten words, which are rather long ones"] * 2)
+    e = next((e for e in validate.validate(d)[0].errors if "past the bottom" in e), "")
+    m = re.search(r'"height": (\d+) or less.*it is 120 now', e)
+    if m:
+        d["boxes"][1]["bookPicture"]["height"] = int(m.group(1))
+    say(m and not any("boxes/1" in x or "side box 2" in x for x in validate.validate(d)[0].errors), "the height that the message names brings a box back onto the page", e)
     return failed
 
 
@@ -435,6 +475,7 @@ def quote_tests():
     with contextlib.redirect_stdout(io.StringIO()) as said:
         n = Q.check(d, get)
     for ok, what, why in ((n == (2, 2, 1) and "The nearest sentence there: \"The first kettle" in said.getvalue(), "found word for word, missed when reworded or only in the page's code, and not an error without a network", (n, said.getvalue())),
+                          ("excerpt 1 of 2 (\"The first kettle had a" in said.getvalue() and "excerpt 2 of 2" in said.getvalue(), "the excerpts of one source are told apart", said.getvalue()),
                           (wiki == "The kettle boils water in a Jug. It whistles.", "a wiki page's source is read without its marks", wiki),
                           (Q.sentences(text)[:1] == ["The first kettle had a \u201cwhistle\u201d, of brass \u2013 a loud one."], "a page's sentences come out as they stand there", Q.sentences(text))):
         failed += not ok
@@ -691,6 +732,8 @@ def mech_tests():
     # the rules for subjects that would have to be faked, by title
     no = ["V8 engine", "Four-cylinder petrol engine", "An engine with four cylinders", "Radial engine", "Conveyor belt", "Gearbox", "Differential", "Alarm clock", "Pocket watch", "Car", "How a racing car works", "City bus", "Steam locomotive", "Bicycle", "Chainsaw", "Wankel engine"]
     yes = ["V-2 rocket engine", "Turbofan jet engine", "The cooling fan of a car", "Water pump", "Clock radio", "Car vacuum cleaner", "Reduction gearbox", "Block heater"]
+    names = {"How a vacuum cleaner works": "vacuum cleaner", "How does an electric drill work?": "electric drill", "Inside a submarine": "submarine", "The cooling fan of a car": "cooling fan", "How an engine with four cylinders works": "engine", "Kettle": "kettle"}
+    bad += say(all(MX.heads(t) == n for t, n in names.items()), "a title is read for the machine it names (%s)" % ", ".join(MX.heads(t) for t in names))
     refused = lambda t: (lambda R: (MX.scope(R, {"meta": {"title": t}}), bool(R.errors))[1])(validate.Report())
     wrong = [t for t in no if not refused(t)] + [t for t in yes if refused(t)]
     bad += say(not wrong, "scope: %d titles that cannot be drawn truthfully are refused, %d that only sound like them are not%s" % (len(no), len(yes), "" if not wrong else " (wrong: %s)" % ", ".join(wrong)))
