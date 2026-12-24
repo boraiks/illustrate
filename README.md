@@ -5,7 +5,7 @@
   </picture>
 </p>
 
-<p align="center">An agent skill: name a machine and get a page that explains it, with a drawing you can play, cut open and turn round.</p>
+<p align="center">An agent skill: name a machine or an organ of the body and get a page that explains it, with a drawing you can play, cut open and turn round.</p>
 
 <p align="center"><a href="https://boraiks.github.io/illustrate/">boraiks.github.io/illustrate</a></p>
 
@@ -15,7 +15,7 @@
 
 ## Gallery
 
-These ten pages come with the skill.
+Ten of the pages that come with the skill.
 
 <table>
   <tr>
@@ -64,7 +64,7 @@ illustrate a water pump
 
 ## How to ask
 
-- Name the kind of machine precisely: "a two-slot toaster", "a hand-held hair dryer".
+- Name the thing precisely: "a two-slot toaster", "a hand-held hair dryer", "the human eye".
 - Name a real example if you have one in mind; the proportions then come from it.
 - Say what you want to see ("how it switches itself off") and who it is for ("for a seven-year-old").
 - The layout and the colours are fixed. The machine, its steps and its words are yours to steer.
@@ -78,7 +78,7 @@ illustrate a water pump
 
 ## What it can draw today
 
-Machines built round one axis, drills, vacuum cleaners, fans and wind turbines with open blades, hand pumps, upright engines with one cylinder, and a submarine come out well; boxy machines are plainer. Engines with several cylinders, belts, clockwork, locks, sewing machines and car bodies are refused for now. [`reference/spec.md`](reference/spec.md) has the full list.
+Machines built round one axis, drills, vacuum cleaners, fans and wind turbines with open blades, hand pumps, upright engines with one cylinder, and a submarine come out well; so do things that stand still (a thermos) and organs of the body (an eye); boxy machines are plainer. Engines with several cylinders, belts, clockwork, locks, sewing machines and car bodies are refused for now. It draws things, not ideas, and no whole people or animals. [`reference/spec.md`](reference/spec.md) has the full list.
 
 ## Roadmap
 

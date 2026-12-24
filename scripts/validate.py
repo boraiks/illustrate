@@ -27,9 +27,11 @@ import names as NM  # noqa: E402
 import systems as SY  # noqa: E402
 import expand as EX  # noqa: E402
 import rotor as BL  # noqa: E402
+import likeness as LK  # noqa: E402
 import start as SR  # noqa: E402
 import moves as MV  # noqa: E402
 import mech as MX  # noqa: E402
+import soft as SF  # noqa: E402
 import solids as SO  # noqa: E402
 import steam as ST  # noqa: E402
 import windows as WN  # noqa: E402
@@ -41,12 +43,15 @@ ROLES = ["paint", "paint-cowl", "paint-inner", "acoustic-panel", "casing", "fram
          "bolt", "bracket", "clamp-red", "fitting-brass", "copper", "rubber", "glass", "plastic-dark", "paint-red", "paint-blue", "paint-yellow",
          "paint-white", "paint-green", "plastic-light", "hot-wire", "mica", "wire",
          "plastic-red", "plastic-blue", "plastic-white", "plastic-grey", "plastic-black", "plastic-yellow", "plastic-green",
-         "metal-brushed", "brass", "ceramic", "wood", "plastic-clear", "forged", "hull-dark", "hull-plate", "hull-light", "room-ochre", "room-green", "room-blue", "bread", "toast", "oil"]
+         "metal-brushed", "brass", "ceramic", "wood", "plastic-clear", "forged", "hull-dark", "hull-plate", "hull-light", "room-ochre", "room-green", "room-blue", "bread", "toast", "oil",
+         "muscle", "tendon", "bone", "cartilage", "fat", "skin", "membrane", "tissue", "tissue-dark", "tissue-white", "gland", "nerve", "artery", "vein", "iris", "jelly", "clear-tissue",
+         "rock", "rock-dark", "soil", "lava", "water"]
 SHAPE_TYPES = ["revolve", "lathe", "blades", "array", "tube", "coil", "ring", "box", "cylinder", "cone", "sphere", "plate", "loft", "flame", "spray",
                "contents", "knife", "toothed", "knob", "spout", "handle", "housing", "stand", "port", "guard", "cam", "roller", "gear", "charge", "spark", "pool"]
 QTYPES = ["table", "lag", "sum", "pow", "abs", "pos", "mul", "latch", "state", "cycle", "port"]
 MOVE_SHAPES = {"box", "cylinder", "cone", "sphere", "knob", "spout", "handle", "plate", "tube", "ring", "lathe", "array", "knife", "toothed"}
-FLOW_KINDS = ["cold", "gas", "hot", "liquid", "electric", "oil", "smoke", "powder"]
+FLOW_KINDS = ["cold", "gas", "hot", "liquid", "electric", "oil", "smoke", "powder", "steam", "blood-red", "blood-blue", "light"]
+ALWAYS = "always"        # the quantity that is 1 all the time: what flows by itself, on a page without a control
 MARKS = ["in", "squeeze", "heat", "turn", "out"]
 LIMITS = {"intro": 35, "label": 16, "caption": 1, "lensCaption": 6, "boxCaption": 14, "frameCaption": 12, "fact": 18, "title": 6, "stepName": 2,
           "labels": 7, "names": 8, "name": 3, "steps": (4, 6), "facts": (1, 3), "boxes": 2, "quote": 80, "named": (4, 6)}
@@ -349,7 +354,7 @@ def mat_ok(R, C, path, m):
 
 
 SHAPE_KEYS = {
-    "revolve": ({"type", "name", "profile", "holes", "material", "materials", "faces", "outer", "layer", "segments", "spool", "whole", "vents", "windows", "inner"}, {"type", "profile"}),
+    "revolve": ({"type", "name", "profile", "holes", "material", "materials", "faces", "outer", "layer", "segments", "spool", "whole", "vents", "windows", "inner", "swells", "curved"}, {"type", "profile"}),
     "lathe": ({"type", "name", "profile", "spline", "segments", "material", "paint", "spool"}, {"type", "profile", "material"}),
     "blades": ({"type", "name", "at", "count", "chord", "chordStep", "taper", "thickness", "thicknessRatio", "stagger", "camber", "sweep", "mesh", "foil",
                 "hub", "tip", "follow", "phase", "spool", "cutWith", "material", "open"}, {"type", "at", "count", "chord", "thickness", "stagger", "hub", "tip", "material"}),
@@ -387,7 +392,7 @@ for k_, more_ in (("revolve", {"clip"}), ("tube", {"bore"}), ("plate", {"holes"}
 for k_ in SHAPE_KEYS:
     if k_ not in ("contents", "flame", "spray", "charge", "spark", "pool"):
         SHAPE_KEYS[k_] = (SHAPE_KEYS[k_][0] | {"loose"}, SHAPE_KEYS[k_][1])
-LIQUID_LOOKS = ["water", "milk", "juice", "smoothie", "soup", "oil", "coffee", "none"]
+LIQUID_LOOKS = ["water", "milk", "juice", "smoothie", "soup", "oil", "coffee", "blood", "blood-blue", "lava", "none"]
 MOTIONS = ["still", "vortex", "circulate", "boil", "drain"]
 PIECE_KINDS = ["ice", "fruit", "berries", "beans", "grains", "nuts"]
 
@@ -465,6 +470,11 @@ def check_shape(R, C, path, sh, pid, extents):
                     R.err(fp, "face range %r is outside the profile or the materials list" % f, "Segment i runs from point i to point i+1 of that loop.")
         if "segments" in sh:
             num(R, path + "/segments", sh["segments"], 8, 360, True)
+        if "swells" in sh:
+            SF.check_swells(R, C, path, sh, check_keys, lambda R_, p_, l_: loop_ok(R_, p_, l_))
+            for q in (sh["swells"].get("to") or []) if ok and isinstance(sh["swells"], dict) and isinstance(sh["swells"].get("to"), list) else []:
+                if isinstance(q, list) and len(q) > 1 and is_num(q[0]) and is_num(q[1]):
+                    extents.append((q[1], q[0]))
         if sh.get("whole") and sh.get("layer"):
             R.err(path, "a whole revolve is not cut, so it takes no layer", "Remove layer or whole.")
         if "windows" in sh:
@@ -565,8 +575,10 @@ def check_shape(R, C, path, sh, pid, extents):
                 radius_spec(R, C, path + "/path/under", p["under"])
         else:
             R.err(path + "/path", "should be a list of points or {along, from, to, step, phi}", "See 'tube' in reference/spec.md.")
+        if not SF.check_limb(R, path, sh):
+            return
         num(R, path + "/radius", sh.get("radius"), 0.001)
-        if "bore" in sh and num(R, path + "/bore", sh["bore"], 0.001) and is_num(sh.get("radius")) and sh["bore"] >= 0.97 * sh["radius"]:
+        if "bore" in sh and num(R, path + "/bore", sh["bore"], 0.001) and is_num(sh.get("radius")) and "radii" not in sh and sh["bore"] >= 0.97 * sh["radius"]:
             R.err(path + "/bore", "the bore (radius %g) leaves no wall in a pipe of radius %g" % (sh["bore"], sh["radius"]), "Make it about %.2f." % (0.8 * sh["radius"]))
         if "clamps" in sh:
             check_keys(R, path + "/clamps", sh["clamps"], {"every", "material", "fittings"}, {"every"})
@@ -774,7 +786,7 @@ def turning_colour(R, C, path, v):
         R.err(path + "/becomes", "should be the role it turns into, not %r" % (b,), "For example \"role\": \"bread\", \"becomes\": \"toast\", \"by\": \"brown\".")
     elif "hot-wire" in (a, b):
         R.err(path + "/becomes", "what glows is not painted to glow", "Make it a \"hot-wire\" and name the heat in motion.glow.by.")
-    elif {a, b} & {"glass", "plastic-clear"}:
+    elif {a, b} & OL.CLEAR:
         R.err(path + "/becomes", "a see-through material keeps its colour", "What changes is what it holds: a liquid warms with \"warm\".")
     elif a in ROLES:
         (h1, c1, _), (h2, c2, _) = colour_of(a), colour_of(b)
@@ -1102,6 +1114,9 @@ def page_blocks(d, step_index=None):
             lines, size = caption_lines(bx, i)
             hgt = 9 + 23.1 + 6 + SC.height_of(bx, 108) + max(lines or [0]) * size * 1.28 + 5 + 10 + 2
             b["the side box %d" % (i + 1)] = [x0, y0, x0 + w, y0 + hgt]
+    mo = d.get("motion") or {}
+    if mo.get("still") and not mo.get("gauges"):
+        del b["the control and gauges"]
     if d.get("facts"):
         b["the fun-fact card"] = [40, 446, 284, 688]
     return b
@@ -1800,7 +1815,7 @@ def check_blocks(R, d, slots):
     foot = LAYOUT["wide"]["bottom"] if SC.is_wide((d.get("boxes") or [0, 0])[1]) else 786
     if low and low[3] > foot:
         R.err("boxes/1", "the second box runs %.0f px past the bottom of the page" % math.ceil(low[3] - foot), smaller(d, 1, low[3] - foot))
-    for k in [None, "off"] + list(range(len(d["steps"]))):
+    for k in captions_of(d):
         bl = page_blocks(d, k)
         for i, l in enumerate(d["labels"]):
             if i in slots:
@@ -1923,7 +1938,7 @@ def lens_view_check(R, d):
         for pid, sh, half in lens_shapes(d, L):
             mat = sh.get("material")
             role = ((d.get("materials") or {}).get(mat) or {}).get("role", mat) if isinstance(mat, str) else None
-            clear = role in ("glass", "plastic-clear")   # see-through: it hides nothing behind it
+            clear = role in OL.CLEAR   # see-through: it hides nothing behind it
             sub = {"walls": d.get("walls"), "parts": [{"id": pid, "shapes": [sh]}]}
             flat = d.get("_half") and sh.get("clip")
             pts = OL.sample_parts(sub, step_len, 64, solid=True)
@@ -2042,7 +2057,7 @@ def check_open(R, d, ext):
     import solids as SO
     for pi, p in enumerate(d["parts"]):
         for i, sh in enumerate(p["shapes"]):
-            if sh.get("type") != "revolve" or not sh.get("outer") or DT.role_of(d, (sh.get("materials") or [sh.get("material")])[0]) in ("glass", "plastic-clear"):
+            if sh.get("type") != "revolve" or not sh.get("outer") or DT.role_of(d, (sh.get("materials") or [sh.get("material")])[0]) in OL.CLEAR:
                 continue
             prof = sh["profile"]
             s0, s1 = min(q[1] for q in prof), max(q[1] for q in prof)
@@ -2142,7 +2157,7 @@ def hidden_flows(R, d):
     """a stream inside an opaque pipe is not seen on the big drawing, only as dots in a close-up of that pipe, and nothing on the page would say so"""
     F = OL.Frame(d)
     pipes = [(p["id"], sh.get("name") or p["name"], sh["radius"], [OL.loc(*F.point(q)) for q in sh["path"]]) for p in d["parts"] for sh in p["shapes"]
-             if sh.get("type") == "tube" and isinstance(sh.get("path"), list) and not sh.get("clip") and DT.role_of(d, sh.get("material")) not in ("glass", "plastic-clear")]
+             if sh.get("type") == "tube" and isinstance(sh.get("path"), list) and not sh.get("clip") and DT.role_of(d, sh.get("material")) not in OL.CLEAR]
     for i, f in enumerate(d.get("flows") or []):
         if not f.get("path") or f.get("spread"):
             continue
@@ -2546,7 +2561,7 @@ class Sight:
     def __init__(self, d, ext):
         self.L = max(ext[1] - ext[0], 2 * ext[2])
         m = d.get("_mech")
-        self.nodes = [n for n in SO.nodes_of(d, self.L / 30) if n.sh["type"] not in (("blades", "coil") if OL.ORIENT["face"] else ("blades", "ring", "coil")) and not (OL.ORIENT["face"] and n.sh["type"] == "knife" and n.sh.get("spool")) and DT.role_of(d, (n.sh.get("materials") or [n.sh.get("material")])[0]) not in ("glass", "plastic-clear")]
+        self.nodes = [n for n in SO.nodes_of(d, self.L / 30) if n.sh["type"] not in (("blades", "coil") if OL.ORIENT["face"] else ("blades", "ring", "coil")) and not (OL.ORIENT["face"] and n.sh["type"] == "knife" and n.sh.get("spool")) and DT.role_of(d, (n.sh.get("materials") or [n.sh.get("material")])[0]) not in OL.CLEAR]
 
         for n in self.nodes:        # one that moves between two positions: asked where it stands in the view at hand
             if n.sh.get("_move"):
@@ -2763,10 +2778,15 @@ def _more_points(d, pid, cam, sight, cuts, want=8, side=False):
     return [[round(math.hypot(q[0], q[2]), 3), round(q[1], 3), round(SO.deg(q), 1)] + [k for k in q[3:] if d.get("_mech") or d.get("_move") and str(k).startswith("move ")] for _, q in out]
 
 
+def captions_of(d):
+    """whose caption may stand on the page: the opening page's, the switched-off page's (when there is a control), each step's"""
+    return [None] + ([] if (d.get("motion") or {}).get("still") else ["off"]) + list(range(len(d["steps"])))
+
+
 def line_states(d):
     """the plain views a reader reaches: (key, name, step whose view and close-up show, step whose caption shows)"""
     n = len(d["steps"])
-    out = [("open", "the opening page", None, None), ("off", "the switched-off page", None, "off")]
+    out = [("open", "the opening page", None, None)] + ([] if (d.get("motion") or {}).get("still") else [("off", "the switched-off page", None, "off")])
     for i in range(n):
         out += [("s%d" % i, "step %d" % (i + 1), i, i), ("o%d" % i, "step %d after Pause" % (i + 1), None, i)]
     return out
@@ -3389,6 +3409,10 @@ def solve_look(d, L, ext):
     return out
 
 
+def wall_type(d, name):
+    return next((sh["type"] for p in d["parts"] for sh in p["shapes"] if sh.get("name") == name), None)
+
+
 def resolve(R, d, ext):
     """Fill in what the author may leave out: shape names, lens shorthand and inherited lens views, the lens views of
     the opening page and the switched-off machine. Works on d in place."""
@@ -3450,7 +3474,9 @@ def resolve(R, d, ext):
                     view, m = other
                 else:
                     R.err("steps/%d/lens" % i, "the close-up of step %d is filled by the plain side of '%s': only %.0f%% of the circle is left to what its caption names (%s)" % (i + 1, wall[0], wall[1] * 100, cap),
-                          "Cut '%s' open (a \"clip\" layer of its own, and a thinner plate inside it), or leave it out of this close-up: \"lens\": {\"caption\": %s, \"look\": %s, \"hide\": [\"%s\"]}." % (wall[0], json.dumps(cap), json.dumps(list(L["look"])), wall[0]))
+                          LN.past_the_wall(d, s_, dict(view, caption=cap), wall[0], list(L["look"]), hints, prev, ext)
+                          or ("Cut '%s' open: give it a \"clip\" layer of its own, and put a thinner plate inside it." if (wall_type(d, wall[0]) == "plate") else "The build tried every side, with '%s' cut open and left out, and none reads: make the hollow in it wider, or give the hollow a lining of its own (a thin turned shape with the same \"layer\") and name that in \"look\".") % wall[0]
+                          + " Or let this step show another step's close-up: \"lens\": {\"same\": %d}." % (1 if i else 2))
             else:
                 view, m = LN.whole_mover(d, s_, view, L["look"], cap, hints, prev, ext) or (view, m)
             prev = tuple(view.pop("chain", view["dir"]))
@@ -3516,6 +3542,49 @@ def validate(d):
         return R, None
 
 
+def without_control(R, d):
+    """a still body needs no control and no `motion`: what the page's model needs is filled in here. `always` is 1 all the
+    time; it is there whenever something names it. True when the page has no control"""
+    mo = d.get("motion")
+    if mo is None:
+        mo = d["motion"] = {}
+    still = "drive" not in mo
+    if still:
+        for k in ("hand",):
+            if k in mo:
+                R.err("motion/" + k, "nothing can be turned by hand on a page without a control", "Leave it out, or give the page a \"drive\".")
+        if (d.get("meta") or {}).get("offCaption") or (d.get("lens") or {}).get("off"):
+            R.err("meta/offCaption" if (d.get("meta") or {}).get("offCaption") else "lens/off", "this page has no control, so it is never switched off", "Leave it out.")
+        mo["drive"] = {"name": "Always", "idle": 0.02, "start": 1}
+        mo.setdefault("running", ALWAYS)
+        mo.setdefault("quantities", {})
+    if isinstance(mo.get("quantities"), dict) and ALWAYS not in mo["quantities"] and (still or '"%s"' % ALWAYS in json.dumps(d)):
+        mo["quantities"] = dict({ALWAYS: {"type": "table", "of": "drive", "points": [[0, 1], [1, 1]]}}, **mo["quantities"])
+    return still
+
+
+def idle_control(R, d):
+    """a control has to change something in the drawing: turn, move, fill, colour, swell or make something flow"""
+    mo = d["motion"]
+    qs, moved = mo.get("quantities") or {}, {"drive"}
+    for _ in range(len(qs) + 1):
+        more = {k for k, q in qs.items() if isinstance(q, dict) and set(x for x in LN._deps(q) if isinstance(x, str)) & moved}
+        more |= {k for e in mo.get("events") or [] if isinstance(e, dict) and e.get("when") in moved for k in e.get("set") or {}}
+        if more <= moved:
+            break
+        moved |= more
+    if any(sh.get("type") in ("charge", "flame", "spray", "spark") for p in d["parts"] for sh in p["shapes"]) or d.get("links"):
+        return
+    seen = [s.get("speed") for s in (d.get("spools") or {}).values()] + [(mo.get("glow") or {}).get("by")] + [m.get("by") for m in (d.get("materials") or {}).values() if isinstance(m, dict)]
+    seen += [x for f in d.get("flows") or [] for x in (f.get("rate"), (f.get("heat") or {}).get("by"))] + [(p.get("move") or {}).get("by") for p in d["parts"]]
+    for p in d["parts"]:
+        for sh in p["shapes"]:
+            seen += [sh.get(k) for k in ("by", "bubbles", "warm")] + [(sh.get(k) or {}).get(j) for k, j in (("level", "by"), ("pieces", "chop"), ("swells", "by")) if isinstance(sh.get(k), dict)]
+    if not any(isinstance(x, str) and x in moved for x in seen):
+        R.err("motion/drive", "the control '%s' changes nothing a reader can see in the drawing" % (mo.get("drive") or {}).get("name"),
+              "Let something follow it (a flow's `rate`, a part's `move`, a level, a `swells`, a material's `by`), or take `drive` out: a thing that stands still needs no control and no `motion`.")
+
+
 def _validate(d):
     for kept in (BLOCK_CACHE, WARM, _FINE):     # these know a subject only by its id, which a later subject may get again
         kept.clear()
@@ -3524,13 +3593,15 @@ def _validate(d):
     if not isinstance(d, dict):
         R.err("", "the file should hold one JSON object", "See the example in reference/spec.md.")
         return R, None
-    top = {"format", "starter", "orientation", "hangs", "face", "detail", "sidePictures", "outsideStep", "systems", "meta", "view", "walls", "cut", "materials", "spools", "motion", "parts", "flows", "labels", "names", "steps", "lens", "boxes", "facts", "axes", "links", "cycle"}
-    check_keys(R, "", d, top, {"format", "meta", "parts", "motion", "labels", "steps"})
+    top = {"format", "starter", "orientation", "hangs", "floats", "face", "detail", "sidePictures", "outsideStep", "systems", "likeness", "meta", "view", "walls", "cut", "materials", "spools", "motion", "parts", "flows", "labels", "names", "steps", "lens", "boxes", "facts", "axes", "links", "cycle"}
+    check_keys(R, "", d, top, {"format", "meta", "parts", "labels", "steps"})
     if d.get("orientation", "horizontal") not in ("horizontal", "upright"):
         R.err("orientation", "orientation is \"horizontal\" (the default: the axis lies left to right) or \"upright\" (the axis stands up, on a base)",
               "A blender, kettle or mixer is upright; a jet engine, hair dryer or pump lies down.")
     if "hangs" in d and (d["hangs"] is not True or d.get("orientation") != "upright"):
         R.err("hangs", "hangs is true, for an upright machine that hangs from above", "A ceiling fan: \"orientation\": \"upright\", \"hangs\": true. Leave it out for a machine that stands.")
+    if "floats" in d and (d["floats"] is not True or d.get("orientation") != "upright" or d.get("hangs")):
+        R.err("floats", "floats is true, for an upright thing that rests on nothing", "An organ of the body: \"orientation\": \"upright\", \"floats\": true. It is then drawn without a shadow under it. Leave it out for a thing that stands or lies.")
     if d.get("outsideStep", "faded") not in ("faded", "white"):
         R.err("outsideStep", "outsideStep is \"faded\" (the default) or \"white\"", "Write \"white\" to draw what a step is not about in white paper and ink, or leave it out.")
     if d.get("sidePictures", "book") not in ("scene", "book"):
@@ -3544,8 +3615,10 @@ def _validate(d):
     draft = SR.still(R, d)
     import copy
     d = copy.deepcopy(d)       # housings and stands become plain shapes; the author's data stays as it is
-    if not EX.expand(R, d, check_keys) or not BL.expand(R, d, check_keys):
+    SF.curved(R, d)
+    if R.errors or not EX.expand(R, d, check_keys) or not BL.expand(R, d, check_keys):
         return R, None
+    still = without_control(R, d)
     shelves = {(i, j): sh.pop("_shelves") for i, p in enumerate(d["parts"]) for j, sh in enumerate(p["shapes"]) if "_shelves" in sh}      # only for a message
     C = Ctx(d)
     C.rows = []
@@ -3606,7 +3679,7 @@ def _validate(d):
             if "rivets" in v:
                 numlist(R, mp + "/rivets", v["rivets"], 4)
     # motion
-    mo = d.get("motion") or {}
+    mo = d["motion"]
     if check_keys(R, "motion", mo, {"drive", "quantities", "running", "glow", "gauges", "hand", "events"}, {"drive", "quantities", "running"}):
         dr = mo.get("drive") or {}
         if check_keys(R, "motion/drive", dr, {"name", "idle", "start", "off", "labels", "kind"}, {"name", "idle", "start"}):
@@ -3617,6 +3690,8 @@ def _validate(d):
             num(R, "motion/drive/start", dr.get("start"), 0.05, 1)
             if is_num(dr.get("idle")) and is_num(dr.get("start")) and dr["start"] <= dr["idle"]:
                 R.err("motion/drive/start", "the starting setting must be above idle", "Pick a working setting above idle.")
+            if dr.get("kind", "lever") == "lever" and is_num(dr.get("idle")) and 0.02 <= dr["idle"] < 0.1 and not still:
+                R.warn("motion/drive/idle", "at %g the words for off and idle beside the lever lie on one another" % dr["idle"], "Write 0.15 or so; or make it a \"switch\", which has two positions.")
             nl = (2, 3) if dr.get("kind") == "switch" else (3,)
             lb = dr.get("labels")
             if "labels" in dr and not (isinstance(lb, list) and len(lb) in nl and all(isinstance(x, str) and 0 < len(x) <= 8 for x in lb)):
@@ -3626,7 +3701,7 @@ def _validate(d):
                 bad = next(x for x in lb if " " in x.strip())
                 R.err("motion/drive/labels", "each control label is a single word; '%s' has %d" % (bad, len(bad.split())), "Write one word, for example \"%s\"." % bad.split()[0])
         qs = mo.get("quantities") or {}
-        seen = {"drive"}
+        seen = set() if still else {"drive"}
         for k, q in qs.items():
             qp = "motion/quantities/" + k
             if not isinstance(q, dict) or q.get("type") not in QTYPES:
@@ -3667,7 +3742,10 @@ def _validate(d):
             for r_ in refs:
                 if t == "lag" and isinstance(r_, str) and r_ in qs:
                     continue
-                if not isinstance(r_, str) or r_ not in seen:
+                if still and r_ == "drive" and k != ALWAYS:
+                    R.err(qp, "it reads the control (drive), and this page has none", "Read \"always\" (1 all the time) or an earlier quantity, or give the page a control: \"drive\": {\"name\": \"Light\", \"idle\": 0.2, \"start\": 0.6}.")
+                    continue
+                if not isinstance(r_, str) or r_ not in seen and k != ALWAYS:
                     R.err(qp, "refers to '%s' before it is defined" % r_, "List quantities in order, each after the ones it reads (drive comes first); a lag may follow a later target.")
             seen.add(k)
         if mo.get("running") not in C.quantities:
@@ -3693,7 +3771,9 @@ def _validate(d):
                         R.err(ep + "/set", "set names what changes: the drive or a state quantity", "For example \"set\": {\"drive\": 0, \"snapped\": 1}.")
                     else:
                         for k_, v_ in st_.items():
-                            if k_ == "drive":
+                            if k_ == "drive" and still:
+                                R.err(ep + "/set/drive", "this page has no control to set", "Set a state, or give the page a \"drive\".")
+                            elif k_ == "drive":
                                 num(R, ep + "/set/drive", v_, 0, 1)
                             elif k_ in states:
                                 num(R, ep + "/set/" + k_, v_, -10, 10)
@@ -3892,6 +3972,10 @@ def _validate(d):
         for j, c in enumerate(listof(R, fp + "/parts", f.get("parts"))):
             if check_keys(R, fp + "/parts/%d" % j, c, {"part", "from", "to"}, {"part"}) and c.get("part") not in C.parts:
                 R.err(fp + "/parts/%d/part" % j, "unknown part %r" % c.get("part"), "Name a part id.")
+    if still:
+        mo["still"] = True
+    elif not R.errors:
+        idle_control(R, d)
     flow_ids = SafeSet(f.get("id") for f in d.get("flows") or [] if isinstance(f, dict) and isinstance(f.get("id"), str))
     for i, f in enumerate(d.get("flows") or []):
         if isinstance(f, dict) and not isinstance(f.get("id"), str):
@@ -4026,7 +4110,9 @@ def _validate(d):
                 R.err(sp + "/hold", "hold names quantities and the values this step shows them at", "For example \"hold\": {\"heat\": 1} shows the element glowing in this step.")
             else:
                 for k_, v_ in hd.items():
-                    if k_ == "drive":
+                    if k_ == "drive" and still:
+                        R.err(sp + "/hold/drive", "this page has no control to hold", "Hold a quantity, or give the page a \"drive\".")
+                    elif k_ == "drive":
                         num(R, sp + "/hold/drive", v_, 0, 1)
                     elif k_ in C.quantities:
                         num(R, sp + "/hold/" + k_, v_, -10, 10)
@@ -4094,8 +4180,8 @@ def _validate(d):
                         R.err(mp + "/spool", "unknown spool", "Name the spool this arrow turns with.")
                 else:
                     check_keys(R, mp, m, {"type", "kind", "points", "dots", "pack", "arrow", "rate", "delay", "grade"}, {"type", "kind", "points", "rate"})
-                    if m.get("kind") not in ("cold", "hot", "liquid", "move", "smoke", "powder"):
-                        R.err(mp + "/kind", "a lens flow is cold, hot, liquid, smoke, powder or move", "Pick cold (blue), hot (orange), liquid (teal), smoke (grey), powder (brown) or move (red, a part changing position).")
+                    if m.get("kind") not in ("cold", "hot", "liquid", "move", "smoke", "powder", "steam", "blood-red", "blood-blue", "light"):
+                        R.err(mp + "/kind", "a lens flow is cold, hot, liquid, steam, light, blood-red, blood-blue, smoke, powder or move", "Pick cold (blue), hot (orange), liquid (teal), steam (pale grey), light (yellow), blood-red, blood-blue, smoke (grey), powder (brown) or move (red, a part changing position).")
                     if m.get("rate") not in C.quantities:
                         R.err(mp + "/rate", "unknown quantity %r" % m.get("rate"), "Name the quantity that drives it.")
                     if not isinstance(m.get("points"), list) or len(m["points"]) < 2:
@@ -4213,6 +4299,8 @@ def _validate(d):
             R.err(fp + "/source/name", "the source's name does not fit on one line of the card", "Name the site and the page in a few words: \"Wikipedia, Kettle\".")
     # then what the build decides: lens shorthand, the framing, the label slots
     check_scope(R, d)
+    if not any(e.startswith("parts/") for e in R.errors):
+        LK.check(sys.modules[__name__], R, d, draft)
     if not R.errors and not draft:
         SR.another(R, d)
         if d.get("sidePictures") != "scene":
@@ -4244,6 +4332,15 @@ def _validate(d):
         out["facts"] = []
     for (i, j), v in shelves.items():
         out["parts"][i]["shapes"][j]["_shelves"] = v
+    if SF.swelling(out):        # one body at both ends of the way; everything else is laid out as it is on the opening page
+        for v_ in (0.0, 1.0):
+            both = copy.deepcopy(out)
+            SF.stand(both, {sh["swells"]["by"]: v_ for sh in SF.swelling(both)})
+            SO.check(R, both, ext_t)
+            if R.errors:
+                R.errors[-1] += " (This is so where the shape that swells has %s.)" % ("its first outline" if v_ == 0 else "its outline `to`")
+                return R, None
+        SF.stand(out, LN.step_state(out, None))
     for q in SO.check(R, out, ext_t):       # one body first: a close-up of a loose part is no use
         if q["node"].sh.get("loose"):
             R.notes.append("left apart on purpose: %s (%s)" % (SO.label(q["node"]), q["node"].sh["loose"]))
@@ -4260,6 +4357,8 @@ def _validate(d):
     if not R.errors:
         BL.strikes(R, out, bare, ext_t)
         SO.springs(R, out, ext_t)
+    if not R.errors:
+        LK.measure(R, out)
     check_open(R, out, ext_t)
     if not R.errors:
         solid_grip(R, out)
@@ -4299,6 +4398,9 @@ def _validate(d):
         R.err("labels", "the lines of the labels cross as the crank turns, wherever the build puts them", "Leave out one of the labels of the parts that move, or make it a small name under names.")
         return R, None
     states, sight = got
+    if not R.errors:
+        LK.seen(sys.modules[__name__], R, out, center, dist, off, sight)
+        out.pop("likeness", None)
     if not R.errors:
         NM.place(sys.modules[__name__], R, out, center, dist, off, scene, states, sight)      # last: nothing moves for them
         if out.get("systems") and not R.errors:

@@ -1,6 +1,6 @@
-# Describing a real machine, and writing like the book
+# Describing a real thing, and writing like the book
 
-Two things make a page good: a machine with believable proportions, and words that read like a children's reference book. This guide covers both. It names the examples (`examples/jet-engine.json`, the canonical page; `water-pump.json`, written with defaults only; `hair-dryer.json`; `ducted-fan.json`; `petrol-engine.json`, the one with a crank, valves and gears) as illustrations, but everything you need is here and in `spec.md`.
+Two things make a page good: a machine or an organ with believable proportions, and words that read like a children's reference book. This guide covers both. It names the examples (`examples/jet-engine.json`, the canonical page; `water-pump.json`, written with defaults only; `hair-dryer.json`; `ducted-fan.json`; `petrol-engine.json`, the one with a crank, valves and gears; `eye.json`, the organ) as illustrations, but everything you need is here and in `spec.md`.
 
 ## 1. Pick one real, named object and find its proportions
 
@@ -126,6 +126,22 @@ A drill, a vacuum cleaner or a leaf blower is a round case with something at its
 - <!-- guide: canister -->**A wheel at the side** is a short, wide `tube` straight across: two points with the same height below the axis and the same s, for example `[[5.26, 13, 51.2], [6.16, 13, 41.7]]`, with a small `bore`. For a height y and a distance z toward the reader, r is the root of y² + z², and phi the angle whose tangent is y / z.<!-- /guide -->
 - <!-- guide: round hand-tool -->**A dial** is a short `cylinder` with `"axis": "round"` at phi 60 to 90, or at -90: its face looks at the reader. A white one a little longer than the black one around it makes a dial; its needle is a thin plate.<!-- /guide -->
 - <!-- guide: hand-tool canister -->**What the machine works on** (a block of wood, a carpet, a pile of leaves) may stand apart when the story needs it: one plain piece with `"loose": "the wood is what is being drilled, not a part of the drill"`. Keep it small and close: it counts for the framing.<!-- /guide -->
+
+## 5g. Things that stand still
+
+- **Begin with the wall that everything is in**, as one closed band, then what it holds, from outside in. Two walls that belong together must touch somewhere (a neck, a pad): nothing hangs.
+- **Steps without a motor** follow what the thing does: what is in it, what holds that, what keeps it from getting out, what comes of it. Or they follow a path: up through a volcano, in through a filter.
+- **An empty space is a part of the story** (the gap in a thermos): leave it empty and say so in the label of the wall beside it.
+- Show a change if the real thing has one: a level that rises (`contents`, `level`), a wire that glows, a colour that turns (`becomes`).
+
+## 5h. Organs
+
+1. **Choose the cut that anatomy books choose** (an eye from top to bottom, a heart from the front) and say in `drawingLabel` which side is seen: a left eye, from the temple. Then up, down, left and right are fixed for every vessel, muscle and nerve.
+2. **Trace a section drawing**: the outline first, in millimetres, then each coat inside it with a cut layer of its own. A thin coat may be drawn two or three times too thick, so that it can be seen; an order or a side is never changed.
+3. **Give each tissue its role** (`muscle`, `bone`, `nerve`, `artery`, `vein`) and keep to it: red is blood from the lungs, blue is blood going back to them.
+4. **What moves is the point**: a chamber that squeezes, a pupil that narrows. Use `swells`, slowly enough to watch, and let a step `sweep` it.
+5. **What the body looks at, hears or carries** may stand beside the organ, small and `loose` (a candle before an eye).
+6. **Say what is left out**, and never a word about illness unless it is the topic: no advice, no cures.
 
 ## 6. Motion
 

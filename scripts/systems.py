@@ -13,8 +13,8 @@ import route as RO
 
 COLOURS = ("blue", "red", "yellow", "green")    # in the order they are given out: the first three differ for colour-blind readers too
 SPEC = RO.LAYOUT["legend"]
-NEAR = {"cold": "blue", "gas": "blue", "liquid": "blue", "hot": "red", "electric": "yellow", "oil": "yellow"}   # what a flow would melt into
-CLEAR = ("glass", "plastic-clear")
+NEAR = {"cold": "blue", "gas": "blue", "liquid": "blue", "hot": "red", "blood-red": "red", "blood-blue": "blue", "light": "yellow", "electric": "yellow", "oil": "yellow"}   # what a flow would melt into
+CLEAR = tuple(sorted(OL.CLEAR))
 
 
 def paintable(d, sh):
@@ -130,7 +130,7 @@ def place(V, R, d, center, dist, off, scene, states, sight):
     for i, s in enumerate(S):
         if not any(V.more_points(d, p, base, sight, cuts0, 1) for p in s["parts"]):
             R.warn("systems/%d" % i, "nothing of '%s' can be seen in the opening view, so the legend names a colour the reader does not find" % s["name"], "Open the cut wider, add a part of it that shows, or leave the system out.")
-    texts = [r for k in [None, "off"] + list(range(len(steps))) for nm, r in V.page_blocks(d, k).items() if "of the page" not in nm]
+    texts = [r for k in V.captions_of(d) for nm, r in V.page_blocks(d, k).items() if "of the page" not in nm]
     texts += [r for st in states.values() for r in st["world"]["rects"]] + [n["box"] for n in d.get("names") or []]
     texts = [list(r) for r in {tuple(round(v, 1) for v in r) for r in texts}]
     lines = [P for st in states.values() for P in rests(d, F, st)] + [P for r in d["routes"].values() for N in r.get("names") or [] if N for P in N]

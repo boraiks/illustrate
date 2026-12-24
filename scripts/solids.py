@@ -9,6 +9,7 @@ import expand as EX
 import mech as MX
 import moves as MV
 import outline as OL
+import soft as SF
 import windows as WN
 
 SKIP = {"contents", "flame", "spray", "charge", "spark", "pool"}
@@ -330,7 +331,11 @@ def nodes_of(d, step):
                             s += p["step"]
                     else:
                         q = [F.point(x) for x in p]
-                    polyline(n, [OL.loc(*x) for x in q], sh["radius"], step)
+                    if sh.get("radii"):
+                        n.dist, n.void = SF.distance(SF.along(F, sh, max(step, 1e-3)))
+                        n.pts = [q for c, r in SF.rings(F, sh, max(step, 1e-3), 12) for q in ([] if sh.get("bore") else [c]) + r]
+                    else:
+                        polyline(n, [OL.loc(*x) for x in q], sh["radius"], step)
                 elif t == "handle":
                     polyline(n, [OL.loc(*F.point(x)) for x in sh["path"]], min(sh["width"], sh.get("depth", sh["width"])) / 2, step)
                 elif t == "coil":

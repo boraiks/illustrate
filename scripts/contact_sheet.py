@@ -28,7 +28,7 @@ MORE += [("kettle", {"kind": "whistling", "steam": True}), ("fruit", {"kind": "b
 STATES = {"snapDisc": [{"bend": -1}, {"bend": 1, "hot": 1}], "contacts": [{"open": 0}, {"open": 1}], "bimetal": [{"bend": 0}, {"bend": 1, "hot": 1}], "spring": [{"squash": 1}, {"squash": -1}], "syringe": [{"push": 0}, {"push": 1}],
           "thermometer": [{"level": 0}, {"level": 1}], "balloon": [{"fill": 0}, {"fill": 1}], "battery": [{"level": 1}, {"level": 0.15}], "tap": [{"open": 0}, {"open": 1}], "flapValve": [{"open": 0}, {"open": 1}], "umbrella": [{"bend": 1}, {"bend": -1}, {"open": 0}],
           "reverserEngine": [{"open": 0}, {"open": 1}], "blender": [{"food": "whole"}, {"food": "chopped"}, {"food": "smooth"}], "door": [{}, {"open": 1}], "bucket": [{"fill": 0.1}, {"fill": 1}],
-          "coffeeBeans": [{}, {"ground": True}], "burrs": [{"open": 0}, {"open": 1}], "coffeePress": [{"push": 0}, {"push": 1}], "tyreValve": [{"open": 0}, {"open": 1}], "toaster": [{"up": False}, {}], "hairDryer": [{}, {"diffuser": True}]}
+          "coffeeBeans": [{}, {"ground": True}], "burrs": [{"open": 0}, {"open": 1}], "coffeePress": [{"push": 0}, {"push": 1}], "tyreValve": [{"open": 0}, {"open": 1}], "toaster": [{"up": False}, {}], "eyeball": [{"open": 0}, {"open": 1}, {"pupil": "slit", "color": "leaf"}, {"pupil": "bar", "color": "brass"}], "heart": [{"squeeze": 0}, {"squeeze": 1}], "tooth": [{}, {"cut": True}], "hairDryer": [{}, {"diffuser": True}]}
 
 
 def lists(lib):
@@ -64,7 +64,7 @@ def main():
     pieces = json.loads((HERE / "pieces.json").read_text(encoding="utf-8"))["pieces"]
     sample = validate.validate(json.loads((ROOT / "examples" / "blender.json").read_text(encoding="utf-8")))[1]   # with its silhouette
     flat = "\n".join((RT / f).read_text(encoding="utf-8") for f in ("pictures-base.js", "pictures-more.js", "pictures.js"))
-    solid = "\n".join((RT / f).read_text(encoding="utf-8") for f in ("book.js", "scenes.js", "props.js", "props-book.js", "props-states.js"))
+    solid = "\n".join((RT / f).read_text(encoding="utf-8") for f in ("book.js", "scenes.js", "props.js", "props-book.js", "props-states.js", "props-body.js"))
     cells = []
     outdoors = {"Outdoors": "field", "Water": "field", "Vehicles and engines": "field"}
     for k, p in lib["props"].items():

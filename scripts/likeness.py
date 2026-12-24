@@ -1,0 +1,103 @@
+"""Is the drawing like the real thing? `likeness` says in data what that thing is known by: parts that must be seen on the
+opening page, and proportions with the page that gives them; the build looks and measures. It cannot know whether the list is
+right, nor see a wrong colour, a wrong order or a part that was forgotten: that takes a look at a real section drawing
+(SKILL.md, Look at it). Python standard library only."""
+import names as NM
+import outline as OL
+
+WAYS = ("length", "across")
+
+
+def is_num(v):
+    return isinstance(v, (int, float)) and not isinstance(v, bool)
+
+
+def pieces(d):
+    """{part id or shape name: (part id, its shapes)}"""
+    out = {}
+    for p in d["parts"]:
+        for sh in p["shapes"]:
+            if sh.get("name"):
+                out.setdefault(sh["name"], (p["id"], []))[1].append(sh)
+    out.update({p["id"]: (p["id"], p["shapes"]) for p in d["parts"]})
+    return out
+
+
+def check(V, R, d, draft):
+    """`likeness` as written"""
+    k = d.get("likeness")
+    if k is None:
+        if d.get("starter") == "organ" and not draft:
+            R.err("likeness", "the page does not say what this organ is known by", "Look at a section drawing of the real one and write \"likeness\": {\"knownBy\": [parts or shapes], \"proportions\": [...]} (py scripts/start.py --table likeness proportion).")
+        return
+    if not isinstance(k, dict):
+        R.err("likeness", "likeness is an object {knownBy, proportions}", "See reference/spec.md, Likeness.")
+        return
+    if not V.check_keys(R, "likeness", k, {"knownBy", "proportions"}, {"knownBy", "proportions"}):
+        return
+    have, K, P = pieces(d), k["knownBy"], k["proportions"]
+    if not isinstance(K, list) or not 3 <= len(K) <= 8 or not all(isinstance(x, str) for x in K):
+        R.err("likeness/knownBy", "knownBy lists 3 to 8 parts or shapes", "Name what a reader of anatomy or of machines would look for first.")
+    else:
+        for i, x in enumerate(K):
+            if x not in have:
+                R.err("likeness/knownBy/%d" % i, "no part or shape is called '%s'" % x, "Use a part id or a shape's name.")
+    if not isinstance(P, list) or not 1 <= len(P) <= 5:
+        R.err("likeness/proportions", "proportions lists 1 to 5 measures", "Each is {\"what\": ..., \"of\": [part, \"across\"], \"to\": [part, \"length\"], \"is\": [low, high], \"source\": {...}}.")
+        return
+    for i, q in enumerate(P):
+        path = "likeness/proportions/%d" % i
+        if not V.check_keys(R, path, q, {"what", "of", "to", "is", "source"}, {"what", "of", "to", "is", "source"}):
+            continue
+        V.check_text(R, path + "/what", q["what"], 16, name="measure")
+        for e in ("of", "to"):
+            v = q[e]
+            if not (isinstance(v, list) and len(v) == 2 and isinstance(v[0], str) and v[1] in WAYS):
+                R.err(path + "/" + e, "should be [part or shape, \"length\" or \"across\"]", "length is measured along s, across is the full width.")
+            elif v[0] not in have:
+                R.err(path + "/" + e, "no part or shape is called '%s'" % v[0], "Use a part id or a shape's name.")
+        w = q["is"]
+        if V.numlist(R, path + "/is", w, 2, 0.001, 1000) and w[0] >= w[1]:
+            R.err(path + "/is", "is runs from the smaller share to the larger", "Write [low, high]: real ones differ, so leave room, for example [0.36, 0.44].")
+        if not draft:
+            V.check_source(R, path + "/source", q["source"])
+
+
+def size(d, key, way):
+    pid, shapes = pieces(d)[key]
+    pts = OL.sample_parts({"walls": d.get("walls"), "parts": [{"id": pid, "shapes": [sh for sh in shapes if not sh.get("auto")]}]}, 0.5, 48)
+    if not pts:
+        return 0.0
+    span = lambda k: max(p[k] for p in pts) - min(p[k] for p in pts)
+    return span(1) if way == "length" else max(span(0), span(2))
+
+
+def measure(R, d):
+    """the proportions as drawn (on the opening page) beside those of the real thing"""
+    said = []
+    for i, q in enumerate((d.get("likeness") or {}).get("proportions") or []):
+        a, b = size(d, *q["of"]), size(d, *q["to"])
+        if b < 1e-6:
+            R.err("likeness/proportions/%d/to" % i, "'%s' draws nothing to measure by" % q["to"][0], "Measure by a solid part.")
+            continue
+        v, (lo, hi) = a / b, q["is"]
+        if not lo <= v <= hi:
+            R.err("likeness/proportions/%d" % i, "%s: in the drawing it is %.2f (%.3g to %.3g), in the real thing %.3g to %.3g" % (q["what"], v, a, b, lo, hi),
+                  "Make '%s' about %.3g %s, or '%s' about %.3g." % (q["of"][0], (lo + hi) / 2 * b, "long" if q["of"][1] == "length" else "wide", q["to"][0], a / ((lo + hi) / 2)))
+        else:
+            said.append("%s %.2f" % (q["what"], v))
+    if said:
+        R.notes.append("proportions as in the real thing: %s" % "; ".join(said))
+
+
+def seen(V, R, d, center, dist, off, sight):
+    """can everything it is known by be seen on the opening page?"""
+    K = (d.get("likeness") or {}).get("knownBy") or []
+    if not K:
+        return
+    eye, base, cuts, have = NM.Eye(sight, d), OL.Camera(center, dist, off=off), (d.get("cut") or {}).get("layers") or {}, pieces(d)
+    for i, x in enumerate(K):
+        n = {"part": have[x][0]} if any(p["id"] == x for p in d["parts"]) else {"part": have[x][0], "shape": x}
+        if not NM.targets(V, d, n, eye, base, cuts)[0][0]:
+            R.err("likeness/knownBy/%d" % i, "'%s' cannot be seen on the opening page: something stands before it, or the cut has taken it away" % x,
+                  "Open the layer before it wider, give it a narrower cut layer of its own so that more of it stays, or name what the reader does see.")

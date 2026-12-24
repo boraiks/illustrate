@@ -7,6 +7,7 @@ unobstructed, whether it is cropped, whether it is seen edge-on, whether there i
 little context. The best view becomes the step's eye, at and show list, with marks placed on it. Any view, chosen
 or written by hand, is then measured by the same gate. Standard library only.
 """
+import json
 import math
 import pathlib
 import re
@@ -18,8 +19,8 @@ import outline as OL
 import solids as SO
 
 HALF = (-100.0, 80.0)           # the lens's half section removes this wedge round the axis (LOOK.lens.half)
-CLEAR = {"glass", "plastic-clear"}
-LIQ_BODY = {"water": 0.32, "milk": 0.9, "juice": 0.78, "smoothie": 0.84, "soup": 0.88, "oil": 0.6, "coffee": 0.9, "none": 0.0}
+CLEAR = OL.CLEAR
+LIQ_BODY = {"water": 0.32, "milk": 0.9, "juice": 0.78, "smoothie": 0.84, "soup": 0.88, "oil": 0.6, "coffee": 0.9, "blood": 0.85, "blood-blue": 0.85, "lava": 0.9, "none": 0.0}
 LENS_LIQUID = 0.45              # in the lens a liquid is drawn this much clearer, so what is in it shows
 FOV = 30.0
 GRID = 32
@@ -259,12 +260,14 @@ def measure(P, E, T, fov=FOV, G=GRID):
     disc = math.pi * (G / 2) ** 2
     ins = _INSIDE[G]   # count only what the circle shows
     zb = {c: v for c, v in zb.items() if c in ins}; soft = {c: v for c, v in soft.items() if c in ins}; seen = seen & ins
-    tcells, keys, depths = [], {}, []
+    tcells, keys, depths, through = [], {}, [], {}
     for c in set(zb) | set(soft):
         a = zb.get(c)
         s = soft.get(c)
         if a and (not s or a[0] <= s[0] or a[2] == "target"):
             keys[a[1]] = keys.get(a[1], 0) + 1
+            if s and s[0] < a[0]:       # a see-through part of the subject with another part of it behind: both are seen
+                through[s[1]] = through.get(s[1], 0) + 1
             if a[2] == "target":
                 tcells.append(c); depths.append(a[0])
         elif s:
@@ -311,7 +314,7 @@ def measure(P, E, T, fov=FOV, G=GRID):
         a = zb.get(c)
         if a and a[2] == "context":
             occ[a[1]] = occ.get(a[1], 0) + 1
-    return {"keys": keys, "caps": caps, "occ": occ, "share": share, "unob": unob, "crop": crop, "ratio": ratio, "parts": parts, "depth": depth, "context": context, "seen": len(seen) / disc, "detail": detail}
+    return {"keys": keys, "through": through, "caps": caps, "occ": occ, "share": share, "unob": unob, "crop": crop, "ratio": ratio, "parts": parts, "depth": depth, "context": context, "seen": len(seen) / disc, "detail": detail}
 
 
 def statistics_std(xs):
@@ -951,7 +954,7 @@ def auto_marks(d, view, target_ids, step):
                 if len(best_run) >= 3 and len(pts) >= 2 and pts[-1] != best_run[-1]:
                     pts.append(best_run[-1])
                 if len(pts) >= 2:
-                    marks.append({"type": "flow", "kind": f["kind"] if f.get("kind") in ("liquid", "smoke", "powder") else ("hot" if f.get("kind") in ("hot", "electric") else "cold"),
+                    marks.append({"type": "flow", "kind": f["kind"] if f.get("kind") in ("liquid", "smoke", "powder", "steam", "blood-red", "blood-blue", "light") else ("hot" if f.get("kind") in ("hot", "electric") else "cold"),
                                   "points": pts, "dots": 4, "arrow": True, "rate": f["rate"]})
                     break
                 continue
@@ -973,7 +976,7 @@ def auto_marks(d, view, target_ids, step):
                 pts.append([round(ri + 0.5 * (OL.interp(f["outer"], s) - ri), 3), round(s, 3), round(phf, 1)])
             if f.get("back"):
                 pts.reverse()
-            kind = "hot" if f.get("kind") == "hot" or f.get("heat") else ("liquid" if f.get("kind") == "liquid" else "cold")
+            kind = "hot" if f.get("kind") == "hot" or f.get("heat") else (f["kind"] if f.get("kind") in ("liquid", "steam", "blood-red", "blood-blue", "light") else "cold")
             marks.append({"type": "flow", "kind": kind, "points": pts, "dots": 4, "arrow": True, "rate": f["rate"]})
             break
     return marks[:3]
@@ -1026,7 +1029,7 @@ def sight(d, step, view, look):
         if solid and (sh["type"] == "plate" and not half and not any(isinstance(q[0], str) for q in sh["outline"]) or sh["type"] == "revolve" and not sh.get("windows")):
             walls.append((sh["name"], sh, half_of(d, sh) if half else None))
         else:
-            items.append((p["id"], sh, "context", half))
+            items.append((p["id"], sh, "target" if sh["name"] in mine else "context", half))       # (what is see-through and the subject is what is looked at, however clear)
     if not mine or not any(n not in mine for n, _, _ in walls):
         return None
     F = OL.Frame(d)
@@ -1154,6 +1157,37 @@ def round_the_wall(d, step, view, order, hints, prev, ext):
         got, m, fails = solve(d, order, dict(hints, hide=away), prev, ext)
         if not got or fails:
             return None
+    return None
+
+
+def past_the_wall(d, step, view, wall, look, hints, prev, ext):
+    """what to write when a wall still fills a close-up from every side and leaving it out leaves nothing round the subject: the
+    first change of the subject's own data after which a view was found and measured; None when none helped"""
+    shapes = {sh["name"]: (p["id"], sh) for p in d["parts"] for sh in p["shapes"]}
+    pid, sh = shapes[wall]
+    cap, base = view["caption"], {k: v for k, v in hints.items() if k != "hide"}
+
+    def works(ids, h):
+        got, _, fails = solve(d, ids, h, prev, ext)
+        return got and not fails and not walled(d, step, dict(got, caption=cap), set(ids))
+    if sh["type"] == "revolve" and sh.get("whole") and not sh.get("spool") and not sh.get("clip"):
+        for name in [k for k, v in ((d.get("cut") or {}).get("layers") or {}).items() if v[1] - v[0] >= 60]:
+            kept = dict(sh)
+            sh.pop("whole")
+            sh["layer"] = name
+            _DENSE.clear()
+            ok = works(look, base)
+            sh.clear()
+            sh.update(kept)
+            _DENSE.clear()
+            if ok:
+                return "Let the cut open '%s': in its shape write \"layer\": \"%s\" in place of \"whole\": true. The close-up then looks into it (the build tried it)." % (wall, name)
+    for ids, recipe in ((list(look) + [pid], "section"), (list(look) + [pid], None), (list(look), "inside")):
+        for side in (None, "front-quarter", "above", "side"):
+            h = dict(base, **({"recipe": recipe} if recipe else {}), **({"from": side} if side else {}))
+            if works(ids, h):
+                asked = {"caption": cap, "look": ids, **({"recipe": recipe} if recipe else {}), **({"from": side} if side else {})}
+                return "Write \"lens\": %s (the build tried it: it then reads)." % json.dumps(asked)
     return None
 
 
@@ -1297,7 +1331,8 @@ STOP = {"the", "a", "an", "its", "his", "her", "their", "our", "this", "these", 
 PREP = {"in", "on", "under", "inside", "of", "at", "from", "through", "behind", "beside", "round", "around", "into", "below",
         "above", "with", "that", "which", "who", "by", "to", "for", "near", "over", "between", "across", "along", "onto", "off", "out", "where", "while"}
 FLOW_WORDS = {"cold": {"air", "stream", "flow", "breeze", "draught", "wind", "cold", "cool"}, "hot": {"gas", "heat", "exhaust", "stream", "flow", "air", "steam", "hot", "warm"},
-              "electric": {"electricity", "power", "current", "spark"}, "liquid": {"water", "liquid", "stream", "flow", "jet"}, "powder": {"powder", "ground", "coffee", "flour", "dust", "grain", "stream", "flow"}}
+              "electric": {"electricity", "power", "current", "spark"}, "liquid": {"water", "liquid", "stream", "flow", "jet"}, "powder": {"powder", "ground", "coffee", "flour", "dust", "grain", "stream", "flow"},
+              "steam": {"steam", "vapour", "stream", "flow"}, "blood-red": {"blood", "stream", "flow"}, "blood-blue": {"blood", "stream", "flow"}, "light": {"light", "ray", "rays", "beam", "beams"}}
 TYPE_WORDS = {"toothed": {"tooth", "teeth", "toothed", "gear", "cog", "ring"}, "knife": {"blade", "knife", "cutter"}, "blades": {"blade", "vane", "fan", "rotor"},
               "coil": {"coil", "wire", "element", "winding"}, "knob": {"knob", "dial"}, "spout": {"spout", "lip"}, "handle": {"handle", "grip"},
               "ring": {"ring"}, "tube": {"tube", "pipe", "hose", "cable", "wire"}, "plate": {"plate", "fin"}, "flame": {"flame", "fire"}, "spray": {"spray", "fuel"},
@@ -1685,7 +1720,7 @@ def said_to_act(cap):
 def named_share(d, step, look, cap, m, built=None):
     """the share of the circle the part the caption names covers (None when the caption names no single part)"""
     head = caption_head(cap)
-    keys = m.get("keys") or {}
+    keys, more = m.get("keys") or {}, m.get("through") or {}
     if not head or not keys:
         return None
     for p in d.get("parts", []):
@@ -1694,7 +1729,7 @@ def named_share(d, step, look, cap, m, built=None):
         if head[0] in set(words_of(p["id"])) | set(words_of(p.get("name", ""))) | {w for sh in p.get("shapes", []) for w in words_of(sh.get("name", "")) if not re.match(r"^%s-\d+$" % re.escape(p["id"]), sh.get("name", ""))}:
             bp = next((q for q in (built or d).get("parts", []) if q.get("id") == p["id"]), p)
             names = {sh.get("name") for sh in bp.get("shapes", [])} - {None}
-            n = sum(v for k, v in keys.items() if k.split("#")[0] in names or k.split("-pieces")[0] in names)
+            n = sum(v for part in (keys, more) for k, v in part.items() if k.split("#")[0] in names or k.split("-pieces")[0] in names)
             return n / (math.pi * (GRID / 2) ** 2)
     return None
 

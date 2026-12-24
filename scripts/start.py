@@ -25,15 +25,19 @@ SAME = 0.6          # so many of its shapes untouched, and the machine is still 
 # what each starter is a true, plain drawing of as it stands: under such a title its shapes may stay, sizes changed only for the
 # sake of change make nothing better. (`round` and `crank` are no machine in particular)
 SELF = {"hand-tool": r"(?:(?:hand|cordless|electric|power|pistol-grip) )*drill(?:[- ]driver)?", "canister": r"(?:(?:canister|cylinder|household|electric|bagged) )*(?:vacuum(?: cleaner)?|hoover)", "jar": r"(?:(?:jug|kitchen|electric|countertop) )*blender",
-        "open-blades": r"(?:(?:desk|table|electric|cooling) )*fan", "hanging": r"(?:electric )?ceiling fan", "hand-pump": r"(?:bicycle|bike|floor|tyre|tire)(?: air)? pump", "box": r"(?:electric )?door ?(?:chime|bell)", "rooms": "submarine"}
+        "open-blades": r"(?:(?:desk|table|electric|cooling) )*fan", "hanging": r"(?:electric )?ceiling fan", "hand-pump": r"(?:bicycle|bike|floor|tyre|tire)(?: air)? pump", "box": r"(?:electric )?door ?(?:chime|bell)", "rooms": "submarine",
+        "still": r"(?:thermos(?: flask| bottle)?|(?:steel )?vacuum (?:flask|bottle)|insulated bottle)"}
 # what the real ones have that the starter lacks or shows otherwise: named when a page is still the starter piece for piece
 REAL = {"hand-tool": "a chuck key or a keyless chuck's ribbed sleeve, a switch for left and right, a side handle", "canister": "a carrying handle on top, a coiled cord, a row of slots where the air leaves",
         "jar": "a pouring lip, a measuring cap in the lid, buttons in place of the knob", "open-blades": "three or five blades of another outline, a tilting joint, buttons on the foot", "hanging": "four or five blades of wood, a lamp below, a pull chain",
-        "hand-pump": "a T-shaped handle with rubber grips, a round pressure gauge, a hose head with a lever, two fold-out feet", "box": "a bell push, tubes in place of bars, a cover with slots", "rooms": "a sail of another outline, more tanks, a deck gun or missile tubes"}
+        "hand-pump": "a T-shaped handle with rubber grips, a round pressure gauge, a hose head with a lever, two fold-out feet", "box": "a bell push, tubes in place of bars, a cover with slots", "rooms": "a sail of another outline, more tanks, a deck gun or missile tubes",
+        "still": "a cup that screws on over the stopper, a handle, a pouring button, a silvered glass bottle with its sealed tip"}
 ALIKE = 0.55        # so many of the starter's pieces still about where they were, and the machine still has the starter's outline
 
 # for each kind: the machines it is for; the sections of spec.md and authoring.md it needs beside the common ones; the field
 # tables beside those of the keys that its starter uses
+# (`still` and `organ` are two kinds, though both stand still: an organ needs tissue, limbs, blood and a list of what the real one
+# is known by; a made thing needs none of these, and would only be led astray by them)
 KINDS = {
     "round": ("a round case, lying or standing, with air or water through it or a motor in it: a hair dryer, a leaf blower, a water pump, a motor, a jet engine, a ducted fan, an electric toothbrush",
               ["A handle cut open", "A slender machine that stands", "A part that rocks or vibrates"], ["3.", "4.", "5.", "5f."], ["shape:port", "shape:coil", "shape:handle", "shape:plate", "shape:tube", "shape:cylinder", "shape:box", "glow", "move", "event"]),
@@ -53,6 +57,10 @@ KINDS = {
     "hanging": ("blades that hang from above: a ceiling fan", ["Blades in the open"], ["3.", "4.", "5."], ["shape:array", "small"]),
     "hand-pump": ("a piston pushed to and fro by hand: a bicycle pump, a soap pump, a syringe, a water pistol",
                   ["A piston moved by hand", "Moments, events and parts that move"], ["3.", "5."], ["shape:contents"]),
+    "still": ("a made or natural thing that is cut open and stands still, with walls, layers and hollows and no motor: a thermos, a light bulb, a battery, a volcano",
+              ["A body that stands still"], ["3.", "5g."], ["shape:tube", "shape:sphere", "shape:coil", "swells", "drive", "q-state", "event"]),
+    "organ": ("an organ of the body, or a joint, a bone, a tooth, the skin, cut open: an eye, a heart, a stomach, a knee joint, a tooth",
+              ["A body that stands still", "Tissue and limbs", "Likeness"], ["3.", "5h."], ["shape:sphere", "shape:contents", "drive", "likeness", "proportion"]),
 }
 # the machines that belong to each kind, as a request or a title names them (the last of these words in it counts)
 WORDS = {
@@ -60,7 +68,9 @@ WORDS = {
     "hand-tool": "(?:hand |cordless |electric |power |hammer |impact |pistol-grip )*drill(?! press)(?:[- ]driver)?|(?:electric |cordless |power )+screwdriver|(?:cordless |electric )*impact (?:driver|wrench)",
     "canister": "(?:canister |cylinder |household |electric |hand-?held |hand |cordless )*vacuum(?: cleaner)?|hoover|shop ?vac|dust extractor",
     "jar": "blender|smoothie maker|kettle|mixer|(?:coffee |spice |pepper )?grinder|juicer|food processor|coffee (?:maker|machine)|humidifier|water heater|boiler|percolator",
-    "box": "toaster|radio|door ?(?:chime|bell)|loudspeaker|speaker|space heater|fan heater",
+    "still": "thermos(?: flask| bottle)?|(?:steel )?vacuum (?:flask|bottle)|insulated bottle|volcano|geyser|(?:light |incandescent |halogen )*bulb|(?:alkaline |car |aa |dry )*battery|candle|fire extinguisher|(?:aerosol|spray|drinks?) can|chimney|fireplace|(?:pizza |brick |bread )*oven|refrigerator|fridge|cool ?box|(?:hen's |chicken |bird's )?egg|bee ?hive|ant ?hill|(?:the )?earth|planet|glacier|iceberg|seed|nut|(?:water )?well|pencil|(?:ball ?point |fountain )?pen|snow globe|hourglass",
+    "organ": "(?:human |animal |mammal |left |right )*(?:heart(?: valve)?|eye(?: ?ball)?|(?:inner |middle )?ear|cochlea|lung|kidney|liver|stomach|brain|(?:urinary |gall )?bladder|(?:small |large )?intestine|gut|tongue|nose|larynx|voice ?box|windpipe|trachea|skull|tooth|teeth|molar|skin|bone|femur|(?:knee|hip|elbow|shoulder|finger|ankle|wrist|ball and socket|hinge)(?: joint)?|joint|spine|backbone|vertebrae?|spinal cord|artery|arteries|vein|blood vessel|capillary|capillaries|muscle|nerve|neurone?|gland|pancreas|spleen|womb|uterus|placenta|hair follicle|finger ?nail|diaphragm|oesophagus|esophagus|gill)",
+    "box": "(?:steam |clothes |electric |flat )*iron(?!ing)|toaster|radio|door ?(?:chime|bell)|loudspeaker|speaker|space heater|fan heater",
     "crank": "(?:petrol|gasoline|diesel|gas|steam|stirling|four-stroke|combustion|piston) engine|(?:piston|reciprocating|steam) (?:water )?pump",
     "rooms": "submarine|submersible|airship|zeppelin|tank wagon|space ?station|bathyscaphe",
     "open-blades": "(?:desk |table |pedestal |standing |floor |electric |cooling )*fan|wind ?(?:turbine|mill)|propeller|ship's screw",
@@ -69,6 +79,15 @@ WORDS = {
 }
 # what to make of one that is less obvious
 HINTS = {
+    "eye(?: ?ball)?": "It lies: write \"orientation\": \"horizontal\" and take out `floats`; the light comes in at s = 0. Read examples/eye.json, a finished one: its three coats on cut layers of their own, the clear lens and jelly, a pupil that `swells`.",
+    "heart": "Two pumps side by side. The left one can be the turned chamber of the starter; the right one lies round it and is a hollow limb. Blue blood goes through the right side to the lungs, red blood through the left side to the body. Say what is left out.",
+    "(?:knee|hip|elbow|shoulder|finger|ankle|wrist|hinge|ball and socket|joint)(?: joint)?": "Bones are limbs (`tube` with a list of radii), their ends capped with `cartilage`; ligaments are thin limbs in `tendon`, a clear film between the ends is `jelly`. One bone may `move` about a pivot, 20 to 60 degrees.",
+    "lung|kidney|stomach|liver|bladder|intestine|gut": "Its outline is a limb rather than a turned shape: one `tube` with a list of radii, `bore` for its hollow, `clip` to open it.",
+    "tooth|teeth|molar|skin|bone|femur": "Layers one inside the other: each a turned shape or a limb with a cut layer of its own, a little narrower than the one round it.",
+    "volcano": "The mountain is one thick turned shape in `rock`, with the pipe and the chamber as its hollow; the lava is `contents` in `lava`, its level by the control. Name the mountain's own layers.",
+    "thermos|vacuum (?:flask|bottle)": "The gap between the two walls is empty: say so in a label, and draw nothing in it.",
+    "(?:light |incandescent |halogen )*bulb": "The glass is a turned shape in `glass`; the filament a `coil` in `hot-wire` with `motion.glow`, and then a switch as control.",
+    "(?:steam |clothes |electric |flat )*iron": "Its sole is a plan pointed at the front, and so is its case. The water in its tank is a `plate` in `water`, the steam a flow of kind `steam`.",
     "vacuum(?! pump)": "The hose comes in at s = 0, then the bag or the bin, a filter, the fan, the motor, and the air leaves at the back. A hand-held one has no hose, no wand and no wheels: take them away, and its nozzle is the front of the case.",
     "hoover": "The hose comes in at s = 0, then the bag or the bin, a filter, the fan, the motor, and the air leaves at the back.",
     "(?<!cordless )drill(?! press)": "With a cord it has one pair of plain gears, as the starter has. With a battery its gears are closed in: ask for \"cordless drill\".",
@@ -109,9 +128,29 @@ def named(title, kind=None):
     t, best = mech.heads(title), None
     for k, w in WORDS.items():
         for m in re.finditer(r"\b(?:%s)(?=e?s?\b)" % w, t):
+            if k in ("still", "organ") and not re.fullmatch(r"e?s?", t[m.end():]):       # an ear thermometer is no ear
+                continue
             if best is None or (m.end(), m.end() - m.start()) > best[:2]:
                 best = (m.end(), m.end() - m.start(), k)
     return bool(best and best[2] == kind) if kind else best and best[2]
+
+
+# ideas: nothing to cut open. Each with a thing that can be drawn in which it is at work, where there is a plain one
+IDEAS = {"(?:air |water |gas |atmospheric )?pressure": "a bicycle pump", "feedback(?: loop)?": "a kettle that switches itself off", "(?:heat )?insulation": "a thermos", "(?:heat )?(?:conduction|convection)": "a kettle", "electromagnetism|induction": "an electric motor",
+         "lift|aerodynamics|thrust": "a jet engine", "torque|leverage|friction": "a drill", "buoyancy": "a submarine", "combustion": "a petrol engine", "vision|sight|optics|refraction": "an eye", "digestion": "a stomach", "(?:blood )?circulation": "a heart",
+         "derivative|integral|calculus|probability|infinity|number|equation|algebra|geometry|theorem|function|vector|matrix|limit": "", "inflation|economy|market|money|trade|debt|interest(?: rate)?|supply and demand|tax(?:es)?|capitalism": "", "immunity|evolution|natural selection|heredity|memory|consciousness|emotion|sleep|photosynthesis|metabolism": "",
+         "gravity|energy|entropy|time|relativity|force|momentum|quantum .*|light|sound|heat|electricity|magnetism|temperature": "", "democracy|law|justice|love|freedom|language|history|religion|politics|algorithm|recursion|encryption|machine learning|climate change|weather": ""}
+IDEA_ENDS = r"(?:[a-z]+(?:ism|ness|ology|ability|ivity|unity|cracy|onomics|omics))"
+
+
+def idea(title):
+    """an idea is no thing: (is it one?, a thing in which it is at work, or "")"""
+    import mech
+    t = mech.heads(title)
+    for w, thing in IDEAS.items():
+        if re.fullmatch(r"(?:%s)" % w, t):
+            return True, thing
+    return bool(re.fullmatch(r"(?:[a-z]+ ){0,2}" + IDEA_ENDS, t)), ""
 
 
 def places(d):
@@ -120,6 +159,7 @@ def places(d):
     import expand
     import mech
     import outline as OL
+    import soft
 
     class Quiet:
         errors, warnings, notes = [], [], []
@@ -128,6 +168,10 @@ def places(d):
             pass
         warn = err
     d = copy.deepcopy({k: d[k] for k in ("walls", "cut", "parts", "spools", "axes", "links", "cycle", "orientation") if k in d})
+    for p in d["parts"]:
+        for sh in p["shapes"]:
+            if sh["type"] == "tube":
+                soft.check_limb(Quiet(), "", sh)
     expand.expand(Quiet(), d, lambda *a: True)
     if d.get("axes"):
         mech.attach(d)
@@ -167,7 +211,7 @@ def another(R, d):
     if not right and not own:
         return
     now = places(d)
-    for k in [own] if own else [k for k in KINDS if k != right]:
+    for k in [own] if own else [k for k in KINDS if k not in (right, "still", "organ")]:      # (these two have few and plain pieces: any round body is like them by chance)
         was = places(load(k))
         same = kept(now, was)
         if len(same) < ALIKE * len(was):
@@ -281,7 +325,7 @@ def used(d):
         for s in p["shapes"]:
             t = {"cone": "cylinder"}.get(s["type"], s["type"])
             add("shape:" + t)
-            for k, n in (("wound", "wound"), ("feet", "housing-feet"), ("vents", "vents"), ("former", "former"), ("windows", "window"), ("flange", "port-flange"), ("pieces", "contents-pieces"), ("clamps", "clamps"), ("shapes", "small")):
+            for k, n in (("swells", "swells"), ("wound", "wound"), ("feet", "housing-feet"), ("vents", "vents"), ("former", "former"), ("windows", "window"), ("flange", "port-flange"), ("pieces", "contents-pieces"), ("clamps", "clamps"), ("shapes", "small")):
                 if k in s and not (t == "stand" and k == "feet"):
                     add(n)
             if t == "stand":
@@ -301,12 +345,12 @@ def linked(kind, d):
 # what a guide leaves out of its field tables. PLAIN: keys that every starter already shows. SPARE: keys that few pages need,
 # named in one line under their table, unless the kind's own starter uses them
 PLAIN = {"top": {"format", "starter", "meta", "walls", "cut", "materials", "spools", "motion"}, "lens-top": {"openCaption", "offCaption", "offView"}, "box": {"picture"}, "fact": {"picture"}}
-SPARE = {"top": {"hangs", "systems", "outsideStep"}, "meta": {"language"}, "motion": {"glow", "hand"}, "part": {"air", "detail"}, "shape:revolve": {"holes", "materials", "faces", "segments", "inner", "windows", "clip", "vents"},
+SPARE = {"top": {"hangs", "systems", "outsideStep", "likeness", "floats"}, "meta": {"language"}, "motion": {"glow", "hand"}, "part": {"air", "detail"}, "shape:revolve": {"swells", "curved", "holes", "materials", "faces", "segments", "inner", "windows", "clip", "vents"},
          "shape:lathe": {"spline", "segments", "paint"}, "shape:array": {"merge", "phase"}, "small": {"offset", "sides"}, "shape:coil": {"phase", "sides", "clip", "former", "squeeze"}, "shape:tube": {"segments", "sides", "clamps", "wound"},
          "shape:blades": {"chordStep", "thicknessRatio", "mesh", "phase", "follow", "sweep"}, "shape:port": {"name", "fillet", "loose"}, "shape:gear": {"loose"}, "shape:cylinder": {"sides", "offset", "part"}, "shape:sphere": {"offset"}, "shape:box": {"offset"},
          "flow-band": {"entry", "heat"}, "flow-path": {"spread"}, "step": {"thumb", "crank", "moment", "pan"}, "lens-look": {"marks", "section"}, "box": {"part", "anchors"}, "box-wide": {"part", "anchors"}, "fact": {"part"}, "frame-strip": {"notes"},
          "book-scene": {"fov", "fit", "zoom", "shade", "patch"}, "solid": {"patternSize", "color2"}, "drive": {"off"}, "q-lag": {"off", "snap"}, "material": {"seams", "ribs", "rivets"}, "name": {"anchors"}}
-NEEDS = {"crank": {"systems", "outsideStep", "hand", "crank", "moment"}, "rooms": {"systems", "outsideStep"}}
+NEEDS = {"crank": {"systems", "outsideStep", "hand", "crank", "moment"}, "rooms": {"systems", "outsideStep"}, "still": {"swells", "curved"}, "organ": {"swells", "curved", "likeness", "floats"}}
 
 
 def keys_of(v):
@@ -329,18 +373,19 @@ def table(key, shared=(), crank=True, kind=None, uses=()):
     """one field table, a line for each key; the keys that many shapes share only by their names, and in a guide (kind) the
     keys that hardly any page needs too"""
     title, rows, _ = rows_of(key, crank)
+    rows = [r for r in rows if not (kind and key == "top" and r[0] in ("floats", "likeness") and kind not in ("still", "organ"))]
     spare = [r[0] for r in rows if r[0] in SPARE.get(key, ()) and r[0] not in uses and r[0] not in NEEDS.get(kind, ())] if kind else []
     rows = [r for r in rows if r[0] not in spare and not (kind and r[0] in PLAIN.get(key, ()))]
     also = [r[0] for r in rows if r in shared]
     return "**%s**%s\n" % (title, " and " + ", ".join("`%s`" % k for k in also) if also else "") + "\n".join(line(r) for r in rows if r not in shared) + ("\n- rarely: %s" % ", ".join("`%s`" % k for k in spare) if spare else "")
 
 
-def props():
-    """the picture library in one line a prop"""
+def props(kind="organ"):
+    """the picture library in one line a prop (organs and bones only for a page about one)"""
     P = json.loads((HERE / "props.json").read_text(encoding="utf-8"))
     drinks, groups = P["props"]["mug"]["params"]["drink"], {}
     for n, p in P["props"].items():
-        if p["group"] != "People":
+        if p["group"] != "People" and (kind == "organ" or p["group"] != "The body"):
             own = ", ".join(k + (" (%s)" % v[5:].replace("|", ", ") if v.startswith("enum:") and v != drinks else "") for k, v in p["params"].items() if isinstance(v, str) and k != "color")
             plain = set(re.findall(r"[a-z]+", p["about"])) <= {w.lower() for w in re.findall(r"[A-Z]?[a-z]+", n)} | {"a", "an", "some"}        # `mug`: a mug
             groups.setdefault(p["group"], []).append("`%s`%s%s" % (n, "" if plain else " " + p["about"], " [%s]" % own if own else ""))
@@ -389,10 +434,12 @@ For %s.
 3. Lengths: intro four lines, about 28 words; title 6 words; box title 4; box caption 14; fact 18; label 16 with its name; close-up caption 6; step name 1 or 2.
 4. The title last. From then on the build refuses what is left of the starter: brackets, cardboard boxes, untouched pieces.
 """ % (kind, about, subject, subject, out, next(("`%s`" % s["name"] for p in d["parts"] for s in p["shapes"] if s.get("name") and (s.get("outer") or s["type"] == "housing")), "its largest piece"), 0, subject)
+    if kind in ("still", "organ"):
+        top = top.replace("machine", "thing")
     bare = lambda t: re.sub(r"^(#+ )\d+[a-z]?\. ", r"\1", t)        # (the numbers of authoring.md's sections: a guide has only some of them)
     near = lambda t: re.sub(r"`reference/spec\.md`, ([^,.]+)[,.]", lambda m: "%she section %s above" % ("T" if m.start() == 0 or t[m.start() - 2:m.start()] == ". " else "t", m.group(1)) if m.group(1) in s_ else m.group(0), t)
     parts = [top] + [S[h] for h in s_] + [near(bare(A[h])) for h in a_] + ["## Field tables\n\nEach line: the key, its type or range, required or its default, what it does. Every shape begins with its `type`. What the starter already shows is left out; what is needed `rarely` is only named (--table prints it).\n\n**Keys that many shapes share** (each shape's line says which it takes)\n" + "\n".join(line(r) for r in shared) + "\n\n" + "\n\n".join(table(k, shared if k.startswith("shape:") else (), linked(kind, d), kind, uses) for k in tabs),
-                                                              "## Props for the pictures\n\nEach as `{\"prop\": \"name\", \"at\": [x, z], \"turn\": degrees, \"scale\": 1}` with its own keys; sizes are the real ones, in metres.\n\n" + props()]
+                                                              "## Props for the pictures\n\nEach as `{\"prop\": \"name\", \"at\": [x, z], \"turn\": degrees, \"scale\": 1}` with its own keys; sizes are the real ones, in metres.\n\n" + props(kind)]
     text = re.sub(r"\n{3,}", "\n\n", "\n\n".join(parts)) + "\n"
     return text.replace("(about 0 KB)", "(about %d KB)" % round(len(text[:text.index("\n## Field tables")].encode("utf-8")) / 1000), 1)
 
@@ -422,6 +469,11 @@ def find(title):
         if got:
             print("\nFor the side pictures the library has, near these words: %s. More: py scripts/start.py --props word word" % ", ".join("`%s` (%s)" % (p, re.split(r"[:,;]", scenes.PROPS[p]["about"])[0]) for p in got))
         return 0
+    if idea(title)[0]:
+        thing = idea(title)[1]
+        print("NOT A THING: %s is an idea, and this skill draws things, not ideas. Tell the user so in one sentence, and offer to draw a named object in which the idea is at work%s. Begin only when the user names one or agrees to one; then ask again with the object's name."
+              % (title, ": %s, for example" % thing if thing else " (ask which one; choose none for them)"))
+        return 1
     print("No kind names %s. Look at a cutaway drawing of one and choose by how it is built, not by a part they share:\n%s" % (title, CHOOSE))
     return 0
 
@@ -436,6 +488,10 @@ CHOOSE = """
   Does a hand push a piston?                                                                 hand-pump
   Do its blades turn in free air?                                                            open-blades, or hanging
   Is it a long round hull with rooms or tanks in it?                                         rooms
+  Does it have layers, walls or hollows, and nothing in it that turns?                       still
+  Is it an organ, a joint, a bone or a tooth?                                                organ
+
+An idea (pressure, inflation) is not a thing: say so in one sentence and offer a named object in which it is at work.
 
 None of these: read reference/spec.md, What this skill can and cannot draw today. Draw it without a starter if it is there; if not, tell
 the user so in one sentence and offer the nearest subject that is. A starter gives the way pieces are written, never the outline: a

@@ -226,6 +226,18 @@ Every prop also takes `at`, `turn`, `tip`, `scale` and `floor` (spec, scene.item
 | `batteryPack` | the battery pack of a cordless tool, cut open on its cells: level 0 empty, 1 full | 0.12 x 0.1 x 0.084 | `level` (0 to 1); `color` (colour) |
 | `tyreValve` | a tyre valve cut open: open 0 shut, 1 pressed | 0.068 x 0.089 x 0.05 | `open` (0 to 1); `color` (colour) |
 
+### The body
+
+| prop | what it is | size | its own keys |
+|---|---|---|---|
+| `eyeball` | an eye that looks at the reader: open 0 its pupil is small, 1 wide | 0.024 x 0.024 x 0.036 | `color` (colour); `pupil` (round, slit, bar); `open` (0 to 1) |
+| `heart` | a heart from the front, with its great vessels: squeeze 0 full, 1 pressed small | 0.11 x 0.16 x 0.07 | `squeeze` (0 to 1); `color` (colour) |
+| `bone` | a thigh bone | 0.11 x 0.46 x 0.065 | `color` (colour) |
+| `tooth` | a back tooth with its roots; cut: open on the pulp inside | 0.013 x 0.021 x 0.01 | `cut` (true/false); `color` (colour) |
+| `bloodCells` | red blood cells, far larger than life | 0.024 x 0.016 x 0.013 | `count` (whole number); `color` (colour) |
+| `stethoscope` | a doctor's stethoscope | 0.23 x 0.34 x 0.032 | `color` (colour) |
+| `spectacles` | a pair of glasses | 0.13 x 0.044 x 0.13 | `color` (colour) |
+
 <!-- props:end -->
 
 # Flat pieces, for step thumbnails only

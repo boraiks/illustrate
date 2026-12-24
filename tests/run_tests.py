@@ -544,6 +544,68 @@ def starter_tests():
     return failed
 
 
+def still_tests():
+    """things that stand still and organs: a page without a control, soft shapes, likeness, a close-up into a thick body, and what
+    start.py says of organs, ideas and animals"""
+    import contextlib
+    import io
+    import detail
+    import quotes
+    import soft
+    import start
+    failed = 0
+
+    def say(ok, text, why=""):
+        nonlocal failed
+        failed += not ok
+        print(("PASS" if ok else "FAIL") + "  still: " + text + ("" if ok else ": %s" % (why,)))
+
+    def refused(kind, change, words, text):
+        d = start.load(kind)
+        change(d)
+        R = validate.validate(d)[0]
+        say(any(words in e for e in R.errors), text, R.errors[:2])
+    out = validate.validate(start.load("still"))[1]
+    say(out["motion"]["still"] is True and not any(k.startswith("off") for k in out["routes"]), "a page without `motion` has no control and no switched-off page", list(out["routes"]))
+    say("the control and gauges" not in validate.page_blocks(out), "and keeps no room for one")
+    drive = {"drive": {"name": "Light", "idle": 0.2, "start": 0.6}, "quantities": {"on": {"type": "table", "of": "drive", "points": [[0, 0], [1, 1]]}}, "running": "on"}
+    refused("still", lambda d: d.update(motion=drive), "changes nothing a reader can see", "a control that changes nothing in the drawing is refused")
+    refused("still", lambda d: d["steps"][0].update(hold={"drive": 1}), "no control to hold", "a step cannot hold a control that is not there")
+    refused("organ", lambda d: d["parts"][2]["shapes"][0].update(radius=[1, 1]), "one radius for each point", "a limb has as many radii as its path has points")
+    refused("organ", lambda d: d["parts"][2]["shapes"][0].update(bore=[0.7, 0.75, 1.2, 0.9]), "leaves no wall", "a limb's hollow leaves a wall at every point")
+    refused("organ", lambda d: d["parts"][0]["shapes"][0]["swells"]["to"].pop(), "the profile has", "both outlines of a shape that swells have the same number of points")
+    refused("organ", lambda d: d["likeness"]["proportions"][0].update({"is": [0.2, 0.3]}), "in the drawing it is", "a proportion that is off is refused with its measure")
+    refused("organ", lambda d: d["likeness"]["knownBy"].append("aorta"), "no part or shape is called", "what the thing is known by has to be drawn")
+
+    def hide(d):
+        d["parts"][1]["shapes"][0].pop("layer")
+        d["parts"][1]["shapes"][0]["whole"] = True
+        d["parts"].append({"id": "core", "name": "Core", "shapes": [{"type": "sphere", "name": "stone", "at": [0, 5, 0], "radius": 0.6, "material": "bone", "loose": "it only lies there for this test"}]})
+        d["likeness"]["knownBy"].append("core")
+    refused("organ", hide, "'core' cannot be seen", "and has to be seen on the opening page")
+    P = [(0, 0, 0), (1, 3, 0), (4, 4, 1), (6, 3, 2)]
+    ok = all(math.dist(soft.spline(P, i), p) < 1e-9 for i, p in enumerate(P)) and all(1 <= soft.limb_at([1, 3, 3, 1.5], i / 50 * 3) <= 3 + 1e-9 for i in range(51))
+    say(ok, "a limb goes through its points and is nowhere thicker than its thickest one")
+    q = soft.curve([[0, 0, 1], [2, 1, 1], [2, 4], [0, 4]])
+    say([2, 4] in q and [0, 4] in q and len(q) > 8 and min(p[0] for p in q) >= 0, "a curved outline keeps its corners and stays on its side of the axis", q)
+    wall = {"type": "plate", "plane": "cross", "outline": [[-4, -3], [4, -3], [4, 3], [-4, 3]], "thickness": 8}
+    grip = {"type": "plate", "outline": [[8.3, 3.95], [6.9, 11.6], [4.2, 12.7], [4.0, 3.95]], "thickness": 2.4}
+    say(detail.is_wall({}, wall, 4) and detail.is_wall({}, dict(grip, holes=[[[5, 5], [6, 5], [6, 6]]]), 4) and not detail.is_wall({}, grip, 4), "a wall of a box gets no rubber grip, a handle does")
+    R, out = validate.validate(json.loads((HERE / "fixtures" / "volcano.json").read_text(encoding="utf-8")))
+    say(not R.errors, "a close-up looks into the hollow of a thick mountain", R.errors[:1])
+    say(any(p.startswith("likeness") for p, _ in quotes.sources(start.load("organ"))), "the quotes of the proportions are looked up too")
+
+    def told(t):
+        with contextlib.redirect_stdout(io.StringIO()) as o:
+            start.main(["", t])
+        return o.getvalue()
+    want = {"human heart": "begin from `organ`", "knee joint": "begin from `organ`", "the eye": "begin from `organ`", "How the stomach works": "begin from `organ`", "thermos": "begin from `still`", "volcano": "begin from `still`", "steam iron": "begin from `box`",
+            "door lock": "NOT DRAWN", "dog": "NOT DRAWN", "human body": "NOT DRAWN", "derivative": "NOT A THING", "inflation": "NOT A THING", "pressure": "a bicycle pump", "capitalism": "NOT A THING", "pressure cooker": "No kind names", "ear thermometer": "No kind names"}
+    bad = {t: told(t)[:80] for t, w in want.items() if w not in told(t)}
+    say(not bad, "an organ and a still thing lead to their kinds, an idea gets an honest answer, an animal is refused", bad)
+    return failed
+
+
 def quote_tests():
     """quotes are looked up in what a reader sees of a page, word for word; a page out of reach is no error"""
     import contextlib
@@ -581,7 +643,7 @@ def main():
         n = sum(x.startswith("=") for x in names) + 40
         lines, bare = [ex.submit(one, x) for x in names[:n]], [ex.submit(build_one, (x, {"names": None})) for x in NAMED]
         ready = dict([(x[1:] + "{}", r.result()[3]) for x, r in zip(names, lines) if x.startswith("=")] + [r.result() for r in bare])
-        longer = [ex.submit(aside, (t, ready)) for t in ("word_tests", "rod_tests", "face_tests", "height_tests", "starter_tests", "quote_tests", "name_tests", "lens_gate_tests", "window_tests", "line_tests", "runtime_checks", "mech_tests", "turning_tests", "change_tests", "follow_tests", "steam_tests", "closeup_tests", "surround_tests", "hidden_tests", "system_tests")]
+        longer = [ex.submit(aside, (t, ready)) for t in ("word_tests", "rod_tests", "face_tests", "height_tests", "starter_tests", "quote_tests", "name_tests", "lens_gate_tests", "window_tests", "line_tests", "runtime_checks", "mech_tests", "turning_tests", "change_tests", "follow_tests", "steam_tests", "closeup_tests", "surround_tests", "hidden_tests", "system_tests", "still_tests")]
         lines += [ex.submit(one, x) for x in names[n:]]
         for line, bad, sets, _ in (r.result() for r in lines):
             print(line, flush=True)
@@ -636,7 +698,7 @@ def runtime_checks():
     bad += say(a["cut"] == b["cut"] and a["parts"][0] == b["parts"][0], "spec: the box-shaped case in the text is the one that builds (tests/fixtures/door-chime.json)")
     a, b = shown("### A second example"), kept("steam-both-sides")
     bad += say(all(b[k] == v for k, v in a.items()), "spec: the steam engine in the text is the one that builds (tests/fixtures/steam-both-sides.json)")
-    props = "".join((rt / f).read_text(encoding="utf-8") for f in ("props.js", "props-book.js", "props-states.js", "strips.js"))
+    props = "".join((rt / f).read_text(encoding="utf-8") for f in ("props.js", "props-book.js", "props-states.js", "props-body.js", "strips.js"))
     missing = [k for k in scenes.PROPS if not re.search(r"\b%s\(P" % k, props)]
     bad += say(not missing, "props: all %d props of the list are drawn by the runtime%s" % (len(scenes.PROPS), " (missing: %s)" % ", ".join(missing) if missing else ""))
     sets = [k for k in scenes.SETS if not re.search(r"\b%s:\{" % k, props)]

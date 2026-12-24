@@ -10,7 +10,9 @@ import math
 
 import mech as MX
 import moves as MV
+import soft as SF
 
+CLEAR = {"glass", "plastic-clear", "clear-tissue", "jelly", "water"}       # roles that are truly see-through: they hide nothing
 W, H = 1280, 800
 FOV = 16.0
 OX, OY = -62.0, 70.0
@@ -269,6 +271,8 @@ def sample_parts(d, step_len, n_round, solid=False, sweep=False, outline=False):
                         add((q[0] + 0.5 * sh["size"] * math.cos(a * math.pi / 4), q[1] + 0.5 * sh["size"] * math.sin(a * math.pi / 4), q[2], pid))
             elif t in ("revolve", "lathe"):
                 loops = [sh["profile"]] + list(sh.get("holes") or [])
+                if sh.get("swells") and (outline or sweep):      # room for it at both ends of its way
+                    loops += [sh["swells"].get("from", sh["profile"]), sh["swells"]["to"]]
                 for loop in loops:
                     pts = [(q[0], q[1]) for q in loop]
                     if t == "revolve":
@@ -355,7 +359,7 @@ def sample_parts(d, step_len, n_round, solid=False, sweep=False, outline=False):
                     while b[2] - a[2] < -180:
                         b = (b[0], b[1], b[2] + 360)
                     pts[i] = b
-                if sh.get("bore"):      # a wide pipe: all round it, not only along its outer side
+                if sh.get("bore") and not sh.get("radii"):      # a wide pipe: all round it, not only along its outer side
                     mid = line([loc(*q) for q in pts])
                     for i, q in enumerate(mid):
                         a, b = mid[max(0, i - 1)], mid[min(len(mid) - 1, i + 1)]
@@ -370,6 +374,10 @@ def sample_parts(d, step_len, n_round, solid=False, sweep=False, outline=False):
                         for j in range(12):
                             c, s_ = sh["radius"] * math.cos(j * math.pi / 6), sh["radius"] * math.sin(j * math.pi / 6)
                             add(tuple(q[k] + c * u[k] + s_ * w[k] for k in range(3)) + (pid,))
+                elif sh.get("radii"):        # a limb: thicker and thinner along its line, all round it
+                    for _, r in SF.rings(F, sh, step_len):
+                        for p_ in r:
+                            add(p_ + (pid,))
                 else:
                     xyz = [loc(q[0] + sh["radius"], q[1], q[2]) for q in pts]
                     for q in line(xyz):

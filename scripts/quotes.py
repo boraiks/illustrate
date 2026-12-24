@@ -123,6 +123,10 @@ def sources(d):
     for i, f in enumerate(d["facts"] if isinstance(d.get("facts"), list) else []):
         if isinstance(f, dict):
             yield "facts/%d/source" % i, f.get("source")
+    k = d.get("likeness")
+    for i, p in enumerate(k.get("proportions") or [] if isinstance(k, dict) and isinstance(k.get("proportions"), list) else []):
+        if isinstance(p, dict):
+            yield "likeness/proportions/%d/source" % i, p.get("source")
 
 
 def check(d, get=fetch):

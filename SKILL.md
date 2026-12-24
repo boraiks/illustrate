@@ -1,19 +1,28 @@
 ---
 name: illustrate
-description: Make one self-contained, offline HTML page that explains how a machine works, in the manner of a children's reference book cutaway, a turnable 3D drawing with labels, 4 to 6 steps with a spotlight and a magnifier, a cutaway slider, a working control, and sourced side boxes and facts with small pen and wash drawings. Use it when someone asks to illustrate, explain visually or make an interactive cutaway of a machine or device that works round a main axis (jet engine, wind turbine, fan, pump, electric motor, hair dryer, vacuum cleaner, blender, drill, rocket engine) or by one piston (petrol or steam engine, bicycle pump), of a boxy device (toaster, radio), or of a submarine with its rooms and tanks. The agent writes only a declarative JSON file; a fixed, tested runtime draws it.
+description: Make one self-contained, offline HTML page that explains how a physical thing works by cutting it open, a machine, a machine part or an organ of the body, in the manner of a children's reference book cutaway, a turnable 3D drawing with labels, 4 to 6 steps with a spotlight and a magnifier, a cutaway slider, a control where something works, and sourced side boxes and facts with small pen and wash drawings. Use it when someone asks to illustrate, explain visually or make an interactive cutaway of a machine that works round a main axis (jet engine, wind turbine, fan, pump, motor, hair dryer, vacuum cleaner, blender, drill) or by one piston (petrol or steam engine, bicycle pump), of a boxy device (toaster, radio), of a submarine with its rooms and tanks, of an organ or a joint (eye, heart, stomach, knee, tooth), or of a still thing with an inside (thermos, light bulb, volcano). Not for abstract ideas, whole people or animals. The agent writes only a JSON file; a fixed runtime draws it.
 ---
 
 # illustrate
 
+**What it draws: cutaways of physical things** - machines, machine parts, and organs of the body; other still things with an inside (a thermos, a volcano) come along. Whole people, animals and figures are not drawn. **An idea is not a thing** (pressure, inflation, a derivative): say in one honest sentence that this skill draws things, not ideas, and offer to draw a named object in which the idea is at work. Begin only when the user names one or agrees to one; never pick an object for them and call the page by the idea.
+
 You produce one HTML file that works offline and reads like a spread from a children's reference book: a big cutaway drawing in the middle, plain labels round it, a short story in steps, and side boxes and facts with small pen and wash drawings. You never write drawing or page code: you write a subject file (JSON), and `scripts/build.py` checks it and assembles the page from the fixed runtime in `assets/`. The build also frames the drawing, places the labels, adds the small detail that makes a machine look real, draws the step thumbnails and aims the close-ups.
 
-**First ask whether it can be drawn, and from what**: `py scripts/start.py "vacuum cleaner"` (`python3` elsewhere) with the name of your machine. It names the kind to begin from, or says that the machine is refused: then read nothing more, tell the user so in one sentence and offer the nearest subject that can be drawn.
+**First ask whether it can be drawn, and from what**: `py scripts/start.py "vacuum cleaner"` (`python3` elsewhere) with the name of your thing. Its first words say what to do:
 
-**Then begin with a starter.** There are ten kinds of machine; `py scripts/start.py KIND subject.json` writes two files: `subject.json`, a small valid machine of that kind to reshape, and `subject-guide.md`, every rule, field table and picture prop that this kind needs, with a first build on its first page: make that one early, then read the guide as far as its field tables. The tables and the list of props after them are for looking up. Leave `reference/` closed until a build message sends you there. The guide is yours to delete when the page is done; it is no part of what you hand over.
+| it says | do |
+|---|---|
+| `begin from KIND` | begin with that starter (below) |
+| `NOT DRAWN` | read nothing more; tell the user so in one sentence and offer what it names |
+| `NOT A THING` | the honest sentence about ideas (above), then wait for the user |
+| `No kind names` | answer its questions by how the real thing is built; when one fits, begin from that kind; when none does, see below |
+
+**Then begin with a starter.** There are twelve kinds; `py scripts/start.py KIND subject.json` writes two files: `subject.json`, a small valid page of that kind to reshape, and `subject-guide.md`, every rule, field table and picture prop that this kind needs, with a first build on its first page: make that one early, then read the guide as far as its field tables. The tables and the list of props after them are for looking up. Leave `reference/` closed until a build message sends you there. The guide is yours to delete when the page is done; it is no part of what you hand over.
 
 A starter shows how pieces are written and held together. **It is never an outline to rename.** Choose by how the real machine is built, not by a part it shares: a vacuum cleaner has a clear bin, but it is a case on wheels with a fan and a motor (`canister`), and made from the pieces of `jar` it stays a blender whatever its labels say. The build refuses such a page.
 
-Only when no kind is built like your machine, read the references instead: `reference/spec.md` (the complete format: every key, type, range and default; it opens with a table of what your kind of machine needs, so read those parts first) before writing anything, `reference/authoring.md` (how to describe a real machine and how to write like the book) before the geometry and the text, and `reference/library.md` before any picture (the props the side pictures are drawn from). `examples/jet-engine.json` is the canonical worked example, the standard for look and explanation. The references never depend on reading an example; the examples only illustrate.
+Only when no kind is built like your thing, read the references instead: `reference/spec.md` (the complete format: every key, type, range and default; it opens with a table of what your kind of machine needs, so read those parts first) before writing anything, `reference/authoring.md` (how to describe a real machine and how to write like the book) before the geometry and the text, and `reference/library.md` before any picture (the props the side pictures are drawn from). `examples/jet-engine.json` is the canonical worked example, the standard for look and explanation. The references never depend on reading an example; the examples only illustrate.
 
 ## What it can and cannot draw today
 
@@ -26,6 +35,8 @@ Only when no kind is built like your machine, read the references instead: `refe
 - An upright machine with **one** cylinder and a crank: petrol, diesel or gas engine, steam engine with a slide valve, its eccentric and steam on both sides of the piston, piston pump; with cams, valves and plain gears. Starter `crank`; `examples/petrol-engine.json` is a finished one.
 - One pair of plain gears between a motor and a slower shaft, in a machine that lies down (a drill). Planetary gears are not drawn: a closed gear case, named as such, is the honest way (guide, Gears in a machine that lies down).
 - Two beaters side by side that turn opposite ways (a hand mixer): `py scripts/start.py --section "Two beaters"` prints the pieces.
+- **Organs and joints**, cut open: turned bodies with soft outlines (`curved`) that swell and squeeze (`swells`), limbs for muscles, bones and vessels (a `tube` with a list of radii), tissue in the colours of anatomy books, blood in red and blue. Starter `organ`; `examples/eye.json` is a finished one.
+- **Things that stand still**, cut open: a thermos, a light bulb, a volcano. No control and no `motion` are needed; a control, if there is one, must change something the reader sees. Starter `still`.
 - Round bodies with rooms (a submarine), opened by stepped windows. Starter `rooms`; `examples/submarine.json` is a finished one.
 
 **Does roughly** (readable and true, but plainer)
@@ -36,7 +47,7 @@ Only when no kind is built like your machine, read the references instead: `refe
 **Refuses or cannot draw**
 
 - Refused by the build in plain words: engines with several cylinders, belts and chains in view, bevel, worm and planetary gears (so an angle grinder, a right-angle drill, a stand mixer), clockwork (clocks, watches, escapements, pendulums), the bodies of cars, bicycles and other vehicles, locks, sewing machines and typewriters (levers and linkages), printers, washing machines and dishwashers.
-- Cannot draw: other linkages in which rods and levers move one another (other than crank, rod and piston: scissors, a stapler, a piano's keys), living things, maps, timelines, abstract processes.
+- Cannot draw: other linkages in which rods and levers move one another (other than crank, rod and piston: scissors, a stapler, a piano's keys), maps, timelines, ideas. Whole people, animals and figures are refused.
 
 At the edge: tell the user in one sentence, offer the closest subject it does well (`start.py` names it: a drill for an angle grinder, a hand mixer for a stand mixer), and never fake a shape. **Is the refused gear only a hidden stage** between two things that can be drawn (the worm in a hand mixer, the planetary gears in a cordless drill)? Then the machine can be drawn: put a closed gear case where the gears are, let it touch the motor on one side and the slower shaft on the other so that the eye sees what is joined, and say in its label what is hidden ("Gear case. Hidden gears turn the two beaters opposite ways."). Is it the machine's whole point, or in plain view? Then it is refused. `reference/spec.md` keeps the full, current list.
 
@@ -50,8 +61,17 @@ At the edge: tell the user in one sentence, offer the closest subject it does we
 6. **Run the writing checklist** below.
 7. **Build.** `py scripts/build.py subject.json -o subject.html` on Windows, `python3 scripts/build.py subject.json -o subject.html` elsewhere. It validates first and writes nothing when a check fails. It prints the framing it chose, how much of the stage the drawing fills, the detail and thumbnails it added, and warnings. When it has built the page, run `py scripts/quotes.py subject.json`: it looks up every source and finds each quote on its page. Mend every quote it calls NOT THERE; one it could not check (no network, a page that refuses) you look up yourself, or name at hand-over.
 8. **Fix what it reports.** Each message gives the place (a JSON path), what is wrong and what to do; `reference/spec.md` ends with the common ones. Treat warnings as things to fix. Do not work round a limit by squeezing text.
-9. **Look at it** whenever you have a browser tool: open the page with `#check` after its address (the page checks every step, cut and throttle on the real image and shows the result in a banner, which a reader never sees), then step through, look at each close-up, each side picture and each fact, turn the drawing to both limits and zoom in on the cut. Without a browser tool, an installed Chrome or Edge can take the picture for you: `chrome --headless=new --window-size=1280,800 --hide-scrollbars --enable-unsafe-swiftshader --virtual-time-budget=60000 --screenshot=page.png "file:///C:/path/subject.html#check"`, then look at `page.png` (on Windows neither is on the PATH as a rule: Edge is `"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe"`, Chrome `"C:\Program Files\Google\Chrome\Application\chrome.exe"`; `%LOCALAPPDATA%\Google\Chrome\Application` if it was installed for one user. Add `--user-data-dir=` with an empty folder when nothing is written). The banner speaks of the layout only, of texts, lines and edges, not of what the drawing shows. So look yourself: is it plainly the machine that was asked for? And does the banner say "no problems"? The same command with `#step=3` in place of `#check` (`#step=1`, `#step=2` ...) takes a picture of one step and its close-up: take one for every step, and look whether each circle shows what its caption names. If neither is possible, put no captions inside the side pictures (whether they lie over the drawing is seen only there), and say at hand-over that the page was not looked at.
-10. **Hand over** the HTML file (without `#check`), saying in a sentence or two what it shows, anything left out, and which quotes were not checked against the page itself.
+9. **Hold it beside a real section drawing.** Open one (an encyclopedia page about the thing has one as a rule) and your own picture, and go down this list; mend what differs, then build again:
+   - **outline**: the same silhouette, seen from the same side?
+   - **proportions**: the three or four main parts as long and as wide beside each other as there? Write the ones a source gives under `likeness`: the build measures them.
+   - **hollow or solid**: is every hollow there a hollow here, and a dent a dent, not a bump?
+   - **what touches what**, and in which order the layers lie from outside in;
+   - **which way it flows**, and through which openings;
+   - **what is missing**: name what you left out, in the intro, a label or at hand-over.
+
+   `likeness` (required for an organ) lists what the thing is known by, and the build refuses the page when one of these cannot be seen on the opening page or a proportion is off. It cannot see a wrong shape, a wrong colour, a wrong order or a part you never thought of: only this look can.
+10. **Look at it** whenever you have a browser tool: open the page with `#check` after its address (the page checks every step, cut and throttle on the real image and shows the result in a banner, which a reader never sees), then step through, look at each close-up, each side picture and each fact, turn the drawing to both limits and zoom in on the cut. Without a browser tool, an installed Chrome or Edge can take the picture for you: `chrome --headless=new --window-size=1280,800 --hide-scrollbars --enable-unsafe-swiftshader --virtual-time-budget=60000 --screenshot=page.png "file:///C:/path/subject.html#check"`, then look at `page.png` (on Windows neither is on the PATH as a rule: Edge is `"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe"`, Chrome `"C:\Program Files\Google\Chrome\Application\chrome.exe"`; `%LOCALAPPDATA%\Google\Chrome\Application` if it was installed for one user. Add `--user-data-dir=` with an empty folder when nothing is written). The banner speaks of the layout only, of texts, lines and edges, not of what the drawing shows. So look yourself: is it plainly the thing that was asked for? And does the banner say "no problems"? The same command with `#step=3` in place of `#check` (`#step=1`, `#step=2` ...) takes a picture of one step and its close-up: take one for every step, and look whether each circle shows what its caption names. If neither is possible, put no captions inside the side pictures (whether they lie over the drawing is seen only there), and say at hand-over that the page was not looked at.
+11. **Hand over** the HTML file (without `#check`), saying in a sentence or two what it shows, anything left out, and which quotes were not checked against the page itself.
 
 ## Writing like the book
 
@@ -78,7 +98,7 @@ The jet page is the model. Its words, as examples:
 - Does the intro say what the thing is, then how it works, in under 35 words?
 - Does every label say what the part does, with a verb? Does any label only name the part (then make it a small label)?
 - Is every small label the right name of something really drawn, in words a child can read?
-- Would a stranger who sees only the drawing name the machine rightly?
+- Would a stranger who sees only the drawing name the thing rightly?
 - Do the step captions tell one story in order, each following from the one before?
 - Is there a raw number that a comparison would say better?
 - Does any box repeat a step? Is every box caption and fact backed by a quote you read?
@@ -108,5 +128,5 @@ The jet page is the model. Its words, as examples:
 - `reference/`: `spec.md` (the format), `authoring.md` (describing a real machine, writing like the book), `library.md` (the props of the side pictures).
 - `starters/`: one small file for each kind, for `scripts/start.py`.
 - `scripts/start.py`, `scripts/build.py`, `scripts/validate.py`, `scripts/quotes.py` and their helpers (Python 3, standard library only).
-- `examples/`: ten subjects as JSON; `jet-engine` is the canonical one. `scripts/build.py --examples` builds their pages.
+- `examples/`: eleven subjects as JSON; `jet-engine` is the canonical one. `scripts/build.py --examples` builds their pages.
 - `tests/`: `run_tests.py` (cases and the spec coverage check), `fuzz.py` with `fuzz-harness.html`, and `parity-harness.html` (every built page must agree with the build).

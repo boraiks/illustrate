@@ -244,7 +244,7 @@ const LENS = STEPS.every(S => S.lens) ? (function(){
   if (FLAT){ const a0 = HALF[0]*D2R, a1 = HALF[1]*D2R; FLAT[0].set(new T.Vector3(-Math.cos(a0), 0, Math.sin(a0)), 0).applyMatrix4(engine.matrixWorld); FLAT[1].set(new T.Vector3(Math.cos(a1), 0, -Math.sin(a1)), 0).applyMatrix4(engine.matrixWorld); }
   function openMat(m){ if (!FLAT || Array.isArray(m) || !(m.clippingPlanes && m.clippingPlanes.length)) return m; if (!openMats.has(m)){ if (m.userData.clear){ m.userData.lensPlanes = FLAT; openMats.set(m, m); } else { const c = m.clone(); c.uniforms.pxr = PXR; c.uniforms.opacity = {value:1}; c.uniforms.quiet = {value:0}; if (WHITE) c.uniforms.white = {value:0}; c.clippingPlanes = FLAT; c.clipIntersection = true; c.userData = Object.assign({}, m.userData); c.color = c.uniforms.color.value; openMats.set(m, c); } } return openMats.get(m); }
   function copyOf(src, vi){ const m = new T.Mesh(src.geometry, openMat(src.material)); m.position.copy(src.position); m.quaternion.copy(src.quaternion); m.scale.copy(src.scale); m.userData.part = src.userData.part; return own(m, src.parent, vi); }
-  const capM = capMaterial();
+  const capM = capMaterial(), lensCaps = {}, lensCap = look => lensCaps[look.c + (look.see || '')] || (lensCaps[look.c + (look.see || '')] = lookedCap(look));
   // the half section, brought to the pipe that grows out of this wall (as the big drawing's cut is)
   function wedgeFor(ports){ let w = HALF.slice(); ports.forEach(o => { const p = o.phi; if (p > w[0] + 1 && p < w[1] - 1){ if (p - w[0] < w[1] - p) w = [p, w[1]]; else w = [w[0], p]; } }); return w; }
   function portOf(S, vi, half){
@@ -257,7 +257,8 @@ const LENS = STEPS.every(S => S.lens) ? (function(){
     const phi0 = open ? a1 : 0, dphi = open ? TAU - (a1 - a0) : TAU;
     const m = new T.Mesh(revolveGeo(S.loops, phi0, dphi, Math.max(24, Math.ceil(S.segs*1.5*dphi/TAU)), S.matOf), S.lensMats || S.mats); m.userData.part = S.id;
     own(m, engine, vi);
-    if (open){ const c = new T.Mesh(capGeo(S.loops, phi0, phi0 + dphi, S.ports), capM); c.userData.part = S.id; own(c, engine, vi); }
+    let c = null; if (open){ c = new T.Mesh(capGeo(S.loops, phi0, phi0 + dphi, S.ports), S.look ? lensCap(S.look) : capM); c.userData.part = S.id; if (S.look && S.look.see){ c.userData.noInk = true; c.renderOrder = 2; } own(c, engine, vi); }
+    if (S.copies) S.copies.push(() => { m.geometry.dispose(); m.geometry = revolveGeo(S.loops, phi0, dphi, Math.max(24, Math.ceil(S.segs*1.5*dphi/TAU)), S.matOf); if (c){ c.geometry.dispose(); c.geometry = capGeo(S.loops, phi0, phi0 + dphi, S.ports); } });
     return m;
   }
   const flameGroups = new Map();
@@ -286,7 +287,7 @@ const LENS = STEPS.every(S => S.lens) ? (function(){
   VIEWS.forEach((v, vi) => (v.show || []).forEach(item => show(item, vi)));
 
   // marks drawn over the close-up: cold air blue, hot gas orange, turning red
-  const SMOKE = ['#b9b5bf', '#5f5a66'], POWDER = ['#c9a27c', '#7a4a24'], COLD = ['#9cc3ec', '#2f6fbf'], HOT = ['#f0a35a', '#d2581f'], LIQ = ['#8fd3dd', '#1f8a9a'], TURN = '#b3261e';
+  const SMOKE = ['#b9b5bf', '#5f5a66'], POWDER = ['#c9a27c', '#7a4a24'], COLD = ['#9cc3ec', '#2f6fbf'], HOT = ['#f0a35a', '#d2581f'], LIQ = ['#8fd3dd', '#1f8a9a'], TURN = '#b3261e', MARKED = {steam:['#c3cbd9', '#74819a'], 'blood-red':['#ee9a90', '#b92722'], 'blood-blue':['#9db3e4', '#3657a5'], light:['#f3cf6a', '#c98a00']};
   const lp = (vi, a) => { const p = W3(a).project(cams[vi]); return [(p.x*0.5 + 0.5)*box.w, (-p.y*0.5 + 0.5)*box.h]; };
   function flowPath(vi, pts, o){
     pts = pts.map(pointOf);
@@ -305,7 +306,7 @@ const LENS = STEPS.every(S => S.lens) ? (function(){
     MK.forEach(m => { m.flows = []; m.turns = []; });
     VIEWS.forEach((v, vi) => (v.marks || []).forEach(mk => {
       if (mk.type === 'turn') MK[vi].turns.push(arcPath(vi, radius(mk.r, mk.s), mk.s, mk.from, mk.to, mk.spool));
-      else MK[vi].flows.push(flowPath(vi, mk.points, {k:mk.kind === 'hot' ? 'hot' : mk.kind === 'liquid' ? 'liquid' : mk.kind === 'move' ? 'move' : mk.kind === 'smoke' || mk.kind === 'powder' ? mk.kind : 'cold', n:mk.dots || 3, arrow:!!mk.arrow, rate:mk.rate, dt:mk.delay || 0, pack:mk.pack, grade:!!mk.grade}));
+      else MK[vi].flows.push(flowPath(vi, mk.points, {k:mk.kind === 'hot' ? 'hot' : mk.kind === 'liquid' ? 'liquid' : mk.kind === 'move' ? 'move' : mk.kind === 'smoke' || mk.kind === 'powder' || MARKED[mk.kind] ? mk.kind : 'cold', n:mk.dots || 3, arrow:!!mk.arrow, rate:mk.rate, dt:mk.delay || 0, pack:mk.pack, grade:!!mk.grade}));
     }));
   }
   buildMarks();
@@ -316,7 +317,7 @@ const LENS = STEPS.every(S => S.lens) ? (function(){
   function buildDom(vi){
     marks.textContent = ''; els = {flows:[], turns:[]};
     MK[vi].flows.forEach(F => {
-      const C = F.k === 'hot' ? HOT : F.k === 'liquid' ? LIQ : F.k === 'move' ? ['#e9a19b', TURN] : F.k === 'smoke' ? SMOKE : F.k === 'powder' ? POWDER : COLD, g = svgEl('g');
+      const C = F.k === 'hot' ? HOT : F.k === 'liquid' ? LIQ : F.k === 'move' ? ['#e9a19b', TURN] : F.k === 'smoke' ? SMOKE : F.k === 'powder' ? POWDER : MARKED[F.k] || COLD, g = svgEl('g');
       if (F.arrow){ const ag = svgEl('g', {opacity:'0.9'}); ag.innerHTML = fineArrow(F.P, '#ffffff', 1, 4.2, 10, 11) + fineArrow(F.P, C[1], 1, 2, 9, 9); g.appendChild(ag); }
       const cs = []; for (let i=0;i<F.n;i++){ const c = svgEl('circle', {r:'2.6', fill:C[1], stroke:'#ffffff', 'stroke-width':'1'}); g.appendChild(c); cs.push(c); }
       marks.appendChild(g); els.flows.push({F, C, g, cs, a:-1});
@@ -534,7 +535,7 @@ function sweepLines(turned){
     STEPS.forEach((S, i) => { overview = false; anew(i); setStepUI(i); setStepCut(i, true); applyCut(c); if (LENS) LENS.jump(i); go('step ' + (i + 1), stepView(i));
       if (c === 1){ base(); const v = stepView(i); az = v.az; el = v.el; pan = v.pan; updateCamera(); BOXES.forEach(B => { if (B.part){ pinned = B.part; look('step ' + (i + 1) + ', picked ' + B.part); pinned = null; } }); }
       overview = true; setStepCut(-1, true); applyCut(c); go('step ' + (i + 1) + ' after Pause', stepView(-1)); });
-    overview = false; settle(0); setStepCut(-1, true); if (LENS) LENS.jump(-1); applyCut(c); go('off', stepView(-1)); });
+    if (STILL) return; overview = false; settle(0); setStepCut(-1, true); if (LENS) LENS.jump(-1); applyCut(c); go('off', stepView(-1)); });
   pinned = pin0; restore(saved); placeLines(); return out;
 }
 function snapshot(){ return {lever:eng.lever, fuelOn:eng.fuelOn, q:Object.assign({}, Q), step:stepIdx, cut:cutS, az, el, pan, opening, overview, crank:MECH ? MECH.theta() : 0, gone:MECH ? MECH.gone() : 0, movers:Object.values(MOVERS).map(M0 => M0.v)}; }
@@ -545,7 +546,7 @@ function checkAll(noLines){
   viewAnim = null; hover = null; pinned = null;
   [0, 0.5, 1].forEach(c => {
     cutS = c; $('cut').value = c*1000; applyCut(c);
-    [IDLE_L, 1].forEach(lv => {
+    (STILL ? [1] : [IDLE_L, 1]).forEach(lv => {
       settle(lv);
       opening = false; overview = false;
       STEPS.forEach((S, i) => {
@@ -557,6 +558,7 @@ function checkAll(noLines){
     });
     opening = true; overview = true; settle(START_L); setStepUI(0); stepBlend = 1; prevStep = 0; setStepCut(-1, true); if (LENS) LENS.jump(0); applyCut(c); az = CAM.az; el = CAM.el; pan = 0; drawArrows();
     checkNow(16).forEach(m => { const key = 'cut '+c+', opening page: '+m; if (!out.includes(key)) out.push(key); }); opening = false; overview = false;
+    if (STILL) return;
     settle(0); az = CAM.az; el = CAM.el; pan = 0; setStepCut(-1, true); if (LENS) LENS.jump(-1); applyCut(c); drawArrows();
     checkNow(16).forEach(m => { const key = 'cut '+c+', off: '+m; if (!out.includes(key)) out.push(key); });
   });

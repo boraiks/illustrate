@@ -9,7 +9,7 @@ const LOOK = {
   tone:{lift:0.10, gamma:0.8, inner:0.7},
   flame:{o:'#e2702a', i:'#ffd08a'},
   flow:{across:2, per:4, len:1.3, rest:0.05, on:0.72, open:0.6, base:0.28,
-        col:{cold:'#3f7fc6', hot:'#d8742c', gas:'#3f7fc6', liquid:'#2b8fa3', electric:'#d9a514', oil:'#8a5a1c', smoke:'#5f5a66', powder:'#7a4a24'}, w:{cold:1.1}},
+        col:{cold:'#3f7fc6', hot:'#d8742c', gas:'#3f7fc6', liquid:'#2b8fa3', electric:'#d9a514', oil:'#8a5a1c', smoke:'#5f5a66', powder:'#7a4a24', steam:'#8794ab', 'blood-red':'#c62f2a', 'blood-blue':'#3f63b5', light:'#dd9f08'}, w:{cold:1.1, light:1.3}},
   turn:{w:1.5, hl:7, hw:7, push:[1.8, 9, 9], col:'#b3261e'},
   // one colour for one system: the tints of the painted metals below (paint-blue and so on), no louder than one painted part
   // on any page; and the plain metal of everything that is in no system
@@ -106,7 +106,32 @@ const ROLES = {
   'toast':{c:'#d6a062', val:0.95, off:0.17, env:0.1, gloss:0.15, spec:0.05},
   'oil':{c:'#d08f45', val:0.92, off:0.12, env:0.5, gloss:0.7, spec:0.5},
   'mica':{c:'#f2e8cf', val:0.98, off:0.08, env:0.35, gloss:0.4, spec:0.25},
-  'wire':{c:'#f0b48a', val:0.85, off:0.0, env:0.8, gloss:0.7, spec:0.6}
+  'wire':{c:'#f0b48a', val:0.85, off:0.0, env:0.8, gloss:0.7, spec:0.6},
+  // tissue, in the colours anatomy books agree on: arteries red, veins blue, nerve yellow, bone ivory, muscle red-brown,
+  // cartilage a pale blue-white. No chrome in it: soft, a little moist. cap: the colour of its own cut face
+  'muscle':{c:'#cf6250', val:0.96, off:0.16, env:0.06, gloss:0.4, spec:0.22, tex:[1.1, 0], cap:'#d98672'},
+  'tendon':{c:'#f2e8d6', val:0.98, off:0.12, env:0.1, gloss:0.45, spec:0.25, tex:[0.8, 0], cap:'#f3ead9'},
+  'bone':{c:'#f1e3bf', val:0.98, off:0.13, env:0.06, gloss:0.3, spec:0.14, cap:'#ecd6a6'},
+  'cartilage':{c:'#cfe2ee', val:1.0, off:0.14, env:0.12, gloss:0.6, spec:0.35, cap:'#dcebf4'},
+  'fat':{c:'#f8dd8c', val:0.98, off:0.15, env:0.05, gloss:0.4, spec:0.2, cap:'#f7e2a0'},
+  'skin':{c:'#efc0a2', val:0.98, off:0.15, env:0.05, gloss:0.3, spec:0.12, cap:'#f3cdb4'},
+  'membrane':{c:'#f2a996', val:0.98, off:0.16, env:0.08, gloss:0.55, spec:0.3, cap:'#e98f7c'},
+  'tissue':{c:'#f0b3a8', val:0.98, off:0.15, env:0.06, gloss:0.45, spec:0.22, cap:'#f4c6bd'},
+  'tissue-dark':{c:'#a4524a', val:0.95, off:0.14, env:0.06, gloss:0.45, spec:0.2, cap:'#8f3f39'},
+  'tissue-white':{c:'#f7f4ee', val:1.0, off:0.12, env:0.1, gloss:0.5, spec:0.28, cap:'#efe9dc'},
+  'gland':{c:'#c98468', val:0.96, off:0.15, env:0.05, gloss:0.4, spec:0.2, cap:'#dca58c'},
+  'nerve':{c:'#f7da62', val:0.98, off:0.15, env:0.05, gloss:0.45, spec:0.22, cap:'#f3d774'},
+  'artery':{c:'#e44a3c', val:0.98, off:0.15, env:0.08, gloss:0.55, spec:0.3, cap:'#ea8074'},
+  'vein':{c:'#6489d2', val:0.98, off:0.14, env:0.08, gloss:0.55, spec:0.3, cap:'#93aee2'},
+  'clear-tissue':{c:'#d3e8f6', val:1.0, off:0.08, env:0.8, gloss:0.9, spec:0.9, glass:true, body:0.26, cap:'#c4deee'},
+  'jelly':{c:'#e2f1f8', val:1.0, off:0.08, env:0.6, gloss:0.8, spec:0.6, glass:true, body:0.07, cap:'#cfe7f3'},
+  // the ground, and water that stands in a vessel which is not round (a plate or a box of it)
+  'iris':{c:'#7fb2e0', val:0.98, off:0.14, env:0.1, gloss:0.5, spec:0.3, tex:[1.4, 0], cap:'#5b8fc4'},
+  'rock':{c:'#b3a79c', val:0.92, off:0.1, env:0.05, gloss:0.2, spec:0.06, cap:'#cdbfae'},
+  'rock-dark':{c:'#857d7c', val:0.9, off:0.08, env:0.05, gloss:0.2, spec:0.06, cap:'#a39a94'},
+  'soil':{c:'#a37b58', val:0.92, off:0.1, env:0.03, gloss:0.15, spec:0.04, cap:'#bf976f'},
+  'lava':{c:'#ff8a34', val:0.7, off:0.42, env:0.05, gloss:0.5, spec:0.3, cap:'#ff9d3f'},
+  'water':{c:'#9fd2f5', val:1.0, off:0.08, env:0.6, gloss:0.9, spec:0.8, glass:true, body:0.42, cap:'#8cc6ee'}
 };
 
 /* ================= the subject's frame: its axis, size and view ================= */
@@ -190,7 +215,7 @@ const engine = new T.Group(); scene.add(engine); if (MECH) MECH.mount(engine);
 if (UP) engine.position.y = -S_MID;   // the axis stands up: s is height
 else { engine.rotation.z = -Math.PI/2; engine.position.x = -S_MID; }
 // an upright subject stands on the page: a soft contact shadow under its base (faint enough that the layout check ignores it)
-if (UP && !DATA.hangs){
+if (UP && !DATA.hangs && !DATA.floats){
   const cv = document.createElement('canvas'); cv.width = cv.height = 128; const g2 = cv.getContext('2d'), gr = g2.createRadialGradient(64, 64, 0, 64, 64, 64);
   gr.addColorStop(0, 'rgba(36,40,56,0.28)'); gr.addColorStop(0.55, 'rgba(36,40,56,0.12)'); gr.addColorStop(1, 'rgba(36,40,56,0)'); g2.fillStyle = gr; g2.fillRect(0, 0, 128, 128);
   const shd = new T.Mesh(new T.PlaneGeometry(EXTENT.R*3.4, EXTENT.R*3.4), new T.MeshBasicMaterial({map:new T.CanvasTexture(cv), transparent:true, depthWrite:false}));
@@ -445,7 +470,7 @@ function metal(id, sp, o){
   if (o.vents){ const v = o.vents; defines.SLOTS = ''; u.slotA = {value:new T.Vector4(v.phi[0]*D2R, v.phi[1]*D2R, v.s[0], v.s[1])}; u.slotB = {value:new T.Vector3(v.count || 5, v.open ?? 0.5, v.run === 'axial' ? 1 : 0)}; }
   if (o.windows){ const W = o.windows; defines.WIN_N = W.pts.length; defines.WIN_C = W.list.length; u.winP = {value:W.pts}; u.winI = {value:W.idx}; u.winB = {value:W.box}; u.winO = W.open; u.winT = {value:W.table()}; u.winM = {value:W.map}; u.winCol = {value:CUTC.clone()}; }
   if (WHITE) u.white = {value:0};
-  if (o.clip && !o.blade){ defines.FILLED = ''; u.cutCol = {value:CUTC.clone()}; }
+  if (o.clip && !o.blade){ defines.FILLED = ''; u.cutCol = {value:sp.cap ? new T.Color(sp.cap) : CUTC.clone()}; }
   const m = new T.ShaderMaterial({uniforms:u, vertexShader:METAL_VS, fragmentShader:METAL_FS, defines,
     polygonOffset:true, polygonOffsetFactor:1, polygonOffsetUnits:1, side:o.side || (o.clip && !o.blade ? T.DoubleSide : T.FrontSide), clipping:!!o.clip});
   m.color = u.color.value; m.userData.windows = o.windows || null; m.userData.bores = o.bores && o.bores.length ? o.bores : null; m.userData.filled = !!(o.clip && !o.blade);
@@ -468,7 +493,15 @@ function turnInto(m, a, b, by){
   const u = m.uniforms, look = r => ({c:new T.Color(r.c || '#ffffff'), s:new T.Vector4(r.val ?? 1, r.off ?? 0, r.env ?? 0.5, r.gloss ?? 0.45), p:r.spec ?? 0.25}), A = look(a), B = look(b); let was = -1;
   m.userData.turns = true; TURNS.push({by, m, set(v){ v = clamp(v, 0, 1); if (Math.abs(v - was) < 1e-3) return; was = v; u.color.value.copy(A.c).lerp(B.c, v); u.shade.value.copy(A.s).lerp(B.s, v); u.spec.value = A.p + (B.p - A.p)*v; }, now:() => was});
 }
-function capMaterial(){ return new T.MeshBasicMaterial({color:CUTC.clone(), transparent:true, polygonOffset:true, polygonOffsetFactor:1, polygonOffsetUnits:1}); }
+function capMaterial(c){ return new T.MeshBasicMaterial({color:c ? new T.Color(c) : CUTC.clone(), transparent:true, polygonOffset:true, polygonOffsetFactor:1, polygonOffsetUnits:1}); }
+// the cut face of a shape. Most faces are the page's one pale colour (a part has one material for them, capMat); tissue, rock and
+// water show their own, and a see-through body cut across its middle keeps a see-through face, or it would hide all that is in it
+function capLook(sh){ const name = (sh.materials || [sh.material])[0], sp = ROLES[((DATA.materials || {})[name] || {}).role || name] || {}, P0 = sh.profile || [], s = P0.map(q => q[1]), r = Math.max(0, ...P0.map(q => q[0]));
+  const area = Math.abs(P0.reduce((a, q, i) => { const w = P0[(i + 1) % P0.length]; return a + q[0]*w[1] - w[0]*q[1]; }, 0))/2, tall = Math.max(...s) - Math.min(...s), fat = !!sp.glass && r > 0.3*EXTENT.R && tall > 0.1*(EXTENT.s1 - EXTENT.s0) && area > 0.35*r*tall;
+  return fat ? {c:sp.cap || '#c6e4f6', see:0.3} : sp.cap ? {c:sp.cap} : null; }
+function capOf(id, look){ const p = P(id); if (!look) return p.capMat; const k = look.c + (look.see || ''); if (!p.caps[k]) p.caps[k] = lookedCap(look); return p.caps[k]; }
+function lookedCap(look){ const m = capMaterial(look.c); m.userData.look = look; m.userData.own = new T.Color(look.c); if (look.see){ m.userData.clear = true; m.opacity = look.see; m.depthWrite = false; m.side = T.DoubleSide; } return m; }
+function eachCap(p, f){ f(p.capMat, CUTC, 1); Object.values(p.caps).forEach(m => f(m, m.userData.own, m.userData.look.see || 1)); }
 const RIM_VS = `varying vec3 vN; varying vec3 vV;
 void main(){ vec4 mv = modelViewMatrix*vec4(position,1.0); vN = normalize(normalMatrix*normal); vV = normalize(-mv.xyz); gl_Position = projectionMatrix*mv; }`;
 const RIM_FS = `uniform vec3 color; uniform float amount; varying vec3 vN; varying vec3 vV;
@@ -477,7 +510,7 @@ const rimMat = new T.ShaderMaterial({uniforms:{color:{value:new T.Color('#3a4450
   vertexShader:RIM_VS, fragmentShader:RIM_FS, transparent:true, depthWrite:false, side:T.DoubleSide});
 const parts = {};
 function P(id){
-  if (!parts[id]) parts[id] = {id, mats:[], q:0, e:0, qt:0, et:0, capMat:capMaterial()};
+  if (!parts[id]) parts[id] = {id, mats:[], q:0, e:0, qt:0, et:0, capMat:capMaterial(), caps:{}};
   return parts[id];
 }
 
@@ -656,7 +689,7 @@ function shell(id, loops, mats, matOf, o){
   S.mesh = new T.Mesh(new T.BufferGeometry(), mats); S.mesh.userData.part = id; if (o.spool) S.mesh.userData.spool = o.spool;
   S.mesh.userData.outer = S.outer; engine.add(S.mesh); pickables.push(S.mesh);
   if (S.outer && !MECH){ S.rim = new T.Mesh(S.mesh.geometry, rimMat); S.mesh.add(S.rim); }   // (a finned cylinder's rims, one behind another, would turn black)
-  S.cap = new T.Mesh(new T.BufferGeometry(), P(id).capMat); S.cap.userData.part = id; S.cap.userData.outer = S.outer; if (o.spool) S.cap.userData.spool = o.spool;
+  S.cap = new T.Mesh(new T.BufferGeometry(), capOf(id, o.cap)); S.look = o.cap; if (o.cap && o.cap.see){ S.cap.userData.noInk = true; S.cap.renderOrder = 2; } S.cap.userData.part = id; S.cap.userData.outer = S.outer; if (o.spool) S.cap.userData.spool = o.spool;
   S.mesh.add(S.cap); pickables.push(S.cap);
   S.inner = !!o.inner;
   if (o.windows){      // the skin stays whole; its windows open from their middles as the cutaway opens
@@ -815,7 +848,7 @@ function clearMat(id, o){
 // what liquids look like: tint, how much the body hides what is behind it, and the colour of its specks
 const LIQUIDS = {water:{c:'#9fd2f5', body:0.32, speck:'#ffffff'}, milk:{c:'#f7f2e8', body:0.9, speck:'#ffffff'}, juice:{c:'#ffb340', body:0.78, speck:'#ffe08a'},
   smoothie:{c:'#ee6f86', body:0.84, speck:'#ffd0da'}, soup:{c:'#e0913f', body:0.88, speck:'#ffd28a'}, oil:{c:'#f4cf55', body:0.6, speck:'#fff2b0'},
-  coffee:{c:'#8a5632', body:0.9, speck:'#d9a777'}, none:null};
+  coffee:{c:'#8a5632', body:0.9, speck:'#d9a777'}, blood:{c:'#cf3a30', body:0.85, speck:'#f29a8e'}, 'blood-blue':{c:'#4f76c6', body:0.85, speck:'#a9c0ee'}, lava:{c:'#ff7f22', body:0.9, speck:'#ffdc62'}, none:null};
 const PIECES = {ice:{c:['#e8f6ff', '#cfeaff'], clear:true}, fruit:{c:['#ff8a3d', '#ffd23f', '#e2453c', '#7cc35b']}, berries:{c:['#7a3cc7', '#c2304a', '#4a2c8f']},
   beans:{c:['#6b3f22', '#8a5530']}, grains:{c:['#f1dfb2', '#e3c98d']}, nuts:{c:['#c58b4f', '#a86f3a']}};
 const CONTENTS = [];
@@ -1063,6 +1096,33 @@ function smoothed(g, deg){
   for (let i=0;i<n;i++){ const f = F[(i - i % 3)/3], s = V3(); at.get(key(i)).forEach(j => { if (F[j][1].dot(f[1]) > lim) s.add(F[j][0]); }); s.normalize(); out[3*i] = s.x; out[3*i+1] = s.y; out[3*i+2] = s.z; }
   g.setAttribute('normal', new T.BufferAttribute(out, 3)); return g;
 }
+// a turned shape that goes from one outline to another with a quantity: a pupil that widens, a chamber that squeezes. Every point
+// goes straight to the point of the same number (scripts/soft.py is the twin of this rule)
+const SWELLS = [];
+function swell(S, sh){ const A = sh.swells.from || sh.profile, B = sh.swells.to, turned = orient(A, true)[0] !== A[0], put = L => turned ? L.slice().reverse() : L; let was = -1;
+  S.copies = []; return {by:sh.swells.by, name:sh.name, now:() => was, set(v){ v = clamp(v, 0, 1); if (Math.abs(v - was) < 2e-3 && !(v !== was && (v === 0 || v === 1))) return; was = v;
+    S.loops = [put(A.map((a, i) => [a[0] + (B[i][0] - a[0])*v, a[1] + (B[i][1] - a[1])*v].concat(a.slice(2))))]; S.ra = undefined; S.build(cutFrac); S.copies.forEach(f => f()); }}; }
+// a limb: a tube that is thicker and thinner along its line, whole or hollow. How thick it is between two points: smooth, and
+// never beyond the values it runs between
+function limbAt(R, u){ const n = R.length, i = clamp(Math.floor(u), 0, n - 2), w = u - i, d = k => R[k+1] - R[k], lean = k => { if (k === 0 || k === n - 1) return d(Math.min(k, n - 2)); const a = d(k - 1), b = d(k); return a*b > 0 ? 2*a*b/(a + b) : 0; };
+  return (2*w**3 - 3*w*w + 1)*R[i] + (w**3 - 2*w*w + w)*lean(i) + (3*w*w - 2*w**3)*R[i+1] + (w**3 - w*w)*lean(i + 1); }
+function limbGeo(curve, sh){
+  const n = sh.path.length - 1, k = sh.segments || Math.max(40, n*12), m = sh.sides || 28, sides = [], swept = (R, inside) => {
+    const pos = [], idx = [], rows = []; let N = null, was = null;
+    const ring = (c, t, r) => { if (!N){ N = V3(0, 0, 1); if (Math.abs(t.z) > 0.8) N.set(1, 0, 0); } N.addScaledVector(t, -N.dot(t)).normalize(); const B = t.clone().cross(N); rows.push(pos.length/3); for (let j=0;j<m;j++){ const a = j/m*TAU, x = Math.cos(a)*r, y = Math.sin(a)*r; pos.push(c.x + N.x*x + B.x*y, c.y + N.y*x + B.y*y, c.z + N.z*x + B.z*y); } };
+    const at = u => curve.getPoint(u/n), way = u => curve.getTangent(u/n), dome = inside || sh.bore ? 0 : 5, r0 = limbAt(R, 0), r1 = limbAt(R, n), t0 = way(0), t1 = way(n), c0 = at(0), c1 = at(n);
+    for (let j=1;j<=dome;j++){ const a = j/(dome + 1)*Math.PI/2; ring(c0.clone().addScaledVector(t0, -0.55*r0*Math.cos(a)), t0, r0*Math.sin(a)); }
+    for (let i=0;i<=k;i++){ const u = n*i/k; ring(at(u), way(u), limbAt(R, u)); }
+    for (let j=dome;j>=1;j--){ const a = j/(dome + 1)*Math.PI/2; ring(c1.clone().addScaledVector(t1, 0.55*r1*Math.cos(a)), t1, r1*Math.sin(a)); }
+    for (let i=0;i<rows.length-1;i++) for (let j=0;j<m;j++){ const a = rows[i] + j, b = rows[i] + (j+1) % m, c = rows[i+1] + j, d = rows[i+1] + (j+1) % m; if (inside) idx.push(a, c, b, b, c, d); else idx.push(a, b, c, b, d, c); }
+    if (dome) [[rows[0], c0.clone().addScaledVector(t0, -0.55*r0), 1], [rows[rows.length-1], c1.clone().addScaledVector(t1, 0.55*r1), 0]].forEach(([o, c, first]) => { const q = pos.length/3; pos.push(c.x, c.y, c.z); for (let j=0;j<m;j++){ const a = o + j, b = o + (j+1) % m; if (first) idx.push(q, b, a); else idx.push(q, a, b); } });
+    const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); sides.push([pos, rows[0], rows[rows.length-1]]); return g; };
+  const out = swept(sh.radii, false); if (!sh.bore) return out;
+  const inn = swept(sh.bores || sh.radii.map(() => sh.bore), true), [[A, a0, a1], [B, b0, b1]] = sides, pos = [], idx = [];      // the two ring-shaped ends
+  [[a0, b0, 1], [a1, b1, 0]].forEach(([a, b, first]) => { const q = pos.length/3; for (let j=0;j<=m;j++) [[A, a], [B, b]].forEach(([S, o]) => { const i = 3*(o + j % m); pos.push(S[i], S[i+1], S[i+2]); });
+    for (let j=0;j<m;j++){ const p = q + 2*j; if (first) idx.push(p, p+1, p+2, p+1, p+3, p+2); else idx.push(p, p+2, p+1, p+1, p+2, p+3); } });
+  const e = new T.BufferGeometry(); e.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); e.setIndex(idx); e.computeVertexNormals(); return mergeGeos([out, inn, e]);
+}
 function buildShape(part, sh){
   const id = part.id, N = named(sh.name), body = MECH ? MECH.keyOf(sh) : null, parent = body ? MECH.group(body) : sh.spool && SPOOLS[sh.spool] && sh.type !== 'revolve' ? SPOOLS[sh.spool].group : (MOVERS[id] ? MOVERS[id].g : engine);
   const matList = () => (sh.materials || [sh.material]).map(m => M(id, m, sh.clip ? {clip:true} : undefined));
@@ -1071,12 +1131,13 @@ function buildShape(part, sh){
     const loops = authored.map((l, i) => orient(l, i === 0));
     const bores = sh.name && PORTS[sh.name] ? PORTS[sh.name].filter(o => o.bore !== false).map(o => [o.phi*D2R, o.s, portBore(o), portMouth(o, loops[0])]) : null;
     const windows = sh.windows ? windowsOf(sh, sh.profile) : undefined, mats = (sh.materials || [sh.material]).map(m => M(id, m, {bores, vents:sh.vents, windows})), matOf = matOfFaces(sh, loops, authored);
-    if (sh.whole){
+    if (sh.whole && !sh.swells){
       const m = solid(id, revolveGeo(loops, 0, TAU, sh.segments || 64, matOf), mats.length > 1 ? mats : mats[0], parent === engine ? engine : parent, {spool:sh.spool});
       N.meshes.push(m); return;
     }
-    const S = shell(id, loops, mats, matOf, {outer:sh.outer, spool:sh.spool, layer:sh.layer, segs:sh.segments || 120, name:sh.name, inner:sh.inner, windows, lensMats:windows && (sh.materials || [sh.material]).map(m => M(id, m))});
+    const S = shell(id, loops, mats, matOf, {outer:sh.outer, spool:sh.spool, layer:sh.layer || (sh.swells ? 'none' : undefined), segs:sh.segments || 120, name:sh.name, inner:sh.inner, cap:capLook(sh), windows, lensMats:windows && (sh.materials || [sh.material]).map(m => M(id, m))});
     if (sh.outer) outerParts.add(id);
+    if (sh.swells) SWELLS.push(swell(S, sh));
     N.shells.push(S); return;
   }
   if (sh.type === 'lathe'){
@@ -1319,6 +1380,7 @@ function buildShape(part, sh){
     for (let i=1;i<pts.length;i++){ while (pts[i][2] - pts[i-1][2] > 180) pts[i][2] -= 360; while (pts[i][2] - pts[i-1][2] < -180) pts[i][2] += 360; }
     const curve = new T.CatmullRomCurve3(pts.map(p => eLocal(p[0], p[1], p[2]*D2R)), false, 'centripetal');
     const segs = sh.segments || (sh.clamps ? Math.max(24, pts.length*8) : Math.max(28, pts.length*6)), sides = sh.sides || (sh.clamps ? 7 : 8);
+    if (sh.radii){ put(limbGeo(curve, sh), sh.material); return; }
     if (sh.bore){ put(boredTube(curve, segs, sh.radius, sh.bore, sh.sides || 20), sh.material); return; }
     put(DATA.detail === 'off' ? new T.TubeGeometry(curve, segs, sh.radius, sides, false) : capped(new T.TubeGeometry(curve, segs, sh.radius, sides, false), curve, sides), sh.material);
     const hot = ROLES[((DATA.materials || {})[sh.material] || {}).role || sh.material];
@@ -1455,7 +1517,7 @@ function applyCut(s){
     mats.forEach(m => { m.opacity = op; m.transparent = true; m.depthWrite = op > 0.985; });
   });
   Object.values(clipLayers).forEach(C => C.mats.forEach(m => { m.opacity = op; m.transparent = true; m.depthWrite = op > 0.985; }));
-  outerParts.forEach(id => { const p = P(id); p.capMat.opacity = op; p.capMat.depthWrite = op > 0.985; });
+  outerParts.forEach(id => eachCap(P(id), (m, c, see) => { m.opacity = op*see; m.depthWrite = op > 0.985 && see === 1; }));
   rimMat.uniforms.amount.value = 0.85*(1 - smooth((op-0.3)/0.6));
 }
 
@@ -1489,7 +1551,7 @@ let lastMotion = -1e9; const bump = () => { lastMotion = clock(); };
    set of responses: table (a curve of the drive or of another quantity), lag (eases toward a target quantity with
    time constants), sum, pow, abs, pos (the positive part), mul. Spools turn with a quantity; flows, glow, gauges
    and the turning marks read quantities. One spool may be turned by hand while the machine is off. */
-const MO = DATA.motion, DRV = MO.drive;
+const MO = DATA.motion, DRV = MO.drive, STILL = !!MO.still;      // STILL: a body without a control; its quantities run by themselves
 const IDLE_L = DRV.idle, START_L = DRV.start, OFF_L = DRV.off ?? DRV.idle*0.5;
 const HAND = MO.hand || null;
 const Q = {}, QDEF = MO.quantities || {}, QORDER = Object.keys(QDEF);
@@ -1535,13 +1597,13 @@ function motionStep(dt){
   // events: when a quantity passes a value, set the control or a stored state (a kettle switches itself off)
   EVENTS.forEach(ev => {
     const v = qInput(ev.when), on = ev.above !== undefined ? v >= ev.above : v <= ev.below;
-    if (on && ev.on === false) Object.keys(ev.set).forEach(k => {
+    if (on && (ev.on === false || ev.on === null && STILL)) Object.keys(ev.set).forEach(k => {
       if (k === 'drive') eng.leverAnim = {from:eng.lever, to:ev.set[k], t0:clock(), dur:240, keep:true};
       else Q[k] = ev.set[k];
     });
     ev.on = on;
   });
-  updateMovers(dt);
+  updateMovers(dt); SWELLS.forEach(w => w.set(qInput(w.by)));
   if (MECH) crankOn(dt);
   Object.values(SPOOLS).forEach(S => {
     if (S.linked) return;
@@ -1560,7 +1622,7 @@ function crankOn(dt){
   else MECH.advance(st && st.crank ? st.crank : null, dt, w, 0.75 + 0.9*Math.abs(Q[S.speed] || 0));
   S.angle = MECH.theta()*D2R*S.dir; if (byHand) hand.target += S.angle - a;      // (what the hand pulls to begins again with the cycle too)
 }
-function settleQuantities(){ QORDER.forEach(k => { Q[k] = HOLD && HOLD[k] !== undefined ? HOLD[k] : qTarget(QDEF[k]); }); }
+function settleQuantities(){ QORDER.forEach(k => { Q[k] = HOLD && HOLD[k] !== undefined ? HOLD[k] : qTarget(QDEF[k]); }); SWELLS.forEach(w => w.set(qInput(w.by))); }
 settleQuantities();
 const runningQ = () => Q[MO.running] || 0;
 function setLever(l, user, keep){

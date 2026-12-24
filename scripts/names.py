@@ -297,7 +297,7 @@ def place(V, R, d, center, dist, off, scene, states, sight):
     title = {p["id"]: p.get("name", p["id"]) for p in d["parts"]}
     steps = d["steps"]
     # what no name may come near, in any state: every text, control, box, picture and the magnifier
-    fixed_rects = [r for k in [None, "off"] + list(range(len(steps))) for nm, r in V.page_blocks(d, k).items() if "of the page" not in nm]
+    fixed_rects = [r for k in V.captions_of(d) for nm, r in V.page_blocks(d, k).items() if "of the page" not in nm]
     fixed_rects += [r for st in states.values() for r in st["world"]["rects"]]
     fixed_rects = [list(r) for r in {tuple(round(v, 1) for v in r) for r in fixed_rects}]
     taken = Field()

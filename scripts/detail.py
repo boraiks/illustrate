@@ -85,6 +85,16 @@ def motor_at(d):
     return (min(s) + max(s)) / 2 if s else -math.inf
 
 
+def is_wall(d, sh, R_ext):
+    """a plate that is a wall, a floor or a lid of a box, not a handle: it is a frame round a hole, it is cut open with the
+    case, or it is a plan across the axis nearly as wide as the whole body. A rubber grip on it would shut the cutaway"""
+    if sh.get("holes") or sh.get("clip") and d.get("_boxy"):
+        return True
+    o = sh["outline"]
+    wide, deep = (max(p[k] for p in o) - min(p[k] for p in o) for k in (0, 1))
+    return bool(d.get("_boxy")) and min(wide, deep) > 0.35 * 2 * R_ext or sh.get("plane") == "cross" and min(wide, deep) > 0.6 * 2 * R_ext
+
+
 def apply(d, R_ext):
     """add the automatic detail to the data d (in place); R_ext is the subject's largest radius"""
     if d.get("detail", "auto") == "off":
@@ -181,12 +191,14 @@ def apply(d, R_ext):
                 sh["paint"] = {"count": 2, "share": 0.18, "material": "marking"}
                 added += 1
                 note("shaft markings")
-            elif t == "plate" and role in PLASTIC | PAINT:
+            elif t == "plate" and role in PLASTIC | PAINT and not is_wall(d, sh, R_ext):
                 o = sh["outline"]
                 us, vs = [p[0] for p in o], [p[1] for p in o]
                 if min(max(us) - min(us), max(vs) - min(vs)) > 1.5 * sh["thickness"]:
                     cu, cv = centroid(o)
                     ins = [[r2(cu + (p[0] - cu) * 0.7), r2(cv + (p[1] - cv) * 0.74)] for p in o]
+                    if not all(inside(o, *p) for p in ins):       # a bow or a hook: a grip drawn from its middle would shut its opening
+                        continue
                     grip = {"type": "plate", "name": "%s-grip" % tag, "auto": True, "outline": ins, "thickness": r2(sh["thickness"] * 1.1),
                             "bevel": r2(min(sh["thickness"] * 0.25, sh.get("bevel", sh["thickness"] * 0.2))), "material": "rubber",
                             "plane": sh.get("plane", "side"), "phi": sh.get("phi", 0)}

@@ -14,6 +14,7 @@ SECTIONS = [
   ("starter", "kind", "none", "written by scripts/start.py: the starter this file began as. A finished page may keep neither its texts and pictures nor most of its shapes"),
   ("orientation", "\"horizontal\" or \"upright\"", "\"horizontal\"", "upright: the axis stands up and s is the height from the base (a blender, a kettle); horizontal: the axis lies left to right"),
   ("hangs", "true", "none", "an upright machine that hangs from above (a ceiling fan): seen from below, no shadow under it"),
+  ("floats", "true", "none", "an upright thing that rests on nothing (an organ of the body): no shadow under it"),
   ("face", "\"start\", \"end\" or \"side\"", "the end of its open blades, else side", "the end of a lying machine that a person looks at (a fan's blades, a dryer's mouth): start is s = 0, at the left. The page then opens with a three-quarter view of that end"),
   ("detail", "\"auto\" or \"off\"", "\"auto\"", "automatic detailing (seams, bolts, vents, grips, clamps); off keeps only what you wrote"),
   ("sidePictures", "\"book\" or \"scene\"", "\"book\"", "how the pictures in the boxes and on the fact card are drawn: pen and wash on bare paper, or the older little lit settings. ?side=scene or ?side=book after the page's address overrides it"),
@@ -28,7 +29,8 @@ SECTIONS = [
   ("axes", "object of 1 to 12", "none", "further axes beside the main one, for a machine with a crank (see Machines with more than one axis)"),
   ("links", "object", "none", "how one thing moves another: slider, follower, gears, timing"),
   ("cycle", "object", "required with links", "the crank everything is timed by"),
-  ("motion", "object", "required", "the control and the quantities it drives"),
+  ("motion", "object", "none", "the control and the quantities"),
+  ("likeness", "object", "required for an organ", "what the real thing is known by: parts that must be seen on the opening page, and proportions the build measures. See Likeness"),
   ("parts", "list of 1 to 16", "required", "the machine's parts"),
   ("flows", "list", "none", "streaks of air, gas, liquid or current"),
   ("labels", "list of 1 to 7", "required", "labels with leaders: one for every part that does something in a step. Labels and names together: at least 6 (one or two fewer for a machine of two or three parts)"),
@@ -108,9 +110,9 @@ SECTIONS = [
   ("spark", "crank degrees", "none", "when the plug fires: 315 to 372 for a four-stroke; a diesel has none"), ("start", "crank degrees", "0", "where the crank stands when the page opens, and in pictures"),
  ], '{"crank": "crank", "kind": "four-stroke", "spark": 345, "start": 75}'),
  ("motion", "motion", [
-  ("drive", "object", "required", "the one control"),
-  ("quantities", "object, in order", "required", "named quantities read from drive or earlier ones"),
-  ("running", Q, "required", "the machine runs while this is above 0 (red marks fade with it)"),
+  ("drive", "object", "none", "the one control"),
+  ("quantities", "object, in order", "required with drive", "read from drive or earlier ones (`always` is 1 all the time)"),
+  ("running", Q, "required with drive", "the machine runs while this is above 0 (red marks fade with it)"),
   ("glow", "object", "none", "what glows hot and where"),
   ("gauges", "list of up to 2", "none", "dials showing a quantity as percent"),
   ("hand", "object", "none", "lets the reader turn one rotor by hand while off"),
@@ -127,7 +129,7 @@ SECTIONS = [
  ("drive", "motion.drive", [
   ("name", "text, up to 3 words", "required", "the control's name"),
   ("idle", "number 0.02..0.6", "required", "the control's idle setting"),
-  ("start", "number 0.05..1", "required", "where the control starts"),
+  ("start", "number 0.05..1, above `idle`", "required", "where the control starts"),
   ("off", "number", "idle / 2", "below this the machine is off"),
   ("labels", "[off, idle, full], single words up to 8 letters (a switch: [off, on])", "Off, Idle, Full", "marks beside the control"),
   ("kind", "\"lever\" or \"switch\"", "\"lever\"", "a switch has two positions: off (0) and on (start); a click flips it"),
@@ -204,8 +206,25 @@ SECTIONS = [
   ("whole", "true", "false", "never cut"), ("segments", "8..360", "120", "steps round"), ("spool", "spool name", "none", "tags it as turning"),
   ("vents", "object", "none", "slots pressed into the wall"),
   ("windows", "list of 1 to 6", "none", "openings with an outline, instead of layer: the skin stays whole round them"), ("inner", "true", "false", "a skin inside another (a pressure hull): its missing pieces leave no hair line"),
+  ("curved", "true", "false", "the profile is one soft line through its points: those marked 1 are passed in a curve, the others stay corners. For a body, a drop, a lens; eight to twelve points are enough"),
+  ("swells", "object", "none", "a second outline it goes to with a quantity: a pupil that widens, a chamber that squeezes"),
   ("loose", "a reason in words", "none", "only for a thing that really is apart (a lid shown lifted off); everything else must touch the machine"),
  ], '{"type": "revolve", "profile": [[3.7, 0, 1], [4.2, 4, 1], [3.9, 16, 0], [3.5, 16, 0], [3.8, 4, 1], [3.4, 0.2, 1]], "material": "plastic-red", "outer": true, "layer": "shell"}'),
+ ("swells", "revolve.swells", [
+  ("to", "closed loop [[r, s, smooth], ...]", "required", "its outline at 1; `profile` is its outline at 0. Both have the same number of points in the same order: each point goes straight to its fellow"),
+  ("by", Q, "required", "0 the one outline, 1 the other"),
+ ], '{"to": [[1.1, 3, 0], [4.9, 3.1, 0], [4.9, 3.3, 0], [1.1, 3.2, 0]], "by": "light"}'),
+ ("likeness", "likeness", [
+  ("knownBy", "list of 3 to 8 part ids or shape names", "required", "what one knows the real thing by; the build refuses the page when one of them cannot be seen on the opening page"),
+  ("proportions", "list of 1 to 5", "required", "measures of the drawing beside those of the real thing"),
+ ], '{"knownBy": ["cornea", "iris", "lens"], "proportions": [{...}]}'),
+ ("proportion", "likeness.proportions[]", [
+  ("what", "text", "required", "in words: the lens across, by the length of the eye"),
+  ("of", "[part or shape, \"length\" or \"across\"]", "required", "what is measured in the drawing: `length` along s, `across` twice the largest radius"),
+  ("to", "[part or shape, \"length\" or \"across\"]", "required", "what it is measured by"),
+  ("is", "[low, high], each 0.001..1000", "required", "what the share is in the real thing"),
+  ("source", "source", "required", "the page that gives the measures, with its words. The page itself does not show it"),
+ ], '{"what": "the lens across, by the length of the eye", "of": ["lens", "across"], "to": ["sclera", "length"], "is": [0.36, 0.44], "source": {...}}'),
  ("shape:housing", "shape: housing (a hollow body with a floor)", [
   ("type", "\"housing\"", "required", ""),
   ("name", "identifier", "none", "for ports, stands and close-ups"),
@@ -322,7 +341,7 @@ SECTIONS = [
  ], '{"shape": "box", "size": [0.14, 0.14, 3.3], "at": [1.95, 0.05]}'),
  ("shape:tube", "shape: tube", [
   ("type", "\"tube\"", "required", ""), ("name", "text", "partid-N", ""), ("path", "list of points, or {along, ...}", "required", "the pipe's line. A flow inside it is seen only when the pipe is plastic-clear or cut open"),
-  ("radius", N, "required", ""), ("segments", "8..360", "about 6 per point", ""), ("sides", "3..", "8", ""),
+  ("radius", "number, or a list: one for each point (a limb)", "required", ""), ("segments", "8..360", "about 6 per point", ""), ("sides", "3..", "8", ""),
   ("material", "material or role", "required", ""), ("clip", "cut layer", "none", ""), ("clamps", "object", "auto on pipes", "clamps along it"), ("wound", "object", "none", "a wire wound round it all along, as in the wall of a hose; the hose itself may then be plastic-clear and show its flow"),
   ("with", "layer", "none", "taken away whole when that layer's cut reaches it (it sits on that wall)"),
   ("loose", "a reason in words", "none", "only for a thing that really is apart (a lid shown lifted off); everything else must touch the machine"),
@@ -403,7 +422,7 @@ SECTIONS = [
   ("type", "\"contents\"", "required", ""), ("name", "text", "partid-N", ""),
   ("wall", "wall name", "required", "the inside of the jar or tank; the liquid fills up to it"), ("from", "s", "required", "the bottom of the liquid"),
   ("level", "s, or {by, from, to}", "required", "the surface; with by it follows a quantity (0 at from .. 1 at to): filling or draining"),
-  ("liquid", "water, milk, juice, smoothie, soup, oil, coffee, none", "water", "its colour and how clear it is; none: only pieces"),
+  ("liquid", "water, milk, juice, smoothie, soup, oil, coffee, blood, blood-blue, lava, none", "water", "its colour and how clear it is; none: only pieces"),
   ("motion", "still, vortex, circulate, boil, drain, or a list of them", "still", "vortex: stirred round, only it dips the surface; circulate: streaks up the wall and down the middle, the surface flat; boil: bubbles form on the bottom, rise and grow, the surface roughens, steam above"),
   ("by", Q, "required unless still or drain", "how hard it moves (0..1)"), ("reverse", "true", "false", "circulate the other way: up the middle (heated from below)"),
   ("bubbles", Q, "by", "how hard it boils, when that differs from by (a kettle simmers before it boils)"), ("warm", Q, "none", "how warm it is: the liquid takes a warm tint"),
@@ -453,13 +472,13 @@ SECTIONS = [
  ("radius-wall", "radius as {wall, add}", [("wall", "wall name", "required", ""), ("add", N, "0", "added to the wall's radius at that s")], '{"wall": "hub", "add": -0.02}'),
  ("radius-between", "radius as {between, f, add}", [("between", "[wall, wall]", "required", ""), ("f", "0..1", "required", "fraction of the way across"), ("add", N, "0", "")], '{"between": ["hub", "tip"], "f": 0.5}'),
  ("flow-band", "flows[] through a passage", [
-  ("id", "text", "required", ""), ("kind", "cold, gas, hot, liquid, electric, oil, smoke, powder", "required", ""), ("rate", Q, "required", "how many and how fast"),
+  ("id", "text", "required", ""), ("kind", "cold, gas, hot, liquid, electric, oil, smoke, powder, steam, light, blood-red, blood-blue", "required", ""), ("rate", Q, "required", "how many and how fast"),
   ("from", "s", "required", "where it comes in"), ("to", "s", "required", "where it leaves; lower than from for a flow that runs the other way, or down"), ("count", "16..400", "120", "streaks"), ("entry", "0..1", "1", "share that enters from outside"),
   ("speed", "table [[s, v], ...] or one number 0.05..10", "1", "bunching where slow"), ("inner", "table", "required", "inner radius"), ("outer", "table", "required", "outer radius"),
   ("heat", "object", "none", "a gas warming along the way"), ("parts", "list", "none", "parts that own or strengthen it"),
  ], '{"id": "air", "kind": "gas", "rate": "flow", "from": -2.5, "to": 25.5, "inner": [[-4, 0.2], [28, 0.25]], "outer": [[-4, 4.3], [26, 1.6]]}'),
  ("flow-path", "flows[] along a line", [
-  ("id", "text", "required", ""), ("kind", "cold, gas, hot, liquid, electric, oil, smoke, powder", "required", "electric for a circuit, smoke for burnt gas (grey), powder for ground coffee, flour or dust (brown)"), ("rate", Q, "required", ""),
+  ("id", "text", "required", ""), ("kind", "the same kinds", "required", "electric for a circuit or a nerve, light for rays, smoke for burnt gas (grey), powder for ground coffee, flour or dust (brown)"), ("rate", Q, "required", ""),
   ("path", "list of 2 or more points [r, s, phi]", "required", "the wire or pipe"), ("count", "4..400", "40", "streaks"),
   ("speed", "number 0.05..10", "1", "how fast along the line"), ("parts", "list", "none", ""), ("spread", "number, 0 or more", "0", "streaks side by side this far to either side of the line: for a wide pipe"),
  ], '{"id": "power", "kind": "electric", "rate": "power", "path": [[16, 2.5, 88], [8.6, 6.2, 80], [1.4, 4.2, 40]]}'),
@@ -488,7 +507,7 @@ SECTIONS = [
   ("crank", "[from, to] crank degrees", "none", "the stretch of the turn this step tells: the crank goes through it slowly, rests, and comes round again quickly"), ("sweep", "{of, from, to, seconds}", "none", "a quantity that goes from one value to the other while the step shows, rests, and does it again: a tank that fills"), ("moment", "crank degrees inside crank", "the middle", "the angle the thumbnail, the close-up check and the still page (reduced motion) show"),
  ], '{"name": "Heat", "caption": "The air rushes over a coil of wire that electricity makes glowing hot.", "zone": ["heater"], "flows": [{"flow": "air", "from": 7, "to": 17}], "lens": {"look": ["heater"], "recipe": "whole", "caption": "Glowing coil warming the air"}}'),
  ("sweep", "steps[].sweep", [("of", Q, "required", "not one that the step holds"), ("from", N, "required", ""), ("to", N, "required", ""), ("seconds", "1..12", "4", "how long it takes")], '{"of": "water", "from": 0, "to": 1, "seconds": 5}'),
- ("step-flow", "steps[].flows[]", [("flow", "flow id", "required", ""), ("from", "s", "whole flow", ""), ("to", "s", "whole flow", "")], '{"flow": "air", "from": 1, "to": 7}'),
+ ("step-flow", "steps[].flows[]", [("flow", "flow id", "required", ""), ("from", "s, or the length along a line", "whole flow", ""), ("to", "the same", "whole flow", "")], '{"flow": "air", "from": 1, "to": 7}'),
  ("mark-turn", "steps[].marks[] turn", [("type", "\"turn\"", "required", ""), ("r", N, "required", ""), ("s", N, "required", ""), ("from", "degrees", "required", ""), ("to", "degrees", "required", ""), ("by", Q, "always", "shown while this is above 0"), ("about", "axis name", "the main axis", "turns round this axis: r, s and the degrees are its own")], '{"type": "turn", "r": 4, "s": 1.8, "from": -40, "to": -150}'),
  ("mark-push", "steps[].marks[] push", [("type", "\"push\"", "required", ""), ("from", "point", "required", ""), ("to", "point", "required", ""), ("by", Q, "always", "shown while this is above 0")], '{"type": "push", "from": [0, 30, 0], "to": [0, 24, 0]}'),
  ("lens-look", "steps[].lens in words (use this)", [
@@ -518,7 +537,7 @@ SECTIONS = [
  ], '{"use": "motor", "section": true}'),
  ("lens-turn", "lens marks: turn", [("type", "\"turn\"", "required", ""), ("r", N, "required", ""), ("s", N, "required", ""), ("from", "degrees", "required", ""), ("to", "degrees", "required", ""), ("spool", "spool name", "none", "turns with it")], '{"type": "turn", "r": 3.9, "s": 1.8, "from": 0, "to": -360, "spool": "fan"}'),
  ("lens-flow", "lens marks: flow", [
-  ("type", "\"flow\"", "required", ""), ("kind", "cold, hot, liquid, smoke, powder or move", "required", "move: a red track of a part changing position"), ("points", "list of points", "required", ""), ("dots", "number", "3", ""),
+  ("type", "\"flow\"", "required", ""), ("kind", "cold, hot, liquid, steam, light, blood-red, blood-blue, smoke, powder or move", "required", "move: a red track of a part changing position"), ("points", "list of points", "required", ""), ("dots", "number", "3", ""),
   ("pack", N, "1", ""), ("arrow", "true", "false", ""), ("rate", Q, "running", ""), ("delay", N, "0", ""), ("grade", N, "0", ""),
  ], '{"type": "flow", "kind": "hot", "points": [[3, 9, -60], [3, 15, -60]], "dots": 4, "arrow": true, "rate": "flow"}'),
  ("lens-top", "lens (top level)", [
@@ -564,7 +583,7 @@ SECTIONS = [
  ], '{"set": "counter", "turn": -20, "items": [{"prop": "blender", "at": [-0.17, 0]}, {"prop": "mug", "at": [0.1, 0.1]}]}'),
  ("scene-place", "scene.place", [("color", "colour", "the setting's", "of the counter, table, rug or floor"), ("wall", "colour", "the setting's", ""), ("rug", "true or false", "true", "room only"), ("window", "true or false", "true", "room only"), ("windowAt", "metres", "-1.5", "along the wall"), ("tiles", "true or false", "false", "a tiled wall, room only")], '{"wall": "cream", "rug": false}'),
  ("scene-item", "scene.items[]", [("prop", "prop name (reference/library.md)", "required", ""), ("at", "[x, z] or [x, height, z] in metres", "[0, 0]", "x to the right, z toward the reader, height from the table or ground"), ("turn", "degrees", "0", "0 faces the reader"), ("tip", "[forward, sideways] degrees", "none", ""), ("scale", "0.05..20", "1", "props have their true size"), ("floor", "true or false", "false", "stands on the floor below the table"), ("solids", "list", "none", "only for the prop \"made\"")], '{"prop": "person", "at": [0.3, -0.6], "floor": true, "pose": "hold", "hat": "chef", "apron": "white"}'),
- ("solid", "made.solids[]", [("shape", "box, cylinder, ball, ring, turned, limb, plate", "required", ""), ("size", "box [w, h, d]; cylinder [radius, height, top radius]; ball [across, up, deep]; ring [radius, thickness]", "by shape", "a ring stands up and faces the reader; rot [90, 0, 0] lays it flat"), ("profile", "list of [radius, height]", "turned", "from the bottom up"), ("points", "list of [x, y, z]", "limb", "a rounded rod through them"), ("radii", "list", "limb", "one at each point"), ("outline", "list of [x, y]", "plate", ""), ("thickness", N, "plate", ""), ("smooth", "true or false", "false", "turned, plate: a curve through the points"), ("at", "[x, height, z]", "[0, 0, 0]", "box, ball, ring, plate: the middle; cylinder, turned: the foot"), ("rot", "[x, y, z] degrees", "none", ""), ("color", "colour", "grey", ""), ("color2", "colour", "none", "for a pattern"), ("surface", "matte, cloth, satin, gloss, metal, chrome, glass, glow", "satin", ""), ("pattern", "wood, boards, tiles, brick, grass, stripes, checks, plaster", "none", ""), ("patternSize", "metres", "1", ""), ("round", "metres", "a little", "box: how round its edges are")], '{"shape": "cylinder", "size": [0.05, 0.12], "at": [0, 0, 0], "color": "red", "surface": "gloss"}'),
+ ("solid", "made.solids[]", [("shape", "box, cylinder, ball, ring, turned, limb, plate", "required", ""), ("size", "box [w, h, d]; cylinder [radius, height, top radius]; ball [radius across, up, deep]; ring [radius, thickness]", "by shape", "a ring stands up and faces the reader; rot [90, 0, 0] lays it flat"), ("profile", "list of [radius, height]", "turned", "from the bottom up"), ("points", "list of [x, y, z]", "limb", "a rounded rod through them"), ("radii", "list", "limb", "one at each point"), ("outline", "list of [x, y]", "plate", ""), ("thickness", N, "plate", ""), ("smooth", "true or false", "false", "turned, plate: a curve through the points"), ("at", "[x, height, z]", "[0, 0, 0]", "box, ball, ring, plate: the middle; cylinder, turned: the foot"), ("rot", "[x, y, z] degrees", "none", ""), ("color", "colour", "grey", ""), ("color2", "colour", "none", "for a pattern"), ("surface", "matte, cloth, satin, gloss, metal, chrome, glass, glow", "satin", ""), ("pattern", "wood, boards, tiles, brick, grass, stripes, checks, plaster", "none", ""), ("patternSize", "metres", "1", ""), ("round", "metres", "a little", "box: how round its edges are")], '{"shape": "cylinder", "size": [0.05, 0.12], "at": [0, 0, 0], "color": "red", "surface": "gloss"}'),
  ("thumb", "steps[].thumb (a flat picture of pieces)", [("view", "[x, y, width, height]", "required", "about [0, 0, 102, 52]"), ("items", "list of flat pieces", "required", "only here; boxes and facts take props")], '{"view": [0, 0, 102, 52], "items": [{"piece": "house", "x": 60, "y": 48, "size": 40}]}'),
  ("fact", "facts[]", [("part", "part id", "none", "the card shows it when that part is picked"), ("kind", "fun or info", "fun", "fun: a story with a surprise ('Did you know?'); info: useful to know ('Good to know')"), ("text", "one sentence, up to 18 words", "required", "true, sourced, and new to an adult"),
   ("bookPicture", "book picture", "required", "shows what the sentence tells"), ("picture", "scene", "none", "older: the same subject as a scene; required with \"sidePictures\": \"scene\""), ("source", "source", "required", "its name fits on one line")],
@@ -577,7 +596,7 @@ for sid_, title_, rows_, snip_ in SECTIONS:
     if sid_.startswith("shape:") and sid_[6:] in FRAMED:
         rows_ += [("about", "axis name", "the main axis", "stands still on this axis: every r, s and phi is then measured about it. Never together with a `spool` that has an axis (that shape turns, and its place comes with the spool) or with `rides`"),
                   ("rides", "slider link, its \".rod\", or follower link", "none", "moves with the piston (s = 0 is its pin), the rod (its axis is the crank's, r and phi from the crankpin, phi 0 toward the piston) or the valve (as it stands when shut)")]
-        rows_ += {"revolve": [("clip", "cut layer", "none", "with whole: cut flat through, for a shape about another axis or a piston")], "tube": [("bore", "number below radius", "solid", "a pipe with a wall, open inside, so that a flow and a valve can be seen in it")],
+        rows_ += {"revolve": [("clip", "cut layer", "none", "with whole: cut flat through, for a shape about another axis or a piston")], "tube": [("bore", "number below radius, or a list: one for each point", "solid", "a pipe with a wall, open inside, so that a flow and a valve can be seen in it")],
                   "plate": [("holes", "list of outlines", "none", "openings, each traced once round; an outline or a hole may hold [\"arc\", u, v, radius, from, to] (degrees, 0 up, 90 right)")],
                   "coil": [("squeeze", "follower link, or a part with move", "none", "what holds one of its ends: a valve that shortens it, or a part that goes straight along s (`shift`: [0, how far]); the other end stays"), ("at", "[r, phi]", "the main axis", "wound round a line beside the axis, parallel to it")]}.get(sid_[6:], [])
 

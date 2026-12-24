@@ -2154,6 +2154,109 @@
     0.05
    ],
    "words": "tire pump inflate schrader pin"
+  },
+  "eyeball": {
+   "group": "The body",
+   "about": "an eye that looks at the reader: open 0 its pupil is small, 1 wide",
+   "params": {
+    "color": "color",
+    "pupil": "enum:round|slit|bar",
+    "open": "unit"
+   },
+   "required": [],
+   "size": [
+    0.024,
+    0.024,
+    0.0361
+   ],
+   "words": "iris pupil cornea sight vision see look cat goat animal retina"
+  },
+  "heart": {
+   "group": "The body",
+   "about": "a heart from the front, with its great vessels: squeeze 0 full, 1 pressed small",
+   "params": {
+    "squeeze": "unit",
+    "color": "color"
+   },
+   "required": [],
+   "size": [
+    0.114,
+    0.162,
+    0.0702
+   ],
+   "words": "beat pulse blood pump organ cardiac artery vein aorta"
+  },
+  "bone": {
+   "group": "The body",
+   "about": "a thigh bone",
+   "params": {
+    "color": "color"
+   },
+   "required": [],
+   "size": [
+    0.112,
+    0.456,
+    0.0645
+   ],
+   "words": "skeleton femur leg hip joint knee marrow fracture"
+  },
+  "tooth": {
+   "group": "The body",
+   "about": "a back tooth with its roots; cut: open on the pulp inside",
+   "params": {
+    "cut": "bool",
+    "color": "color"
+   },
+   "required": [],
+   "size": [
+    0.0128,
+    0.0207,
+    0.0104
+   ],
+   "words": "molar enamel dentist teeth root pulp decay"
+  },
+  "bloodCells": {
+   "group": "The body",
+   "about": "red blood cells, far larger than life",
+   "params": {
+    "count": "int",
+    "color": "color"
+   },
+   "required": [],
+   "size": [
+    0.0239,
+    0.0159,
+    0.0135
+   ],
+   "words": "blood cell red oxygen haemoglobin hemoglobin"
+  },
+  "stethoscope": {
+   "group": "The body",
+   "about": "a doctor's stethoscope",
+   "params": {
+    "color": "color"
+   },
+   "required": [],
+   "size": [
+    0.234,
+    0.34,
+    0.0315
+   ],
+   "words": "doctor listen heartbeat lungs chest medicine"
+  },
+  "spectacles": {
+   "group": "The body",
+   "about": "a pair of glasses",
+   "params": {
+    "color": "color"
+   },
+   "required": [],
+   "size": [
+    0.134,
+    0.0441,
+    0.134
+   ],
+   "words": "glasses lens short-sighted long-sighted near far reading sight optician"
   }
  }
 }

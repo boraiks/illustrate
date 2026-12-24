@@ -41,6 +41,8 @@ SUBJECTS = [
     (r"(?:[a-z-]+ ){0,2}(?:car|automobile|lorry|truck|van|bus|tractor|motor ?bike|motorcycle|moped|scooter|bicycle|bike|train|locomotive|tram|digger|excavator|bulldozer|forklift|aeroplane|airplane|aircraft|plane|airliner|helicopter)",
      "the bodies of cars and other vehicles are", "Offer the machine inside it: its engine, a fan, a pump."),
     (r"(?:[a-z0-9-]+ ){0,3}(?<!air )(?<!canal )(?:lock|padlock|sewing machine|knitting machine|typewriter)", "machines that work by levers and linkages (locks, sewing machines, typewriters) are", "Offer an electric motor, or another subject from SKILL.md, What it can draw."),
+    (r"(?:(?:human|whole|female|male) )*(?:body|person|people|man|woman|child|baby|skeleton|face|hand|foot|head)|dog|cat|horse|cow|bird|fish|whale|shark|elephant|insect|bee|ant|spider|snake|dinosaur|animal|octopus",
+     "whole people, animals and figures are", "Offer one organ of it, cut open: an eye, a heart, a tooth, a knee joint."),
     (r"(?:[a-z0-9-]+ ){0,3}(?:printer|washing machine|dishwasher)", "printers, washing machines and dishwashers are", "Offer the pump or the motor inside it."),
 ]
 PARTS = [(r"\b(?:drive|timing|fan|cam|conveyor|v)[ -]?(?:belt|chain)s?\b", "belts and chains are", "Leave it out, or hide the drive behind a cover with a timing link."),

@@ -41,8 +41,8 @@ function updateEmphasis(dt){
       if (m.userData.clear && m.uniforms.rim){   // a see-through part in the spotlight: a stronger rim and body, so it stands out
         if (m.userData.rim0 === undefined){ m.userData.rim0 = m.uniforms.rim.value; m.userData.body0 = m.uniforms.body.value; }
         m.uniforms.rim.value = m.userData.rim0*(1 + 1.8*p.e); m.uniforms.body.value = Math.min(0.95, m.userData.body0*(1 + 0.9*p.e)); } });
-    p.capMat.color.copy(CUTC).lerp(PAPER, fq);
-    if (WHITE){ p.mats.forEach(m => { if (m.uniforms.white) m.uniforms.white.value = p.w; else m.uniforms.quiet.value = Math.max(fq, 0.7*p.w); }); p.capMat.color.lerp(PAPER, 0.45*p.w); }      // a cut face stays a little warm, so that it still reads as cut
+    eachCap(p, (m, c) => m.color.copy(c).lerp(PAPER, fq));
+    if (WHITE){ p.mats.forEach(m => { if (m.uniforms.white) m.uniforms.white.value = p.w; else m.uniforms.quiet.value = Math.max(fq, 0.7*p.w); }); eachCap(p, m => m.color.lerp(PAPER, 0.45*p.w)); }      // a cut face stays a little warm, so that it still reads as cut
   });
   LABELS.forEach(L => {
     const on = em === L.id || (!em && zone.includes(L.id)), q = (!!em && em !== L.id) || (!em && zone.length > 0 && !zone.includes(L.id));
@@ -518,13 +518,13 @@ void main(){
     advance(dt){ P.forEach(p => { const L = lanes[p.ln]; p.s += dt*6*(Q[L.fl.rate] || 0)*interp(L.v, p.s)*(L.fl.back ? -1 : 1); if (p.s > L.s1) p.s = L.s0 + (p.s - L.s1) % (L.s1 - L.s0); else if (p.s < L.s0) p.s = L.s1 - (L.s0 - p.s) % (L.s1 - L.s0); }); },
     draw(){
       P.forEach((p, i) => {
-        const L = lanes[p.ln], fl = L.fl, v = interp(L.v, p.s), s1 = p.s, s0 = p.s - F.len*v*(fl.back ? -1 : 1), rate = Q[fl.rate] || 0;
+        const L = lanes[p.ln], fl = L.fl, v = interp(L.v, p.s), s1 = p.s, ray = fl.kind === 'light', s0 = Math.max(ray ? L.s0 : -1e9, p.s - F.len*(ray ? 3.2 : 1)*v*(fl.back ? -1 : 1)), rate = Q[fl.rate] || 0;
         // spread: streaks side by side across a wide pipe, in the plane that faces the reader
         const pt = L.at && fl.spread ? s => { const q = L.at(s), e = L.at(Math.min(s + 0.1, L.s1)), b = L.at(Math.max(s - 0.1, L.s0)), x = e[0] - b[0], y = e[1] - b[1], l = Math.hypot(x, y) || 1, w = fl.spread*p.f; return [q[0] - y/l*w, q[1] + x/l*w, q[2]]; } : L.at ? L.at : s => { const b = L.band(s), r = b[0] + (b[1] - b[0])*p.f, w = LOFT_WARP(s, r/Math.max(b[1], 1e-6), p.ph);
           return w || [r*Math.sin(p.ph), s, r*Math.cos(p.ph)]; };
         const h = pt(s1), t = pt(s0);
-        const z = flowZone(fl, s1), ends = smooth((s1 - L.s0)/2)*smooth((L.s1 - s1)/2.5)*(fl.entry !== undefined && s1 < fl.entry ? F.open : 1);
-        const a = smooth(rate/0.06)*ends*(F.rest + (F.on - F.rest)*clamp((z - F.base)/(1 - F.base), 0, 1));
+        const z = flowZone(fl, s1), ends = smooth((s1 - L.s0)/2)*smooth((L.s1 - s1)/(ray ? 0.4 : 2.5))*(fl.entry !== undefined && s1 < fl.entry ? F.open : 1);
+        const a = smooth(rate/0.06)*ends*((ray ? 0.3 : F.rest) + (F.on - (ray ? 0.3 : F.rest))*clamp((z - F.base)/(1 - F.base), 0, 1));     // (rays of light are long and never quite fade: they are drawn as lines, not as a stream)
         c.copy(colOf[fl.id]);
         if (fl.kind === 'gas' && fl.heat) c.lerp(hot, clamp(interp(fl.heat.along, s1)*(Q[fl.heat.by] || 0), 0, 1));
         else if (fl.kind === 'hot') c.copy(hot);
@@ -734,6 +734,7 @@ function gaugeSvg(v){
 const GAUGES = (MO.gauges || []).slice(0, 2);
 (function(){ const host = $('gauges');
   host.innerHTML = GAUGES.map((g, i) => '<div class="g"><div class="t">'+esc(g.name)+'</div><svg id="gauge'+i+'" width="118" height="44" viewBox="0 0 118 44" role="img" aria-label="'+esc(g.name)+'"></svg></div>').join(''); })();
+if (STILL){ $('lever').parentElement.style.display = 'none'; if (!GAUGES.length) $('power').style.display = 'none'; }
 const gaugeShown = GAUGES.map(() => -1);
 const gaugeVal = i => 100*(Q[GAUGES[i].of] || 0);
 function updateGauges(){
