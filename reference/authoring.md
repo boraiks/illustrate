@@ -6,7 +6,7 @@ Two things make a page good: a machine with believable proportions, and words th
 
 - Choose a typical real example ("a high-bypass turbofan of an airliner", "a hand-held hair dryer", "a centrifugal water pump"), not a generic idea.
 - Write down a handful of ratios before any numbers: overall length to largest diameter, where each section starts and ends, how the passage narrows. Measure cutaway and section drawings as fractions of the length.
-- Pick a unit so the whole machine is about 10 to 40 long. `s` = 0 where the air or water comes in, rising toward the outlet; `r` from the axis; `phi` 0 faces the reader, -90 up, 90 down.
+- <!-- guide: - -->Pick a unit so the whole machine is about 10 to 40 long. `s` = 0 where the air or water comes in, rising toward the outlet; `r` from the axis; `phi` 0 faces the reader, -90 up, 90 down.<!-- /guide -->
 
 ## 2. Walls first
 
@@ -35,14 +35,14 @@ Rotors get a `spool`; fixed rows get `cutWith`. Rows alternate rotor and stator 
 
 ## 5. Parts off the axis, coils and small pieces
 
-- **One body.** Before any detail, list what holds what: motor on a shelf, shelf on the housing, housing on its feet. Then plan the cut: put the knob, the handle and the outlet on the wall that stays, or on the edge of the wedge. The build refuses anything that hangs free, closed or cut (spec, One body).
-- **It has a back.** The reader can zoom in and turn the machine all the way round, and tip it to look a little from below or well from above. The cut stays where you put it, so from behind the skin is whole. Build every part as the thing it is, not as a front: a case with its rear wall, a handle that runs into the body, a cord that starts at one. Nothing needs to be added for the back; it only must not be missing.
+- <!-- guide: - -->**One body.** Before any detail, list what holds what: motor on a shelf, shelf on the housing, housing on its feet. Then plan the cut: put the knob, the handle and the outlet on the wall that stays, or on the edge of the wedge. The build refuses anything that hangs free, closed or cut (spec, One body).<!-- /guide -->
+- <!-- guide: - -->**It has a back.** The reader can zoom in and turn the machine all the way round, and tip it to look a little from below or well from above. The cut stays where you put it, so from behind the skin is whole. Build every part as the thing it is, not as a front: a case with its rear wall, a handle that runs into the body, a cord that starts at one. Nothing needs to be added for the back; it only must not be missing.<!-- /guide --><!-- guide says: **It has a back.** The reader can turn the machine all the way round and tip it: build every part as the thing it is, a case with its rear wall, a handle that runs into the body. -->
 - Cases, bases and tanks are a `housing`: trace the outside only; the wall, the floor, shelves, feet and vents come with it. The blender's base: `{"type": "housing", "outline": [[4.6, 0, 1], [5, 0.6, 1], [4.85, 8.3, 1], [4.2, 10, 1], [3.7, 10.4]], "thickness": 0.4, "top": true, "hole": 1.2, "shelves": [{"s": 1.6, "inner": 0.6}], "feet": {...}}`.
-- An inlet, outlet or boss is a `port` on its wall. A machine that lies down stands on a `stand`.
+- <!-- guide: - -->An inlet, outlet or boss is a `port` on its wall. A machine that lies down stands on a `stand`.<!-- /guide -->
 - A handle, bracket or fin is a `plate` in the side plane at the `phi` it points to (90 hangs down). Write its outline in `[s, r]` as you would draw it beside the axis, starting at the body's radius so it touches; lean it to angle it.
-- A heating element is a `coil` of `hot-wire` on a `former`; drive `motion.glow.by` with a heat quantity that lags behind the switch.
+- <!-- guide: round jar box -->A heating element is a `coil` of `hot-wire` on a `former`; drive `motion.glow.by` with a heat quantity that lags behind the switch.<!-- /guide -->
 - Leave the small things to the build: seams, rivets, ribs, bolt circles on flanges, vents and screws on plastic housings, a rubber grip on a plastic handle, clamps on pipes, a lip on a nozzle, stripes on shafts. Choose roles that say what things are made of (`plastic-red` for a moulded body, `casing` for cast metal, `metal-brushed` for a motor can, `brass` for an impeller) and the detail follows. Add your own only where it tells the story.
-- Pieces stay whole unless they name `clip` (cut through) or `with` (taken away with the wall they sit on). Never clip coils or wires.
+- <!-- guide: - -->Pieces stay whole unless they name `clip` (cut through) or `with` (taken away with the wall they sit on). Never clip coils or wires.<!-- /guide -->
 
 ## 5b. Upright machines and what is inside them
 
@@ -96,14 +96,31 @@ Think in plans, as an architect does: the case is one floor plan pulled up, the 
 
 A drill, a vacuum cleaner or a leaf blower is a round case with something at its front and something to hold it by. `examples/electric-drill.json` and `examples/vacuum-cleaner.json` are finished ones.
 
-- **A vacuum cleaner** in the order the air takes: the hose's cuff at s = 0, a dust bag (a thin `revolve` on its own cut layer, with loose dust in it), a filter, a wide fan, the motor, the grille where the air leaves. Two wheels and a castor below, a `handle` on top. It has no jar and no blade wheel under a bin. Let the wand stand steeply before the case: a long one, laid flat, makes the case small.
-- **A hose** is a `tube` in `rubber` with six to ten points. Let it rise and bend back over the machine: a hose that runs straight ahead makes everything small. It starts inside a cuff or a `port`, so that it is held. A flow inside rubber is not seen. For a flow that shows, make the hose of `plastic-clear` and give it the wire of a real one: `"wound": {"turns": 28}`; the flow's `path` then goes through the same points.
-- **A drill** from the back (s = 0) to the front, with `"face": "end"`: the motor with its coils, a cooling fan, the gears (spec, Gears in a machine that lies down), the chuck with three jaws, the bit (a `lathe` with two `coil`s on the same spool, half a turn apart, for its grooves). So the tool points to the right and the room below it is free for labels. The trigger is a `plate` in front of the grip, and `move`s with the control.
-- **A closed gear case** instead of the open pair: take out `axes`, `links`, `cycle`, every `axis` and `about`, and give the slow spool a `speed` and a smaller `max` of its own.
-- **A handle, a floor head or a battery pack that shows its inside**: give it a cut layer of its own (`"grip": [48, 90]`; the wedge ends at 90, the middle of the plate) and let the plate name it as `clip`: its near half goes, with a pale face. A second plate at the same `phi`, 0.2 thick and a wall's width smaller all round, lies on that face and makes it look hollow; the switch, the wires or the air's way go on it. Round battery cells are `cylinder`s with `"axis": "round"`, joined by thin strips that touch them.
-- **A wheel at the side** is a short, wide `tube` straight across: two points with the same height below the axis and the same s, for example `[[5.26, 13, 51.2], [6.16, 13, 41.7]]`, with a small `bore`. For a height y and a distance z toward the reader, r is the root of y² + z², and phi the angle whose tangent is y / z.
-- **A dial** is a short `cylinder` with `"axis": "round"` at phi 60 to 90, or at -90: its face looks at the reader. A white one a little longer than the black one around it makes a dial; its needle is a thin plate.
-- **What the machine works on** (a block of wood, a carpet, a pile of leaves) may stand apart when the story needs it: one plain piece with `"loose": "the wood is what is being drilled, not a part of the drill"`. Keep it small and close: it counts for the framing.
+- <!-- guide: canister -->**A vacuum cleaner** in the order the air takes: the hose's cuff at s = 0, a dust bag (a thin `revolve` on its own cut layer, with loose dust in it), a filter, a wide fan, the motor, the grille where the air leaves. Two wheels and a castor below, a `handle` on top. It has no jar and no blade wheel under a bin. Let the wand stand steeply before the case: a long one, laid flat, makes the case small.<!-- /guide -->
+- <!-- guide: canister -->**A hose** is a `tube` in `rubber` with six to ten points. Let it rise and bend back over the machine: a hose that runs straight ahead makes everything small. It starts inside a cuff or a `port`, so that it is held. A flow inside rubber is not seen. For a flow that shows, make the hose of `plastic-clear` and give it the wire of a real one: `"wound": {"turns": 28}`; the flow's `path` then goes through the same points.<!-- /guide -->
+- <!-- guide: hand-tool -->**A drill** from the back (s = 0) to the front, with `"face": "end"`: the motor with its coils, a cooling fan, the gears (spec, Gears in a machine that lies down), the chuck with three jaws, the bit (a `lathe` with two `coil`s on the same spool, half a turn apart, for its grooves). So the tool points to the right and the room below it is free for labels. The trigger is a `plate` in front of the grip, and `move`s with the control.<!-- /guide -->
+- <!-- guide: hand-tool -->**What to keep of the starter.** Its grip is cut open (`"clip": "grip"`) on a hollow plate with the switch and the wire: never close it, and leave `"detail": "off"` on it. Its first step has a close-up written by hand that shows the trigger on its switch: keep that `lens` and change its caption. No case before the motor is wider than the motor's case. Give the body one strong colour and the grip a middle one: black on dark grey is a hole in the drawing. Change sizes and outlines, a few pieces at a time, and look after each build.<!-- /guide -->
+- <!-- guide: hand-tool -->**A cordless one.** Take out `axes`, `links`, `cycle`, the `axis` of both spools, the piece `front-bearing` and the piece `cord`. Give the pieces of these names these keys, put the two pieces of `gears` in place of that part's own, add the part `battery` (its cells 2 to 4 stand at 2.65, 4.35 and 6.05), and let the flow `power` take this `path` with `battery` in its `parts`:
+
+```json
+{"spools": {"rotor": {"speed": "spin", "max": 0.9, "dir": -1}, "slow": {"speed": "spin", "max": 0.25, "dir": -1}},
+ "case-wall": {"profile": [[0, 0], [2.4, 0, 1], [3.2, 0.7, 1], [3.45, 2], [3.45, 9.9], [3.1, 9.9], [3.1, 2], [2.8, 0.9, 1], [2.2, 0.4, 1], [0, 0.4]]},
+ "gears": [{"type": "revolve", "name": "gear-case", "profile": [[0, 9.7], [3.1, 9.7], [3.1, 10.4, 1], [2.5, 12.2, 1], [1.5, 13.1, 1], [0, 13.1]], "whole": true, "material": "casing"},
+  {"type": "lathe", "name": "spindle", "profile": [[0, 12.9], [0.43, 13], [0.43, 15], [0, 15.1]], "spool": "slow", "material": "shaft-light"}],
+ "battery": {"id": "battery", "name": "Battery", "detail": "off", "shapes": [
+  {"type": "plate", "name": "pack", "phi": 90, "outline": [[-0.4, 11.9], [-0.4, 15.2], [7.4, 15.2], [7.4, 11.9]], "thickness": 3.6, "bevel": 0.3, "clip": "grip", "material": "plastic-red"},
+  {"type": "plate", "name": "pack-hollow", "phi": 90, "outline": [[0, 12.3], [0, 14.8], [7, 14.8], [7, 12.3]], "thickness": 0.2, "material": "plastic-dark"},
+  {"type": "cylinder", "name": "cell-1", "at": [13.7, 0.95, 90], "axis": "radial", "radius": 0.75, "length": 2, "material": "plastic-green"},
+  {"type": "plate", "name": "strip", "phi": 90, "outline": [[0.4, 12.5], [6.6, 12.5], [6.6, 12.75], [0.4, 12.75]], "thickness": 1, "material": "brass"}]},
+ "path": [[12.6, 3, 86], [11, 3, 85.5], [9.02, 2.9, 86.19], [7.05, 3.4, 83.48], [4.08, 3.6, 78.69], [3.01, 3.8, 74.58]]}
+```
+
+  In `names`, "Power cord" becomes a battery cell; the step about the gears needs only a caption in its `lens`. The label says what is hidden: "Gears. Hidden gears swap the motor's speed for turning strength."<!-- /guide -->
+- <!-- guide: - -->**A closed gear case** instead of the open pair: take out `axes`, `links`, `cycle`, every `axis` and `about`, and give the slow spool a `speed` and a smaller `max` of its own.<!-- /guide -->
+- <!-- guide: hand-tool canister -->**A handle, a floor head or a battery pack that shows its inside**: give it a cut layer of its own (`"grip": [48, 90]`; the wedge ends at 90, the middle of the plate) and let the plate name it as `clip`: its near half goes, with a pale face. A second plate at the same `phi`, 0.2 thick and a wall's width smaller all round, lies on that face and makes it look hollow; the switch, the wires or the air's way go on it. Round battery cells are `cylinder`s with `"axis": "round"`, joined by thin strips that touch them.<!-- /guide -->
+- <!-- guide: canister -->**A wheel at the side** is a short, wide `tube` straight across: two points with the same height below the axis and the same s, for example `[[5.26, 13, 51.2], [6.16, 13, 41.7]]`, with a small `bore`. For a height y and a distance z toward the reader, r is the root of y² + z², and phi the angle whose tangent is y / z.<!-- /guide -->
+- <!-- guide: round hand-tool -->**A dial** is a short `cylinder` with `"axis": "round"` at phi 60 to 90, or at -90: its face looks at the reader. A white one a little longer than the black one around it makes a dial; its needle is a thin plate.<!-- /guide -->
+- <!-- guide: hand-tool canister -->**What the machine works on** (a block of wood, a carpet, a pile of leaves) may stand apart when the story needs it: one plain piece with `"loose": "the wood is what is being drilled, not a part of the drill"`. Keep it small and close: it counts for the framing.<!-- /guide -->
 
 ## 6. Motion
 
@@ -113,18 +130,18 @@ One control (`drive`), a target from a table, a `lag` toward it, a few derived q
 
 - One change a step, slow enough to watch: `sweep` runs a quantity from one value to the other while the step shows.
 - Colour stays calm: a role that turns into its darker or paler neighbour (`becomes`). Only what glows in life glows here.
-- What is used up or done stays done until something new comes in: a `latch`, set back by an event.
+- <!-- guide: box jar -->What is used up or done stays done until something new comes in: a `latch`, set back by an event.<!-- /guide -->
 - A labelled part that moves keeps its line: the line's end goes with it. Word the label so that it is true at both ends of the travel ("Lowers the bread", not "Sits at the bottom").
 - A close-up of a step that sweeps shows its part where the sweep ends; name in the caption what is there to see then.
-- A spring is drawn at the length it has while the machine is at rest (all `move` at 0); about 15 to 20 turns of thin wire look right and leave room to close.
+- <!-- guide: box hand-pump jar crank -->A spring is drawn at the length it has while the machine is at rest (all `move` at 0); about 15 to 20 turns of thin wire look right and leave room to close.<!-- /guide -->
 
 ## 7. Steps and the lens
 
 - Four to six steps, each one idea in one sentence. Name the parts in `zone`; the rest steps back. Open a layer wider (`cut`) where the part hides behind a casing. Small camera nudges (`camera`, `pan`) are optional; the default view works.
-- `systems` colours the machine by what its parts do ("Leads the steam", "Turns the wheel", "Moves the valve") and adds a small legend. It suits a machine in which two to four jobs run side by side and their parts lie mixed: an engine, a boat, a gearbox. Name each system by its job in one to three plain words that a child would use, put into it only the parts that do this job, and leave out what merely holds or covers: a frame and a casing in plain metal make the colours speak. Leave `systems` out where one thing simply follows the other along a pipe, or where the real colours of the thing matter.
-- `"outsideStep": "white"` draws what a step is not about in white paper and ink instead of paler colours. It suits a machine whose systems have colours of their own (a boat with its tanks, its batteries and its motor; an engine with a copper rod in a green frame), and pages where many small parts stand close together. Then colour says one thing only, "this is what we are talking about": keep each `zone` to the one or two parts of the sentence, and give those parts a material with a colour. Leave it out where the parts are nearly all bare metal: with little colour to keep, the step stands out less; and where the machine is mostly glass or pale (a kettle): in white nothing is left to frame it.
+- <!-- guide: crank rooms -->`systems` colours the machine by what its parts do ("Leads the steam", "Turns the wheel", "Moves the valve") and adds a small legend. It suits a machine in which two to four jobs run side by side and their parts lie mixed: an engine, a boat, a gearbox. Name each system by its job in one to three plain words that a child would use, put into it only the parts that do this job, and leave out what merely holds or covers: a frame and a casing in plain metal make the colours speak. Leave `systems` out where one thing simply follows the other along a pipe, or where the real colours of the thing matter.<!-- /guide -->
+- <!-- guide: crank rooms -->`"outsideStep": "white"` draws what a step is not about in white paper and ink instead of paler colours. It suits a machine whose systems have colours of their own (a boat with its tanks, its batteries and its motor; an engine with a copper rod in a green frame), and pages where many small parts stand close together. Then colour says one thing only, "this is what we are talking about": keep each `zone` to the one or two parts of the sentence, and give those parts a material with a colour. Leave it out where the parts are nearly all bare metal: with little colour to keep, the step stands out less; and where the machine is mostly glass or pale (a kettle): in white nothing is left to frame it.<!-- /guide -->
 - Write only the close-up's caption, naming the subject plainly: `"lens": {"caption": "The toothed coupling"}`. The build searches about fifty views of the step's parts and keeps the one a reader can read (subject big, unobstructed, seen from its face, with a little context, housings cut open, a turn arrow or flow dots on it), then measures it; if no view reads, the error says why and gives a fix it has tried. Steer only when needed (`look`, `hide`, `recipe`, `from`, `zoom`); write `eye`, `at`, `fov` only as a last resort.
-- `look` lists what must be in the picture, the caption names what it is about: with a frame in `look` and "The crank and its rod" as the caption, the build finds a side from which the frame does not cover the crank.
+- <!-- guide: - -->`look` lists what must be in the picture, the caption names what it is about: with a frame in `look` and "The crank and its rod" as the caption, the build finds a side from which the frame does not cover the crank.<!-- /guide -->
 - Put into the step's `zone` what the reader should see beside the subject: for a piston, the chest with the ports the steam comes through. The close-up keeps those pieces and lets go of strangers.
 - Name in the caption the piece that matters. A long part is then shown from its side, a switch from its face; `"from": "above"` or `"front"` asks for the end of a long part when the end is the point (the mouth of a pipe).
 - The top-level `lens` picks which step's close-up the opening page and the switched-off page show.
@@ -141,7 +158,7 @@ Leave `view` out: the build finds the largest drawing that fits every step and r
 
 The name must be right and plain: what a mechanic calls it, in words a child can read ("Copper windings", not "Stator" beside "Stator vanes", not "Thingy", not a code). No two names on the page alike. Name the `shape` when the piece is a named one: the build then finds a point where that very piece shows, with nothing before it, not even another piece of the same part. For like pieces, fork: `"shape": "compStators", "fork": 2` draws two lines to neighbouring rows from one point.
 
-List three to six, most wanted first. They are placed last, close to their part, in room that everything else left free: the drawing, the labels, the magnifier and the boxes never move or shrink for them. One that finds no free **place** is left out, the last in the list first, and the build names it in a NOTE; that is no fault, so leave it or drop it from the list. One whose part cannot be **seen** in the opening view is an error: nothing on the page could be pointed at, so name another piece or drop it. An upright drawing with seven labels has room for few. In a step or a turned view a small label steps aside when the drawing or another line needs its place.
+<!-- guide: - -->List three to six, most wanted first. They are placed last, close to their part, in room that everything else left free: the drawing, the labels, the magnifier and the boxes never move or shrink for them. One that finds no free **place** is left out, the last in the list first, and the build names it in a NOTE; that is no fault, so leave it or drop it from the list. One whose part cannot be **seen** in the opening view is an error: nothing on the page could be pointed at, so name another piece or drop it. An upright drawing with seven labels has room for few. In a step or a turned view a small label steps aside when the drawing or another line needs its place.<!-- /guide --><!-- guide says: List three to six, most wanted first: they are placed last, in free room only. One without a free place is left out with a NOTE, which is no fault; one whose part cannot be seen in the opening view is an error. -->
 
 ## 9. Writing like the book
 
@@ -191,8 +208,20 @@ Boxes and facts are pictures first: the reader looks, then reads. Each is a smal
 - Things of like size in one picture. A mug beside a water tower disappears; a pump made large (`scale`) reads as the foreground.
 - Plain, strong colours: one main colour for the thing (red, blue, yellow, green), steel and white for the rest. A cut edge is red.
 - The subject of the page can appear in its own side pictures (the library has blenders, kettles, pumps, dryers, engines).
-- Every picture on the page is another one. The build refuses the same prop drawn twice in the same state, and warns when a picture shows a thing the words do not name: a wind turbine is no picture of a fan.
-- A thing the library lacks is `made` from solids until its outline is known at once: a fan is a foot, a neck, a ring and four blades, not a box. One bare solid is refused.
+- <!-- guide: - -->Every picture on the page is another one. The build refuses the same prop drawn twice in the same state, and warns when a picture shows a thing the words do not name: a wind turbine is no picture of a fan.<!-- /guide -->
+- **Choose the story after looking at what can be drawn.** A fact about a law, a date, a sum of money or a chemical has no picture. Go through the props first, then look for a true story about one of them (`py scripts/start.py --props word word` finds props by their words).
+- **A thing the library lacks is `made` from solids**, six or more, until its outline alone would name it; two or three bare boxes and cylinders are refused. In this order: its body as one shaped solid (`turned` for what is round, `plate` for what is flat, `limb` for what is bent or soft); the two or three things one knows it by (a handle, wheels, a spout, a dark opening, bristles), each a solid of its own that touches the body; two or three colours, steel for metal. Its real size in metres. A coffee mill:
+
+```json
+{"prop": "made", "solids": [
+ {"shape": "box", "size": [0.16, 0.13, 0.16], "at": [0, 0.065, 0], "color": "wood", "pattern": "wood", "round": 0.008},
+ {"shape": "box", "size": [0.09, 0.05, 0.01], "at": [0, 0.05, 0.081], "color": "brown"},
+ {"shape": "ball", "size": [0.009], "at": [0, 0.05, 0.092], "color": "brass", "surface": "metal"},
+ {"shape": "turned", "profile": [[0.066, 0], [0.066, 0.012], [0.05, 0.04], [0.018, 0.058]], "at": [0, 0.13, 0], "color": "brass", "surface": "metal"},
+ {"shape": "limb", "points": [[0, 0.18, 0], [0, 0.225, 0], [0.05, 0.235, 0], [0.13, 0.235, 0]], "radii": [0.006, 0.006, 0.006, 0.006], "color": "steel", "surface": "metal"},
+ {"shape": "cylinder", "size": [0.012, 0.05, 0.015], "at": [0.13, 0.235, 0], "color": "brown"}]}
+```
+
 - Never invent how a historical thing looked. Draw what the source describes ("a two-bladed propeller on the shaft of an electric motor"), or a plain one of its kind.
 - One or two captions of two words name what the words under the picture talk about; the sentence itself stays under the picture.
 - Look at it in a browser when you can: is the thing in the words the first thing you see?
@@ -215,12 +244,12 @@ Boxes and facts are pictures first: the reader looks, then reads. Each is a smal
 
 ## Pitfalls
 
-- A machine made from another's pieces under new names (a blender's jar called a dust bin): refused. Begin from the kind that is built like it.
-- An engine drawn with a still piston: wrong, and refused. A piston always comes with its `slider`.
-- A moving part that meets another: the message gives the crank angle and the place. Shorten or thin one of them there; do not take a check away by calling the part something else.
-- A profile or plate outline that crosses itself, or is traced as a line: rejected.
-- Walls that cross (a tip inside its hub): blades vanish or invert.
-- A cut wedge given as `[40, -130]`: it runs from the smaller angle to the larger.
+- <!-- guide: - -->A machine made from another's pieces under new names (a blender's jar called a dust bin): refused. Begin from the kind that is built like it.<!-- /guide -->
+- <!-- guide: crank -->An engine drawn with a still piston: wrong, and refused. A piston always comes with its `slider`.<!-- /guide -->
+- <!-- guide: - -->A moving part that meets another: the message gives the crank angle and the place. Shorten or thin one of them there; do not take a check away by calling the part something else.<!-- /guide -->
+- <!-- guide: - -->A profile or plate outline that crosses itself, or is traced as a line: rejected.<!-- /guide -->
+- <!-- guide: - -->Walls that cross (a tip inside its hub): blades vanish or invert.<!-- /guide -->
+- <!-- guide: - -->A cut wedge given as `[40, -130]`: it runs from the smaller angle to the larger.<!-- /guide -->
 - A tube with few points winding round the axis: use `coil` instead.
-- A long, thin part far from the body (a cord, a long pipe) or a long push arrow makes the whole drawing small: the build names what sets the frame.
-- Long labels: each slot has room for two or three lines.
+- <!-- guide: - -->A long, thin part far from the body (a cord, a long pipe) or a long push arrow makes the whole drawing small: the build names what sets the frame.<!-- /guide -->
+- <!-- guide: - -->Long labels: each slot has room for two or three lines.<!-- /guide -->

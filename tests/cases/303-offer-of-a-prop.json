@@ -1,0 +1,21 @@
+{
+ "base": "kettle",
+ "about": "a plain box where the words tell of gears: the message names the prop",
+ "expect": "`planetGears`",
+ "patch": [
+  {
+   "set": "facts/0/text",
+   "value": "An ancient device used planet gears to track the Moon."
+  },
+  {
+   "set": "facts/0/bookPicture",
+   "value": {
+    "items": [
+     {
+      "prop": "box"
+     }
+    ]
+   }
+  }
+ ]
+}

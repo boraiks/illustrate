@@ -948,7 +948,7 @@ def auto_marks(d, view, target_ids, step):
                 if len(best_run) >= 3 and len(pts) >= 2 and pts[-1] != best_run[-1]:
                     pts.append(best_run[-1])
                 if len(pts) >= 2:
-                    marks.append({"type": "flow", "kind": f["kind"] if f.get("kind") in ("liquid", "smoke") else ("hot" if f.get("kind") in ("hot", "electric") else "cold"),
+                    marks.append({"type": "flow", "kind": f["kind"] if f.get("kind") in ("liquid", "smoke", "powder") else ("hot" if f.get("kind") in ("hot", "electric") else "cold"),
                                   "points": pts, "dots": 4, "arrow": True, "rate": f["rate"]})
                     break
                 continue
@@ -1002,6 +1002,166 @@ def measure_view(d, L, zone):
     m = measure(Pts(d, items, size), E, T, L.get("fov", FOV))
     m["types"] = {sh.get("type") for pid, sh, k, _ in items if k == "target"}
     return m
+
+
+def sight(d, step, view, look):
+    """what a reader sees in a finished close-up. The search takes plates for outlines and walls for scattered points, which
+    is quick and nearly always enough; but a grip seen on its edge, or a case seen from close by, is a wall without gaps.
+    Here every line of sight is tried against plates and turned walls as the solids they are: (the share of the circle left to
+    what the caption names, or to the whole subject when it names no part; how much of it is seen at all; the share of the
+    other plates and walls; the widest of them). None when none stands there"""
+    own = {sh.get("name"): (p, sh) for p in d["parts"] for sh in p["shapes"]}
+    head = (caption_head(view.get("caption")) or [None])[0]
+    in_look = lambda p, sh: p["id"] in look or sh.get("name") in look
+    says = lambda p, sh: head in set(words_of(p["id"])) | set(words_of(p.get("name", ""))) | set(words_of(sh.get("name", "")))
+    shown = [own[it["use"]] + (it,) for it in view.get("show") or [] if it["use"] in own]
+    mine = {sh["name"] for p, sh, _ in shown if in_look(p, sh) and says(p, sh)} or {sh["name"] for p, sh, _ in shown if in_look(p, sh)}
+    walls, items = [], []
+    for p, sh, it in shown:
+        half = bool(it.get("section") or it.get("clip"))
+        solid = not sh.get("_mech") and role_of(d, sh.get("material") or (sh.get("materials") or [None])[0]) not in CLEAR and not (sh.get("clip") and d.get("_half"))
+        if solid and (sh["type"] == "plate" and not half and not any(isinstance(q[0], str) for q in sh["outline"]) or sh["type"] == "revolve" and not sh.get("windows")):
+            walls.append((sh["name"], sh, half_of(d, sh) if half else None))
+        else:
+            items.append((p["id"], sh, "context", half))
+    if not mine or not any(n not in mine for n, _, _ in walls):
+        return None
+    F = OL.Frame(d)
+    E, T = (OL.loc(*F.point(view[k])) for k in ("eye", "at"))
+    f = _n(tuple(T[k] - E[k] for k in range(3)))
+    r = _n(_cross(f, (0.0, 1.0, 0.0) if abs(f[1]) < 0.95 else (1.0, 0.0, 0.0)))
+    u, t, h = _cross(r, f), math.tan(math.radians(view.get("fov", FOV)) / 2), GRID / 2
+    zb = {}
+    for x, y, z, key, kind, sp in Pts(d, items, max(1e-3, 2 * t * math.dist(E, T))).pts if items else []:
+        v = (x - E[0], y - E[1], z - E[2])
+        zz = _dot(v, f)
+        if zz > 1e-6 and kind != "clear":
+            k = max(1, min(3, int(sp / (zz * t) * h * 0.6 + 0.5)))
+            ix, iy = int((_dot(v, r) / (zz * t) + 1) * h), int((_dot(v, u) / (zz * t) + 1) * h)
+            for c in ((ix + a, iy + b) for a in range(1 - k, k + 1) for b in range(1 - k, k + 1)):
+                if c in _INSIDE[GRID] and (c not in zb or zz < zb[c][0]):
+                    zb[c] = (zz, key.split("#")[0])
+    bare = {c: v for c, v in zb.items() if v[1] in mine}
+    for n, sh, half in walls:
+        home = lambda q: sh["_move"][0].home(sh["_move"][1], q) if sh.get("_move") else q
+        cast = (_through_plate if sh["type"] == "plate" else _through_turned)(sh, home(E), half)
+        for c in _INSIDE[GRID]:
+            X, Y = ((c[0] + 0.5) / h - 1) * t, ((c[1] + 0.5) / h - 1) * t
+            z = cast(home(tuple(E[k] + f[k] + X * r[k] + Y * u[k] for k in range(3))))
+            for q in (zb,) + ((bare,) if n in mine else ()) if z else ():
+                if c not in q or z < q[c][0]:
+                    q[c] = (z, n)
+    disc, over = math.pi * h * h, {}
+    kin = {p["id"] for p, sh, _ in shown if sh["name"] in mine}
+    other = {n for n, _, _ in walls if n not in mine and own[n][0]["id"] not in kin}
+    for _, n in zb.values():
+        if n in other:
+            over[n] = over.get(n, 0) + 1
+    left = sum(1 for _, n in zb.values() if n in mine)
+    return (left / disc, left / max(1, len(bare)), sum(over.values()) / disc, max(over, key=over.get)) if over else None
+
+
+NEAR = 0.5          # the page's close-up draws nothing nearer to the eye than this, and no face from its back
+
+
+def _through_plate(sh, E, half):
+    """how far along the line from E through a point the plate is met (1: at the point), or None"""
+    a, side, th = math.radians(sh.get("phi", 0)), sh.get("plane", "side") == "side", sh["thickness"] / 2
+    sn, cs = math.sin(a), math.cos(a)
+    flat = lambda q: (q[1], q[0] * sn + q[2] * cs, q[0] * cs - q[2] * sn) if side else (q[0] * cs - q[2] * sn, q[0] * sn + q[2] * cs, sh.get("s", 0) - q[1])
+    e, P, holes = flat(E), [(q[0], q[1]) for q in sh["outline"]], sh.get("holes") or []
+
+    def cast(q):
+        g = flat(q)
+        g = tuple(g[k] - e[k] for k in range(3))
+        hit = []
+        for w in (-th, th) if abs(g[2]) > 1e-9 else ():
+            z = (w - e[2]) / g[2]
+            at = (e[0] + z * g[0], e[1] + z * g[1])
+            if z > 1e-6 and SO.poly_in(P, *at) and not any(SO.poly_in(o, *at) for o in holes if not any(isinstance(x[0], str) for x in o)):
+                hit.append(z)
+        for A, B in zip(P, P[1:] + P[:1]):
+            dx, dy = B[0] - A[0], B[1] - A[1]
+            den = g[0] * dy - g[1] * dx
+            if abs(den) > 1e-12:
+                z = ((A[0] - e[0]) * dy - (A[1] - e[1]) * dx) / den
+                k = ((A[0] - e[0]) * g[1] - (A[1] - e[1]) * g[0]) / den
+                if z > 1e-6 and 0 <= k <= 1 and abs(e[2] + z * g[2]) <= th:
+                    hit.append(z)
+        hit.sort()          # every second one goes in; the first goes out when the eye stands inside
+        return next((z for z in hit[len(hit) % 2::2] if z >= NEAR), None)
+    return cast
+
+
+def _through_turned(sh, E, half):
+    """the same for a turned wall, whole or with the wedge of a half section taken out"""
+    P = [(q[0], q[1]) for q in sh["profile"]]
+    area = sum(a[0] * b[1] - b[0] * a[1] for a, b in zip(P, P[1:] + P[:1]))
+    if area < 0:
+        P.reverse()
+
+    def cast(q):
+        g = tuple(q[k] - E[k] for k in range(3))
+        A, B, C = g[0] * g[0] + g[2] * g[2], E[0] * g[0] + E[2] * g[2], E[0] * E[0] + E[2] * E[2]
+        best = None
+        for (r0, s0), (r1, s1) in zip(P, P[1:] + P[:1]):
+            if abs(s1 - s0) < 1e-9:         # a flat ring across the axis
+                zs = [(s0 - E[1]) / g[1]] if abs(g[1]) > 1e-9 else []
+            else:                           # a cone: r = m s + b
+                m = (r1 - r0) / (s1 - s0)
+                k = r0 + m * (E[1] - s0)
+                a, b, c = A - m * m * g[1] * g[1], B - m * g[1] * k, C - k * k
+                w = b * b - a * c
+                zs = [] if w < 0 or abs(a) < 1e-12 else [(-b - math.sqrt(w)) / a, (-b + math.sqrt(w)) / a]
+            for z in zs:
+                if z >= NEAR and (best is None or z < best):
+                    x, y, v = (E[k] + z * g[k] for k in range(3))
+                    R = math.hypot(x, v) or 1e-9
+                    if (s1 - s0) * (g[0] * x + g[2] * v) / R - (r1 - r0) * g[1] > 0:
+                        continue            # seen from its back: not drawn
+                    if (min(r0, r1) - 1e-9 <= math.hypot(x, v) <= max(r0, r1) + 1e-9 if abs(s1 - s0) < 1e-9 else min(s0, s1) - 1e-9 <= y <= max(s0, s1) + 1e-9 and r0 + (r1 - r0) * (y - s0) / (s1 - s0) >= 0) \
+                            and not (half and half[0] <= math.degrees(math.atan2(x, v)) <= half[1]):
+                        best = z
+        return best
+    return cast
+
+
+WALLED = (0.2, 0.5, 0.55)       # the named part has less of the circle than this, less of it is seen than this, and plates have more than this
+
+
+def walled(d, step, view, look):
+    """the plate or the wall that fills a close-up in place of what its caption names, and the share left to that part; or None"""
+    got = sight(d, step, view, look)
+    return (got[3], got[0]) if got and got[0] < WALLED[0] and got[1] < WALLED[1] and got[2] > WALLED[2] else None
+
+
+def round_the_wall(d, step, view, order, hints, prev, ext):
+    """another view of the same subject when a plate or a wall fills this one: (view, metrics) from another side, or else with
+    what stands in the way left out, or None"""
+    for side in ("front-quarter", "back-quarter", "above", "side", "front", "back", "below") if not hints.get("from") else ():
+        got, m, fails = solve(d, order, dict(hints, **{"from": side}), prev, ext)
+        if got and not fails and not walled(d, step, dict(got, caption=view["caption"]), set(order)):
+            return got, m
+    away, got = list(hints.get("hide") or []), view
+    for _ in range(3):
+        wall = walled(d, step, dict(got, caption=view["caption"]), set(order))
+        if not wall:
+            return got, m
+        away.append(wall[0])
+        got, m, fails = solve(d, order, dict(hints, hide=away), prev, ext)
+        if not got or fails:
+            return None
+    return None
+
+
+def uncovered(d, m, order, hints, prev, ext):
+    """another part (a bearing disc, a shelf) may hide nearly half of the subject and fill the circle with its plain face: the
+    view with that piece left out, when more of the subject shows then. (view, metrics) or None"""
+    n, k = max(((n, k.split("#")[0]) for k, n in (m.get("occ") or {}).items()), default=(0, None))
+    if n < 0.3 * math.pi * (GRID / 2) ** 2 or m["unob"] >= 0.6 or k in (hints.get("hide") or []):
+        return None
+    got, m2, fails = solve(d, order, dict(hints, hide=list(hints.get("hide") or []) + [k]), prev, ext)
+    return (got, m2) if got and not fails and m2["unob"] >= m["unob"] + 0.2 else None
 
 
 def advise(d, target_ids, hints, prev, ext, fails, view):
@@ -1134,7 +1294,7 @@ STOP = {"the", "a", "an", "its", "his", "her", "their", "our", "this", "these", 
 PREP = {"in", "on", "under", "inside", "of", "at", "from", "through", "behind", "beside", "round", "around", "into", "below",
         "above", "with", "that", "which", "who", "by", "to", "for", "near", "over", "between", "across", "along", "onto", "off", "out", "where", "while"}
 FLOW_WORDS = {"cold": {"air", "stream", "flow", "breeze", "draught", "wind", "cold", "cool"}, "hot": {"gas", "heat", "exhaust", "stream", "flow", "air", "steam", "hot", "warm"},
-              "electric": {"electricity", "power", "current", "spark"}, "liquid": {"water", "liquid", "stream", "flow", "jet"}}
+              "electric": {"electricity", "power", "current", "spark"}, "liquid": {"water", "liquid", "stream", "flow", "jet"}, "powder": {"powder", "ground", "coffee", "flour", "dust", "grain", "stream", "flow"}}
 TYPE_WORDS = {"toothed": {"tooth", "teeth", "toothed", "gear", "cog", "ring"}, "knife": {"blade", "knife", "cutter"}, "blades": {"blade", "vane", "fan", "rotor"},
               "coil": {"coil", "wire", "element", "winding"}, "knob": {"knob", "dial"}, "spout": {"spout", "lip"}, "handle": {"handle", "grip"},
               "ring": {"ring"}, "tube": {"tube", "pipe", "hose", "cable", "wire"}, "plate": {"plate", "fin"}, "flame": {"flame", "fire"}, "spray": {"spray", "fuel"},

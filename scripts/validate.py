@@ -46,7 +46,7 @@ SHAPE_TYPES = ["revolve", "lathe", "blades", "array", "tube", "coil", "ring", "b
                "contents", "knife", "toothed", "knob", "spout", "handle", "housing", "stand", "port", "guard", "cam", "roller", "gear", "charge", "spark", "pool"]
 QTYPES = ["table", "lag", "sum", "pow", "abs", "pos", "mul", "latch", "state", "cycle", "port"]
 MOVE_SHAPES = {"box", "cylinder", "cone", "sphere", "knob", "spout", "handle", "plate", "tube", "ring", "lathe", "array", "knife", "toothed"}
-FLOW_KINDS = ["cold", "gas", "hot", "liquid", "electric", "oil", "smoke"]
+FLOW_KINDS = ["cold", "gas", "hot", "liquid", "electric", "oil", "smoke", "powder"]
 MARKS = ["in", "squeeze", "heat", "turn", "out"]
 LIMITS = {"intro": 35, "label": 16, "caption": 1, "lensCaption": 6, "boxCaption": 14, "frameCaption": 12, "fact": 18, "title": 6, "stepName": 2,
           "labels": 7, "names": 8, "name": 3, "steps": (4, 6), "facts": (1, 3), "boxes": 2, "quote": 80, "named": (4, 6)}
@@ -229,7 +229,7 @@ def structure(R, d):
         if isinstance(v, dict):
             for k, x in v.items():
                 here = "%s/%s" % (path, k) if path else str(k)
-                if path in ("motion/quantities", "materials", "spools", "walls", "cut/layers", "axes", "links"):   # keys here are names the author chose
+                if path in ("motion/quantities", "materials", "spools", "walls", "cut/layers", "axes", "links") or path.endswith("/change"):   # keys here are names the author chose
                     kinds(x, here)
                 elif k in STR_KEYS and not isinstance(x, str) and not (k == "kind" and isinstance(x, bool)) and not (k == "quote" and isinstance(x, list) and all(isinstance(y, str) for y in x)):
                     R.err(here, "should be text in quotes", "See reference/spec.md for this member.")
@@ -1862,7 +1862,7 @@ UNIT_RE = re.compile(r"\b\d[\d.,]*\s?(rpm|km/h|mph|km|kg|mm|cm|m|kw|kW|W|watts?|
 MAGNITUDE_RE = re.compile(r"\b(hundreds|thousands|millions|billions|dozens|tens of thousands) of\b|\b\d[\d,]* times (a|per|each) (second|minute|hour)\b", re.I)
 
 
-UPRIGHT_WORDS = ("blender", "kettle", "mixer", "coffee maker", "coffee machine", "grinder", "juicer", "food processor", "water heater", "boiler",
+UPRIGHT_WORDS = ("blender", "shaver", "razor", "trimmer", "hair clipper", "frother", "kettle", "mixer", "coffee maker", "coffee machine", "grinder", "juicer", "food processor", "water heater", "boiler",
                  "lamp", "lighthouse", "water tower", "toothbrush", "drill press", "cocktail shaker")
 OUT_OF_SCOPE = ("camera", "phone", "computer", "robot")        # (what is refused outright is in mech.SUBJECTS)
 
@@ -2011,9 +2011,36 @@ def few_names(R, C, d, labels):
           "Add a label for every part that does something in a step, and small labels for the pieces a reader would ask about%s." % (", for example \"names\": [%s]" % ", ".join(more[:3]) if more else ": name the shapes they are (\"name\": \"neck\"), then list them under names"))
 
 
+def held_tool(R, d):
+    """a drill or a screwdriver: its closed gear case is no wider than its motor's case, and its grip is cut open"""
+    if d.get("orientation") == "upright" or SR.named(str(d["meta"].get("title"))) != "hand-tool":
+        return
+    turned = [(pi, i, p, sh, max(q[0] for q in sh["profile"])) for pi, p in enumerate(d["parts"]) for i, sh in enumerate(p["shapes"]) if sh.get("type") == "revolve" and not sh.get("spool") and not sh.get("about")]
+    case = max((r for _, _, _, sh, r in turned if sh.get("layer")), default=0)
+    if not case:
+        return
+    for pi, i, p, sh, r in turned:
+        if sh.get("whole") and r > 1.03 * case and "gear" in " ".join([p["id"], str(p.get("name")), str(sh.get("name"))]).lower():
+            R.warn("parts/%d/shapes/%d/profile" % (pi, i), "the closed gear case is wider (%g) than the motor's case (%g): it stands before the motor like a disc and hides what the cut opens" % (r, case),
+                   "In a real one it is the narrower nose of the machine: at most %.2g, tapering toward the chuck." % (0.95 * case))
+    for pi, p in enumerate(d["parts"]):
+        for i, sh in enumerate(p["shapes"]):
+            if sh.get("type") == "plate" and sh.get("plane", "side") == "side" and 60 <= sh.get("phi", 0) % 360 <= 120 and not sh.get("clip") and sh["thickness"] > 0.25 * case:
+                v = [q[1] for q in sh["outline"] if not isinstance(q[0], str)]
+                if v and max(v) - min(v) > 1.5 * case:
+                    R.warn("parts/%d/shapes/%d" % (pi, i), "the grip is a closed block, the largest plain surface of the drawing, and it hides the switch and the wires",
+                           "Cut it open: a cut layer \"grip\": [48, 90], \"clip\": \"grip\" on this plate, a second plate 0.2 thick and a wall's width smaller all round on its cut face, and on that the switch and the wires, as in the starter `hand-tool`.")
+
+
+def stands_up(title):
+    """does the machine this names stand upright? (start.py says the same before the first line is written)"""
+    t = title.lower()
+    return "angle grinder" not in t and any(re.search(r"\b%ss?\b" % w, t) for w in UPRIGHT_WORDS)
+
+
 def check_scope(R, d):
     t = str((d.get("meta") or {}).get("title", "")).lower()
-    if d.get("orientation", "horizontal") != "upright" and any(w in t for w in UPRIGHT_WORDS):
+    if d.get("orientation", "horizontal") != "upright" and stands_up(t):
         R.warn("orientation", "a %s stands up, but the file draws it lying on its side" % t,
                "Add \"orientation\": \"upright\" (s is then the height, from the base up).")
     MX.scope(R, d)
@@ -2978,8 +3005,21 @@ def too_wide(d, scene):
             worst[0] / room)
 
 
+SHORT = 7        # so many words of a label's sentence make one line or two
+
+
+def helps_most(d, C, ext, scene):
+    """which label to shorten: each long one alone is cut to a few words, and the layout asked again: (the labels for which
+    that is enough, those tried), longest first"""
+    long = sorted((l for l in d["labels"] if words(str(l.get("text"))) > SHORT + 1), key=lambda l: -words(str(l["text"])))
+    cut = lambda l: dict(l, text=" ".join(str(l["text"]).split()[:SHORT]).rstrip(",;") + ".")
+    return [l for l in long if layout_labels(Report(), C, dict(d, labels=[cut(q) if q is l else q for q in d["labels"]]), ext, scene.center, scene.dist, scene, scene.off)], long
+
+
 def explain_labels(R, d, scene, fixed, C=None, ext=None):
     why = []
+    enough, long = helps_most(d, C, ext, scene) if ext else ([], [])
+    called = lambda l: "'%s' (now %d words)" % (next((p.get("name", p["id"]) for p in d["parts"] if p["id"] == l["part"]), l["part"]), words(str(l.get("text"))))
     for i, s_ in fixed.items():
         rect, h = label_rect(d, d["labels"][i], s_)
         if rect[3] > limits_of(d)[s_]["maxBottom"] + 0.5:
@@ -3004,8 +3044,9 @@ def explain_labels(R, d, scene, fixed, C=None, ext=None):
             best = sorted(why, key=lambda l: (used(l), -words(str(l.get("text")))))[:2]
             why = ["without the label of %s there is one" % " or of ".join("'%s' (in %d of the steps)" % (names.get(l["part"], l["part"]), used(l)) for l in best)] + ([wide[0].replace("too wide", "wide")] if wide else [])
     R.err("labels", "no clean layout of the labels exists (leaders would cross, run through text, or the drawing would touch a label)%s" % (": " + "; ".join(why[:3]) if why else ""),
-          "First shorten the longest (%s), then make the one named here a small label under names, or give it an anchor on the side of its part that faces the slot. Leave slot out so that the build may choose%s." % (
-              ", ".join("'%s', %d words" % (next((p.get("name", p["id"]) for p in d["parts"] if p["id"] == l["part"]), l["part"]), words(str(l.get("text")))) for l in sorted(d["labels"], key=lambda l: -words(str(l.get("text"))))[:2]),
+          "%s make the one named here a small label under names, or give it an anchor on the side of its part that faces the slot. Leave slot out so that the build may choose%s." % (
+              "Shorten %s to about %d words: tried, and that alone makes room. Else" % (called(enough[0]) + ("".join(", or %s" % called(l) for l in enough[1:2])), SHORT) if enough
+              else "Shortening one label alone does not make room (tried: %s). Shorten the first two, or" % ", ".join(called(l) for l in long[:4]) if len(long) > 1 else "The labels are short enough already. To make room,",
               " (set by hand here: %s)" % ", ".join("'%s'" % next((p.get("name", p["id"]) for p in d["parts"] if p["id"] == d["labels"][i]["part"]), i) for i in fixed) if fixed else ""))
 
 
@@ -3221,6 +3262,16 @@ def resolve(R, d, ext):
                 R.err("steps/%d/lens" % i, "the close-up of step %d cannot be made readable: %s" % (i + 1, fact), fix)
                 s_["lens"] = {"eye": [10, 0, 0], "at": [0, 0, 0], "fov": 30, "spot": [0, 0, 0], "caption": cap, "show": []}
                 continue
+            view, m = LN.uncovered(d, m, LN.caption_order(d, L["look"], cap), hints, prev, ext) or (view, m)
+            wall = LN.walled(d, s_, dict(view, caption=cap), set(L["look"]))
+            if wall:
+                order = LN.caption_order(d, L["look"], cap)
+                other = LN.round_the_wall(d, s_, dict(view, caption=cap), order, hints, prev, ext)
+                if other:
+                    view, m = other
+                else:
+                    R.err("steps/%d/lens" % i, "the close-up of step %d is filled by the plain side of '%s': only %.0f%% of the circle is left to what its caption names (%s)" % (i + 1, wall[0], wall[1] * 100, cap),
+                          "Cut '%s' open (a \"clip\" layer of its own, and a thinner plate inside it), or leave it out of this close-up: \"lens\": {\"caption\": %s, \"look\": %s, \"hide\": [\"%s\"]}." % (wall[0], json.dumps(cap), json.dumps(list(L["look"])), wall[0]))
             prev = tuple(view.pop("chain", view["dir"]))
             behind = view.pop("behind", None)
             if behind:
@@ -3858,8 +3909,8 @@ def _validate(d):
                         R.err(mp + "/spool", "unknown spool", "Name the spool this arrow turns with.")
                 else:
                     check_keys(R, mp, m, {"type", "kind", "points", "dots", "pack", "arrow", "rate", "delay", "grade"}, {"type", "kind", "points", "rate"})
-                    if m.get("kind") not in ("cold", "hot", "liquid", "move", "smoke"):
-                        R.err(mp + "/kind", "a lens flow is cold, hot, liquid, smoke or move", "Pick cold (blue), hot (orange), liquid (teal), smoke (grey) or move (red, a part changing position).")
+                    if m.get("kind") not in ("cold", "hot", "liquid", "move", "smoke", "powder"):
+                        R.err(mp + "/kind", "a lens flow is cold, hot, liquid, smoke, powder or move", "Pick cold (blue), hot (orange), liquid (teal), smoke (grey), powder (brown) or move (red, a part changing position).")
                     if m.get("rate") not in C.quantities:
                         R.err(mp + "/rate", "unknown quantity %r" % m.get("rate"), "Name the quantity that drives it.")
                     if not isinstance(m.get("points"), list) or len(m["points"]) < 2:
@@ -3983,6 +4034,7 @@ def _validate(d):
             SC.look_through(R, d)
     if not any(e.startswith(("parts/", "flows/", "steps/", "walls/", "materials/")) for e in R.errors):
         hidden_flows(R, d)
+        held_tool(R, d)
     if R.errors:
         return R, None
     if "axes" in d:
@@ -4087,7 +4139,9 @@ def _validate(d):
         R.notes.append("framing chosen: distance %.1f (the default would be %.1f), centre at s = %.2f%s; the drawing fills %.0f%% of the stage" % (
             dist, OL.auto_distance(ext_t), center, "".join([", moved %d px %s" % (abs(off[0]), "left" if off[0] < 0 else "right") if off[0] else "",
                                                            ", raised %d px" % -off[1] if off[1] < 0 else ", lowered %d px" % off[1] if off[1] > 0 else ""]), fill * 100))
-    if fill < FILL_WARN:
+    if fill < FILL_WARN and OL.ORIENT["up"] and 2 * ext_t[2] < 0.4 * (ext_t[1] - ext_t[0]) and "part '" in held[0]:
+        R.notes.append("a slender machine that stands fills the height of the stage, not its breadth: nothing to mend. The room beside it is for the labels")
+    elif fill < FILL_WARN:
         R.warn("view", "the drawing fills only %.0f%% of the stage: %s" % (fill * 100, held[0]), held[1])
     far_ = overhang(scene) if "distance" not in (d.get("view") or {}) else None
     if far_:

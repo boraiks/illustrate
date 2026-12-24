@@ -1,0 +1,45 @@
+{
+ "base": "kettle",
+ "about": "a strip's id may be a word that is a key elsewhere",
+ "expect": "pass",
+ "patch": [
+  {
+   "set": "boxes/1",
+   "value": {
+    "title": "Swap, don't wait",
+    "kind": "strip",
+    "bookPicture": {
+     "height": 84,
+     "ground": "none",
+     "items": [
+      {
+       "id": "pack",
+       "prop": "batteryPack",
+       "level": 0
+      }
+     ]
+    },
+    "frames": [
+     {
+      "caption": "**Flat:** the pack has run out."
+     },
+     {
+      "caption": "**Fresh:** a charged one goes in at once.",
+      "change": {
+       "pack": {
+        "level": 1
+       }
+      }
+     }
+    ],
+    "sources": [
+     {
+      "name": "Wikipedia, Kettle",
+      "url": "https://en.wikipedia.org/wiki/Kettle",
+      "quote": "A kettle is a type of pot."
+     }
+    ]
+   }
+  }
+ ]
+}

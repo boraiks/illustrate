@@ -220,9 +220,9 @@ def starter_tests():
             or ([] if "starter" not in out else ["the page's data still names the starter"])
         text = start.guide(k, "fan.json")
         have = {t for t in start.used(d) if "**%s**" % start.rows_of(t)[0] in text}
-        lost = [t for t in start.used(d) if t not in have] + [h for h in start.KINDS[k][1] if "## " + h not in text] + ([] if "Skip `reference/spec.md`" in text[:1500] and "`fan.json`" in text[:2500] else ["the reading list at its top"])
+        lost = [t for t in start.used(d) if t not in have] + [h for h in start.KINDS[k][1] if "## " + h not in text] + ([] if "Leave `reference/`, `examples/` and the code closed" in text[:1500] and "`fan.json`" in text[:2500] else ["the reading list at its top"])
         n = len(text.encode("utf-8"))
-        if n > 80000:       # one reading: an agent's tools show about this much of a file at once
+        if n > 66000:       # one reading: an agent's tools show about this much of a file at once
             lost.append("it is %d bytes long" % n)
         failed += bool(why or lost)
         print(("FAIL" if why or lost else "PASS") + "  starters: %s builds as it is, and its guide holds its tables" % k + (": %s" % (why or lost) if why or lost else ""))
@@ -330,6 +330,72 @@ def starter_tests():
     k = json.loads(json.dumps(d))
     next(p for p in k["parts"] if p["id"] == "gears")["shapes"][2]["about"] = "tool"
     say(any("not about and spool" in e for e in validate.validate(k)[0].errors), "a shape with an axis and a turning spool is refused")
+    # the guide's cordless drill, set into the starter as the guide says it
+    E = json.loads(re.search(r"A cordless one.*?```json\n(.*?)```", start.guide("hand-tool"), re.S).group(1))
+    d = start.load("hand-tool")
+    for q in ("axes", "links", "cycle"):
+        d.pop(q)
+    P = {p["id"]: p for p in d["parts"]}
+    d["spools"], P["gears"]["shapes"] = E["spools"], E["gears"]
+    for p in P.values():
+        p["shapes"] = [dict(sh, **E.get(sh["name"], {})) if sh["name"] == "case-wall" else sh for sh in p["shapes"] if sh["name"] not in ("front-bearing", "cord")]
+    cell = next(sh for sh in E["battery"]["shapes"] if sh["name"] == "cell-1")
+    E["battery"]["shapes"] += [dict(cell, name="cell-%d" % (i + 2), at=[13.7, s, 90]) for i, s in enumerate((2.65, 4.35, 6.05))]
+    d["parts"].append(E["battery"])
+    d["flows"][0].update(path=E["path"], parts=[{"part": "battery"}, {"part": "motor"}])
+    d["names"] = [dict(q, part="battery", shape="cell-1", name="Battery cell") if q.get("name") == "Power cord" else q for q in d["names"]]
+    d["steps"][2]["lens"] = {"caption": "The gears [what to see]"}
+    R, out = validate.validate(json.loads(json.dumps(d)))
+    say(out and not R.errors and len(R.warnings) == 1, "the cordless drill of the guide builds from the starter without a warning", (R.errors + R.warnings[1:])[:2])
+    # and what spoils it: a gear case like a disc, a grip that is a closed block
+    d["meta"] = {"title": "Cordless drill", "intro": "", "drawingLabel": ""}
+    R = validate.Report()
+    validate.held_tool(R, d)
+    k = json.loads(json.dumps(d))
+    for q in k["parts"]:
+        for sh in q["shapes"]:
+            if sh["name"] == "gear-case":
+                sh["profile"] = [[1.3 * z[0]] + z[1:] for z in sh["profile"]]
+            if sh["name"] == "grip":
+                sh.pop("clip")
+    Q = validate.Report()
+    validate.held_tool(Q, k)
+    say(not R.warnings and len(Q.warnings) == 2 and "wider" in Q.warnings[0] and "closed block" in Q.warnings[1], "a gear case wider than the motor's and a closed grip are warned about", R.warnings + Q.warnings)
+    # a machine that stands, slender, with a part that rocks: both recipes of the round guide together
+    A, B = (json.loads(re.search(r"```json\n(.*?)```", start.sections("spec.md")[h], re.S).group(1)) for h in ("A slender machine that stands", "A part that rocks or vibrates"))
+    d = start.load("round")
+    d.update(orientation="upright", cut=A["cut"], flows=[], motion=dict(B, drive=d["motion"]["drive"], gauges=[{"name": "Sweep", "of": "size"}]))
+    for q in ("walls", "spools"):
+        d.pop(q)
+    named = lambda *n: [sh for sh in A["shapes"] if sh["name"] in n]
+    d["parts"] = [{"id": "case", "name": "Case", "shapes": named("case-wall", "low-shelf", "mid-shelf", "button")}, {"id": "battery", "name": "Battery", "shapes": named("cell")},
+                  {"id": "motor", "name": "Motor", "shapes": [{"type": "cylinder", "name": "can", "at": [0, 6.9, 0], "anchor": "base", "radius": 1, "length": 3, "material": "metal-brushed"}, {"type": "ring", "name": "band", "r": 1, "s": 8.4, "thickness": 0.12, "material": "copper"}]},
+                  {"id": "brush", "name": "Brush", "move": {"by": "rock", "turn": 13, "axis": "axial"}, "shapes": [{"type": "cylinder", "name": "rod", "at": [0, 9.8, 0], "anchor": "base", "radius": 0.2, "length": 8.7, "material": "polished"},
+                   {"type": "plate", "name": "bristles", "phi": -90, "outline": [[18, -0.3], [18, 1.4], [20.9, 1.4], [20.9, -0.3]], "thickness": 0.8, "material": "plastic-blue"}]}]
+    d["labels"] = [{"part": q["id"], "text": "[What it does, with a verb.]"} for q in d["parts"]]
+    d["names"] = [{"part": "case", "shape": "button", "name": "Button"}, {"part": "brush", "shape": "bristles", "name": "Bristles"}]
+    for q, z in zip(d["steps"], ("battery", "motor", "brush", "brush")):
+        q.pop("flows", None)
+        q.update(zone=[z], lens={"caption": "The %s [what to see]" % z})
+    d["steps"][3].update(zone=["brush", "motor"], lens={"caption": "The motor [what to see]", "look": ["motor"]})
+    R, out = validate.validate(d)
+    say(out and not R.errors and len(R.warnings) == 1 and any("slender machine" in n for n in R.notes), "a slender machine that stands builds with a part that rocks, and its empty sides are no fault", (R.errors + R.warnings[1:])[:2])
+    say("upright" in told("electric toothbrush") and "rocks" in told("electric toothbrush") and "upright" not in told("coffee grinder") and "`jar`" not in told("angle grinder") and "examples/" not in told("cordless drill") + start.guide("hand-tool").replace("`examples/`", ""), "what a request is told agrees with what the build and the guide say")
+    say("planetGears" in told("--props", "planet", "gears") and "crate" in told("--props", "soap", "box") and "nothing for these words" in told("--props", "noise", "nuisance"), "props are found by the words of a story")
+    # a close-up must not look at the plain side of a plate or a wall that stands before its subject
+    import lens
+    import outline
+    d = {"walls": {}, "parts": [{"id": "key", "name": "Key", "shapes": [{"type": "box", "name": "button", "at": [0, 5, 0], "size": [1, 1, 1], "material": "plastic-red"}]}, {"id": "side", "name": "Side", "shapes": []}]}
+    outline.set_orientation(d)
+    view = {"eye": [12, 5, 0], "at": [0, 5, 0], "fov": 30, "caption": "The key", "show": [{"use": "button"}, {"use": "screen"}]}
+    got = {}
+    for n, sh in (("plate", {"type": "plate", "outline": [[0, -5], [10, -5], [10, 5], [0, 5]], "phi": 90, "thickness": 6}), ("wall", {"type": "revolve", "profile": [[4, 0], [4.4, 0], [4.4, 10], [4, 10]]}), ("low plate", {"type": "plate", "outline": [[0, -5], [2, -5], [2, 5], [0, 5]], "phi": 90, "thickness": 6})):
+        d["parts"][1]["shapes"] = [dict(sh, name="screen", material="casing")]
+        got[n] = bool(lens.walled(d, {"zone": ["key"]}, view, {"key"}))
+    view["show"][1]["section"] = True
+    d["parts"][1]["shapes"] = [{"type": "revolve", "name": "screen", "profile": [[4, 0], [4.4, 0], [4.4, 10], [4, 10]], "material": "casing"}]
+    got["wall cut open"] = bool(lens.walled(d, {"zone": ["key"]}, view, {"key"}))
+    say(got == {"plate": True, "wall": True, "low plate": False, "wall cut open": False}, "a plate or a wall that fills a close-up is seen for what it is", got)
     # a shelf that is too narrow under what stands on it; vents where the motor is; pictures without a height
     d = start.load("jar")
     next(s for p in d["parts"] for s in p["shapes"] if s["type"] == "housing")["shelves"][0]["inner"] = 2.2

@@ -218,6 +218,20 @@
     0.403
    ]
   },
+  "handsDown": {
+   "group": "People",
+   "about": "two hands coming down from above, sleeves fading out",
+   "params": {
+    "color": "color",
+    "skin": "int"
+   },
+   "required": [],
+   "size": [
+    0.447,
+    0.566,
+    0.319
+   ]
+  },
   "blender": {
    "group": "Kitchen and food",
    "about": "a jug blender",
@@ -262,7 +276,8 @@
     0.076,
     0.186,
     0.076
-   ]
+   ],
+   "words": "glass"
   },
   "milkshake": {
    "group": "Kitchen and food",
@@ -290,7 +305,8 @@
     0.122,
     0.092,
     0.084
-   ]
+   ],
+   "words": "cup tea coffee"
   },
   "teapot": {
    "group": "Kitchen and food",
@@ -318,7 +334,8 @@
     0.246,
     0.238,
     0.172
-   ]
+   ],
+   "words": "tea"
   },
   "hob": {
    "group": "Kitchen and food",
@@ -332,7 +349,8 @@
     0.6,
     0.921,
     0.644
-   ]
+   ],
+   "words": "stove"
   },
   "carrot": {
    "group": "Kitchen and food",
@@ -357,7 +375,8 @@
     0.0831,
     0.0824,
     0.0831
-   ]
+   ],
+   "words": "apple orange banana strawberry berry"
   },
   "tin": {
    "group": "Kitchen and food",
@@ -375,7 +394,8 @@
     0.101,
     0.13,
     0.101
-   ]
+   ],
+   "words": "can"
   },
   "scales": {
    "group": "Kitchen and food",
@@ -414,6 +434,19 @@
     0.678
    ]
   },
+  "gasRing": {
+   "group": "Kitchen and food",
+   "about": "one burner of a gas cooker, lit; a pan stands on it at 0.073",
+   "params": {
+    "color": "color"
+   },
+   "required": [],
+   "size": [
+    0.36,
+    0.076,
+    0.36
+   ]
+  },
   "flask": {
    "group": "Laboratory and desk",
    "about": "a glass flask of liquid",
@@ -426,7 +459,8 @@
     0.106,
     0.146,
     0.106
-   ]
+   ],
+   "words": "chemist laboratory"
   },
   "testTubes": {
    "group": "Laboratory and desk",
@@ -524,7 +558,8 @@
     0.063,
     0.108,
     0.063
-   ]
+   ],
+   "words": "lightbulb electric"
   },
   "clock": {
    "group": "Laboratory and desk",
@@ -539,6 +574,19 @@
     0.3,
     0.3,
     0.059
+   ]
+  },
+  "oldBook": {
+   "group": "Laboratory and desk",
+   "about": "an old printed book lying open, a wheel pump drawn on its page",
+   "params": {
+    "color": "color"
+   },
+   "required": [],
+   "size": [
+    0.6,
+    0.0675,
+    0.447
    ]
   },
   "table": {
@@ -668,7 +716,8 @@
     0.56,
     1.81,
     0.502
-   ]
+   ],
+   "words": "iron"
   },
   "washer": {
    "group": "Rooms",
@@ -727,6 +776,20 @@
     0.38
    ]
   },
+  "crtTv": {
+   "group": "Rooms",
+   "about": "a television of 1990 with a football match on",
+   "params": {
+    "color": "color",
+    "aerial": "bool"
+   },
+   "required": [],
+   "size": [
+    0.66,
+    0.806,
+    0.534
+   ]
+  },
   "hairDryer": {
    "group": "Tools and appliances",
    "about": "a hair dryer, blowing to the left",
@@ -778,7 +841,8 @@
     0.536,
     0.37,
     0.282
-   ]
+   ],
+   "words": "hoover"
   },
   "hose": {
    "group": "Tools and appliances",
@@ -850,7 +914,152 @@
     0.138,
     0.191,
     0.133
+   ],
+   "words": "camping"
+  },
+  "paintedBoard": {
+   "group": "Tools and appliances",
+   "about": "a plank half stripped of old paint, with a scraper",
+   "params": {
+    "color": "color"
+   },
+   "required": [],
+   "size": [
+    0.701,
+    0.34,
+    0.0877
    ]
+  },
+  "deskFan": {
+   "group": "Tools and appliances",
+   "about": "a desk fan in its wire guard",
+   "params": {
+    "color": "color"
+   },
+   "required": [],
+   "size": [
+    0.299,
+    0.419,
+    0.201
+   ],
+   "words": "breeze"
+  },
+  "bladelessFan": {
+   "group": "Tools and appliances",
+   "about": "a fan with no blades in sight, a hollow ring on a foot",
+   "params": {
+    "color": "color"
+   },
+   "required": [],
+   "size": [
+    0.288,
+    0.479,
+    0.141
+   ],
+   "words": "hidden bladeless"
+  },
+  "drill": {
+   "group": "Tools and appliances",
+   "about": "a pistol drill on its battery, its bit to the right; cord: true gives it a cord instead",
+   "params": {
+    "color": "color",
+    "cord": "bool"
+   },
+   "required": [],
+   "size": [
+    0.321,
+    0.241,
+    0.074
+   ],
+   "words": "cordless screwdriver"
+  },
+  "leafBlower": {
+   "group": "Tools and appliances",
+   "about": "a leaf blower held in the hand, blowing to the right",
+   "params": {
+    "color": "color"
+   },
+   "required": [],
+   "size": [
+    0.835,
+    0.351,
+    0.158
+   ],
+   "words": "leaves"
+  },
+  "crate": {
+   "group": "Tools and appliances",
+   "about": "an open box of wooden boards",
+   "params": {
+    "color": "color",
+    "width": "num",
+    "tall": "num",
+    "depth": "num"
+   },
+   "required": [],
+   "size": [
+    0.42,
+    0.264,
+    0.303
+   ],
+   "words": "soap crate wooden carton chest"
+  },
+  "gears": {
+   "group": "Parts of machines",
+   "about": "a big and a small gear wheel in mesh, facing the reader",
+   "params": {
+    "color": "color"
+   },
+   "required": [],
+   "size": [
+    0.175,
+    0.125,
+    0.044
+   ],
+   "words": "gearbox gearing cog cogwheel teeth toothed"
+  },
+  "planetGears": {
+   "group": "Parts of machines",
+   "about": "planetary gears from the front: three small wheels between a sun and a toothed ring",
+   "params": {
+    "color": "color"
+   },
+   "required": [],
+   "size": [
+    0.198,
+    0.198,
+    0.0365
+   ],
+   "words": "planet epicyclic gearbox gearing cog"
+  },
+  "motor": {
+   "group": "Parts of machines",
+   "about": "an electric motor cut open: magnets, coils, shaft",
+   "params": {
+    "color": "color"
+   },
+   "required": [],
+   "size": [
+    0.21,
+    0.111,
+    0.108
+   ],
+   "words": "electromagnet rotor winding magnet coil"
+  },
+  "wheel": {
+   "group": "Parts of machines",
+   "about": "a wheel facing the reader: with an air tyre and spokes, a wagon's, or a solid one",
+   "params": {
+    "color": "color",
+    "kind": "enum:bicycle|wagon|solid"
+   },
+   "required": [],
+   "size": [
+    0.66,
+    0.66,
+    0.09
+   ],
+   "words": "tyre tire bicycle bike cart rim spoke"
   },
   "pump": {
    "group": "Water",
@@ -1115,6 +1324,36 @@
     0.056
    ]
   },
+  "peak": {
+   "group": "Outdoors",
+   "about": "one snowy peak by itself, its foot lost in the paper",
+   "params": {
+    "color": "color",
+    "tall": "num"
+   },
+   "required": [],
+   "size": [
+    2.4,
+    1,
+    1.66
+   ],
+   "words": "mountain altitude"
+  },
+  "groundBlock": {
+   "group": "Outdoors",
+   "about": "a slice of ground with grass on it, to stand things on in a diagram",
+   "params": {
+    "width": "num",
+    "depth": "num",
+    "deep": "num"
+   },
+   "required": [],
+   "size": [
+    10,
+    1.2,
+    3.03
+   ]
+  },
   "car": {
    "group": "Vehicles and engines",
    "about": "a car",
@@ -1139,7 +1378,8 @@
     4.22,
     2.72,
     1.6
-   ]
+   ],
+   "words": "ship"
   },
   "hovercraft": {
    "group": "Vehicles and engines",
@@ -1265,6 +1505,48 @@
     0.06
    ]
   },
+  "reverserEngine": {
+   "group": "Vehicles and engines",
+   "about": "a jet engine that can brake the plane: open 1 its rear sleeve slid back, the grille bare; 0 closed; front to the right",
+   "params": {
+    "color": "color",
+    "trim": "color",
+    "open": "unit"
+   },
+   "required": [],
+   "size": [
+    4.67,
+    3.2,
+    2.45
+   ]
+  },
+  "engineFront": {
+   "group": "Vehicles and engines",
+   "about": "the front of an airliner's engine, close: fan and nose cone with a painted swirl; the rest fades out",
+   "params": {
+    "color": "color"
+   },
+   "required": [],
+   "size": [
+    3,
+    2.6,
+    2.6
+   ]
+  },
+  "tailFan": {
+   "group": "Vehicles and engines",
+   "about": "a helicopter's ringed tail fan, blades at uneven spacings; the boom fades out to the right",
+   "params": {
+    "color": "color",
+    "spin": "num"
+   },
+   "required": [],
+   "size": [
+    4.3,
+    2.67,
+    0.54
+   ]
+  },
   "wind": {
    "group": "What moves, and helpers",
    "about": "soft streaks of moving air (or steam, or hot gas) along points",
@@ -1385,144 +1667,6 @@
     0.0132
    ]
   },
-  "reverserEngine": {
-   "group": "Vehicles and engines",
-   "about": "a jet engine that can brake the plane: open 1 its rear sleeve slid back, the grille bare; 0 closed; front to the right",
-   "params": {
-    "color": "color",
-    "trim": "color",
-    "open": "unit"
-   },
-   "required": [],
-   "size": [
-    4.67,
-    3.2,
-    2.45
-   ]
-  },
-  "engineFront": {
-   "group": "Vehicles and engines",
-   "about": "the front of an airliner's engine, close: fan and nose cone with a painted swirl; the rest fades out",
-   "params": {
-    "color": "color"
-   },
-   "required": [],
-   "size": [
-    3,
-    2.6,
-    2.6
-   ]
-  },
-  "tailFan": {
-   "group": "Vehicles and engines",
-   "about": "a helicopter's ringed tail fan, blades at uneven spacings; the boom fades out to the right",
-   "params": {
-    "color": "color",
-    "spin": "num"
-   },
-   "required": [],
-   "size": [
-    4.3,
-    2.67,
-    0.54
-   ]
-  },
-  "oldBook": {
-   "group": "Laboratory and desk",
-   "about": "an old printed book lying open, a wheel pump drawn on its page",
-   "params": {
-    "color": "color"
-   },
-   "required": [],
-   "size": [
-    0.6,
-    0.0675,
-    0.447
-   ]
-  },
-  "paintedBoard": {
-   "group": "Tools and appliances",
-   "about": "a plank half stripped of old paint, with a scraper",
-   "params": {
-    "color": "color"
-   },
-   "required": [],
-   "size": [
-    0.701,
-    0.34,
-    0.0877
-   ]
-  },
-  "gasRing": {
-   "group": "Kitchen and food",
-   "about": "one burner of a gas cooker, lit; a pan stands on it at 0.073",
-   "params": {
-    "color": "color"
-   },
-   "required": [],
-   "size": [
-    0.36,
-    0.076,
-    0.36
-   ]
-  },
-  "crtTv": {
-   "group": "Rooms",
-   "about": "a television of 1990 with a football match on",
-   "params": {
-    "color": "color",
-    "aerial": "bool"
-   },
-   "required": [],
-   "size": [
-    0.66,
-    0.806,
-    0.534
-   ]
-  },
-  "peak": {
-   "group": "Outdoors",
-   "about": "one snowy peak by itself, its foot lost in the paper",
-   "params": {
-    "color": "color",
-    "tall": "num"
-   },
-   "required": [],
-   "size": [
-    2.4,
-    1,
-    1.66
-   ]
-  },
-  "handsDown": {
-   "group": "People",
-   "about": "two hands coming down from above, sleeves fading out",
-   "params": {
-    "color": "color",
-    "skin": "int"
-   },
-   "required": [],
-   "size": [
-    0.447,
-    0.566,
-    0.319
-   ]
-  },
-  "groundBlock": {
-   "group": "Outdoors",
-   "about": "a slice of ground with grass on it, to stand things on in a diagram",
-   "params": {
-    "width": "num",
-    "depth": "num",
-    "deep": "num"
-   },
-   "required": [],
-   "size": [
-    10,
-    1.2,
-    3.03
-   ]
-  },
   "made": {
    "group": "What moves, and helpers",
    "about": "anything the library lacks, put together from simple solids",
@@ -1571,7 +1715,8 @@
     0.03,
     0.0115,
     0.015
-   ]
+   ],
+   "words": "thermostat switch"
   },
   "contacts": {
    "group": "Things with states",
@@ -1641,7 +1786,8 @@
     0.075,
     0.232,
     0.0395
-   ]
+   ],
+   "words": "temperature heat hot cold warm"
   },
   "balloon": {
    "group": "Things with states",
@@ -1669,7 +1815,8 @@
     0.073,
     0.146,
     0.074
-   ]
+   ],
+   "words": "cell charge rechargeable"
   },
   "tap": {
    "group": "Things with states",
@@ -1697,7 +1844,8 @@
     0.26,
     0.124,
     0.106
-   ]
+   ],
+   "words": "one-way"
   },
   "umbrella": {
    "group": "Things with states",
@@ -1713,6 +1861,36 @@
     0.832,
     1.04
    ]
+  },
+  "dustBag": {
+   "group": "Things with states",
+   "about": "the paper bag of a vacuum cleaner: fill 0 flat, 1 stuffed",
+   "params": {
+    "fill": "unit",
+    "color": "color"
+   },
+   "required": [],
+   "size": [
+    0.225,
+    0.246,
+    0.0995
+   ],
+   "words": "dirt filter cloth"
+  },
+  "batteryPack": {
+   "group": "Things with states",
+   "about": "the battery pack of a cordless tool, cut open on its cells: level 0 empty, 1 full",
+   "params": {
+    "level": "unit",
+    "color": "color"
+   },
+   "required": [],
+   "size": [
+    0.124,
+    0.105,
+    0.084
+   ],
+   "words": "cordless rechargeable cell charge charger lithium"
   }
  }
 }

@@ -1,0 +1,79 @@
+{
+ "base": "kettle",
+ "about": "like solids again and again add little",
+ "expect": "4 cylinders",
+ "patch": [
+  {
+   "set": "facts/0/bookPicture",
+   "value": {
+    "items": [
+     {
+      "prop": "made",
+      "solids": [
+       {
+        "shape": "ring",
+        "size": [
+         0.2,
+         0.02
+        ],
+        "at": [
+         0,
+         0.22,
+         0
+        ]
+       },
+       {
+        "shape": "cylinder",
+        "size": [
+         0.05,
+         0.2
+        ],
+        "at": [
+         0,
+         0,
+         0
+        ]
+       },
+       {
+        "shape": "cylinder",
+        "size": [
+         0.04,
+         0.2
+        ],
+        "at": [
+         0.1,
+         0,
+         0
+        ]
+       },
+       {
+        "shape": "cylinder",
+        "size": [
+         0.04,
+         0.2
+        ],
+        "at": [
+         -0.1,
+         0,
+         0
+        ]
+       },
+       {
+        "shape": "cylinder",
+        "size": [
+         0.04,
+         0.2
+        ],
+        "at": [
+         0,
+         0,
+         0.1
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  }
+ ]
+}

@@ -1,0 +1,11 @@
+{
+ "base": "kettle",
+ "about": "a powder is a kind of flow",
+ "expect": "pass",
+ "patch": [
+  {
+   "set": "flows/0/kind",
+   "value": "powder"
+  }
+ ]
+}

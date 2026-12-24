@@ -1,0 +1,10 @@
+{
+ "about": "of several labels the message names the one that is enough to shorten",
+ "expect": "Shorten 'Turbines' (now 14 words) to about 7 words: tried, and that alone makes room",
+ "patch": [
+  {
+   "set": "labels/4/text",
+   "value": "Hot gas rushes through the turbine blades, spins them hard and turns both shafts."
+  }
+ ]
+}

@@ -39,6 +39,7 @@ Every prop also takes `at`, `turn`, `tip`, `scale` and `floor` (spec, scene.item
 |---|---|---|---|
 | `person` | a grown person with bent joints; a hand can be sent to a point | 0.59 x 1.8 x 0.33 | `pose` (stand, hold, point, wave, reach, work, walk, sit, drink, conduct, play, cheer, kneel, push); `shirt` (colour); `trousers` (colour); `shoes` (colour); `dress` (colour); `coat` (colour); `apron` (colour); `pack` (colour); `gloves` (colour); `skin` (whole number); `hair` (colour); `style` (short, long, bob, bun, curly, bald, blown); `build` (slim, broad); `hat` (chef, hard, cap, flat, top, beanie, hood, beret, headset); `hatColor` (colour); `beard` (true/false); `moustache` (true/false); `glasses` (true/false); `goggles` (true/false); `sleeves` (long, short); `height` (number); `right` ([x, height, z]); `left` ([x, height, z]); `lean` (number); `nod` (number); `look` (number) |
 | `sleeveHands` | two hands and forearms coming from above | 0.31 x 0.51 x 0.4 | `color` (colour); `skin` (whole number) |
+| `handsDown` | two hands coming down from above, sleeves fading out | 0.45 x 0.57 x 0.32 | `color` (colour); `skin` (whole number) |
 
 ### Kitchen and food
 
@@ -58,6 +59,7 @@ Every prop also takes `at`, `turn`, `tip`, `scale` and `floor` (spec, scene.item
 | `scales` | kitchen scales with a dial | 0.24 x 0.21 x 0.24 | `color` (colour) |
 | `beerMug` | a glass mug of beer | 0.13 x 0.12 x 0.084 | none |
 | `fridge` | a fridge | 0.62 x 1.8 x 0.68 | `color` (colour) |
+| `gasRing` | one burner of a gas cooker, lit; a pan stands on it at 0.073 | 0.36 x 0.076 x 0.36 | `color` (colour) |
 
 ### Laboratory and desk
 
@@ -73,6 +75,7 @@ Every prop also takes `at`, `turn`, `tip`, `scale` and `floor` (spec, scene.item
 | `lamp` | a desk lamp | 0.37 x 0.5 x 0.2 | `color` (colour) |
 | `bulb` | a light bulb | 0.063 x 0.11 x 0.063 | `on` (true/false) |
 | `clock` | a round clock | 0.3 x 0.3 x 0.059 | `color` (colour); `hour` (number); `minute` (number) |
+| `oldBook` | an old printed book lying open, a wheel pump drawn on its page | 0.6 x 0.068 x 0.45 | `color` (colour) |
 
 ### Rooms
 
@@ -92,6 +95,7 @@ Every prop also takes `at`, `turn`, `tip`, `scale` and `floor` (spec, scene.item
 | `microphone` | a microphone on a stand | 0.32 x 1.5 x 0.32 | none |
 | `trumpet` | a trumpet, its bell toward the front | 0.12 x 0.14 x 0.58 | none |
 | `baton` | a conductor's baton | 0.022 x 0.022 x 0.38 | none |
+| `crtTv` | a television of 1990 with a football match on | 0.66 x 0.81 x 0.53 | `color` (colour); `aerial` (true/false) |
 
 ### Tools and appliances
 
@@ -106,6 +110,21 @@ Every prop also takes `at`, `turn`, `tip`, `scale` and `floor` (spec, scene.item
 | `barrel` | a wooden barrel | 0.57 x 0.69 x 0.63 | `color` (colour); `tap` (true/false) |
 | `bucket` | a wooden bucket | 0.28 x 0.42 x 0.28 | `color` (colour); `drink` (milk, smoothie, juice, coffee, tea, beer, water, green); `fill` (0 to 1) |
 | `campStove` | a small gas stove, lit | 0.14 x 0.19 x 0.13 | `color` (colour) |
+| `paintedBoard` | a plank half stripped of old paint, with a scraper | 0.7 x 0.34 x 0.088 | `color` (colour) |
+| `deskFan` | a desk fan in its wire guard | 0.3 x 0.42 x 0.2 | `color` (colour) |
+| `bladelessFan` | a fan with no blades in sight, a hollow ring on a foot | 0.29 x 0.48 x 0.14 | `color` (colour) |
+| `drill` | a pistol drill on its battery, its bit to the right; cord: true gives it a cord instead | 0.32 x 0.24 x 0.074 | `color` (colour); `cord` (true/false) |
+| `leafBlower` | a leaf blower held in the hand, blowing to the right | 0.83 x 0.35 x 0.16 | `color` (colour) |
+| `crate` | an open box of wooden boards | 0.42 x 0.26 x 0.3 | `color` (colour); `width` (number); `tall` (number); `depth` (number) |
+
+### Parts of machines
+
+| prop | what it is | size | its own keys |
+|---|---|---|---|
+| `gears` | a big and a small gear wheel in mesh, facing the reader | 0.17 x 0.12 x 0.044 | `color` (colour) |
+| `planetGears` | planetary gears from the front: three small wheels between a sun and a toothed ring | 0.2 x 0.2 x 0.036 | `color` (colour) |
+| `motor` | an electric motor cut open: magnets, coils, shaft | 0.21 x 0.11 x 0.11 | `color` (colour) |
+| `wheel` | a wheel facing the reader: with an air tyre and spokes, a wagon's, or a solid one | 0.66 x 0.66 x 0.09 | `color` (colour); `kind` (bicycle, wagon, solid) |
 
 ### Water
 
@@ -135,6 +154,8 @@ Every prop also takes `at`, `turn`, `tip`, `scale` and `floor` (spec, scene.item
 | `dog` | a dog | 1 x 0.77 x 0.29 | `color` (colour) |
 | `bird` | a small bird | 0.26 x 0.15 x 0.083 | `color` (colour) |
 | `fish` | a fish | 0.3 x 0.14 x 0.056 | `color` (colour) |
+| `peak` | one snowy peak by itself, its foot lost in the paper | 2.4 x 1 x 1.7 | `color` (colour); `tall` (number) |
+| `groundBlock` | a slice of ground with grass on it, to stand things on in a diagram | 10 x 1.2 x 3 | `width` (number); `depth` (number); `deep` (number) |
 
 ### Vehicles and engines
 
@@ -151,6 +172,9 @@ Every prop also takes `at`, `turn`, `tip`, `scale` and `floor` (spec, scene.item
 | `testEngine` | a whole jet engine hung from a test stand, front to the right | 5.2 x 4.2 x 4.6 | `color` (colour); `swirl` (true/false); `stand` (true/false) |
 | `hailGun` | an air cannon on wheels, aimed right (flip: left) | 2.4 x 2.2 x 1.1 | `color` (colour); `up` (number); `flip` (true/false) |
 | `turbineBlade` | a turbine blade with cooling holes; rim sets it in its wheel between two others | 0.075 x 0.19 x 0.06 | `color` (colour); `holes` (true/false); `rim` (true/false) |
+| `reverserEngine` | a jet engine that can brake the plane: open 1 its rear sleeve slid back, the grille bare; 0 closed; front to the right | 4.7 x 3.2 x 2.5 | `color` (colour); `trim` (colour); `open` (0 to 1) |
+| `engineFront` | the front of an airliner's engine, close: fan and nose cone with a painted swirl; the rest fades out | 3 x 2.6 x 2.6 | `color` (colour) |
+| `tailFan` | a helicopter's ringed tail fan, blades at uneven spacings; the boom fades out to the right | 4.3 x 2.7 x 0.54 | `color` (colour); `spin` (number) |
 
 ### What moves, and helpers
 
@@ -163,61 +187,6 @@ Every prop also takes `at`, `turn`, `tip`, `scale` and `floor` (spec, scene.item
 | `hailstone` | one hailstone | 0.12 x 0.12 x 0.12 | `radius` (number) |
 | `box` | a plain box | 0.4 x 0.3 x 0.3 | `color` (colour); `width` (number); `tall` (number); `depth` (number); `round` (number) |
 | `flowArrow` | a broad shaded arrow bent along points, its tail thinning away; face is the way its flat side looks | 0.5 x 0.14 x 0.013 | `points` required (points [x, height, z]); `width` (number); `color` (colour); `face` ([x, height, z]); `tail` (true/false) |
-
-### Vehicles and engines
-
-| prop | what it is | size | its own keys |
-|---|---|---|---|
-| `reverserEngine` | a jet engine that can brake the plane: open 1 its rear sleeve slid back, the grille bare; 0 closed; front to the right | 4.7 x 3.2 x 2.5 | `color` (colour); `trim` (colour); `open` (0 to 1) |
-| `engineFront` | the front of an airliner's engine, close: fan and nose cone with a painted swirl; the rest fades out | 3 x 2.6 x 2.6 | `color` (colour) |
-| `tailFan` | a helicopter's ringed tail fan, blades at uneven spacings; the boom fades out to the right | 4.3 x 2.7 x 0.54 | `color` (colour); `spin` (number) |
-
-### Laboratory and desk
-
-| prop | what it is | size | its own keys |
-|---|---|---|---|
-| `oldBook` | an old printed book lying open, a wheel pump drawn on its page | 0.6 x 0.068 x 0.45 | `color` (colour) |
-
-### Tools and appliances
-
-| prop | what it is | size | its own keys |
-|---|---|---|---|
-| `paintedBoard` | a plank half stripped of old paint, with a scraper | 0.7 x 0.34 x 0.088 | `color` (colour) |
-
-### Kitchen and food
-
-| prop | what it is | size | its own keys |
-|---|---|---|---|
-| `gasRing` | one burner of a gas cooker, lit; a pan stands on it at 0.073 | 0.36 x 0.076 x 0.36 | `color` (colour) |
-
-### Rooms
-
-| prop | what it is | size | its own keys |
-|---|---|---|---|
-| `crtTv` | a television of 1990 with a football match on | 0.66 x 0.81 x 0.53 | `color` (colour); `aerial` (true/false) |
-
-### Outdoors
-
-| prop | what it is | size | its own keys |
-|---|---|---|---|
-| `peak` | one snowy peak by itself, its foot lost in the paper | 2.4 x 1 x 1.7 | `color` (colour); `tall` (number) |
-
-### People
-
-| prop | what it is | size | its own keys |
-|---|---|---|---|
-| `handsDown` | two hands coming down from above, sleeves fading out | 0.45 x 0.57 x 0.32 | `color` (colour); `skin` (whole number) |
-
-### Outdoors
-
-| prop | what it is | size | its own keys |
-|---|---|---|---|
-| `groundBlock` | a slice of ground with grass on it, to stand things on in a diagram | 10 x 1.2 x 3 | `width` (number); `depth` (number); `deep` (number) |
-
-### What moves, and helpers
-
-| prop | what it is | size | its own keys |
-|---|---|---|---|
 | `made` | anything the library lacks, put together from simple solids | as given | `solids` required (list of solids (spec, made.solids[])) |
 
 ### Things with states
@@ -236,6 +205,8 @@ Every prop also takes `at`, `turn`, `tip`, `scale` and `floor` (spec, scene.item
 | `tap` | a water tap: open 0 shut, 1 running full | 0.2 x 0.28 x 0.1 | `open` (0 to 1); `color` (colour) |
 | `flapValve` | a pipe cut open with a one-way flap in it: open 0 shut, 1 wide; the flow goes to the right | 0.26 x 0.12 x 0.11 | `open` (0 to 1); `color` (colour) |
 | `umbrella` | an umbrella: open 0 shut, 1 open; bend 1 as it should be, -1 blown inside out | 1 x 0.83 x 1 | `open` (0 to 1); `bend` (-1 to 1); `color` (colour) |
+| `dustBag` | the paper bag of a vacuum cleaner: fill 0 flat, 1 stuffed | 0.23 x 0.25 x 0.1 | `fill` (0 to 1); `color` (colour) |
+| `batteryPack` | the battery pack of a cordless tool, cut open on its cells: level 0 empty, 1 full | 0.12 x 0.1 x 0.084 | `level` (0 to 1); `color` (colour) |
 
 <!-- props:end -->
 

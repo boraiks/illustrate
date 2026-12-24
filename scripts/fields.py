@@ -40,7 +40,7 @@ SECTIONS = [
  ], '{"format": "illustrate/1", "meta": {...}, "parts": [...], "motion": {...}, "labels": [...], "steps": [...]}'),
  ("meta", "meta", [
   ("title", "text, up to 6 words", "required", "set large on one line; a long title takes label slots away"),
-  ("intro", "text, up to 35 words", "required", "what the thing is, then the one idea of how it works; within four lines"),
+  ("intro", "text, up to 35 words and four lines", "required", "what the thing is, then the one idea of how it works. Four lines are 26 to 32 words: write about 28"),
   ("drawingLabel", "text, up to 40 words", "required", "one sentence describing the drawing for screen readers"),
   ("opening", "text, up to 14 words", "\"Press play to see how it works, one step at a time.\"", "the caption before any step"),
   ("offCaption", "text, up to 16 words", "a plain default", "the caption while the machine is off"),
@@ -453,13 +453,13 @@ SECTIONS = [
  ("radius-wall", "radius as {wall, add}", [("wall", "wall name", "required", ""), ("add", N, "0", "added to the wall's radius at that s")], '{"wall": "hub", "add": -0.02}'),
  ("radius-between", "radius as {between, f, add}", [("between", "[wall, wall]", "required", ""), ("f", "0..1", "required", "fraction of the way across"), ("add", N, "0", "")], '{"between": ["hub", "tip"], "f": 0.5}'),
  ("flow-band", "flows[] through a passage", [
-  ("id", "text", "required", ""), ("kind", "cold, gas, hot, liquid, electric, oil, smoke", "required", ""), ("rate", Q, "required", "how many and how fast"),
+  ("id", "text", "required", ""), ("kind", "cold, gas, hot, liquid, electric, oil, smoke, powder", "required", ""), ("rate", Q, "required", "how many and how fast"),
   ("from", "s", "required", "where it comes in"), ("to", "s", "required", "where it leaves; lower than from for a flow that runs the other way, or down"), ("count", "16..400", "120", "streaks"), ("entry", "0..1", "1", "share that enters from outside"),
   ("speed", "table [[s, v], ...] or one number 0.05..10", "1", "bunching where slow"), ("inner", "table", "required", "inner radius"), ("outer", "table", "required", "outer radius"),
   ("heat", "object", "none", "a gas warming along the way"), ("parts", "list", "none", "parts that own or strengthen it"),
  ], '{"id": "air", "kind": "gas", "rate": "flow", "from": -2.5, "to": 25.5, "inner": [[-4, 0.2], [28, 0.25]], "outer": [[-4, 4.3], [26, 1.6]]}'),
  ("flow-path", "flows[] along a line", [
-  ("id", "text", "required", ""), ("kind", "cold, gas, hot, liquid, electric, oil, smoke", "required", "electric for a circuit, smoke for burnt gas (grey)"), ("rate", Q, "required", ""),
+  ("id", "text", "required", ""), ("kind", "cold, gas, hot, liquid, electric, oil, smoke, powder", "required", "electric for a circuit, smoke for burnt gas (grey), powder for ground coffee, flour or dust (brown)"), ("rate", Q, "required", ""),
   ("path", "list of 2 or more points [r, s, phi]", "required", "the wire or pipe"), ("count", "4..400", "40", "streaks"),
   ("speed", "number 0.05..10", "1", "how fast along the line"), ("parts", "list", "none", ""), ("spread", "number, 0 or more", "0", "streaks side by side this far to either side of the line: for a wide pipe"),
  ], '{"id": "power", "kind": "electric", "rate": "power", "path": [[16, 2.5, 88], [8.6, 6.2, 80], [1.4, 4.2, 40]]}'),
@@ -518,7 +518,7 @@ SECTIONS = [
  ], '{"use": "motor", "section": true}'),
  ("lens-turn", "lens marks: turn", [("type", "\"turn\"", "required", ""), ("r", N, "required", ""), ("s", N, "required", ""), ("from", "degrees", "required", ""), ("to", "degrees", "required", ""), ("spool", "spool name", "none", "turns with it")], '{"type": "turn", "r": 3.9, "s": 1.8, "from": 0, "to": -360, "spool": "fan"}'),
  ("lens-flow", "lens marks: flow", [
-  ("type", "\"flow\"", "required", ""), ("kind", "cold, hot, liquid, smoke or move", "required", "move: a red track of a part changing position"), ("points", "list of points", "required", ""), ("dots", "number", "3", ""),
+  ("type", "\"flow\"", "required", ""), ("kind", "cold, hot, liquid, smoke, powder or move", "required", "move: a red track of a part changing position"), ("points", "list of points", "required", ""), ("dots", "number", "3", ""),
   ("pack", N, "1", ""), ("arrow", "true", "false", ""), ("rate", Q, "running", ""), ("delay", N, "0", ""), ("grade", N, "0", ""),
  ], '{"type": "flow", "kind": "hot", "points": [[3, 9, -60], [3, 15, -60]], "dots": 4, "arrow": true, "rate": "flow"}'),
  ("lens-top", "lens (top level)", [

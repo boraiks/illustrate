@@ -286,7 +286,7 @@ const LENS = STEPS.every(S => S.lens) ? (function(){
   VIEWS.forEach((v, vi) => (v.show || []).forEach(item => show(item, vi)));
 
   // marks drawn over the close-up: cold air blue, hot gas orange, turning red
-  const SMOKE = ['#b9b5bf', '#5f5a66'], COLD = ['#9cc3ec', '#2f6fbf'], HOT = ['#f0a35a', '#d2581f'], LIQ = ['#8fd3dd', '#1f8a9a'], TURN = '#b3261e';
+  const SMOKE = ['#b9b5bf', '#5f5a66'], POWDER = ['#c9a27c', '#7a4a24'], COLD = ['#9cc3ec', '#2f6fbf'], HOT = ['#f0a35a', '#d2581f'], LIQ = ['#8fd3dd', '#1f8a9a'], TURN = '#b3261e';
   const lp = (vi, a) => { const p = W3(a).project(cams[vi]); return [(p.x*0.5 + 0.5)*box.w, (-p.y*0.5 + 0.5)*box.h]; };
   function flowPath(vi, pts, o){
     pts = pts.map(pointOf);
@@ -305,7 +305,7 @@ const LENS = STEPS.every(S => S.lens) ? (function(){
     MK.forEach(m => { m.flows = []; m.turns = []; });
     VIEWS.forEach((v, vi) => (v.marks || []).forEach(mk => {
       if (mk.type === 'turn') MK[vi].turns.push(arcPath(vi, radius(mk.r, mk.s), mk.s, mk.from, mk.to, mk.spool));
-      else MK[vi].flows.push(flowPath(vi, mk.points, {k:mk.kind === 'hot' ? 'hot' : mk.kind === 'liquid' ? 'liquid' : mk.kind === 'move' ? 'move' : mk.kind === 'smoke' ? 'smoke' : 'cold', n:mk.dots || 3, arrow:!!mk.arrow, rate:mk.rate, dt:mk.delay || 0, pack:mk.pack, grade:!!mk.grade}));
+      else MK[vi].flows.push(flowPath(vi, mk.points, {k:mk.kind === 'hot' ? 'hot' : mk.kind === 'liquid' ? 'liquid' : mk.kind === 'move' ? 'move' : mk.kind === 'smoke' || mk.kind === 'powder' ? mk.kind : 'cold', n:mk.dots || 3, arrow:!!mk.arrow, rate:mk.rate, dt:mk.delay || 0, pack:mk.pack, grade:!!mk.grade}));
     }));
   }
   buildMarks();
@@ -316,7 +316,7 @@ const LENS = STEPS.every(S => S.lens) ? (function(){
   function buildDom(vi){
     marks.textContent = ''; els = {flows:[], turns:[]};
     MK[vi].flows.forEach(F => {
-      const C = F.k === 'hot' ? HOT : F.k === 'liquid' ? LIQ : F.k === 'move' ? ['#e9a19b', TURN] : F.k === 'smoke' ? SMOKE : COLD, g = svgEl('g');
+      const C = F.k === 'hot' ? HOT : F.k === 'liquid' ? LIQ : F.k === 'move' ? ['#e9a19b', TURN] : F.k === 'smoke' ? SMOKE : F.k === 'powder' ? POWDER : COLD, g = svgEl('g');
       if (F.arrow){ const ag = svgEl('g', {opacity:'0.9'}); ag.innerHTML = fineArrow(F.P, '#ffffff', 1, 4.2, 10, 11) + fineArrow(F.P, C[1], 1, 2, 9, 9); g.appendChild(ag); }
       const cs = []; for (let i=0;i<F.n;i++){ const c = svgEl('circle', {r:'2.6', fill:C[1], stroke:'#ffffff', 'stroke-width':'1'}); g.appendChild(c); cs.push(c); }
       marks.appendChild(g); els.flows.push({F, C, g, cs, a:-1});
@@ -638,7 +638,7 @@ requestAnimationFrame(frame);
 /* ---------------- the page checks itself ----------------
    Only with #check after the address (for the person who built the page): the full 16 px check over every step, cut
    and control setting, shown in a banner. A reader never sees a check, and none runs for one. */
-const CHECKING = /(^#|[#&,])check\b/.test(location.hash);
+const CHECKING = /(^#|[#&,])check\b/.test(location.hash), ASKED = +(/[#&,]step=(\d+)/.exec(location.hash) || [])[1] || 0;     // #step=3: the page opens on that step (for a picture of it)
 const SELF = {seen:new Set(), problems:[], ready:false};
 function showBanner(lines, ok){
   const b = $('checkBanner'); if (!b || !CHECKING) return;
@@ -658,8 +658,9 @@ function selfCheck(now){
   // the side pictures first: they need the page to be free, and the sweep that follows keeps it busy for seconds
   const t1 = performance.now(), go = () => {
     const blank = document.hidden ? [] : PICQ.filter(q => !q.shown); if (blank.length && performance.now() - t1 < 4000){ setTimeout(go, 100); return; }
-    const r = checkAll(), a = agree().bad.concat(blank.map(q => 'side picture (' + q.name + ') is still blank')); showBanner(r.problems.concat(a), !r.problems.length && !a.length); };
-  if (CHECKING) go();
+    const show = () => { if (ASKED) goStep(clamp(ASKED, 1, NSTEP) - 1); }; if (!CHECKING){ show(); return; }      // (the check first: it looks at every step itself)
+    const r = checkAll(), a = agree().bad.concat(blank.map(q => 'side picture (' + q.name + ') is still blank')); showBanner(r.problems.concat(a), !r.problems.length && !a.length); show(); };
+  if (CHECKING || ASKED) go();
 }, 900));
 
 window.__illustrate = {

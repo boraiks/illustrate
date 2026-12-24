@@ -9,7 +9,7 @@ const LOOK = {
   tone:{lift:0.10, gamma:0.8, inner:0.7},
   flame:{o:'#e2702a', i:'#ffd08a'},
   flow:{across:2, per:4, len:1.3, rest:0.05, on:0.72, open:0.6, base:0.28,
-        col:{cold:'#3f7fc6', hot:'#d8742c', gas:'#3f7fc6', liquid:'#2b8fa3', electric:'#d9a514', oil:'#8a5a1c', smoke:'#5f5a66'}, w:{cold:1.1}},
+        col:{cold:'#3f7fc6', hot:'#d8742c', gas:'#3f7fc6', liquid:'#2b8fa3', electric:'#d9a514', oil:'#8a5a1c', smoke:'#5f5a66', powder:'#7a4a24'}, w:{cold:1.1}},
   turn:{w:1.5, hl:7, hw:7, push:[1.8, 9, 9], col:'#b3261e'},
   // one colour for one system: the tints of the painted metals below (paint-blue and so on), no louder than one painted part
   // on any page; and the plain metal of everything that is in no system

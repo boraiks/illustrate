@@ -1,0 +1,21 @@
+{
+ "base": "kettle",
+ "about": "a picture of another thing: the warning says what the library has",
+ "warn": "For these words the library has `wheel`",
+ "patch": [
+  {
+   "set": "facts/0/text",
+   "value": "The first bicycle tyre full of air was tried on a child's tricycle."
+  },
+  {
+   "set": "facts/0/bookPicture",
+   "value": {
+    "items": [
+     {
+      "prop": "windTurbine"
+     }
+    ]
+   }
+  }
+ ]
+}

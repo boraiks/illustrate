@@ -19,6 +19,7 @@ RANGES = {"height": (60, 150), "turn": (-90, 90), "tilt": (3, 45), "fov": (8, 45
 SOLIDS = {"box": {"size"}, "cylinder": {"size"}, "ball": {"size"}, "ring": {"size"}, "turned": {"profile"}, "limb": {"points", "radii"}, "plate": {"outline", "thickness"}}
 SOLID_KEYS = {"shape", "size", "profile", "points", "radii", "outline", "thickness", "smooth", "at", "rot", "color", "color2", "surface", "pattern", "patternSize", "round"}
 SIZES = {"box": 3, "cylinder": (2, 3), "ball": (1, 2, 3), "ring": 2}
+DRAFT = re.compile(r"\[[^\[\]]{3,}\]")      # a title that still says what belongs there
 HOLDS = {"person", "sleeveHands", "handsDown"}      # what they hold may hang in the air
 FREE = HELPERS | {"hose", "pipe", "hailstone", "drop", "bird", "airliner", "helicopter", "sleeveHands", "handsDown", "bonnet", "tailFan", "groundBlock", "tap", "contacts", "machine"}
 
@@ -178,7 +179,7 @@ def check_book(R, path, pic, w, h, width, words=""):
         return
     if blank(items):
         R.err(path + "/items", "the picture is one plain %s, which shows nothing of what the words tell" % items[0]["solids"][0]["shape"],
-              "Draw the thing itself: a prop of the library, for example {\"prop\": \"%s\"} (reference/library.md lists %d), or a \"made\" thing whose outline is known at once, from three solids or more." % (like(words) or "blender", len(LIB["props"])))
+              "Draw the thing itself. %s Or change the fact or the box to one that the library can draw, or put the thing together from six solids or more (\"made\")." % offer(words))
         return
     sense(R, path, dict(pic, set="air") if pic.get("ground") == "none" else pic, 0, w)
 
@@ -192,12 +193,50 @@ def blank(items):
     return len(S) == 1 and len(S[0].get("profile") or S[0].get("outline") or S[0].get("points") or []) < 5
 
 
-def like(text):
-    """the prop of the library whose name and description share the most with these words"""
-    W = {w.rstrip("s") for w in re.findall(r"[a-z]{3,}", str(text).lower())} - {"the", "and", "with", "for", "was", "its", "one", "that", "from", "are"}
-    score = lambda k: 2 * len(W & {w.lower().rstrip("s") for w in re.findall(r"[A-Z]?[a-z]+", k)}) + len(W & {w.rstrip("s") for w in re.findall(r"[a-z]{3,}", LIB["props"][k]["about"])})
-    best = max(LIB["props"], key=score)
-    return best if score(best) > 1 else None
+COMMON = {"the", "and", "with", "for", "was", "its", "one", "that", "from", "are", "has", "had", "into", "out", "who", "than", "then", "this", "they", "their", "two", "three", "first", "early", "old", "new", "small", "big", "long", "large", "kind", "other", "open", "full",
+          "empty", "front", "right", "left", "side", "seen", "made", "make", "use", "used", "using", "part", "thing", "put", "set", "machine", "electric", "plain", "work", "own", "while", "when", "where", "which", "what", "how", "why", "not", "all", "could", "would", "can", "ha", "wa"}
+
+
+def nearest(text, n=3, but=()):
+    """the props of the library that these words name or nearly name, best first: [name]. but: words that do not count"""
+    W = told(text) - {w.rstrip("s") for w in COMMON} - set(but)
+    score = {}
+    for k, p in PROPS.items():
+        if k in HELPERS | HOLDS | {"made", "machine", "box", "pipe", "hose"}:
+            continue
+        lead, name = told(re.split(r"[:,]| with | in ", p["about"])[0]), told(k)
+        q = sum(3 if w in name else 3 if w in told(p.get("words", "")) else 2 if w in lead else 1 if w in told(p["about"]) else 0 for w in W)
+        if q >= 2:
+            score[k] = q + len(W & name) / len(name)
+    return [k for k in sorted(score, key=lambda k: -score[k]) if score[k] >= 0.5 * max(score.values())][:n]
+
+
+def offer(text, but=()):
+    """a sentence for a message: what the library has for these words"""
+    got = nearest(text, but=but)
+    return "For these words the library has %s." % ", ".join("`%s` (%s)" % (k, re.split(r"[:,]", PROPS[k]["about"])[0]) for k in got) if got else \
+        "The library has nothing that these words name (py scripts/start.py --props word word lists what it has for other words)."
+
+
+THIN = {"alone": 5, "frame": 4, "many": 10}     # a thing put together from less than this does not show what it is (see built_of), unless it is a heap of this many
+
+
+def built_of(pic):
+    """(how much a picture that is only put together from solids is made of, their shapes), or None when a prop of the library
+    is in it. A plain solid counts once, one with an outline of its own (turned, a plate, a bent rod) twice, a second one
+    exactly alike once more and further ones nothing, a caption that names a part once"""
+    items = [i for i in pic.get("items") or [] if i["prop"] not in HELPERS]
+    if not any(i["prop"] in ("made", "box", "pipe") for i in items) or any(i["prop"] not in ("made", "box", "pipe", "hose", "drop") for i in items):
+        return None
+    n, seen, names = 1 if pic.get("notes") else 0, {}, []
+    for i in items:
+        for s in i["solids"] if i["prop"] == "made" else [i]:
+            line = s.get("profile") or s.get("outline") or s.get("points") or []
+            key = json.dumps([s.get("shape", i["prop"]), s.get("size"), line, s.get("radii")])
+            seen[key] = seen.get(key, 0) + 1
+            n += (2 if len(line) > 2 else 1) if seen[key] == 1 else 1 if seen[key] == 2 else 0
+            names.append(s.get("shape", i["prop"]))
+    return n, names
 
 
 def told(text):
@@ -231,12 +270,21 @@ def look_through(R, d):
                       "Every picture on the page shows another thing: draw what these words tell of, or the same thing in the state they describe (open, cut, blocked), not once more as it is.")
                 break
         seen += [(path, q) for q in own]
+        for j, p in enumerate(pics):
+            got = built_of(p) if not DRAFT.search(title) else None
+            if got and got[0] < THIN["frame" if is_wide(o) else "alone"] and len(got[1]) < THIN["many"]:
+                kinds = [k for i, k in enumerate(got[1]) if k not in got[1][:i]]
+                kinds.sort(key=lambda k: -got[1].count(k))
+                said = words if not is_wide(o) else " ".join([str(o.get("title")), str((o["frames"][j] if j < len(o["frames"]) else {}).get("caption"))])
+                R.err(path + ("/frames/%d" % j if is_wide(o) else "/bookPicture"), "the picture is only %s, too little to be known for what the words tell of" % " and ".join("%d %s%s" % (got[1].count(k), k, "" if got[1].count(k) == 1 or k == "turned" else "es" if k == "box" else "s") for k in kinds),
+                      "%s Best: choose a fact or a topic that a prop shows. Else build the thing from six solids or more: its outline as one plate, turned shape or bent limb, then what one knows it by (a handle, wheels, a knob, an opening), in two or three colours." % offer(said))
+                break
         props = {json.loads(x)["prop"] for q in own for x in q}
         if not is_wide(o) and len(props) == 1:
             k = next(iter(props))
             if k not in HOLDS | {"made", "machine"} and not (told(k) | told(PROPS[k]["about"])) - {"the", "and", "with", "for", "one", "its", "from", "early", "plain", "left"} & told(words + " " + title):
                 R.warn(path + "/bookPicture", "the picture shows %s, and the words do not speak of one" % PROPS[k]["about"].split(",")[0],
-                       "Draw the thing they tell of. If the library lacks it, put it together with \"made\", or choose a fact that can be drawn; a thing that is only like it misleads.")
+                       "%s Draw the thing the words tell of, or change the fact to one that can be drawn; a thing that is only like it misleads." % offer(words))
 
 
 # ---------------- strips and rows ----------------
@@ -374,7 +422,7 @@ def check_item(R, ip, it, ids=False):
     if spec is None:
         import difflib
         near = difflib.get_close_matches(name, list(PROPS), 3, 0.5)
-        R.err(ip + "/prop", "there is no prop '%s'" % name, ("Did you mean %s? " % " or ".join(near) if near else "") + "Pick one from reference/library.md, or put it together with \"made\" from simple solids.")
+        R.err(ip + "/prop", "there is no prop '%s'" % name, ("Did you mean %s? " % " or ".join(near) if near else offer(name) + " ") + "Or put it together with \"made\" from simple solids.")
         return
     if "at" in it and not vec(it["at"], 2, 3):
         R.err(ip + "/at", "should be [x, z] or [x, height, z] in metres", "x runs to the right, z toward the reader; height starts at the table or the ground.")
@@ -464,7 +512,10 @@ def check_item(R, ip, it, ids=False):
 
 
 def check_solids(R, path, sol):
-    if not isinstance(sol, list) or not 1 <= len(sol) <= 80:
+    if isinstance(sol, list) and len(sol) > 80:
+        R.err(path, "%d solids, and one made thing has at most 80" % len(sol), "Take away %d: small like pieces (grains, bristles, studs) read as well with fewer, larger ones." % (len(sol) - 80))
+        return
+    if not isinstance(sol, list) or not sol:
         R.err(path, "should be a list of 1 to 80 solids", "[{\"shape\": \"box\", \"size\": [0.3, 0.2, 0.2], \"at\": [0, 0.1, 0], \"color\": \"red\"}]")
         return
     for i, q in enumerate(sol):

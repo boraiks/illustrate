@@ -1,0 +1,57 @@
+{
+ "base": "kettle",
+ "about": "a picture of two boxes and a cylinder",
+ "expect": "too little to be known",
+ "patch": [
+  {
+   "set": "facts/0/bookPicture",
+   "value": {
+    "items": [
+     {
+      "prop": "made",
+      "solids": [
+       {
+        "shape": "box",
+        "size": [
+         0.1,
+         0.1,
+         0.1
+        ],
+        "at": [
+         0,
+         0.05,
+         0
+        ]
+       },
+       {
+        "shape": "box",
+        "size": [
+         0.05,
+         0.02,
+         0.05
+        ],
+        "at": [
+         0,
+         0.11,
+         0
+        ]
+       },
+       {
+        "shape": "cylinder",
+        "size": [
+         0.02,
+         0.2
+        ],
+        "at": [
+         0.05,
+         0,
+         0
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  }
+ ]
+}
