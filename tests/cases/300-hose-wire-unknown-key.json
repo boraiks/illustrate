@@ -1,0 +1,11 @@
+{
+ "about": "an unknown key in a hose's wire",
+ "base": "vacuum-cleaner",
+ "expect": "wound",
+ "patch": [
+  {
+   "set": "parts/2/shapes/0/wound/pitch",
+   "value": 0.5
+  }
+ ]
+}

@@ -14,6 +14,7 @@ This page is long because it is complete. `py scripts/start.py KIND subject.json
 | liquid in it | What a liquid's motion looks like; the table contents |
 | a crank that drives something, gears, a cam | Machines with more than one axis; the tables axes, links, cycle |
 | a motor and one pair of gears, lying down (a drill) | Gears in a machine that lies down; the tables axes, links gears, cycle, gear |
+| a hose with air in it (a vacuum cleaner) | the tables tube, tube.wound, plate, flows along a line |
 | blades with no casing round them (a desk fan, a ceiling fan, a propeller, a wind turbine) | Blades in the open; the tables blades, guard, port |
 | a piston pushed to and fro by hand (a bicycle pump, a soap pump, a syringe) | A piston moved by hand; the tables parts[].move, motion.events, charge |
 | a hull or a body with rooms | Windows; the tables revolve.windows and pool |
@@ -278,7 +279,7 @@ A bicycle pump, a soap pump or a syringe has no crank: the piston goes to and fr
 
 Kept current each round.
 
-- Draws well: machines built round one axis, lying down (engines, turbines, fans, pumps, motors, dryers, drills), standing (blenders, kettles, mixers, grinders) or hanging (a ceiling fan), with blades in a casing or in the open; see-through jars and tanks with liquid and loose pieces inside; round hulls with rooms, opened by windows (a submarine).
+- Draws well: machines built round one axis, lying down (engines, turbines, fans, pumps, motors, dryers, drills, vacuum cleaners), standing (blenders, kettles, mixers, grinders) or hanging (a ceiling fan), with blades in a casing or in the open; see-through jars and tanks with liquid and loose pieces inside; round hulls with rooms, opened by windows (a submarine).
 - Draws with `axes` and `links` (see Machines with more than one axis): one crank, rod and piston in one upright cylinder; cams with valves that slide along the cylinder, and an eccentric that moves a slide valve with steam on both sides of the piston; pairs of plain gears on parallel shafts, also in a machine that lies down (see Gears in a machine that lies down); a belt or chain only when it is hidden behind a cover. So: a petrol, diesel or gas engine with one cylinder, a steam engine with one upright cylinder and a slide valve, a piston pump. A piston that a hand moves needs no `axes`.
 - Draws boxy machines (see Machines that are not round) from plates: a toaster, a radio, a door chime. Their edges are plain; there is no automatic detail for them beyond screws and grips.
 - Draws roughly: parts off the axis (handles, feet, knobs, spouts, brackets) as plates, paths and small shapes; flattened nozzles; a lever or a latch as one piece that shifts or tips between two positions (`move`), not as a linkage that passes motion on.
@@ -1296,6 +1297,7 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 | `material` | material or role | required |  |
 | `clip` | cut layer | none |  |
 | `clamps` | object | auto on pipes | clamps along it |
+| `wound` | object | none | a wire wound round it all along, as in the wall of a hose; the hose itself may then be plastic-clear and show its flow |
 | `with` | layer | none | taken away whole when that layer's cut reaches it (it sits on that wall) |
 | `loose` | a reason in words | none | only for a thing that really is apart (a lid shown lifted off); everything else must touch the machine |
 | `about` | axis name | the main axis | stands still on this axis: every r, s and phi is then measured about it. Never together with a `spool` that has an axis (that shape turns, and its place comes with the spool) or with `rides` |
@@ -1320,6 +1322,18 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 
 ```json
 {"along": "caseOut", "lift": 0.3, "from": 8, "to": 20, "step": 0.5, "phi": -50}
+```
+
+### tube.wound
+
+| key | type and range | default | meaning |
+|---|---|---|---|
+| `turns` | 2..45 | required | how many turns from end to end |
+| `wire` | number | 0.09 of the hose's radius | radius of the wire |
+| `material` | material or role | plastic-dark |  |
+
+```json
+{"turns": 26}
 ```
 
 ### tube.clamps

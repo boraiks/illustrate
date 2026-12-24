@@ -126,16 +126,25 @@ class Eye:
 
 
 def rims(d, step_len):
-    """points on the rims of bevelled plates: the page draws such a plate wider than its outline by the bevel, and a name
-    stands closer to the drawing than anything else does; and along the sides of long rods, whose outline knows only their ends"""
-    parts, rods = [], []
+    """points on the rims of bevelled plates, as a name stands closer to the drawing than anything else does; and along the
+    sides of long rods, whose outline knows only their ends"""
+    rods = []
     for p in d["parts"]:
         for sh in p.get("shapes", []):
             if sh.get("type") == "cylinder" and sh["length"] > 6 * step_len and not sh.get("_mech"):
                 m = int(sh["length"] / step_len)
                 rods += OL.along(d, sh, p["id"], [i / m for i in range(1, m)])
+    return bevels(d, step_len) + rods
+
+
+def bevels(d, step_len, least=0):
+    """points on the rims of bevelled plates: the page draws such a plate wider than its outline by the bevel (those with a
+    bevel above `least`)"""
+    parts = []
+    for p in d["parts"]:
+        for sh in p.get("shapes", []):
             b = sh.get("bevel") or 0
-            if sh.get("type") != "plate" or b <= 0:
+            if sh.get("type") != "plate" or b <= least:
                 continue
             o = [tuple(q[:2]) for q in sh["outline"]]
             o = [q for i, q in enumerate(o) if math.dist(q, o[i - 1]) > 1e-9]
@@ -146,7 +155,7 @@ def rims(d, step_len):
                 k = b / max(0.4, 1 + n1[0] * n2[0] + n1[1] * n2[1])
                 out.append([q[0] + (n1[0] + n2[0]) * k, q[1] + (n1[1] + n2[1]) * k])
             parts.append({"id": p["id"], "shapes": [dict(sh, outline=out, thickness=max(1e-4, sh["thickness"] - 2 * b))]})
-    return (OL.sample_parts({"walls": d.get("walls"), "parts": parts}, step_len, 24) if parts else []) + rods
+    return OL.sample_parts({"walls": d.get("walls"), "parts": parts}, step_len, 24) if parts else []
 
 
 def turn_nodes():

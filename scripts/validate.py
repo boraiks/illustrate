@@ -354,7 +354,7 @@ SHAPE_KEYS = {
     "blades": ({"type", "name", "at", "count", "chord", "chordStep", "taper", "thickness", "thicknessRatio", "stagger", "camber", "sweep", "mesh", "foil",
                 "hub", "tip", "follow", "phase", "spool", "cutWith", "material", "open"}, {"type", "at", "count", "chord", "thickness", "stagger", "hub", "tip", "material"}),
     "array": ({"type", "name", "count", "from", "to", "phase", "shapes", "material", "clip", "with", "spool", "merge"}, {"type", "count", "shapes", "material"}),
-    "tube": ({"type", "name", "path", "radius", "segments", "sides", "material", "clip", "with", "clamps"}, {"type", "path", "radius", "material"}),
+    "tube": ({"type", "name", "path", "radius", "segments", "sides", "material", "clip", "with", "clamps", "wound"}, {"type", "path", "radius", "material"}),
     "ring": ({"type", "name", "r", "s", "thickness", "material", "clip", "with"}, {"type", "r", "s", "thickness", "material"}),
     "box": ({"type", "name", "at", "size", "tilt", "turn", "offset", "material", "clip", "with", "spool", "anchor"}, {"type", "at", "size", "material"}),
     "cylinder": ({"type", "name", "at", "radius", "length", "sides", "axis", "tilt", "turn", "offset", "material", "clip", "with", "spool", "anchor"}, {"type", "at", "radius", "length", "material"}),
@@ -1268,7 +1268,7 @@ def _sample(d, ext, dist, fine):
     step_len = gap / px
     n_round = int(min(240, max(24, 2 * math.pi * ext[2] * px / gap)))
     with MV.resting(d):
-        parts = OL.sample_parts(d, step_len, n_round, sweep=True, outline=True)
+        parts = OL.sample_parts(d, step_len, n_round, sweep=True, outline=True) + NM.bevels(d, step_len, 4 / px)      # a rim of a few pixels is lost in the margin
     parts = parts + OL.moved(d, parts, 0.1 * max(ext[1] - ext[0], 2 * ext[2]))        # a lid that opens takes room when it stands open
     if not fine and len(parts) > 4000:   # the coarse search needs only one point per small cell of the outline
         cell = max(ext[1] - ext[0], 2 * ext[2]) / 85

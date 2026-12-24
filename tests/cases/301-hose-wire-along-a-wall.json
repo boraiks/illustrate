@@ -1,0 +1,17 @@
+{
+ "about": "a wire asked for round a pipe that follows a wall",
+ "base": "vacuum-cleaner",
+ "expect": "whose path is a list of points",
+ "patch": [
+  {
+   "set": "parts/2/shapes/0/path",
+   "value": {
+    "along": "inside",
+    "from": 2,
+    "to": 8,
+    "step": 1,
+    "phi": -90
+   }
+  }
+ ]
+}

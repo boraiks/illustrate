@@ -323,7 +323,7 @@ SECTIONS = [
  ("shape:tube", "shape: tube", [
   ("type", "\"tube\"", "required", ""), ("name", "text", "partid-N", ""), ("path", "list of points, or {along, ...}", "required", "the pipe's line. A flow inside it is seen only when the pipe is plastic-clear or cut open"),
   ("radius", N, "required", ""), ("segments", "8..360", "about 6 per point", ""), ("sides", "3..", "8", ""),
-  ("material", "material or role", "required", ""), ("clip", "cut layer", "none", ""), ("clamps", "object", "auto on pipes", "clamps along it"),
+  ("material", "material or role", "required", ""), ("clip", "cut layer", "none", ""), ("clamps", "object", "auto on pipes", "clamps along it"), ("wound", "object", "none", "a wire wound round it all along, as in the wall of a hose; the hose itself may then be plastic-clear and show its flow"),
   ("with", "layer", "none", "taken away whole when that layer's cut reaches it (it sits on that wall)"),
   ("loose", "a reason in words", "none", "only for a thing that really is apart (a lid shown lifted off); everything else must touch the machine"),
  ], '{"type": "tube", "path": [[12.4, 4.9, 90], [15, 3.5, 90]], "radius": 0.32, "material": "rubber"}'),
@@ -331,6 +331,9 @@ SECTIONS = [
   ("along", "wall name", "required", ""), ("lift", N, "0", "above the wall"), ("from", "s", "required", ""), ("to", "s", "required", ""),
   ("step", "0.01..", "required", "point spacing"), ("phi", "degrees", "required", ""), ("under", R_, "none", "never above this radius"),
  ], '{"along": "caseOut", "lift": 0.3, "from": 8, "to": 20, "step": 0.5, "phi": -50}'),
+ ("wound", "tube.wound", [
+  ("turns", "2..45", "required", "how many turns from end to end"), ("wire", N, "0.09 of the hose's radius", "radius of the wire"), ("material", "material or role", "plastic-dark", ""),
+ ], '{"turns": 26}'),
  ("clamps", "tube.clamps", [
   ("every", "0.05..", "required", "spacing"), ("material", "material or role", "clamp-red", ""), ("fittings", "material, or false", "fitting-brass", "end fittings"),
  ], '{"every": 1.2}'),

@@ -5,6 +5,7 @@ import math
 
 HOUSING = {"type", "name", "outline", "thickness", "floor", "top", "hole", "floorHole", "shelves", "feet", "material", "layer", "outer", "vents", "segments"}
 STAND = {"type", "name", "on", "phi", "to", "width", "feet", "plate", "material"}
+WOUND = {"turns", "wire", "material"}
 PORT = {"type", "name", "on", "s", "phi", "radius", "thickness", "reach", "fillet", "flange", "bore", "material", "loose"}
 
 
@@ -180,6 +181,73 @@ def stand(R, path, sh, d, check_keys):
     return out
 
 
+def smooth(P, m):
+    """the page's own line through the points of a tube (a centripetal Catmull-Rom curve), m places to each stretch"""
+    P = [p for i, p in enumerate(P) if not i or math.dist(p, P[i - 1]) > 1e-9]
+    if len(P) < 2:
+        return P
+    P = [[2 * a - b for a, b in zip(P[0], P[1])]] + P + [[2 * a - b for a, b in zip(P[-1], P[-2])]]
+    out = []
+    for q in zip(P, P[1:], P[2:], P[3:]):
+        t = [0.0]
+        for a, b in zip(q, q[1:]):
+            t.append(t[-1] + math.sqrt(math.dist(a, b)))
+        mix = lambda a, b, lo, hi, u: [(x * (hi - u) + y * (u - lo)) / (hi - lo) for x, y in zip(a, b)]
+        for j in range(m):
+            u = t[1] + (t[2] - t[1]) * j / m
+            a, b, c = [mix(q[k], q[k + 1], t[k], t[k + 1], u) for k in range(3)]
+            out.append(mix(mix(a, b, t[0], t[2], u), mix(b, c, t[1], t[3], u), t[1], t[2], u))
+    return out + [list(P[-2])]
+
+
+def wound(R, path, sh, check_keys):
+    """the wire in the wall of a hose: a thin tube wound round the line of the tube it belongs to"""
+    w = sh.pop("wound")
+    if not check_keys(R, path + "/wound", w, WOUND, {"turns"}):
+        return None
+    P = sh.get("path")
+    if not (isinstance(P, list) and len(P) > 1 and all(isinstance(q, list) and len(q) == 3 and all(is_num(x) for x in q) for q in P) and is_num(sh.get("radius")) and sh["radius"] > 0):
+        R.err(path + "/wound", "a wire is wound round a tube whose path is a list of points", "Give the tube its radius and a path of points [r, s, phi].")
+        return None
+    r, n = sh["radius"], w["turns"]
+    if not (is_num(n) and 2 <= n <= 45):
+        R.err(path + "/wound/turns", "should be 2 to 45", "About one turn for each radius of the hose's length looks right.")
+        return None
+    if "wire" in w and not (is_num(w["wire"]) and 0.02 * r <= w["wire"] <= 0.3 * r):
+        R.err(path + "/wound/wire", "should be %.3f to %.3f for this hose" % (0.02 * r, 0.3 * r), "Leave it out for the usual one.")
+        return None
+    line = smooth([(q[0] * math.sin(math.radians(q[2])), q[1], q[0] * math.cos(math.radians(q[2]))) for q in P], 12)
+    at = [0.0]
+    for a, b in zip(line, line[1:]):
+        at.append(at[-1] + math.dist(a, b))
+    cross = lambda a, b: [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
+
+    def unit(v):
+        L = math.sqrt(sum(x * x for x in v)) or 1
+        return [x / L for x in v]
+    steps, k, side, out = int(round(8 * n)), 0, None, []
+    for i in range(steps + 1):
+        u = at[-1] * i / steps
+        while k < len(line) - 2 and at[k + 1] < u:
+            k += 1
+        a, b = line[k], line[k + 1]
+        f, t = (u - at[k]) / ((at[k + 1] - at[k]) or 1), unit([y - x for x, y in zip(a, b)])
+        if side is None:
+            side = [0.0, 0.0, 1.0] if abs(t[2]) < 0.8 else [1.0, 0.0, 0.0]
+        d_ = sum(x * y for x, y in zip(side, t))
+        side = unit([x - d_ * y for x, y in zip(side, t)])      # carried along the line without turning round it
+        up, c, s = cross(t, side), math.cos(2 * math.pi * n * u / at[-1]), math.sin(2 * math.pi * n * u / at[-1])
+        q = [a[j] + (b[j] - a[j]) * f + 0.97 * r * (c * side[j] + s * up[j]) for j in range(3)]
+        out.append([round(math.hypot(q[0], q[2]), 3), round(q[1], 3), round(math.degrees(math.atan2(q[0], q[2])), 2)])
+    wire = {"type": "tube", "path": out, "radius": rr(w.get("wire", 0.09 * r)), "sides": 6, "segments": 360, "material": w.get("material", "plastic-dark")}
+    if sh.get("name"):
+        wire["name"] = sh["name"] + "-wire"
+    for key in ("clip", "with", "loose"):
+        if key in sh:
+            wire[key] = sh[key]
+    return wire
+
+
 def find(d, on):
     """the turned shape a port or a stand belongs to: a named shape, or a part's largest cut (or whole) wall"""
     if not isinstance(on, str):
@@ -236,7 +304,7 @@ def expand(R, d, check_keys):
     for pi, p in enumerate(d.get("parts") or []):
         if not isinstance(p, dict) or not isinstance(p.get("shapes"), list):
             continue
-        extra = []
+        extra = [w for i, sh in enumerate(p["shapes"]) if isinstance(sh, dict) and sh.get("type") == "tube" and "wound" in sh for w in [wound(R, "parts/%d/shapes/%d" % (pi, i), sh, check_keys)] if w]
         for i, sh in enumerate(list(p["shapes"])):
             if isinstance(sh, dict) and sh.get("type") == "housing":
                 r = housing(R, "parts/%d/shapes/%d" % (pi, i), sh, check_keys)

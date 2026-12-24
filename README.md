@@ -15,7 +15,7 @@
 
 ## Gallery
 
-These eight pages come with the skill.
+These ten pages come with the skill.
 
 <table>
   <tr>
@@ -33,6 +33,10 @@ These eight pages come with the skill.
   <tr>
     <td width="50%"><a href="https://boraiks.github.io/illustrate/examples/hair-dryer.html"><img src="https://boraiks.github.io/illustrate/docs/media/hair-dryer.png" alt="The hair dryer page"></a><br><a href="https://boraiks.github.io/illustrate/examples/hair-dryer.html">Hair dryer</a></td>
     <td width="50%"><a href="https://boraiks.github.io/illustrate/examples/ducted-fan.html"><img src="https://boraiks.github.io/illustrate/docs/media/ducted-fan.png" alt="The ducted fan page"></a><br><a href="https://boraiks.github.io/illustrate/examples/ducted-fan.html">Ducted fan</a></td>
+  </tr>
+  <tr>
+    <td width="50%"><a href="https://boraiks.github.io/illustrate/examples/electric-drill.html"><img src="https://boraiks.github.io/illustrate/docs/media/electric-drill.png" alt="The electric drill page"></a><br><a href="https://boraiks.github.io/illustrate/examples/electric-drill.html">Electric drill</a></td>
+    <td width="50%"><a href="https://boraiks.github.io/illustrate/examples/vacuum-cleaner.html"><img src="https://boraiks.github.io/illustrate/docs/media/vacuum-cleaner.png" alt="The vacuum cleaner page"></a><br><a href="https://boraiks.github.io/illustrate/examples/vacuum-cleaner.html">Vacuum cleaner</a></td>
   </tr>
 </table>
 
@@ -74,7 +78,7 @@ illustrate a water pump
 
 ## What it can draw today
 
-Machines built round one axis, fans and wind turbines with open blades, hand pumps, upright engines with one cylinder, and a submarine come out well; boxy machines are plainer. Engines with several cylinders, belts, clockwork, locks, sewing machines and car bodies are refused for now. [`reference/spec.md`](reference/spec.md) has the full list.
+Machines built round one axis, drills, vacuum cleaners, fans and wind turbines with open blades, hand pumps, upright engines with one cylinder, and a submarine come out well; boxy machines are plainer. Engines with several cylinders, belts, clockwork, locks, sewing machines and car bodies are refused for now. [`reference/spec.md`](reference/spec.md) has the full list.
 
 ## Roadmap
 

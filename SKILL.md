@@ -9,9 +9,9 @@ You produce one HTML file that works offline and reads like a spread from a chil
 
 **First ask whether it can be drawn, and from what**: `py scripts/start.py "vacuum cleaner"` (`python3` elsewhere) with the name of your machine. It names the kind to begin from, or says that the machine is refused: then read nothing more, tell the user so in one sentence and offer the nearest subject that can be drawn.
 
-**Then begin with a starter.** There are eight kinds of machine; `py scripts/start.py KIND subject.json` writes two files: `subject.json`, a small valid machine of that kind to reshape, and `subject-guide.md`, every rule, field table and picture prop that this kind needs, with the order of work at its top. Read this file and that guide, and leave `reference/` closed until a build message sends you there. The guide is yours to delete when the page is done; it is no part of what you hand over.
+**Then begin with a starter.** There are ten kinds of machine; `py scripts/start.py KIND subject.json` writes two files: `subject.json`, a small valid machine of that kind to reshape, and `subject-guide.md`, every rule, field table and picture prop that this kind needs, with the order of work at its top. Read this file and that guide, and leave `reference/` closed until a build message sends you there. The guide is yours to delete when the page is done; it is no part of what you hand over.
 
-A starter shows how pieces are written and held together. **It is never an outline to rename.** Choose by how the real machine is built, not by a part it shares: a vacuum cleaner has a clear bin, but it is a lying case with a fan and a motor (`round`), and made from the pieces of `jar` it stays a blender whatever its labels say. The build refuses such a page.
+A starter shows how pieces are written and held together. **It is never an outline to rename.** Choose by how the real machine is built, not by a part it shares: a vacuum cleaner has a clear bin, but it is a case on wheels with a fan and a motor (`canister`), and made from the pieces of `jar` it stays a blender whatever its labels say. The build refuses such a page.
 
 Only when no kind is built like your machine, read the references instead: `reference/spec.md` (the complete format: every key, type, range and default; it opens with a table of what your kind of machine needs, so read those parts first) before writing anything, `reference/authoring.md` (how to describe a real machine and how to write like the book) before the geometry and the text, and `reference/library.md` before any picture (the props the side pictures are drawn from). `examples/jet-engine.json` is the canonical worked example, the standard for look and explanation. The references never depend on reading an example; the examples only illustrate.
 
@@ -19,7 +19,8 @@ Only when no kind is built like your machine, read the references instead: `refe
 
 **Does well**
 
-- Machines built round one axis that something flows through or turns round, lying down (jet engine, turbine, fan, pump, motor, hair dryer, vacuum cleaner, leaf blower, drill) or standing up with `"orientation": "upright"` (blender, kettle, mixer, coffee grinder, juicer), with see-through jars and tanks, liquid and pieces moving inside. Starters `round` and `jar`.
+- Machines built round one axis that something flows through or turns round, lying down (jet engine, turbine, fan, pump, motor, hair dryer, leaf blower) or standing up with `"orientation": "upright"` (blender, kettle, mixer, coffee grinder, juicer), with see-through jars and tanks, liquid and pieces moving inside. Starters `round` and `jar`.
+- Household machines with something to hold them by: a drill or an electric screwdriver, with its grip and trigger, its gears and its chuck (starter `hand-tool`; `examples/electric-drill.json` is a finished one), and a vacuum cleaner on its wheels, with a clear hose that shows the air in it (starter `canister`; `examples/vacuum-cleaner.json`).
 - Blades that turn in the open, far wider than the body: a desk fan in its wire guard, a ceiling fan, a propeller, a wind turbine. Starters `open-blades` and `hanging`. They face the reader; for another machine with a front (a dryer's mouth), write `face`.
 - A piston moved by hand (a bicycle pump), with the air under it thickening. Starter `hand-pump`.
 - An upright machine with **one** cylinder and a crank: petrol, diesel or gas engine, steam engine with a slide valve, its eccentric and steam on both sides of the piston, piston pump; with cams, valves and plain gears. Starter `crank`; `examples/petrol-engine.json` is a finished one.
@@ -106,5 +107,5 @@ The jet page is the model. Its words, as examples:
 - `reference/`: `spec.md` (the format), `authoring.md` (describing a real machine, writing like the book), `library.md` (the props of the side pictures).
 - `starters/`: one small file for each kind, for `scripts/start.py`.
 - `scripts/start.py`, `scripts/build.py`, `scripts/validate.py`, `scripts/quotes.py` and their helpers (Python 3, standard library only).
-- `examples/`: eight subjects as JSON; `jet-engine` is the canonical one. `scripts/build.py --examples` builds their pages.
+- `examples/`: ten subjects as JSON; `jet-engine` is the canonical one. `scripts/build.py --examples` builds their pages.
 - `tests/`: `run_tests.py` (cases and the spec coverage check), `fuzz.py` with `fuzz-harness.html`, and `parity-harness.html` (every built page must agree with the build).

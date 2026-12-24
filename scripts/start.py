@@ -25,8 +25,12 @@ ALIKE = 0.55        # so many of the starter's pieces still about where they wer
 # for each kind: the machines it is for; the sections of spec.md and authoring.md it needs beside the common ones; the field
 # tables beside those of the keys that its starter uses
 KINDS = {
-    "round": ("a round case lying down, with air or water through it or a motor in it: a hair dryer, a vacuum cleaner, a leaf blower, a water pump, a motor, a drill, a jet engine, a ducted fan",
+    "round": ("a round case lying down, with air or water through it or a motor in it: a hair dryer, a leaf blower, a water pump, a motor, a jet engine, a ducted fan",
               ["Gears in a machine that lies down"], ["3.", "4.", "5.", "5f."], ["shape:port", "shape:coil", "shape:handle", "shape:plate", "shape:tube", "shape:cylinder", "shape:box", "glow", "axis", "link-gears", "cycle", "shape:gear"]),
+    "hand-tool": ("a motor in a case that is held by a grip below it, with gears and a turning tool at its front: a drill, an electric screwdriver, an impact driver",
+                  ["Gears in a machine that lies down"], ["3.", "5.", "5f."], ["shape:port", "shape:handle", "shape:blades", "shape:toothed", "wound"]),
+    "canister": ("a case on wheels that draws air in through a hose: a vacuum cleaner, a dust extractor",
+                 [], ["3.", "4.", "5.", "5f."], ["shape:port", "shape:box", "shape:stand", "shape:coil"]),
     "jar": ("a base and a jar, a tank or a bowl on it, standing, with food or liquid in it: a blender, a kettle, a mixer, a coffee grinder, a juicer. Not for every machine with a bin",
             ["What a liquid's motion looks like", "Moments, events and parts that move"], ["3.", "5.", "5b."], ["contents-pieces", "shape:toothed"]),
     "box": ("a case with flat sides: a toaster, a radio, a door chime, a clock radio",
@@ -42,7 +46,9 @@ KINDS = {
 }
 # the machines that belong to each kind, as a request or a title names them (the last of these words in it counts)
 WORDS = {
-    "round": "hair ?dryer|blow ?dryer|heat gun|vacuum(?: cleaner)?|hoover|(?:leaf |air )?blower|(?:water |garden |pool |centrifugal |fuel |electric |submersible |circulation )?pump|motor|generator|dynamo|alternator|(?:hand |cordless |electric |hammer )*drill|electric screwdriver|(?:jet |rocket |turbofan |turbojet |turboprop )engine|turbofan|turbojet|turboprop|ducted fan|duct fan|exhaust fan|extractor fan|(?:gas |steam |water )turbine|turbine|turbocharger|compressor|torch|flashlight|electric toothbrush",
+    "round": "hair ?dryer|blow ?dryer|heat gun|(?:leaf |air )?blower|(?:water |garden |pool |centrifugal |fuel |electric |submersible |circulation )?pump|motor|generator|dynamo|alternator|(?:jet |rocket |turbofan |turbojet |turboprop )engine|turbofan|turbojet|turboprop|ducted fan|duct fan|exhaust fan|extractor fan|(?:gas |steam |water )turbine|turbine|turbocharger|compressor|torch|flashlight|electric toothbrush",
+    "hand-tool": "(?:hand |cordless |electric |power |hammer |impact |pistol-grip )*drill(?:[- ]driver)?|(?:electric |cordless |power )+screwdriver|(?:cordless |electric )*impact (?:driver|wrench)",
+    "canister": "(?:canister |cylinder |household |electric |hand-?held |hand |cordless )*vacuum(?: cleaner)?|hoover|shop ?vac|dust extractor",
     "jar": "blender|smoothie maker|kettle|mixer|(?:coffee |spice |pepper )?grinder|juicer|food processor|coffee (?:maker|machine)|humidifier|water heater|boiler|percolator",
     "box": "toaster|radio|door ?(?:chime|bell)|loudspeaker|speaker|space heater|fan heater",
     "crank": "(?:petrol|gasoline|diesel|gas|steam|stirling|four-stroke|combustion|piston) engine|(?:piston|reciprocating|steam) (?:water )?pump",
@@ -53,10 +59,11 @@ WORDS = {
 }
 # what to make of one that is less obvious
 HINTS = {
-    "vacuum": "It lies: the hose comes in at s = 0, then the bag or the bin, a filter, the fan, the motor, and the air leaves at the back. The hose, the wand and the floor head lead away from its front.",
-    "hoover": "It lies: the hose comes in at s = 0, then the bag or the bin, a filter, the fan, the motor, and the air leaves at the back.",
-    "drill": "It lies: motor, then the gears, the chuck and the bit at one end; the handle is a plate that hangs down. For the gears see the guide, Gears in a machine that lies down.",
-    "screwdriver": "As a drill: see the guide, Gears in a machine that lies down.",
+    "vacuum(?! pump)": "The hose comes in at s = 0, then the bag or the bin, a filter, the fan, the motor, and the air leaves at the back. A hand-held one has no hose, no wand and no wheels: take them away, and its nozzle is the front of the case. `examples/vacuum-cleaner.json` is a finished page.",
+    "hoover": "The hose comes in at s = 0, then the bag or the bin, a filter, the fan, the motor, and the air leaves at the back.",
+    "drill": "With a cord it has one pair of plain gears, as the starter has. A cordless one mostly has planetary gears, which are not drawn: give it a closed gear case, and a battery under the grip (guide, Gears in a machine that lies down, and Handles). `examples/electric-drill.json` is a finished page.",
+    "screwdriver": "As a drill with a short blade in place of the bit; with a battery it mostly has planetary gears: draw a closed gear case (guide, Gears in a machine that lies down).",
+    "dryer": "Air goes straight through its case, so the kind is this one and not `hand-tool`; its handle is a plate that hangs at phi 90, with the switch on it.",
     "blower": "As a hair dryer without the heater: a fan at the inlet, a long outlet pipe, a handle on top.",
     "torch": "The bulb and its mirror at the right end (\"face\": \"end\"), the batteries behind it; no fan, no flow of air.",
     "flashlight": "The bulb and its mirror at the right end (\"face\": \"end\"), the batteries behind it; no fan, no flow of air.",
@@ -239,7 +246,7 @@ def used(d):
         for s in p["shapes"]:
             t = {"cone": "cylinder"}.get(s["type"], s["type"])
             add("shape:" + t)
-            for k, n in (("feet", "housing-feet"), ("vents", "vents"), ("former", "former"), ("windows", "window"), ("flange", "port-flange"), ("pieces", "contents-pieces"), ("clamps", "clamps"), ("shapes", "small")):
+            for k, n in (("wound", "wound"), ("feet", "housing-feet"), ("vents", "vents"), ("former", "former"), ("windows", "window"), ("flange", "port-flange"), ("pieces", "contents-pieces"), ("clamps", "clamps"), ("shapes", "small")):
                 if k in s and not (t == "stand" and k == "feet"):
                     add(n)
             if t == "stand":
@@ -353,6 +360,8 @@ def find(title):
 
 CHOOSE = """
   Does a round body lie along one line, with a motor in it or something streaming through?   round
+  Is it held by a grip below its motor, with a turning tool at its front?                    hand-tool
+  Does its case roll on wheels and draw air in through a hose?                               canister
   Does it stand on a base, with food or liquid in a vessel?                                  jar
   Are its sides flat?                                                                        box
   Does a crank move one upright piston?                                                      crank

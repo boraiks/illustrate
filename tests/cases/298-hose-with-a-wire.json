@@ -1,0 +1,15 @@
+{
+ "about": "the wire of a hose in another material and thickness",
+ "base": "vacuum-cleaner",
+ "expect": "pass",
+ "patch": [
+  {
+   "set": "parts/2/shapes/0/wound",
+   "value": {
+    "turns": 20,
+    "wire": 0.08,
+    "material": "plastic-red"
+   }
+  }
+ ]
+}

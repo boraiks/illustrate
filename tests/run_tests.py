@@ -7,6 +7,7 @@ validator must report ("expect") or "pass" when the variant must be accepted. Ex
 """
 import copy
 import json
+import math
 import os
 import pathlib
 import sys
@@ -41,7 +42,7 @@ def apply(d, ops):
 
 
 BUILT = {}
-NAMED = ("jet-engine", "ducted-fan", "hair-dryer", "water-pump", "blender", "kettle")      # built without small labels too
+NAMED = ("jet-engine", "ducted-fan", "hair-dryer", "water-pump", "blender", "kettle", "electric-drill", "vacuum-cleaner")      # built without small labels too
 
 
 def built(name, **change):
@@ -247,14 +248,14 @@ def starter_tests():
             start.main([""] + list(a))
         return t.getvalue()
     # a machine asked for by its name
-    want = {"canister vacuum cleaner": "round", "cordless drill": "round", "An electric motor": "round", "stand mixer": "jar", "ceiling fan": "hanging", "desk fan": "open-blades", "the fan of a hair dryer": "open-blades", "hair dryer": "round", "bicycle pump": "hand-pump",
+    want = {"canister vacuum cleaner": "canister", "hand-held vacuum": "canister", "vacuum pump": "round", "cordless drill": "hand-tool", "electric screwdriver": "hand-tool", "An electric motor": "round", "stand mixer": "jar", "ceiling fan": "hanging", "desk fan": "open-blades", "the fan of a hair dryer": "open-blades", "hair dryer": "round", "bicycle pump": "hand-pump",
             "water pump": "round", "piston pump": "crank", "diesel engine": "crank", "submarine": "rooms", "two-slot toaster": "box", "popcorn maker": None, "stapler": None}
     bad = {t: start.named(t) for t, k in want.items() if start.named(t) != k}
     lists = {k: re.split(r",? or |, ", v[0].split(": ")[-1].split(". ")[0]) for k, v in start.KINDS.items()}
     bad.update({w: k for k, L in lists.items() for w in L if w.startswith(("a ", "an ")) and w != "a petrol" and not start.named(w, k)})
     say(not bad, "each request leads to its kind, and every machine a kind lists is known to it", bad)
     bad = [t for t in ("sewing machine", "washing machine", "bicycle", "wall clock", "V8 engine", "padlock", "laser printer") if "NOT DRAWN" not in told(t)] + [t for t in ("vacuum cleaner", "stapler", "electric motor") if "NOT DRAWN" in told(t)]
-    say(not bad and "`round`" in told("vacuum cleaner") and "No kind names" in told("popcorn maker"), "a machine that cannot be drawn is said to be so before anything is written", bad)
+    say(not bad and "`canister`" in told("vacuum cleaner") and "`hand-tool`" in told("drill") and "hose" not in told("vacuum pump") and "No kind names" in told("popcorn maker"), "a machine that cannot be drawn is said to be so before anything is written", bad)
     say("**shape: box**" in told("--table", "box") and "**boxes[]**" in told("--table", "box") and "array.shapes[]" in told("--table", "array.shapes") and "**shape: cylinder and cone**" in told("--table", "cone") and "There is no table" in told("--table", "nonsense"), "a table is found by the word an author uses")
     # another machine made from a starter's pieces under new names
     d = start.load("jar")
@@ -277,6 +278,30 @@ def starter_tests():
     got["reshaped"] = (len(R.errors), len(R.warnings))
     want = {"Vacuum cleaner": (1, 0), "Popcorn maker": (0, 1), "Hand blender": (0, 0), "[Name of the machine]": (0, 0), "no starter named": (0, 1), "reshaped": (0, 0)}
     say(got == want, "a vacuum cleaner made from a blender's pieces is refused (warned about when no starter is named), an unlisted machine warned about, a reshaped one accepted", got)
+    # the finished drill and vacuum cleaner are machines of their own, not their kinds' starters
+    got = {}
+    for n, k in (("electric-drill", "hand-tool"), ("vacuum-cleaner", "canister")):
+        d, R = dict(json.loads((ROOT / "examples" / (n + ".json")).read_text(encoding="utf-8")), starter=k), validate.Report()
+        start.still(R, d)
+        start.another(R, d)
+        got[n] = R.errors + R.warnings
+    say(not any(got.values()), "the finished drill and vacuum cleaner stand as reshaped from their starters", got)
+    # a grip that is cut open: the page draws a bevelled plate wider than its outline, and the framing knows it
+    import names
+    d = start.load("hand-tool")
+    grip = next(sh for p in d["parts"] for sh in p["shapes"] if sh.get("name") == "grip")
+    low, edge = max(q[0] for q in names.bevels({"walls": d["walls"], "parts": [{"id": "handle", "shapes": [grip]}]}, 0.5)), max(q[1] for q in grip["outline"])
+    say(abs(low - edge - grip["bevel"]) < 0.02, "a bevelled grip is framed as large as it is drawn", (low, edge))
+    # the wire in the wall of a hose: on the hose's own line all the way, and as wide as the hose
+    import expand
+    d = start.load("canister")
+    line = next(sh for p in d["parts"] for sh in p["shapes"] if "wound" in sh)["path"]
+    expand.expand(validate.Report(), d, lambda *a: True)
+    hose, wire = [next(sh for p in d["parts"] for sh in p["shapes"] if sh.get("name") == n) for n in ("bend", "bend-wire")]
+    xyz = lambda q: (q[0] * math.sin(math.radians(q[2])), q[1], q[0] * math.cos(math.radians(q[2])))
+    mid = expand.smooth([xyz(q) for q in line], 40)
+    off = [min(math.dist(xyz(q), m) for m in mid) for q in wire["path"]]
+    say("wound" not in hose and 0.9 * hose["radius"] < min(off) and max(off) < 1.02 * hose["radius"], "the wire of a hose lies in the hose's wall from end to end", (min(off), max(off)))
     # what is unchanged is named, and how many more to change
     d = json.loads(re.sub(r"\[([^\[\]\"]*[A-Za-z][^\[\]\"]*)\]", r"\1", json.dumps(start.load("jar"))))
     d["meta"]["title"], R = "Blender", validate.Report()
@@ -496,7 +521,7 @@ def line_tests():
     crossing = [[(400, 580), (500, 600)], [(400, 600), (500, 580)]]
     bad += say(any("text" in p for p in validate.line_problems(dict(none, lens=old), gate)) and any("touches" in p for p in validate.line_problems(dict(none, labels=crossing), {"rects": [], "circle": None}))
                and not validate.line_problems(step, gate, ()), "the build's own check refuses that old line and two crossing lines, and passes the new ones")
-    for n in ("blender", "kettle", "jet-engine", "water-pump", "hair-dryer", "ducted-fan", "petrol-engine", "submarine"):
+    for n in ("blender", "kettle", "jet-engine", "water-pump", "hair-dryer", "ducted-fan", "petrol-engine", "submarine", "electric-drill", "vacuum-cleaner"):
         o = built(n)
         validate.OL.set_orientation(o)
         w = check_page(o)
@@ -821,7 +846,7 @@ def surround_tests():
     out, K = views(load("examples/ducted-fan.json"))
     bad += say({"duct", "vaneRow"} <= used(out, 0), "a motor inside a duct is not a place of its own: the duct stays round it")
     few = []
-    for n in ("blender", "ducted-fan", "hair-dryer", "kettle", "water-pump"):
+    for n in ("blender", "ducted-fan", "hair-dryer", "kettle", "water-pump", "vacuum-cleaner"):
         for c, (m, glass, _) in views(load("examples/%s.json" % n))[1].items():
             if m["context"] < 0.04 and not glass:
                 few.append("%s: %s" % (n, c))
