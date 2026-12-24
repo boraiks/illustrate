@@ -21,6 +21,20 @@ def back(P, p):
     return tuple(M[0][i] * q[0] + M[1][i] * q[1] + M[2][i] * q[2] for i in range(3))
 
 
+def free_pose(mv, v):
+    """a move placed by x, y and z: a turn about any line (a point of it, its direction), then a shift any way"""
+    M, t = STILL
+    if mv.get("turn"):
+        o, (x, y, z) = mv["line"]
+        a = math.radians(mv["turn"]) * v
+        c, n, k = math.cos(a), math.sin(a), 1 - math.cos(a)
+        M = ((c + x * x * k, x * y * k - z * n, x * z * k + y * n), (y * x * k + z * n, c + y * y * k, y * z * k - x * n), (z * x * k - y * n, z * y * k + x * n, c + z * z * k))
+        w = at((M, (0.0, 0.0, 0.0)), o)
+        t = tuple(o[i] - w[i] for i in range(3))
+    s = mv.get("way") or (0.0, 0.0, 0.0)
+    return M, tuple(t[i] + s[i] * v for i in range(3))
+
+
 FAR = 0.015
 
 
@@ -40,6 +54,8 @@ class Moves:
         if not v:
             return STILL
         m, (r, s, ph) = self.mv[pid], self.pivot[pid]
+        if "line" in m or "way" in m:
+            return free_pose(m, v)
         a, t = math.radians(ph), math.radians(m.get("turn") or 0) * v
         o = (r * math.sin(a), s, r * math.cos(a))
         x, y, z = {"axial": (0.0, 1.0, 0.0), "radial": (math.sin(a), 0.0, math.cos(a))}.get(m.get("axis"), (math.cos(a), 0.0, -math.sin(a)))

@@ -7,6 +7,7 @@ import math
 
 import body as BD
 import expand as EX
+import free as FR
 import mech as MX
 import moves as MV
 import outline as OL
@@ -125,6 +126,19 @@ class Node:
         hi = [max(p[j] for p in q) for j in range(3)]
         self.lo, self.hi = lo, hi
         self.size = math.dist(lo, hi)
+
+
+def cuts_of(d):
+    """what the opening cut takes away: {name: a wedge round the axis, or a box of space}"""
+    c = d.get("cut") or {}
+    return dict(c.get("layers") or {}, **(c.get("boxes") or {}))
+
+
+def taken(p, w):
+    """does this cut take the point away?"""
+    if isinstance(w, dict):
+        return all((a is None or x > a) and (b is None or x < b) for x, a, b in zip(p, w["lo"], w["hi"]))
+    return in_wedge(deg(p), w)
 
 
 def small(F, dsh, extra):
@@ -262,6 +276,9 @@ def nodes_of(d, step):
         for sh in part.get("shapes", []):
             t = sh.get("type")
             if t in SKIP:
+                continue
+            if t == "solid":
+                out += FR.nodes(Node, pid, sh, step)
                 continue
             if t in ("folds", "threads"):       # as the ring they fill
                 n = Node(pid, sh)
@@ -487,6 +504,11 @@ def contact(a, b, tol):
     return out or None
 
 
+def where(a, b, tol):
+    """the points at which two solids touch"""
+    return [p for A, B in ((a, b), (b, a)) for p in A.pts if all(B.lo[k] - tol <= p[k] <= B.hi[k] + tol for k in range(3)) and touches(B, p, tol)]
+
+
 def touches(n, p, tol):
     """n.dist(p) <= tol, for a pipe without measuring the pieces that p is nowhere near"""
     return n.dist(p) <= tol if n.legs is None else on_legs(n.legs, p, tol)
@@ -504,13 +526,13 @@ def on_legs(legs, p, tol):
 def label(n):
     nm = n.sh.get("name")
     kind = {"revolve": "turned shape", "lathe": "turned shape"}.get(n.sh["type"], n.sh["type"])
-    one = " (piece %d of %d)" % (n.k + 1, n.sh["count"]) if n.sh["type"] == "array" else ""
-    return "the %s%s%s of part '%s'" % (kind, " '%s'" % nm if nm and "/" not in str(nm) else "", one, n.pid)
+    one = " (piece %d of %d)" % (n.k + 1, n.sh["count"] if n.sh["type"] == "array" else len(n.sh["places"])) if n.sh["type"] == "array" or n.k is not None and n.sh["type"] == "solid" else ""
+    return "the %s%s%s of part '%s'" % (n.sh.get("form", kind), " '%s'" % nm if nm and "/" not in str(nm) else "", one, n.pid)
 
 
 def states(d):
     """the cuts the page shows: name, {layer: wedge}"""
-    base = {k: list(v) for k, v in ((d.get("cut") or {}).get("layers") or {}).items()}
+    base = {k: v if isinstance(v, dict) else list(v) for k, v in cuts_of(d).items()}
     out = [("the opening cut", base)]
     for i, s in enumerate(d.get("steps") or []):
         if isinstance(s.get("cut"), dict) and s["cut"]:
@@ -601,16 +623,20 @@ def analyse(d, ext):
         gone = set()
         for i, n in enumerate(N):
             w = cuts.get(n.gone) if n.gone else None
-            if w and any(in_wedge(deg(p), w) for p in n.pts if math.hypot(p[0], p[2]) > 1e-6):
+            if w and any(taken(p, w) for p in n.pts if isinstance(w, dict) or math.hypot(p[0], p[2]) > 1e-6):
                 gone.add(i)
             w = cuts.get(n.clip) if n.clip else None
-            if w and not n.loop and all(in_wedge(deg(p), w) for p in n.pts if math.hypot(p[0], p[2]) > 1e-6):
+            if w and not n.loop and all(taken(p, w) for p in n.pts if isinstance(w, dict) or math.hypot(p[0], p[2]) > 1e-6):
                 gone.add(i)
         edges = []
         for i, j, c in pairs:
             if i in gone or j in gone or not beside(N[i], N[j], tol) or not beside(N[j], N[i], tol):
                 continue
             wa, wb = [cuts.get(n.layer or n.clip) if (n.layer or n.clip) else None for n in (N[i], N[j])]
+            if isinstance(wa, dict) or isinstance(wb, dict):        # a box of space: some place where they touch must be left on both
+                if any(not (wa and taken(p, wa)) and not (wb and taken(p, wb)) for p in where(N[i], N[j], run if bool(N[i].spool) != bool(N[j].spool) else tol)):
+                    edges.append((i, j))
+                continue
             # two turned solids touch all round: some angle must be left on both
             angles = [q * 7.5 - 180 for q in range(48)] if ALL in c or c == ALL else c
             nums = [q for q in angles if q != ALL]
@@ -671,6 +697,12 @@ def beside_it(p, w):
 def fix_for(p):
     n, sh, t = p["node"], p["node"].sh, p["node"].sh["type"]
     near = label(p["near"]) if p["near"] else "the machine"
+    if p["state"] is None and t == "solid" and p["near"]:
+        a = min(n.pts[::max(1, len(n.pts) // 600)], key=p["near"].dist)
+        b = min(p["near"].pts, key=lambda q: math.dist(a, q))
+        v = [b[k] - a[k] for k in range(3)]
+        v = [round(x, 2) for x in (v if OL.ORIENT["up"] else (v[1], -v[0], v[2]))]
+        return "The way to it is about [%g, %g, %g]: move or lengthen the piece so that they overlap a little, or put what really holds it there (a post, a rail, a pin)." % tuple(v)
     if p["state"] is None:
         g = "%.2f" % p["gap"]
         shelf = p["near"].sh.get("_shelves") if p["near"] else None
@@ -690,6 +722,8 @@ def fix_for(p):
     if p["near"] and p["near"].win:
         return "It sits on skin that a window takes away. Move it, or draw the window's outline round it."
     w = p["cuts"].get((p["near"].layer or p["near"].clip) if p["near"] else None)
+    if isinstance(w, dict):
+        return "The box '%s' takes away what holds it. Let it reach something that stays (a rail, the far wall), end the box beside it, or write \"with\": \"%s\" so that it is taken away with the wall." % (p["near"].clip, p["near"].clip)
     where = " (%g to %g)" % tuple(w) if w else ""
     if t == "array":
         return "The cut%s takes away what these pieces sit on. Write \"with\": \"%s\" so that they go with the cut, or place them outside the wedge." % (where, (p["near"].layer if p["near"] and p["near"].layer else "layer"))

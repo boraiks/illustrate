@@ -12,6 +12,7 @@ SECTIONS = [
  ("top", "The file", [
   ("format", "\"illustrate/1\"", "required", "the format version"),
   ("starter", "kind", "none", "written by scripts/start.py: the starter this file began as. A finished page may keep neither its texts and pictures nor most of its shapes"),
+  ("space", "\"xyz\"", "none", "every place in the file is [x, y, z]: right, up, toward the reader. For solids placed freely, see Solids in space"),
   ("orientation", "\"horizontal\" or \"upright\"", "\"horizontal\"", "upright: the axis stands up and s is the height from the base (a blender, a kettle); horizontal: the axis lies left to right"),
   ("hangs", "true", "none", "an upright machine that hangs from above (a ceiling fan): seen from below, no shadow under it"),
   ("floats", "true", "none", "an upright thing that rests on nothing (an organ of the body): no shadow under it"),
@@ -55,7 +56,11 @@ SECTIONS = [
  ], '{"distance": 130}'),
  ("cut", "cut", [
   ("layers", "object {name: [from, to]}", "required", "wedges cut toward the reader, degrees, from <= to; inner layers narrower"),
+  ("boxes", "object {name: a box}", "none", "with \"space\": boxes of space taken away from the solids that name them, in place of layers"),
  ], '{"layers": {"shell": [-130, 40], "core": [-100, 10]}}'),
+ ("cut-box", "cut.boxes.NAME", [
+  ("front", N, "none", "all that lies nearer to the reader than this z is taken away: a flat section"), ("from", "[x, y, z]", "none", "or a box, from this corner"), ("to", "[x, y, z]", "none", "to this one, each number larger"),
+ ], '{"case": {"front": 0}, "window": {"from": [-4, 0, 0], "to": [2, 5, 6]}}'),
  ("system", "systems[]", [
   ("name", "1 to 3 words", "required", "what this group of parts does, as the legend says it"), ("parts", "list of part ids", "required", "the parts that do it; a part belongs to one system at most"),
   ("color", "\"blue\", \"red\", \"yellow\" or \"green\"", "picked by the build", "a colour word, not a mixed colour; one system each"),
@@ -117,6 +122,7 @@ SECTIONS = [
   ("gauges", "list of up to 2", "none", "dials showing a quantity as percent"),
   ("hand", "object", "none", "lets the reader turn one rotor by hand while off"),
   ("events", "list of up to 8", "none", "when a quantity passes a value, set the drive or a state (a kettle switches itself off)"),
+  ("play", "{seconds: 1..30}", "none", "with `space`: a clock called play that goes round from 0 to 1; the `when` of a move and the `play` of a step follow it"),
  ], '{"drive": {...}, "quantities": {...}, "running": "flow"}'),
  ("event", "motion.events[]", [
   ("when", Q + " or drive", "required", "the quantity to watch"),
@@ -196,6 +202,11 @@ SECTIONS = [
   ("turn", "degrees -180..180", "none", "turns this far at 1. Above 0: round tips the end at larger s outward, away from the axis; axial turns toward growing phi; radial turns the end at larger s toward smaller phi"), ("axis", "round, axial or radial", "round", "round tips along the axis; axial turns round the main axis; radial spins about its own outward line"),
   ("pivot", "[r, s, phi]", "[0, 0, 0]", "the point it turns about"), ("shift", "[out, along]", "none", "moves this far outward and along the axis at 1"),
  ], '{"by": "drive", "turn": 28, "pivot": [7.2, 5.2, 90]}'),
+ ("move-free", "parts[].move in a file with space", [
+  ("by", Q + " or drive", "the clock play", "0 at rest, 1 moved"), ("when", "[[moment, place], ...]", "none", "moments from 0 to 1 of the clock (or of `by`), and where the part is then: 0 at rest, 1 moved, straight between them"),
+  ("swing", "degrees", "none", "turns this far about the hinge, anticlockwise as seen with the hinge's `toward` pointing at you"), ("hinge", "{at, toward}", "required with swing", "a point of the line it turns about, and the way that line points"),
+  ("slide", "[x, y, z]", "none", "moves this far"),
+ ], '{"when": [[0.3, 0], [0.4, 1]], "swing": 45, "hinge": {"at": [2, 3, 0], "toward": "front"}}'),
  ("air", "parts[].air", [
   ("inner", "table [[s, r], ...]", "required", "inner radius"), ("outer", "table", "required", "outer radius"),
   ("from", N, "required", "start s"), ("to", N, "required", "end s"), ("step", N, "0.5", "sampling"), ("inset", N, "0", "kept off the walls"),
@@ -309,7 +320,8 @@ SECTIONS = [
  ], '{"to": ["side-pillar", "middle-pillar"], "count": 8, "width": 0.07}'),
  ("likeness", "likeness", [
   ("knownBy", "list of 3 to 8 part ids or shape names", "required", "what one knows the real thing by; the build refuses the page when one of them cannot be seen on the opening page"),
-  ("proportions", "list of 1 to 5", "required", "measures of the drawing beside those of the real thing"),
+  ("proportions", "list of 1 to 5", "required; with `space` not", "measures of the drawing beside those of the real thing"),
+  ("size", "[x, y, z]", "none", "with `space`: how wide, high and deep the real thing is, in any unit; the build compares the shares"),
  ], '{"knownBy": ["cornea", "iris", "lens"], "proportions": [{...}]}'),
  ("proportion", "likeness.proportions[]", [
   ("what", "text", "required", "in words: the lens across, by the length of the eye"),
@@ -579,6 +591,7 @@ SECTIONS = [
   ("id", "text", "required", ""), ("kind", "the same kinds", "required", "electric for a circuit or a nerve, light for rays, smoke for burnt gas (grey), powder for ground coffee, flour or dust (brown)"), ("rate", Q, "required", ""),
   ("path", "list of 2 or more points [r, s, phi]", "required", "the wire or pipe"), ("count", "4..400", "40", "streaks"),
   ("speed", "number 0.05..10", "1", "how fast along the line"), ("parts", "list", "none", ""), ("spread", "number, 0 or more", "0", "streaks side by side this far to either side of the line: for a wide pipe"),
+  ("sharp", "true", "true for light in a file with `space`", "a ray breaks at the corners of its path, as at a mirror, and is straight between them"),
  ], '{"id": "power", "kind": "electric", "rate": "power", "path": [[16, 2.5, 88], [8.6, 6.2, 80], [1.4, 4.2, 40]]}'),
  ("heat", "flows[].heat", [("by", Q, "required", ""), ("along", "table [[s, 0..1], ...]", "required", "how hot along the way")], '{"by": "heat", "along": [[-4, 0], [16, 1]]}'),
  ("flow-part", "flows[].parts[]", [("part", "part id", "required", ""), ("from", "s", "whole flow", "strengthen only this stretch"), ("to", "s", "whole flow", "")], '{"part": "fan"}'),
@@ -598,7 +611,7 @@ SECTIONS = [
   ("name", "1 to 2 words", "required", "under the thumbnail; with six steps beside a strip or a row only one short word fits (about 8 letters)"), ("caption", "one sentence", "required", "follows from the step before"),
   ("zone", "list of part ids", "required", "what the step is about; the rest ghosts"), ("camera", "[turn -12..22, tilt -5..5] degrees", "[0, 0]", "a small nudge (turn -22..12 with the face at the end)"),
   ("pan", "s, up to a fifth of the length", "0", "move the view along the axis"), ("cut", "{layer: [from, to]}", "none", "open a layer wider"),
-  ("flows", "list", "none", "flows shown in this step"), ("marks", "list", "none", "red force and motion marks"),
+  ("play", "[from, to], or one moment", "none", "with `space`: the stretch of the clock (0 to 1) this step shows again and again, or the moment it rests at"), ("flows", "list", "none", "flows shown in this step"), ("marks", "list", "none", "red force and motion marks"),
   ("mark", "in, squeeze, heat, turn, out", "inferred", "the key mark of the automatic thumbnail"),
   ("lens", "object or \"previous\"", "the build's own close-up of the zone", "usually only a caption: the build chooses the view"), ("thumb", "flat picture (view about 102 by 52)", "drawn by the build", "your own thumbnail"),
   ("hold", "{quantity or drive: value}", "none", "the step's moment: these quantities are held while it shows (until the reader moves the control); events are looked at afresh"),
@@ -687,6 +700,35 @@ SECTIONS = [
   ("bookPicture", "book picture", "required", "shows what the sentence tells"), ("picture", "scene", "none", "older: the same subject as a scene; required with \"sidePictures\": \"scene\""), ("source", "source", "required", "its name fits on one line")],
   '{"part": "fan", "text": "Some owners of early vacuum cleaners dried their hair with the air blowing out of the back.", "bookPicture": {...}, "source": {...}}'),
 ]
+
+# the forms of a solid in a file with "space": each with its own keys, then those that every solid takes
+_SHARED = [("toward", "right, left, up, down, front, back or [x, y, z]", "by its form", "the way its depth, its turning axis or its lens points"), ("spin", "degrees", "0", "turned about `toward`, anticlockwise as seen with it pointing at you"),
+           ("cut", "a box of cut.boxes", "none", "cut through where that box is taken away"), ("with", "a box of cut.boxes", "none", "taken away whole when its middle lies in that box"), ("material", "material or role", "required", ""),
+           ("repeat", "{count, step} or {count, round, about, angle}, or a list of two", "none", "the same again in a row, or in a ring round a line through `about`"), ("mirror", "\"x\", \"y\" or \"z\"", "none", "the same again on the other side of 0"),
+           ("loose", "a reason in words", "none", "only for a thing that really lies apart")]
+_FORMS = [
+ ("box", "a box, hollow with a wall", [("at", "[x, y, z]", "required", "its middle"), ("size", "[x, y, z]", "required", "how wide, how high, how deep, before `spin`"), ("round", N, "0", "radius of the edges that run along `toward`"), ("wall", N, "solid", "thickness of its walls: hollow then"),
+   ("open", "a side, or a list", "none", "sides without a wall: \"up\" for a box without a lid"), ("holes", "list of {side, at, radius} or {side, at, size}", "none", "holes in its sides; `at` is a point in space, `size` two numbers along the other two directions")],
+  '{"type": "solid", "form": "box", "name": "case", "at": [0, 0, 0], "size": [7, 9, 14], "wall": 0.4, "round": 0.8, "holes": [{"side": "left", "at": [0, 0, 0], "radius": 2.7}], "cut": "case", "material": "black"}'),
+ ("plan", "an outline with a depth", [("at", "[x, y, z]", "required", "where the outline's [0, 0] lies, in the middle of the depth"), ("outline", "[[u, v], ...]", "required", "drawn across `toward`: [x, y] for front and back, [z, y] for right and left, [x, z] for up and down; may hold arcs"), ("depth", N, "required", ""),
+   ("holes", "list of outlines, or {at, radius}, {at, size}", "none", "measured as the outline is; in a hollow one `side` names the end it is in"), ("round", N, "0", "radius of all corners"), ("curved", "true", "false", "points with a third number 1 are passed in a soft curve"), ("bevel", N, "0", "softened edges"), ("wall", N, "solid", "hollow, with walls this thick"), ("open", "a side, or a list", "none", "ends without a wall")],
+  '{"type": "solid", "form": "plan", "name": "lever", "at": [0, 2, 0], "depth": 0.6, "outline": [[0, 0], [9, 0.6], [9, 1.4], [0, 1]], "round": 0.2, "material": "plastic-red"}'),
+ ("turned", "a section turned about a line", [("at", "[x, y, z]", "required", "where way 0 lies on its axis"), ("profile", "[[r, way], ...]", "required", "one half of the section, traced once round: r from the axis, way along `toward`"), ("curved", "true", "false", "points with a third number 1 are passed in a soft curve")],
+  '{"type": "solid", "form": "turned", "name": "barrel", "at": [0, 0, 0], "toward": "left", "profile": [[3, 0], [3.4, 0], [3.4, 6], [3, 6]], "cut": "case", "material": "graphite"}'),
+ ("rod", "a round rod, a cone or a straight pipe", [("from", "[x, y, z]", "required", ""), ("to", "[x, y, z]", "required", ""), ("radius", "number or [at from, at to]", "required", ""), ("bore", N, "solid", "radius of the hole along it")],
+  '{"type": "solid", "form": "rod", "name": "pin", "from": [0, 3, -4], "to": [0, 3, 4], "radius": 0.2, "material": "shaft-light"}'),
+ ("tube", "a pipe, a wire or a bent rod", [("path", "[[x, y, z], ...]", "required", "its middle line"), ("radius", N, "required", ""), ("bore", N, "solid", "radius of the hole along it"), ("bend", N, "twice its radius", "how wide its corners are rounded")],
+  '{"type": "solid", "form": "tube", "name": "wire", "path": [[0, 0, 0], [0, 2, 0], [3, 2, 0]], "radius": 0.1, "material": "copper"}'),
+ ("lens", "an optical lens", [("at", "[x, y, z]", "required", "its middle"), ("radius", N, "required", ""), ("edge", N, "required", "how thick it is at its rim"), ("front", N, "0", "how far the face it points with bulges out; below 0 hollowed"), ("back", N, "0", "the other face")],
+  '{"type": "solid", "form": "lens", "name": "front-lens", "at": [-8, 0, 0], "radius": 3, "edge": 0.3, "front": 0.7, "back": 0.4, "cut": "case", "material": "glass"}'),
+ ("spring", "a coil spring", [("from", "[x, y, z]", "required", "one end"), ("to", "[x, y, z]", "required", "the other"), ("radius", N, "required", "of the coil"), ("turns", N, "required", ""), ("wire", N, "required", "radius of the wire")],
+  '{"type": "solid", "form": "spring", "name": "return-spring", "from": [2, 0, 0], "to": [2, 4, 0], "radius": 0.6, "turns": 9, "wire": 0.1, "material": "shaft-light"}'),
+ ("ball", "a ball or an egg", [("at", "[x, y, z]", "required", "its middle"), ("radius", "number or [x, y, z]", "required", "")],
+  '{"type": "solid", "form": "ball", "name": "ball", "at": [0, 0, 0], "radius": 0.5, "material": "polished"}'),
+ ("gear", "a toothed wheel", [("at", "[x, y, z]", "required", "its middle"), ("teeth", "6..200", "required", ""), ("radius", N, "required", "to the middle of the teeth"), ("tooth", N, "by the teeth", "how high a tooth is"), ("depth", N, "required", "how thick the wheel is"), ("bore", N, "none", "radius of the hole in it")],
+  '{"type": "solid", "form": "gear", "name": "wheel", "at": [0, 0, 0], "teeth": 24, "radius": 3, "depth": 0.6, "bore": 0.4, "material": "brass"}')]
+for f_, say_, rows_, snip_ in _FORMS:
+    SECTIONS.append(("solid:" + f_, "solid: %s (%s)" % (f_, say_), [("type", "\"solid\"", "required", ""), ("form", "\"%s\"" % f_, "required", ""), ("name", "text", "partid-N", "")] + rows_ + _SHARED, snip_))
 
 # the shapes that may stand on another axis or ride a link's moving end
 FRAMED = ("revolve", "lathe", "plate", "box", "cylinder", "sphere", "ring", "tube", "coil", "array", "toothed")

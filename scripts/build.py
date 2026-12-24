@@ -1,6 +1,7 @@
 """Build one offline HTML page from an illustrate subject file. Python standard library only.
 
     py scripts/build.py subject.json -o subject.html      (python elsewhere)
+    py scripts/build.py subject.json --draft              (sooner: the first framing that fits, not the best one)
     py scripts/build.py --examples                        (the pages of examples/, beside their subject files; -o for another folder)
 
 The subject is checked first (scripts/validate.py); nothing is written when a check fails. The page holds the fixed
@@ -22,7 +23,7 @@ sys.path.insert(0, str(HERE))
 import quotes  # noqa: E402
 import validate  # noqa: E402
 
-RUNTIME_FILES = ["base.js", "pictures-base.js", "pictures-more.js", "pictures.js", "book.js", "scenes.js", "props.js", "props-book.js", "props-states.js", "props-body.js", "routes.js", "mech.js", "body.js", "tissue.js", "player-1.js", "strips.js", "player-2.js", "player-3.js"]
+RUNTIME_FILES = ["base.js", "pictures-base.js", "pictures-more.js", "pictures.js", "book.js", "scenes.js", "props.js", "props-book.js", "props-states.js", "props-body.js", "routes.js", "mech.js", "body.js", "tissue.js", "solid.js", "player-1.js", "strips.js", "player-2.js", "player-3.js"]
 
 
 def classic_three(src):
@@ -70,6 +71,8 @@ def build(src_path, out_path):
         return 1
     for n in R.notes:
         print("NOTE " + n)
+    if validate.DRAFT[0]:
+        print("NOTE built as a draft: the drawing may stand larger and nearer the middle without --draft")
     page = assemble(resolved)   # with label slots, framing, lens views, detail and thumbnails filled in
     out = pathlib.Path(out_path)
     out.write_text(page, encoding="utf-8", newline="\n")
@@ -106,7 +109,8 @@ def assemble(data, tokens=False):
 
 
 def main(argv):
-    args = argv[1:]
+    args = [a for a in argv[1:] if a != "--draft"]
+    validate.DRAFT[0] = "--draft" in argv
     if not args or args[0] in ("-h", "--help"):
         print(__doc__)
         return 2

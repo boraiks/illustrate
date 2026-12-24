@@ -65,19 +65,37 @@ def heads(title):
     return re.sub(r"^(?:an?|the) ", "", t).removesuffix(" works").strip()
 
 
+PEOPLE = "whole people, animals and figures are"
+
+
+def hard(title):
+    """a thing that cannot be described round one axis and by the links here: (what it works by, is it a person or an animal?), or None"""
+    head, many = heads(title), re.search(r"\b%s[ -]cylinders?\b" % NUM, str(title).lower())
+    for pat, what, fix in SUBJECTS:
+        if re.fullmatch(r"(?:%s)s?" % pat, head) or pat is SUBJECTS[0][0] and many:
+            return what, what == PEOPLE
+    return None
+
+
 def scope(R, d):
-    """refuse, in plain words, what would have to be faked"""
+    """refuse, in plain words, what would have to be faked. A file whose solids are placed freely can show nearly all of it: there only
+    people and animals are refused"""
+    if d.get("space"):
+        got = hard((d.get("meta") or {}).get("title", "")) if isinstance(d.get("meta"), dict) else None
+        if got and got[1]:
+            R.err("meta/title", "%s: %s not drawn" % (str(d["meta"]["title"]).lower(), PEOPLE), "Tell the user so in one sentence. Offer one organ of it, cut open: an eye, a heart, a tooth, a knee joint.")
+        return
     meta = d.get("meta") if isinstance(d.get("meta"), dict) else {}
     title, head = str(meta.get("title", "")).lower(), heads(meta.get("title", ""))
     many = re.search(r"\b%s[ -]cylinders?\b" % NUM, title)
     for pat, what, fix in SUBJECTS:
         if re.fullmatch(r"(?:%s)s?" % pat, head) or pat is SUBJECTS[0][0] and many:
-            return R.err("meta/title", "%s: %s not supported yet" % (title, what), "Tell the user so in one sentence and never fake it. " + fix)
+            return R.err("meta/title", "%s: %s not supported yet" % (title, what) + ("" if what == PEOPLE else " in a file described round one axis"), "Tell the user so in one sentence and never fake it. " + fix if what == PEOPLE else "Place its parts by x, y and z instead: py scripts/start.py free subject.json.")
     named = [("parts/%d/name" % i, p.get("name")) for i, p in enumerate(d.get("parts") or []) if isinstance(p, dict)] + [("names/%d/name" % i, n.get("name")) for i, n in enumerate(d.get("names") or []) if isinstance(n, dict)]
     for path, n in named:
         for pat, what, fix in PARTS:
             if isinstance(n, str) and re.search(pat, n.lower()):
-                R.err(path, "'%s': %s not supported yet" % (n, what), "A drawing of one would not move as it should. " + fix)
+                R.err(path, "'%s': %s not supported yet in a file described round one axis" % (n, what), "A drawing of one would not move as it should. " + fix)
     sliders = [k for k in (d.get("links") or {}).values() if isinstance(k, dict) and k.get("type") == "slider"] if isinstance(d.get("links"), dict) else []
     if re.fullmatch(r"(?:%s)s?" % WITH_PISTON, head):
         if not sliders:

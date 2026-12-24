@@ -278,8 +278,10 @@ def starter_tests():
         have = {t for t in start.used(d) if "**%s**" % start.rows_of(t)[0] in text}
         lost = [t for t in start.used(d) if t not in have] + [h for h in start.KINDS[k][1] if "## " + h not in text] + ([] if "Leave `reference/`, `examples/` and the code closed" in text[:2500] and "`fan.json`" in text[:500] and "first build" in text[:500] else ["the reading list at its top"])
         n = len(text.encode("utf-8"))
-        if n > 66000:       # one reading: an agent's tools show about this much of a file at once
+        if n > (40000 if k == "free" else 66000):       # one reading: an agent's tools show about this much of a file at once
             lost.append("it is %d bytes long" % n)
+        if k == "free" and len(start.words_guide("fan.json").encode("utf-8")) > 25000:
+            lost.append("its second file is too long")
         failed += bool(why or lost)
         print(("FAIL" if why or lost else "PASS") + "  starters: %s builds as it is, and its guide holds its tables" % k + (": %s" % (why or lost) if why or lost else ""))
     # the command: two files, and never over something that is there
@@ -308,11 +310,11 @@ def starter_tests():
             "water pump": "round", "piston pump": "crank", "diesel engine": "crank", "submarine": "rooms", "two-slot toaster": "box", "popcorn maker": None, "stapler": None}
     bad = {t: start.named(t) for t, k in want.items() if start.named(t) != k}
     lists = {k: re.split(r",? or |, ", v[0].split(": ")[-1].split(". ")[0]) for k, v in start.KINDS.items()}
-    bad.update({w: k for k, L in lists.items() for w in L if w.startswith(("a ", "an ")) and w != "a petrol" and not start.named(w, k)})
+    bad.update({w: k for k, L in lists.items() if k != "free" for w in L if w.startswith(("a ", "an ")) and w != "a petrol" and not start.named(w, k)})
     say(not bad, "each request leads to its kind, and every machine a kind lists is known to it", bad)
-    bad = [t for t in ("sewing machine", "washing machine", "bicycle", "wall clock", "V8 engine", "padlock", "laser printer", "angle grinder", "cordless angle grinder", "right-angle drill", "stand mixer") if "NOT DRAWN" not in told(t)] + [t for t in ("vacuum cleaner", "stapler", "electric motor", "coffee grinder", "hand mixer", "drill") if "NOT DRAWN" in told(t)]
-    say(not bad and "`canister`" in told("vacuum cleaner") and "`hand-tool`" in told("drill") and "hose" not in told("vacuum pump") and "No kind names" in told("popcorn maker"), "a machine that cannot be drawn is said to be so before anything is written", bad)
-    say("**shape: box**" in told("--table", "box") and "**boxes[]**" in told("--table", "box") and "array.shapes[]" in told("--table", "array.shapes") and "**shape: cylinder and cone**" in told("--table", "cone") and "There is no table" in told("--table", "nonsense"), "a table is found by the word an author uses")
+    bad = [t for t in ("sewing machine", "washing machine", "bicycle", "wall clock", "V8 engine", "padlock", "laser printer", "angle grinder", "cordless angle grinder", "right-angle drill", "stand mixer") if "begin from `free`" not in told(t)] + [t for t in ("vacuum cleaner", "stapler", "electric motor", "coffee grinder", "hand mixer", "drill") if "NOT DRAWN" in told(t)]
+    say(not bad and "`canister`" in told("vacuum cleaner") and "`hand-tool`" in told("drill") and "hose" not in told("vacuum pump") and "begin from `free`" in told("popcorn maker") and "NOT DRAWN" in told("dog"), "what no kind describes is put together from solids, and only people and animals are refused", bad)
+    say("**shape: box**" in told("--table", "box") and "**boxes[]**" in told("--table", "box") and "array.shapes[]" in told("--table", "array.shapes") and "**shape: cylinder and cone**" in told("--table", "cone") and "**quantity: clock**" in told("--table", "clock") and "**solid: lens (an optical lens)**" in told("--table", "solid") and "There is no table" in told("--table", "nonsense"), "a table is found by the word an author uses")
     # another machine made from a starter's pieces under new names
     d = start.load("jar")
     for p in d["parts"]:
@@ -544,6 +546,92 @@ def starter_tests():
     return failed
 
 
+def free_tests():
+    """solids placed by x, y and z: their places, their cut, their moves, and that every starter-like page of them builds"""
+    import fields
+    import free as FR
+    import moves as MV
+    import outline as OL
+    import solids as SO
+    import start
+    failed = 0
+
+    def say(ok, text, why=""):
+        nonlocal failed
+        failed += not ok
+        print(("PASS" if ok else "FAIL") + "  free: " + text + ("" if ok else ": %s" % (why,)))
+    plain = start.load("free")
+
+    def page(shapes, **more):
+        """what the solids of one part become: (the report, the file after free.expand)"""
+        d = copy.deepcopy(dict({"format": "illustrate/1", "space": "xyz", "orientation": "upright", "cut": {"boxes": {"c": {"front": 0}}}, "parts": [{"id": "p", "name": "P", "shapes": [dict({"type": "solid", "material": "casing"}, **s) for s in shapes]}]}, **more))
+        R = validate.Report()
+        FR.expand(R, d, validate.check_keys)
+        return R, d
+    # every form in the field tables is known to the build, builds from its own example, and takes just the keys of its table
+    bad = []
+    for f, (may, must) in FR.FORMS.items():
+        rows, snip = next((r, s) for k, _, r, s in fields.SECTIONS if k == "solid:" + f)
+        R, d = page([{k: v for k, v in json.loads(snip).items() if k != "cut"}])
+        if R.errors or {k for k, *_ in rows} != may | FR.SHARED or {k for k, _, x, _ in rows if x == "required"} != must | {"type", "form", "material"}:
+            bad.append((f, R.errors[:1]))
+    say(not bad and {k[6:] for k, *_ in fields.SECTIONS if k.startswith("solid:")} == set(FR.FORMS), "the tables name every form with its keys, and their examples build", bad)
+    # places: the same solid in a thing that stands and in one that lies, seen from the page
+    box = {"form": "box", "at": [5, 2, 1], "size": [4, 2, 6]}
+    ends = lambda d: [tuple(round(f(q[k] for q in FR.cloud(d["parts"][0]["shapes"][0], 1.0)), 3) for f in (min, max)) for k in range(3)]
+    up, across = ends(page([box])[1]), ends(page([box], orientation="horizontal")[1])
+    say(up == [(-2, 2), (1, 3), (-3, 3)] and across == [(-1, 1), (3, 7), (-3, 3)], "a box lies where it was put, its middle on the main axis", (up, across))
+    R, d = page([{"form": "rod", "from": [0, 0, 0], "to": [3, 0, 4], "radius": 0.5}, {"form": "rod", "from": [0, 0, 0], "to": [0, 9, 0], "radius": 0.1}])
+    sh = d["parts"][0]["shapes"][0]
+    tip = FR.placed(sh["places"][0], (0, 0, 5))
+    n = next(iter(FR.nodes(SO.Node, "p", sh, 0.3)))
+    mid = tuple((a + b) / 2 for a, b in zip(tip, FR.placed(sh["places"][0], (0, 0, 0))))
+    say(abs(tip[0] - n.pts[0][0]) < 6 and n.dist(mid) == 0 and abs(n.dist(tuple(m + q for m, q in zip(mid, (0, 2, 0)))) - 1.5) < 1e-6, "a rod runs from point to point, and its distance is measured from its skin")
+    R, d = page([{"form": "box", "at": [0, 0, 0], "size": [1, 1, 1], "repeat": [{"count": 3, "step": [2, 0, 0]}, {"count": 4, "round": "up", "about": [0, 0, 0]}], "mirror": "z"}])
+    S = d["parts"][0]["shapes"]
+    det = lambda M: FR.dot(FR.cross((M[0], M[3], M[6]), (M[1], M[4], M[7])), (M[2], M[5], M[8]))
+    say([len(s["places"]) for s in S] == [12, 12] and all(det(M) > 0.999 for s in S for M in s["places"]), "rows, rings and mirrored twins, none of them inside out", [len(s["places"]) for s in S])
+    # hollow bodies: the wall is solid, the hollow is empty, a hole goes through on any side
+    case = {"form": "box", "at": [0, 0, 0], "size": [10, 8, 6], "wall": 0.5, "round": 1, "holes": [{"side": "left", "at": [0, 0, 0], "radius": 1.5}, {"side": "up", "at": [1, 0, 0], "size": [3, 2]}]}
+    R, d = page([case])
+    far = next(iter(FR.nodes(SO.Node, "p", d["parts"][0]["shapes"][0], 0.5))).dist
+    got = [far(q) > 0 for q in ((0, 0, 0), (-4.75, 0, 0), (1, 3.75, 0))] + [far(q) == 0 for q in ((4.75, 0, 0), (-4.75, 2, 0), (-3, 3.75, 0), (0, 0, 2.75))]
+    say(not R.errors and all(got), "a hollow box has walls, a hollow, and holes in any side", (R.errors[:1], got))
+    say(any("hollow" in e for e in page([dict(case, wall=3.5)])[0].errors) and any("over the edge" in e or "into the walls" in e for e in page([dict(case, holes=[{"side": "left", "at": [0, 3, 0], "radius": 2}])])[0].errors), "a wall without a hollow and a hole over an edge are refused with their measures")
+    # the cut and the moves
+    w = page([box], cut={"boxes": {"c": {"front": 2}, "e": {"from": [0, 0, 0], "to": [5, 4, 9]}}}, orientation="horizontal")[1]["cut"]["boxes"]
+    say(SO.taken((0, 0, 1.5), w["c"]) and not SO.taken((0, 0, 0.5), w["c"]) and SO.taken((-1, 4, 0), w["e"]) and not SO.taken((-1, 6, 0), w["e"]), "a box of space takes away what lies in it, in a thing that lies too", w)
+    R, d = page([], orientation="horizontal", motion={"play": {"seconds": 5}}, steps=[{"play": [0.2, 0.6]}], parts=[{"id": "p", "name": "P", "shapes": [dict({"type": "solid", "material": "casing"}, **box)],
+                "move": {"when": [[0.2, 0], [0.4, 1]], "swing": 90, "hinge": {"at": [5, 2, 1], "toward": "front"}, "slide": [0, 1, 0]}}])
+    M = MV.free_pose(d["parts"][0]["move"], 1.0)
+    q = MV.at(M, (0.0, 7.0, 0.0))       # 2 to the right of the hinge, seen from in front: a quarter turn against the clock lifts it by 2, the shift by 1
+    say(not R.errors and max(abs(a - b) for a, b in zip(q, (-3, 5, 0))) < 1e-6 and d["steps"][0]["sweep"] == {"of": "play", "from": 0.2, "to": 0.6} and d["motion"]["quantities"]["p-moves"]["of"] == "play", "a part swings about its hinge against the clock, slides, and follows the clock", (R.errors[:1], q))
+    # whole pages
+    R, out = validate.validate(plain)
+    solids = [s for p in out["parts"] for s in p["shapes"]]
+    say(all(s["type"] == "solid" and "pieces" in s for s in solids) and "space" not in out and out["extent"][2] > 4 and not any(k.startswith("_") for k in out), "the page gets pieces and places, and nothing of the build's own notes", [k for k in out if k.startswith("_")])
+    say(out["steps"][0]["lens"]["show"] and len(out["steps"][0]["lens"]["show"]) >= 6, "a close-up shows the subject among all that stands round it")
+
+    R, out = validate.validate(json.loads((HERE / "fixtures" / "soap-pump.json").read_text(encoding="utf-8")))
+    say(not R.errors and len(R.warnings) == 1 and out["orientation"] == "upright" and "liquid" in json.dumps(out["parts"][1]), "a tall thing stands up by itself, with a liquid cut by the same box", (R.errors + R.warnings[1:])[:2])
+
+    def errors(change):
+        d = copy.deepcopy(plain)
+        change(d)
+        R = validate.validate(d)[0]
+        return R.errors + ["WARN " + w for w in R.warnings]
+    lift = errors(lambda d: d["parts"][4]["shapes"][1].update(at=[-6, -1, -1.6]))
+    say(any("hangs in the air" in e and "The way to it is about" in e for e in lift), "a solid that hangs in the air is told which way to go", lift[:1])
+    tall = errors(lambda d: d.update(likeness={"size": [10, 12, 8], "knownBy": ["shell", "arm", "tip"]}))
+    say(any("likeness/size" in e and "too" in e for e in tall), "a drawing with other shares than the real thing is told so", tall[:2])
+    say(any("space" in e for e in errors(lambda d: d.pop("space"))), "solids need the file's word that places are x, y and z")
+    said = lambda title: (lambda R: (validate.MX.scope(R, {"space": "xyz", "meta": {"title": title}}), R.errors)[1])(validate.Report())
+    say(said("Dog") and not any(said(x) for x in ("Sewing machine", "Alarm clock", "V8 engine", "Bicycle", "Padlock")), "a title is refused for a person or an animal only")
+    js = (ROOT / "assets" / "runtime" / "solid.js").read_text(encoding="utf-8")
+    say(all("'%s'" % k in js for k in ("box", "plan", "shell", "turned", "ball", "coil")), "the page draws every kind of piece")
+    return failed
+
+
 def still_tests():
     """things that stand still and organs: a page without a control, soft shapes, likeness, a close-up into a thick body, and what
     start.py says of organs, ideas and animals"""
@@ -600,7 +688,7 @@ def still_tests():
             start.main(["", t])
         return o.getvalue()
     want = {"human heart": "begin from `organ`", "knee joint": "begin from `organ`", "the eye": "begin from `organ`", "How the stomach works": "begin from `organ`", "thermos": "begin from `still`", "volcano": "begin from `still`", "steam iron": "begin from `box`",
-            "door lock": "NOT DRAWN", "dog": "NOT DRAWN", "human body": "NOT DRAWN", "derivative": "NOT A THING", "inflation": "NOT A THING", "pressure": "a bicycle pump", "capitalism": "NOT A THING", "pressure cooker": "No kind names", "ear thermometer": "No kind names"}
+            "door lock": "begin from `free`", "loudspeaker": "begin from `free`", "camera": "begin from `free`", "dog": "NOT DRAWN", "human body": "NOT DRAWN", "derivative": "NOT A THING", "inflation": "NOT A THING", "pressure": "a bicycle pump", "capitalism": "NOT A THING", "pressure cooker": "begin from `free`", "ear thermometer": "begin from `free`"}
     bad = {t: told(t)[:80] for t, w in want.items() if w not in told(t)}
     say(not bad, "an organ and a still thing lead to their kinds, an idea gets an honest answer, an animal is refused", bad)
     return failed
@@ -834,7 +922,7 @@ def main():
         n = sum(x.startswith("=") for x in names) + 40
         lines, bare = [ex.submit(one, x) for x in names[:n]], [ex.submit(build_one, (x, {"names": None})) for x in NAMED]
         ready = dict([(x[1:] + "{}", r.result()[3]) for x, r in zip(names, lines) if x.startswith("=")] + [r.result() for r in bare])
-        longer = [ex.submit(aside, (t, ready)) for t in ("word_tests", "rod_tests", "face_tests", "height_tests", "starter_tests", "quote_tests", "name_tests", "lens_gate_tests", "window_tests", "line_tests", "runtime_checks", "mech_tests", "turning_tests", "change_tests", "follow_tests", "steam_tests", "closeup_tests", "surround_tests", "hidden_tests", "system_tests", "still_tests", "tissue_tests", "body_tests")]
+        longer = [ex.submit(aside, (t, ready)) for t in ("word_tests", "rod_tests", "face_tests", "height_tests", "starter_tests", "quote_tests", "name_tests", "lens_gate_tests", "window_tests", "line_tests", "runtime_checks", "mech_tests", "turning_tests", "change_tests", "follow_tests", "steam_tests", "closeup_tests", "surround_tests", "hidden_tests", "system_tests", "still_tests", "tissue_tests", "body_tests", "free_tests")]
         lines += [ex.submit(one, x) for x in names[n:]]
         for line, bad, sets, _ in (r.result() for r in lines):
             print(line, flush=True)
@@ -875,7 +963,7 @@ def runtime_checks():
     bad += say("designRect" in rect and "getBoundingClientRect()/" not in js, "page: gaps are measured in design pixels, whatever size the page is shown at")
     p2 = (rt / "player-2.js").read_text(encoding="utf-8")
     cut_ = re.search(r"^function cutAway\(.*", p2, re.M).group(0)
-    bad += say("clippingPlanes" in cut_ and "if (!MECH && !DATA.extent) return" in cut_, "page: what the cut has taken away hides nothing in a boxy machine (else a cut box loses its label lines)")
+    bad += say("clippingPlanes" in cut_ and "if (!CUT_WALLS) return" in cut_ and "MECH || DATA.extent || " in p2 and "s.type === 'plate' && s.clip" in p2, "page: what the cut has taken away hides nothing, in a boxy machine and beside turned parts (else a cut wall takes the label lines behind it)")
     # up close: tests/parity-harness.html turns and moves the real page; here only that nothing goes round the two rules
     turn = re.search(r"function turnTo\(.*?\n\}", p2, re.S).group(0)
     bad += say(turn.count("viewDist(") == 1 and "ZM.home ? ZM.dist : viewDist(az, el)" in (rt / "player-1.js").read_text(encoding="utf-8"), "page: up close the distance is the turn's own, not the page's, which depends on the side shown")

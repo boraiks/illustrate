@@ -292,7 +292,7 @@ def place(V, R, d, center, dist, off, scene, states, sight):
         d.pop("names", None)
         return
     F, M = OL.Frame(d), SPEC["clear"] + (4 if OL.ORIENT["both"] else 0)       # (beside the machine the streaks of a flow come close)
-    cuts0 = (d.get("cut") or {}).get("layers") or {}
+    cuts0 = V.SO.cuts_of(d)
     sight, base = Eye(sight, d), OL.Camera(center, dist, off=off)
     title = {p["id"]: p.get("name", p["id"]) for p in d["parts"]}
     steps = d["steps"]

@@ -9,6 +9,7 @@ Shapes are taken closed (the page also checks the cutaway closed). Flows count w
 import math
 
 import body as BD
+import free as FR
 import mech as MX
 import moves as MV
 import soft as SF
@@ -147,6 +148,12 @@ def moved(d, pts, far=None):
     for p in d.get("parts", []):
         mv = p.get("move")
         if not isinstance(mv, dict):
+            continue
+        if "line" in mv or "way" in mv:        # placed by x, y and z
+            way = mv.get("way") or (0, 0, 0)
+            for f in (0.25, 0.5, 0.75, 1.0) if far and math.hypot(*way) > far else (1.0,):
+                M = MV.free_pose(mv, f)
+                out += [MV.at(M, q) + (q[3],) for q in pts if q[3] == p["id"]]
             continue
         r, s, ph = F.point(mv.get("pivot") or [0, 0, 0])
         o, a = loc(r, s, ph), math.radians(ph)
@@ -301,6 +308,9 @@ def sample_parts(d, step_len, n_round, solid=False, sweep=False, outline=False):
                     for (r, s) in line(pts):
                         if r > 1e-6:
                             ring(r, s, pid, max(8, int(n_round * min(1.0, 0.25 + r / max(1e-6, extent(d)[2])))))
+            elif t == "solid":
+                for q in FR.cloud(sh, step_len, 3 if outline else 1):
+                    add(q + (pid,))
             elif t == "blades":
                 ats = sh["at"] if isinstance(sh["at"], list) else [sh["at"]]
                 for k, s in enumerate(ats):

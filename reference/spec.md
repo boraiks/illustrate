@@ -4,7 +4,7 @@ One JSON object describes one thing: a machine, a machine part, an organ of the 
 
 ## Read this first
 
-This page is long because it is complete. `py scripts/start.py KIND subject.json` gathers what one kind of machine needs into one short guide, with a small file to begin from; read that instead of this page when your kind is among the twelve. Otherwise you still need not read all of it. Read the parts that your machine needs, and come back for a table when you use its key.
+This page is long because it is complete. `py scripts/start.py KIND subject.json` gathers what one kind of machine needs into one short guide, with a small file to begin from; read that instead of this page when your kind is among them. Otherwise you still need not read all of it. Read the parts that your machine needs, and come back for a table when you use its key.
 
 | your machine | read |
 |---|---|
@@ -19,6 +19,7 @@ This page is long because it is complete. `py scripts/start.py KIND subject.json
 | a piston pushed to and fro by hand (a bicycle pump, a soap pump, a syringe) | A piston moved by hand; the tables parts[].move, motion.events, charge |
 | a hull or a body with rooms | Windows; the tables revolve.windows and pool |
 | a thing that stands still, with no motor (a thermos, a volcano) | A body that stands still |
+| anything else: flat sides, levers, hinges, parts beside and across one another (a camera, a lock, a stapler) | Solids in space; the tables solid, cut.boxes, parts[].move in a file with space |
 | an organ, a joint, a bone, a tooth | A body that stands still; Tissue and limbs; Likeness; the tables coats, vessels, folds, threads, revolve.swells, tube, likeness |
 | a second box that shows a change or compares kinds | Strips and rows |
 
@@ -56,6 +57,7 @@ A material names a `role` and may add `seams`, `ribs`, `rivets`; a shape may als
 - <!-- guide: rooms -->Ships and vehicles: `hull-dark` (deep blue-grey steel with bands of light, for a round body), `hull-plate` (the same paint on flat pieces), `hull-light`, and the paint of rooms: `room-ochre`, `room-green`, `room-blue`.<!-- /guide -->
 - Blades: `fan-blade`, `blade-light`, `blade-dark`, `blade-hot`, `blade-warm`, `vane`, `vane-hot`, `vane-light`.
 - <!-- guide: round crank -->Hot metal in an engine: `liner`, `disc-warm`, `disc-hot`, `plug` (and the `-hot`, `-warm` blades) warm up inside the `motion.glow` region.<!-- /guide -->
+- <!-- guide: free -->Without a tint: `black`, `graphite` (dark grey), `leather` (black, dull, grained), `chrome`, `circuit-board`.<!-- /guide -->
 - See-through: `glass`, `plastic-clear`<!-- guide: box still organ -->, `water` (a `plate` or `box` of it in a square tank)<!-- /guide --> are truly transparent, tinted, brighter at the rim; what is inside shows through them and they hide nothing in a close-up.
 - <!-- guide: organ -->Tissue, in the colours of anatomy books, each with a cut face of its own: `muscle` (red-brown), `tendon`, `bone` (ivory), `cartilage` (pale blue-white), `fat` (yellow), `skin`, `membrane` (a thin pink lining), `tissue`, `tissue-dark`, `tissue-white`, `gland`, `nerve` (yellow), `artery` (red), `vein` (blue), `iris`, `leaflet` (the pale leaf of a valve), `cords` (muscle that stands out inside a hollow), `lining-blue` and `lining-red` (the inside of a room with used or fresh blood); the cut face shows the grain of each (fibres in muscle, sponge in bone, lobes in fat, layers in a lining, cut vessels in `tissue-dark`); and see-through: `clear-tissue` (a cornea, a lens), `jelly` (all but invisible).<!-- /guide -->
 - <!-- guide: still -->Ground: `rock`, `rock-dark`, `soil`, `lava`.<!-- /guide -->
@@ -326,6 +328,18 @@ A machine need not have a turned shape in it. A toaster, a radio, a door chime o
 - **One thing moves straight**: `move` with `shift` ([outward along the pivot's phi, along s]) or `turn` about a `pivot`. That needs no `axes`.
 - **Turned pieces** (a knob, a roll, a spring's rod) stand where you put them as `cylinder` with `"axis": "axial"`, `"radial"` or `"round"`; a `revolve` or `lathe` is always on the main axis.
 
+## Solids in space
+
+A file with `"space": "xyz"` writes every place as `[x, y, z]`: x to the right, y up, z toward the reader, whether the thing lies or stands. It is the way to describe whatever is not built round one line, and `py scripts/start.py free subject.json` begins such a file; `reference/free.md` tells how to go about it.
+
+- **A `solid`** has a `form` (`box`, `plan`, `turned`, `rod`, `tube`, `lens`, `spring`, `ball`, `gear`) and the sizes of that form. `toward` says which way it points, `spin` turns it about that, `repeat` and `mirror` draw it again. The build turns each into a few plain closed pieces with places of their own; the main axis is laid through the middle of the whole thing, so that it is framed and turned about there.
+- **`cut.boxes`** take away boxes of space instead of wedges: `{"front": 0}` is a flat section at z = 0. A solid that names one as its `cut` is cut through and shows a filled face; one that names it as `with` is taken away whole. The cut is the same in every step.
+- **A part `move`s** by `swing` about a `hinge` and by `slide`, any way in space; `motion.play` is a clock for it, `when` lists its moments, and a step shows a stretch of the clock with `play`.
+- **Close-ups** show the drawing itself, larger, from where the reader stands or a little beside it, with all that stands round the subject. What still hides the subject is left out.
+- **`likeness.size`** is the real thing's width, height and depth; the build compares the shares. `proportions` are not asked for.
+- Two solids never share a name. Up to 24 parts. When seven sentences find no room round the drawing, the last label becomes a small one, and a note says so.
+- Shapes described round the axis (`contents`, `body`, `vessels`) may stand in such a file; their r, s and phi are then measured from x = y = z = 0, along x in a thing that lies and along y in one that stands, and nothing is moved to the middle. A `revolve` with a `layer` keeps its wedge.
+
 ## Blades in the open
 
 A desk fan, a ceiling fan, a propeller and a wind turbine turn their blades in free air, far wider than the body behind them. Write `"open": true` on the row, and on nothing else:
@@ -421,9 +435,10 @@ Kept current each round.
 - Draws with `axes` and `links` (see Machines with more than one axis): one crank, rod and piston in one upright cylinder; cams with valves that slide along the cylinder, and an eccentric that moves a slide valve with steam on both sides of the piston; pairs of plain gears on parallel shafts, also in a machine that lies down (see Gears in a machine that lies down); a belt or chain only when it is hidden behind a cover. So: a petrol, diesel or gas engine with one cylinder, a steam engine with one upright cylinder and a slide valve, a piston pump. A piston that a hand moves needs no `axes`.
 - Draws boxy machines (see Machines that are not round) from plates: a toaster, a radio, a door chime. Their edges are plain; there is no automatic detail for them beyond screws and grips.
 - Draws roughly: parts off the axis (handles, feet, knobs, spouts, brackets) as plates, paths and small shapes; flattened nozzles; a lever or a latch as one piece that shifts or tips between two positions (`move`), not as a linkage that passes motion on.
-- Not supported yet, and refused by the build: several cylinders; engines with a swinging rotor; belts and chains in view; bevel, worm, planetary and shifting gears; clockwork (escapements, pendulums, balance wheels); the bodies of cars and other vehicles; locks, sewing machines and typewriters (levers and linkages); printers, washing machines and dishwashers.
-- Cannot draw: linkages (rods and levers that move one another, other than crank, rod and piston), rocker arms, a spring that bends or stands across the machine, shafts at a slant, a drum on a horizontal axis with water at the bottom, whole people, animals and figures, ideas, and motion other than turning round an axis, a part that goes between two places, a turned shape, a limb or a body that swells, a valve, what the links above drive, liquids moving and pieces carried by them.
-- At the edge: say so to the user in one sentence, offer the closest subject it does well (one cylinder instead of a V8, a ceiling fan instead of a clock), and never fake a shape. The validator refuses a title or a part that names something from the "not supported yet" list, an engine with a piston but no links, and warns about the rest.
+- Draws nearly any other physical thing from solids placed by x, y and z (see Solids in space): a camera, a lock, a stapler, a loudspeaker, with parts that swing on hinges and slide any way.
+- Not supported in a file described round one axis, and refused there: several cylinders; engines with a swinging rotor; belts and chains in view; bevel, worm, planetary and shifting gears; clockwork (escapements, pendulums, balance wheels); the bodies of cars and other vehicles; locks, sewing machines and typewriters (levers and linkages); printers, washing machines and dishwashers.
+- Cannot work out by itself: linkages (rods and levers that move one another, other than crank, rod and piston), rocker arms, a spring that bends or stands across the machine, shafts at a slant, a drum on a horizontal axis with water at the bottom, whole people, animals and figures, ideas, and motion other than turning round an axis, a part that goes between two places, a turned shape, a limb or a body that swells, a valve, what the links above drive, liquids moving and pieces carried by them.
+- At the edge: say in one sentence what the page leaves out, and never fake a shape. Whole people, animals and ideas are not drawn.
 
 ## Machines with more than one axis
 
@@ -654,6 +669,7 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 |---|---|---|---|
 | `format` | "illustrate/1" | required | the format version |
 | `starter` | kind | none | written by scripts/start.py: the starter this file began as. A finished page may keep neither its texts and pictures nor most of its shapes |
+| `space` | "xyz" | none | every place in the file is [x, y, z]: right, up, toward the reader. For solids placed freely, see Solids in space |
 | `orientation` | "horizontal" or "upright" | "horizontal" | upright: the axis stands up and s is the height from the base (a blender, a kettle); horizontal: the axis lies left to right |
 | `hangs` | true | none | an upright machine that hangs from above (a ceiling fan): seen from below, no shadow under it |
 | `floats` | true | none | an upright thing that rests on nothing (an organ of the body): no shadow under it |
@@ -718,9 +734,22 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 | key | type and range | default | meaning |
 |---|---|---|---|
 | `layers` | object {name: [from, to]} | required | wedges cut toward the reader, degrees, from <= to; inner layers narrower |
+| `boxes` | object {name: a box} | none | with "space": boxes of space taken away from the solids that name them, in place of layers |
 
 ```json
 {"layers": {"shell": [-130, 40], "core": [-100, 10]}}
+```
+
+### cut.boxes.NAME
+
+| key | type and range | default | meaning |
+|---|---|---|---|
+| `front` | number | none | all that lies nearer to the reader than this z is taken away: a flat section |
+| `from` | [x, y, z] | none | or a box, from this corner |
+| `to` | [x, y, z] | none | to this one, each number larger |
+
+```json
+{"case": {"front": 0}, "window": {"from": [-4, 0, 0], "to": [2, 5, 6]}}
 ```
 
 ### systems[]
@@ -886,6 +915,7 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 | `gauges` | list of up to 2 | none | dials showing a quantity as percent |
 | `hand` | object | none | lets the reader turn one rotor by hand while off |
 | `events` | list of up to 8 | none | when a quantity passes a value, set the drive or a state (a kettle switches itself off) |
+| `play` | {seconds: 1..30} | none | with `space`: a clock called play that goes round from 0 to 1; the `when` of a move and the `play` of a step follow it |
 
 ```json
 {"drive": {...}, "quantities": {...}, "running": "flow"}
@@ -1105,6 +1135,20 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 
 ```json
 {"by": "drive", "turn": 28, "pivot": [7.2, 5.2, 90]}
+```
+
+### parts[].move in a file with space
+
+| key | type and range | default | meaning |
+|---|---|---|---|
+| `by` | quantity name or drive | the clock play | 0 at rest, 1 moved |
+| `when` | [[moment, place], ...] | none | moments from 0 to 1 of the clock (or of `by`), and where the part is then: 0 at rest, 1 moved, straight between them |
+| `swing` | degrees | none | turns this far about the hinge, anticlockwise as seen with the hinge's `toward` pointing at you |
+| `hinge` | {at, toward} | required with swing | a point of the line it turns about, and the way that line points |
+| `slide` | [x, y, z] | none | moves this far |
+
+```json
+{"when": [[0.3, 0], [0.4, 1]], "swing": 45, "hinge": {"at": [2, 3, 0], "toward": "front"}}
 ```
 
 ### parts[].air
@@ -1375,7 +1419,8 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 | key | type and range | default | meaning |
 |---|---|---|---|
 | `knownBy` | list of 3 to 8 part ids or shape names | required | what one knows the real thing by; the build refuses the page when one of them cannot be seen on the opening page |
-| `proportions` | list of 1 to 5 | required | measures of the drawing beside those of the real thing |
+| `proportions` | list of 1 to 5 | required; with `space` not | measures of the drawing beside those of the real thing |
+| `size` | [x, y, z] | none | with `space`: how wide, high and deep the real thing is, in any unit; the build compares the shares |
 
 ```json
 {"knownBy": ["cornea", "iris", "lens"], "proportions": [{...}]}
@@ -2284,6 +2329,7 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 | `speed` | number 0.05..10 | 1 | how fast along the line |
 | `parts` | list | none |  |
 | `spread` | number, 0 or more | 0 | streaks side by side this far to either side of the line: for a wide pipe |
+| `sharp` | true | true for light in a file with `space` | a ray breaks at the corners of its path, as at a mirror, and is straight between them |
 
 ```json
 {"id": "power", "kind": "electric", "rate": "power", "path": [[16, 2.5, 88], [8.6, 6.2, 80], [1.4, 4.2, 40]]}
@@ -2349,6 +2395,7 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 | `camera` | [turn -12..22, tilt -5..5] degrees | [0, 0] | a small nudge (turn -22..12 with the face at the end) |
 | `pan` | s, up to a fifth of the length | 0 | move the view along the axis |
 | `cut` | {layer: [from, to]} | none | open a layer wider |
+| `play` | [from, to], or one moment | none | with `space`: the stretch of the clock (0 to 1) this step shows again and again, or the moment it rests at |
 | `flows` | list | none | flows shown in this step |
 | `marks` | list | none | red force and motion marks |
 | `mark` | in, squeeze, heat, turn, out | inferred | the key mark of the automatic thumbnail |
@@ -2783,6 +2830,230 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 
 ```json
 {"part": "fan", "text": "Some owners of early vacuum cleaners dried their hair with the air blowing out of the back.", "bookPicture": {...}, "source": {...}}
+```
+
+### solid: box (a box, hollow with a wall)
+
+| key | type and range | default | meaning |
+|---|---|---|---|
+| `type` | "solid" | required |  |
+| `form` | "box" | required |  |
+| `name` | text | partid-N |  |
+| `at` | [x, y, z] | required | its middle |
+| `size` | [x, y, z] | required | how wide, how high, how deep, before `spin` |
+| `round` | number | 0 | radius of the edges that run along `toward` |
+| `wall` | number | solid | thickness of its walls: hollow then |
+| `open` | a side, or a list | none | sides without a wall: "up" for a box without a lid |
+| `holes` | list of {side, at, radius} or {side, at, size} | none | holes in its sides; `at` is a point in space, `size` two numbers along the other two directions |
+| `toward` | right, left, up, down, front, back or [x, y, z] | by its form | the way its depth, its turning axis or its lens points |
+| `spin` | degrees | 0 | turned about `toward`, anticlockwise as seen with it pointing at you |
+| `cut` | a box of cut.boxes | none | cut through where that box is taken away |
+| `with` | a box of cut.boxes | none | taken away whole when its middle lies in that box |
+| `material` | material or role | required |  |
+| `repeat` | {count, step} or {count, round, about, angle}, or a list of two | none | the same again in a row, or in a ring round a line through `about` |
+| `mirror` | "x", "y" or "z" | none | the same again on the other side of 0 |
+| `loose` | a reason in words | none | only for a thing that really lies apart |
+
+```json
+{"type": "solid", "form": "box", "name": "case", "at": [0, 0, 0], "size": [7, 9, 14], "wall": 0.4, "round": 0.8, "holes": [{"side": "left", "at": [0, 0, 0], "radius": 2.7}], "cut": "case", "material": "black"}
+```
+
+### solid: plan (an outline with a depth)
+
+| key | type and range | default | meaning |
+|---|---|---|---|
+| `type` | "solid" | required |  |
+| `form` | "plan" | required |  |
+| `name` | text | partid-N |  |
+| `at` | [x, y, z] | required | where the outline's [0, 0] lies, in the middle of the depth |
+| `outline` | [[u, v], ...] | required | drawn across `toward`: [x, y] for front and back, [z, y] for right and left, [x, z] for up and down; may hold arcs |
+| `depth` | number | required |  |
+| `holes` | list of outlines, or {at, radius}, {at, size} | none | measured as the outline is; in a hollow one `side` names the end it is in |
+| `round` | number | 0 | radius of all corners |
+| `curved` | true | false | points with a third number 1 are passed in a soft curve |
+| `bevel` | number | 0 | softened edges |
+| `wall` | number | solid | hollow, with walls this thick |
+| `open` | a side, or a list | none | ends without a wall |
+| `toward` | right, left, up, down, front, back or [x, y, z] | by its form | the way its depth, its turning axis or its lens points |
+| `spin` | degrees | 0 | turned about `toward`, anticlockwise as seen with it pointing at you |
+| `cut` | a box of cut.boxes | none | cut through where that box is taken away |
+| `with` | a box of cut.boxes | none | taken away whole when its middle lies in that box |
+| `material` | material or role | required |  |
+| `repeat` | {count, step} or {count, round, about, angle}, or a list of two | none | the same again in a row, or in a ring round a line through `about` |
+| `mirror` | "x", "y" or "z" | none | the same again on the other side of 0 |
+| `loose` | a reason in words | none | only for a thing that really lies apart |
+
+```json
+{"type": "solid", "form": "plan", "name": "lever", "at": [0, 2, 0], "depth": 0.6, "outline": [[0, 0], [9, 0.6], [9, 1.4], [0, 1]], "round": 0.2, "material": "plastic-red"}
+```
+
+### solid: turned (a section turned about a line)
+
+| key | type and range | default | meaning |
+|---|---|---|---|
+| `type` | "solid" | required |  |
+| `form` | "turned" | required |  |
+| `name` | text | partid-N |  |
+| `at` | [x, y, z] | required | where way 0 lies on its axis |
+| `profile` | [[r, way], ...] | required | one half of the section, traced once round: r from the axis, way along `toward` |
+| `curved` | true | false | points with a third number 1 are passed in a soft curve |
+| `toward` | right, left, up, down, front, back or [x, y, z] | by its form | the way its depth, its turning axis or its lens points |
+| `spin` | degrees | 0 | turned about `toward`, anticlockwise as seen with it pointing at you |
+| `cut` | a box of cut.boxes | none | cut through where that box is taken away |
+| `with` | a box of cut.boxes | none | taken away whole when its middle lies in that box |
+| `material` | material or role | required |  |
+| `repeat` | {count, step} or {count, round, about, angle}, or a list of two | none | the same again in a row, or in a ring round a line through `about` |
+| `mirror` | "x", "y" or "z" | none | the same again on the other side of 0 |
+| `loose` | a reason in words | none | only for a thing that really lies apart |
+
+```json
+{"type": "solid", "form": "turned", "name": "barrel", "at": [0, 0, 0], "toward": "left", "profile": [[3, 0], [3.4, 0], [3.4, 6], [3, 6]], "cut": "case", "material": "graphite"}
+```
+
+### solid: rod (a round rod, a cone or a straight pipe)
+
+| key | type and range | default | meaning |
+|---|---|---|---|
+| `type` | "solid" | required |  |
+| `form` | "rod" | required |  |
+| `name` | text | partid-N |  |
+| `from` | [x, y, z] | required |  |
+| `to` | [x, y, z] | required |  |
+| `radius` | number or [at from, at to] | required |  |
+| `bore` | number | solid | radius of the hole along it |
+| `toward` | right, left, up, down, front, back or [x, y, z] | by its form | the way its depth, its turning axis or its lens points |
+| `spin` | degrees | 0 | turned about `toward`, anticlockwise as seen with it pointing at you |
+| `cut` | a box of cut.boxes | none | cut through where that box is taken away |
+| `with` | a box of cut.boxes | none | taken away whole when its middle lies in that box |
+| `material` | material or role | required |  |
+| `repeat` | {count, step} or {count, round, about, angle}, or a list of two | none | the same again in a row, or in a ring round a line through `about` |
+| `mirror` | "x", "y" or "z" | none | the same again on the other side of 0 |
+| `loose` | a reason in words | none | only for a thing that really lies apart |
+
+```json
+{"type": "solid", "form": "rod", "name": "pin", "from": [0, 3, -4], "to": [0, 3, 4], "radius": 0.2, "material": "shaft-light"}
+```
+
+### solid: tube (a pipe, a wire or a bent rod)
+
+| key | type and range | default | meaning |
+|---|---|---|---|
+| `type` | "solid" | required |  |
+| `form` | "tube" | required |  |
+| `name` | text | partid-N |  |
+| `path` | [[x, y, z], ...] | required | its middle line |
+| `radius` | number | required |  |
+| `bore` | number | solid | radius of the hole along it |
+| `bend` | number | twice its radius | how wide its corners are rounded |
+| `toward` | right, left, up, down, front, back or [x, y, z] | by its form | the way its depth, its turning axis or its lens points |
+| `spin` | degrees | 0 | turned about `toward`, anticlockwise as seen with it pointing at you |
+| `cut` | a box of cut.boxes | none | cut through where that box is taken away |
+| `with` | a box of cut.boxes | none | taken away whole when its middle lies in that box |
+| `material` | material or role | required |  |
+| `repeat` | {count, step} or {count, round, about, angle}, or a list of two | none | the same again in a row, or in a ring round a line through `about` |
+| `mirror` | "x", "y" or "z" | none | the same again on the other side of 0 |
+| `loose` | a reason in words | none | only for a thing that really lies apart |
+
+```json
+{"type": "solid", "form": "tube", "name": "wire", "path": [[0, 0, 0], [0, 2, 0], [3, 2, 0]], "radius": 0.1, "material": "copper"}
+```
+
+### solid: lens (an optical lens)
+
+| key | type and range | default | meaning |
+|---|---|---|---|
+| `type` | "solid" | required |  |
+| `form` | "lens" | required |  |
+| `name` | text | partid-N |  |
+| `at` | [x, y, z] | required | its middle |
+| `radius` | number | required |  |
+| `edge` | number | required | how thick it is at its rim |
+| `front` | number | 0 | how far the face it points with bulges out; below 0 hollowed |
+| `back` | number | 0 | the other face |
+| `toward` | right, left, up, down, front, back or [x, y, z] | by its form | the way its depth, its turning axis or its lens points |
+| `spin` | degrees | 0 | turned about `toward`, anticlockwise as seen with it pointing at you |
+| `cut` | a box of cut.boxes | none | cut through where that box is taken away |
+| `with` | a box of cut.boxes | none | taken away whole when its middle lies in that box |
+| `material` | material or role | required |  |
+| `repeat` | {count, step} or {count, round, about, angle}, or a list of two | none | the same again in a row, or in a ring round a line through `about` |
+| `mirror` | "x", "y" or "z" | none | the same again on the other side of 0 |
+| `loose` | a reason in words | none | only for a thing that really lies apart |
+
+```json
+{"type": "solid", "form": "lens", "name": "front-lens", "at": [-8, 0, 0], "radius": 3, "edge": 0.3, "front": 0.7, "back": 0.4, "cut": "case", "material": "glass"}
+```
+
+### solid: spring (a coil spring)
+
+| key | type and range | default | meaning |
+|---|---|---|---|
+| `type` | "solid" | required |  |
+| `form` | "spring" | required |  |
+| `name` | text | partid-N |  |
+| `from` | [x, y, z] | required | one end |
+| `to` | [x, y, z] | required | the other |
+| `radius` | number | required | of the coil |
+| `turns` | number | required |  |
+| `wire` | number | required | radius of the wire |
+| `toward` | right, left, up, down, front, back or [x, y, z] | by its form | the way its depth, its turning axis or its lens points |
+| `spin` | degrees | 0 | turned about `toward`, anticlockwise as seen with it pointing at you |
+| `cut` | a box of cut.boxes | none | cut through where that box is taken away |
+| `with` | a box of cut.boxes | none | taken away whole when its middle lies in that box |
+| `material` | material or role | required |  |
+| `repeat` | {count, step} or {count, round, about, angle}, or a list of two | none | the same again in a row, or in a ring round a line through `about` |
+| `mirror` | "x", "y" or "z" | none | the same again on the other side of 0 |
+| `loose` | a reason in words | none | only for a thing that really lies apart |
+
+```json
+{"type": "solid", "form": "spring", "name": "return-spring", "from": [2, 0, 0], "to": [2, 4, 0], "radius": 0.6, "turns": 9, "wire": 0.1, "material": "shaft-light"}
+```
+
+### solid: ball (a ball or an egg)
+
+| key | type and range | default | meaning |
+|---|---|---|---|
+| `type` | "solid" | required |  |
+| `form` | "ball" | required |  |
+| `name` | text | partid-N |  |
+| `at` | [x, y, z] | required | its middle |
+| `radius` | number or [x, y, z] | required |  |
+| `toward` | right, left, up, down, front, back or [x, y, z] | by its form | the way its depth, its turning axis or its lens points |
+| `spin` | degrees | 0 | turned about `toward`, anticlockwise as seen with it pointing at you |
+| `cut` | a box of cut.boxes | none | cut through where that box is taken away |
+| `with` | a box of cut.boxes | none | taken away whole when its middle lies in that box |
+| `material` | material or role | required |  |
+| `repeat` | {count, step} or {count, round, about, angle}, or a list of two | none | the same again in a row, or in a ring round a line through `about` |
+| `mirror` | "x", "y" or "z" | none | the same again on the other side of 0 |
+| `loose` | a reason in words | none | only for a thing that really lies apart |
+
+```json
+{"type": "solid", "form": "ball", "name": "ball", "at": [0, 0, 0], "radius": 0.5, "material": "polished"}
+```
+
+### solid: gear (a toothed wheel)
+
+| key | type and range | default | meaning |
+|---|---|---|---|
+| `type` | "solid" | required |  |
+| `form` | "gear" | required |  |
+| `name` | text | partid-N |  |
+| `at` | [x, y, z] | required | its middle |
+| `teeth` | 6..200 | required |  |
+| `radius` | number | required | to the middle of the teeth |
+| `tooth` | number | by the teeth | how high a tooth is |
+| `depth` | number | required | how thick the wheel is |
+| `bore` | number | none | radius of the hole in it |
+| `toward` | right, left, up, down, front, back or [x, y, z] | by its form | the way its depth, its turning axis or its lens points |
+| `spin` | degrees | 0 | turned about `toward`, anticlockwise as seen with it pointing at you |
+| `cut` | a box of cut.boxes | none | cut through where that box is taken away |
+| `with` | a box of cut.boxes | none | taken away whole when its middle lies in that box |
+| `material` | material or role | required |  |
+| `repeat` | {count, step} or {count, round, about, angle}, or a list of two | none | the same again in a row, or in a ring round a line through `about` |
+| `mirror` | "x", "y" or "z" | none | the same again on the other side of 0 |
+| `loose` | a reason in words | none | only for a thing that really lies apart |
+
+```json
+{"type": "solid", "form": "gear", "name": "wheel", "at": [0, 0, 0], "teeth": 24, "radius": 3, "depth": 0.6, "bore": 0.4, "material": "brass"}
 ```
 
 <!-- fields:end -->

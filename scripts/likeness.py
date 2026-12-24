@@ -36,15 +36,19 @@ def check(V, R, d, draft):
     if not isinstance(k, dict):
         R.err("likeness", "likeness is an object {knownBy, proportions}", "See reference/spec.md, Likeness.")
         return
-    if not V.check_keys(R, "likeness", k, {"knownBy", "proportions"}, {"knownBy", "proportions"}):
+    if not V.check_keys(R, "likeness", k, {"knownBy", "proportions", "size"}, {"knownBy"} if d.get("space") else {"knownBy", "proportions"}):
         return
-    have, K, P = pieces(d), k["knownBy"], k["proportions"]
+    if "size" in k and not (d.get("space") and isinstance(k["size"], list) and len(k["size"]) == 3 and all(is_num(v) and v > 0 for v in k["size"])):
+        R.err("likeness/size", "size is the real thing's [x, y, z]: how wide, how high and how deep it is as it is drawn", "In any unit: only the shares count. It belongs to a file with \"space\": \"xyz\".")
+    have, K, P = pieces(d), k["knownBy"], k.get("proportions")
     if not isinstance(K, list) or not 3 <= len(K) <= 8 or not all(isinstance(x, str) for x in K):
         R.err("likeness/knownBy", "knownBy lists 3 to 8 parts or shapes", "Name what a reader of anatomy or of machines would look for first.")
     else:
         for i, x in enumerate(K):
             if x not in have:
                 R.err("likeness/knownBy/%d" % i, "no part or shape is called '%s'" % x, "Use a part id or a shape's name.")
+    if P is None:
+        return
     if not isinstance(P, list) or not 1 <= len(P) <= 5:
         R.err("likeness/proportions", "proportions lists 1 to 5 measures", "Each is {\"what\": ..., \"of\": [part, \"across\"], \"to\": [part, \"length\"], \"is\": [low, high], \"source\": {...}}.")
         return
@@ -85,8 +89,31 @@ def size(d, key, way):
     return span(1) if way == "length" else max(span(0), span(2))
 
 
+def shares(R, d):
+    """how wide, high and deep the whole thing is drawn, beside the real one's `size`"""
+    real = (d.get("likeness") or {}).get("size")
+    if not real:
+        return
+    pts = OL.sample_parts({"walls": d.get("walls"), "parts": [dict(p, shapes=[sh for sh in p["shapes"] if not sh.get("loose")]) for p in d["parts"]]}, 0.5, 24)
+    ax = (0, 1, 2) if OL.ORIENT["up"] else (1, 0, 2)
+    ends = [(min(pts, key=lambda q: q[k]), max(pts, key=lambda q: q[k])) for k in ax]
+    drawn = [b[k] - a[k] for k, (a, b) in zip(ax, ends)]
+    rate = [a / b for a, b in zip(drawn, real)]
+    mid = sorted(rate)[1]
+    off = [r / mid for r in rate]
+    say = "drawn %s, the real one %s" % (" : ".join("%.3g" % v for v in drawn), " : ".join("%.3g" % (v * mid) for v in real))
+    k = max(range(3), key=lambda i: abs(math.log(off[i])))
+    if abs(math.log(off[k])) < math.log(1.12):
+        R.notes.append("its shares are those of the real thing: width, height and depth %s" % say)
+        return
+    word = (("too wide", "too narrow"), ("too tall", "too low"), ("too deep", "too shallow"))[k][off[k] < 1]
+    (R.err if abs(math.log(off[k])) > math.log(1.4) else R.warn)("likeness/size", "it is %s: %s (width : height : depth)" % (word, say),
+        "Its %s should be about %.3g, now it is %.3g; '%s' and '%s' reach furthest that way." % (("width", "height", "depth")[k], real[k] * mid, drawn[k], ends[k][0][3], ends[k][1][3]))
+
+
 def measure(R, d):
     """the proportions as drawn (on the opening page) beside those of the real thing"""
+    shares(R, d)
     said = []
     for i, q in enumerate((d.get("likeness") or {}).get("proportions") or []):
         a, b = size(d, *q["of"]), size(d, *q["to"])
@@ -108,9 +135,9 @@ def seen(V, R, d, center, dist, off, sight):
     K = (d.get("likeness") or {}).get("knownBy") or []
     if not K:
         return
-    eye, base, cuts, have = NM.Eye(sight, d), OL.Camera(center, dist, off=off), (d.get("cut") or {}).get("layers") or {}, pieces(d)
+    eye, base, cuts, have = NM.Eye(sight, d), OL.Camera(center, dist, off=off), V.SO.cuts_of(d), pieces(d)
     for i, x in enumerate(K):
         n = {"part": have[x][0]} if any(p["id"] == x for p in d["parts"]) else {"part": have[x][0], "shape": x}
         if not NM.targets(V, d, n, eye, base, cuts)[0][0]:
-            R.err("likeness/knownBy/%d" % i, "'%s' cannot be seen on the opening page: something stands before it, or the cut has taken it away" % x,
-                  "Open the layer before it wider, give it a narrower cut layer of its own so that more of it stays, or name what the reader does see.")
+            (R.warn if d.get("_free") else R.err)("likeness/knownBy/%d" % i, "'%s' cannot be seen on the opening page: something stands before it, or the cut has taken it away" % x,
+                  "Cut open what stands before it, or name what the reader does see." if d.get("_free") else "Open the layer before it wider, give it a narrower cut layer of its own so that more of it stays, or name what the reader does see.")

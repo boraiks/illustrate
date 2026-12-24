@@ -317,8 +317,9 @@ function lineWorld(){
 // the points a line may go to: the part's own anchors, then (only when those do not do) other points of the part. Whether
 // the reader can see a point costs a ray through the whole machine, so it is asked late and remembered
 // is this hit in the part of a solid that the cut has taken away? (rays know nothing of clipping planes). Asked where whole
-// walls are clipped plates: in machines with a crank and in boxy ones, whose size the build gives (DATA.extent)
-function cutAway(h){ const m = Array.isArray(h.object.material) ? h.object.material[0] : h.object.material; if (m && m.userData.windows){ const p = h.object.worldToLocal(h.point.clone()); return inWindow(m.userData.windows, p.y, Math.atan2(p.x, p.z)); } if (!MECH && !DATA.extent) return false; const C = m && m.clippingPlanes, v = m && m.userData.voids; if (v){ const p = h.object.worldToLocal(h.point.clone()); return v.A.some((a, i) => { const b = v.B[i], d = new T.Vector3(b.x - a.x, b.y - a.y, b.z - a.z), t = p.clone().sub(a).dot(d)/d.dot(d); return !(b.w > 0.5 && (t < 0 || t > 1)) && p.distanceTo(d.multiplyScalar(clamp(t, 0, 1)).add(a)) < a.w; }); } return !!(C && C.length && C.every(q => q.distanceToPoint(h.point) < 1e-4)); }
+// walls are clipped: in machines with a crank, in those whose size the build gives (DATA.extent), and wherever a plate is cut
+const CUT_WALLS = !!(MECH || DATA.extent || DATA.parts.some(p => (p.shapes || []).some(s => s.type === 'plate' && s.clip)));
+function cutAway(h){ const m = Array.isArray(h.object.material) ? h.object.material[0] : h.object.material; if (m && m.userData.windows){ const p = h.object.worldToLocal(h.point.clone()); return inWindow(m.userData.windows, p.y, Math.atan2(p.x, p.z)); } if (!CUT_WALLS) return false; const C = m && m.clippingPlanes, v = m && m.userData.voids; if (v){ const p = h.object.worldToLocal(h.point.clone()); return v.A.some((a, i) => { const b = v.B[i], d = new T.Vector3(b.x - a.x, b.y - a.y, b.z - a.z), t = p.clone().sub(a).dot(d)/d.dot(d); return !(b.w > 0.5 && (t < 0 || t > 1)) && p.distanceTo(d.multiplyScalar(clamp(t, 0, 1)).add(a)) < a.w; }); } return !!(C && C.length && C.every(q => q.distanceToPoint(h.point) < 1e-4)); }
 // where a point on a moving part is now, and where it is at the crank angle this view was planned for
 // (a point's fourth member names the body it is fixed to: one that the crank moves, or "move part", a part between two positions)
 const RIDERS = Object.values(DATA.routes || {}).some(R => R.at), moverOf = a => typeof a[3] === 'string' && a[3].startsWith('move ') ? MOVERS[a[3].slice(5)] : null;
@@ -331,13 +332,21 @@ function rideLines(dt){ if (!(MECH || RIDERS) || !linesReady) return; const go =
   LABELS.forEach(L => { if (L.ride && L.path) go(L.path, L.ride, L.line); }); NAMES.forEach(N => { if (N.paths) N.paths.forEach((P, k) => { if (N.rides && N.rides[k]) go(P, N.rides[k], N.lines[k]); }); });
   if (!RIDERS) return; BOXES.forEach(B => { if (B.ride && B.path) go(B.path, B.ride, B.line); }); if (LENS && LENS.ride && LENS.path()) LENS.rideTo(projW(mechPoint(LENS.ride)));
   // where a line would run into something, or its point is out of sight, it fades and comes back; nothing is led another way
-  let stray = false; const fade = (o, a, span, set) => { const M0 = a && moverOf(a), on = !M0 || !span || (M0.v > span[0] - 0.03 && M0.v < span[1] + 0.03), was = o.fa ?? 1; o.fa = RM || dt === undefined ? (on ? 1 : 0) : clamp(was + (on ? 1 : -1)*dt/0.16, 0, 1); if (o.fa !== was) set(o.fa.toFixed(2)); if (!on) stray = true; };
-  LABELS.forEach(L => fade(L, L.ride, L.span, v => { L.line.style.opacity = v; })); NAMES.forEach(N => (N.rides || []).forEach((a, k) => { N.fades = N.fades || []; fade(N.fades[k] = N.fades[k] || {}, a, N.spans && N.spans[k], v => { N.lines[k].style.opacity = v; }); }));
-  if (LENS) fade(LENS.fader, LENS.ride, LENS.span, v => LENS.fadeLine(v));
+  let stray = false; const fade = (o, a, span, set, P) => { const M0 = a && moverOf(a), on = !M0 || (span ? M0.v > span[0] - 0.03 && M0.v < span[1] + 0.03 : linesFrom !== 'page' || !P || wayClear(P)), was = o.fa ?? 1; o.fa = RM || dt === undefined ? (on ? 1 : 0) : clamp(was + (on ? 1 : -1)*dt/0.16, 0, 1); if (o.fa !== was) set(o.fa.toFixed(2)); if (!on) stray = true; };
+  LABELS.forEach(L => fade(L, L.ride, L.span, v => { L.line.style.opacity = v; }, L.path)); NAMES.forEach(N => (N.rides || []).forEach((a, k) => { N.fades = N.fades || []; fade(N.fades[k] = N.fades[k] || {}, a, N.spans && N.spans[k], v => { N.lines[k].style.opacity = v; }, N.paths && N.paths[k]); }));
+  if (LENS) fade(LENS.fader, LENS.ride, LENS.span, v => LENS.fadeLine(v), LENS.path());
   // a part that has come to rest somewhere else than this view was planned for (a switch that jumped, a lever the reader moved): the lines are placed once more, as after a turn
   const still = !SWEEP && Object.values(MOVERS).every(M0 => Math.abs(M0.v - clamp(qInput(M0.mv.by), 0, 1)) < 0.01), off = stray || (linesFrom === 'page' && Object.values(MOVERS).some(M0 => Math.abs(M0.v - M0.placed) > 0.1));
   strayT = still && off ? strayT + (dt || 0) : 0; if (strayT > 0.5){ strayT = 0; bump(); } }
-let strayT = 0, restT = 0;
+let strayT = 0, restT = 0, WAY = null;
+// a line that the page has laid itself was right where its part stood then: as the part goes on, is it still clear of every text, of
+// the magnifier and of the other lines?
+function wayClear(P){
+  if (!WAY) return true; const lens = LENS && P === LENS.path(), hit = (r, m) => { for (let i=0;i<P.length-1;i++) if (ROUTE.hits(P[i], P[i+1], r, m)) return true; return false; };
+  if (WAY.rects.some(r => hit(r, LINE.margin - 0.5))) return false; const c = WAY.circle; if (c) for (let i=0;i<P.length-1;i++) if (ROUTE.pointSeg(c, P[i], P[i+1]) < c[2] + (lens ? (i ? 5 : -1) : 5)) return false;
+  const on = NAMES.filter(N => N.shown); if (on.some(N => !(N.paths || []).includes(P) && hit(N.r, LINE.margin - 0.5))) return false;
+  return !LABELS.map(L => L.path).concat(LENS ? [LENS.path()] : [], ...on.map(N => N.paths.includes(P) ? [] : N.paths)).some(S => S && S !== P && ROUTE.lineGap(P, S) < LINE.apart - 0.5);
+}
 // new lines are laid when the parts between two positions have come to rest (at most 1.5 s later); once laid they go with them
 function atRest(dt){ if (!RIDERS || !viewAnim && !cutAnim.to && (SWEEP || Object.values(MOVERS).every(M0 => M0.calm))){ restT = 0; return true; } restT += dt; return restT > 1.5; }
 const carried = () => RIDERS && Object.values(MOVERS).some(M0 => Math.abs(M0.v - M0.placed) > 0.02);
@@ -401,7 +410,8 @@ function placeLines(){
   const world = lineWorld(), jobs = lineJobs(world), got = builtRoutes(jobs, world), R = got || pageRoutes(jobs, world); linesFrom = got ? 'build' : 'page';
   LABELS.forEach((L, i) => { L.path = R.labels[i]; L.ride = rideOf(L.path, jobs.labels[i].set.own.concat(jobs.labels[i].set.rest)); L.vis = !!L.path; L.seen = L.vis || (jobs.labels[i].ends || []).length > 0; L.line.setAttribute('d', L.path ? pathOf(L.path) : ''); L.line.style.display = L.vis ? '' : 'none'; L.el.classList.toggle('hid', !L.vis); });
   if (LENS) LENS.route(R.lens);
-  if (RIDERS){ const S = got && DATA.routes[stateKey()].spans || {}; LABELS.forEach((L, i) => { L.span = S.labels ? S.labels[i] : null; }); if (LENS){ LENS.ride = jobs.lens ? rideOf(R.lens, jobs.lens.set.own.concat(jobs.lens.set.rest)) : null; LENS.span = S.lens || null; } NAMES.forEach((N, i) => { N.spans = S.names ? S.names[i] : null; }); Object.values(MOVERS).forEach(M0 => { M0.placed = M0.v; }); }
+  if (RIDERS){ const S = got && DATA.routes[stateKey()].spans || {}; LABELS.forEach((L, i) => { L.span = S.labels ? S.labels[i] : null; }); if (LENS){ LENS.ride = jobs.lens ? rideOf(R.lens, jobs.lens.set.own.concat(jobs.lens.set.rest)) : null; LENS.span = S.lens || null; } NAMES.forEach((N, i) => { N.spans = S.names ? S.names[i] : null; }); Object.values(MOVERS).forEach(M0 => { M0.placed = M0.v; });
+    WAY = world; }
   BOXES.forEach(B => { B.path = null; B.vis = false; }); jobs.boxes.forEach((J, i) => { const B = J.B; B.path = R.boxes[i]; B.vis = !!B.path; B.seen = B.vis || (J.ends || []).length > 0; B.line.setAttribute('d', B.path ? pathOf(B.path) : ''); if (RIDERS) B.ride = rideOf(B.path, J.set.own.concat(J.set.rest)); });
   if (NAMES.length){ placeNames(world, LABELS.map(L => L.path).concat(LENS ? [LENS.path()] : [], BOXES.map(B => B.path))); showNames(); }
   placeMs.push(performance.now() - t0); if (placeMs.length > 400) placeMs.shift();
@@ -471,8 +481,8 @@ const STREAKS = FLOWS.length ? (function(){
       for (let i=1;i<V.length;i++) cum.push(cum[i-1] + V[i].distanceTo(V[i-1]));
       const Lt = cum[cum.length-1] || 1;
       const at = s => { s = clamp(s, 0, Lt); let i = 1; while (i < cum.length-1 && cum[i] < s) i++; const k = (s - cum[i-1])/((cum[i] - cum[i-1]) || 1), a = V[i-1], b = V[i]; return [a.x + (b.x - a.x)*k, a.y + (b.y - a.y)*k, a.z + (b.z - a.z)*k]; };
-      const vv = typeof fl.speed === 'number' ? fl.speed : 1;
-      lanes[fl.id] = {fl, s0:0, s1:Lt, v:Array.isArray(fl.speed) ? fl.speed : [[0, vv], [Lt, vv]], at};
+      const vv = typeof fl.speed === 'number' ? fl.speed : 1, turns = fl.sharp ? V.map((v, i) => i && i < V.length - 1 && V[i+1].clone().sub(v).normalize().dot(v.clone().sub(V[i-1]).normalize()) < 0.9995 ? cum[i] : -1).filter(x => x >= 0) : null;      // (a ray of light is straight between two of these)
+      lanes[fl.id] = {fl, turns, s0:0, s1:Lt, v:Array.isArray(fl.speed) ? fl.speed : [[0, vv], [Lt, vv]], at};
     } else lanes[fl.id] = {fl, s0:fl.from, s1:fl.to, v:Array.isArray(fl.speed) ? fl.speed : [[fl.from, typeof fl.speed === 'number' ? fl.speed : 1], [fl.to, typeof fl.speed === 'number' ? fl.speed : 1]], band:s => [interp(fl.inner, s), interp(fl.outer, s)]};
   });
   const P = [];
@@ -518,7 +528,7 @@ void main(){
     advance(dt){ P.forEach(p => { const L = lanes[p.ln]; p.s += dt*6*(Q[L.fl.rate] || 0)*interp(L.v, p.s)*(L.fl.back ? -1 : 1); if (p.s > L.s1) p.s = L.s0 + (p.s - L.s1) % (L.s1 - L.s0); else if (p.s < L.s0) p.s = L.s1 - (L.s0 - p.s) % (L.s1 - L.s0); }); },
     draw(){
       P.forEach((p, i) => {
-        const L = lanes[p.ln], fl = L.fl, v = interp(L.v, p.s), s1 = p.s, ray = fl.kind === 'light', s0 = Math.max(ray ? L.s0 : -1e9, p.s - F.len*(ray ? 3.2 : 1)*v*(fl.back ? -1 : 1)), rate = Q[fl.rate] || 0;
+        const L = lanes[p.ln], fl = L.fl, v = interp(L.v, p.s), s1 = p.s, ray = fl.kind === 'light', s0 = Math.max(ray ? (L.turns ? L.turns.reduce((a, x) => x < p.s ? x : a, L.s0) : L.s0) : -1e9, p.s - F.len*(ray ? 3.2 : 1)*v*(fl.back ? -1 : 1)), rate = Q[fl.rate] || 0;
         // spread: streaks side by side across a wide pipe, in the plane that faces the reader
         const pt = L.at && fl.spread ? s => { const q = L.at(s), e = L.at(Math.min(s + 0.1, L.s1)), b = L.at(Math.max(s - 0.1, L.s0)), x = e[0] - b[0], y = e[1] - b[1], l = Math.hypot(x, y) || 1, w = fl.spread*p.f; return [q[0] - y/l*w, q[1] + x/l*w, q[2]]; } : L.at ? L.at : s => { const b = L.band(s), r = b[0] + (b[1] - b[0])*p.f, w = LOFT_WARP(s, r/Math.max(b[1], 1e-6), p.ph);
           return w || [r*Math.sin(p.ph), s, r*Math.cos(p.ph)]; };

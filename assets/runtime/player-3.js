@@ -30,6 +30,8 @@ ${WIN_GLSL}
 #ifdef VOIDS
 uniform vec4 voidA[VOIDS]; uniform vec4 voidB[VOIDS];${VOID_GLSL}
 #endif
+#ifdef HOLED${HOLED_GLSL}
+#endif
 void main(){
   #include <clipping_planes_fragment>
   #ifdef BACKED
@@ -39,6 +41,9 @@ void main(){
   #endif
   #ifdef VOIDS
   if (inVoid(vP)) discard;
+  #endif
+  #ifdef HOLED
+  if (inHole(vP)) discard;
   #endif
   #ifdef BORE
   for (int i=0; i<BORE; i++){ float sb = sin(bore[i].x), cb = cos(bore[i].x), tb = vP.x*cb - vP.z*sb; if (vP.x*sb + vP.z*cb > bore[i].w && tb*tb + (vP.y - bore[i].y)*(vP.y - bore[i].y) < bore[i].z*bore[i].z) discard; }
@@ -114,6 +119,7 @@ ${ifWhite(`  // white against white paper: the outer edge gets a whole pen line,
       const m = new T.ShaderMaterial({uniforms:{oid:{value:(++oid*0.1372549) % 1}}, vertexShader:NVS, fragmentShader:NFS, clipping:clip, side:m0 ? m0.side : T.FrontSide});
       if (clip){ m.clippingPlanes = m0.clippingPlanes; m.clipIntersection = m0.clipIntersection; }
       if (m0 && m0.userData.bores){ m.defines = {BORE:m0.userData.bores.length}; m.uniforms.bore = m0.uniforms.bore; } if (m0 && m0.userData.filled) m.defines = Object.assign({FILLED:''}, m.defines); if (m0 && m0.defines && 'BACKED' in m0.defines) m.defines.BACKED = '';
+      if (m0 && m0.userData.holed){ m.defines = Object.assign({HOLED:m0.userData.holed.length}, m.defines); Object.assign(m.uniforms, holeUniforms(m0.userData.holed)); }
       if (m0 && m0.userData.windows){ m.defines = {WIN_N:m0.defines.WIN_N, WIN_C:m0.defines.WIN_C}; ['winP', 'winI', 'winB', 'winO', 'winT', 'winM'].forEach(k => { m.uniforms[k] = m0.uniforms[k]; }); }
       if (m0 && m0.userData.voids){ m.defines = {VOIDS:m0.userData.voids.A.length}; m.uniforms.voidA = {value:m0.userData.voids.A}; m.uniforms.voidB = {value:m0.userData.voids.B}; m.side = T.DoubleSide; }
       o.userData.nmat = m;
@@ -253,7 +259,9 @@ const LENS = STEPS.every(S => S.lens) ? (function(){
   { const a0 = HALF[0]*D2R, a1 = HALF[1]*D2R; WEDGE[0].set(new T.Vector3(-Math.cos(a0), 0, Math.sin(a0)), 0).applyMatrix4(engine.matrixWorld); WEDGE[1].set(new T.Vector3(Math.cos(a1), 0, -Math.sin(a1)), 0).applyMatrix4(engine.matrixWorld); }
   const LAID = {}, laid = layer => LAID[layer] || (LAID[layer] = (([a, b]) => [new T.Plane().set(new T.Vector3(-Math.cos(a), 0, Math.sin(a)), 0).applyMatrix4(engine.matrixWorld), new T.Plane().set(new T.Vector3(Math.cos(b), 0, -Math.sin(b)), 0).applyMatrix4(engine.matrixWorld)])(LAYER_BASE[layer]));      // a body is opened along its own cut
   function wallMat(m, cut, layer){ const k = m.uuid + !!cut; if (!wallMats.has(k)){ const c = m.clone(); c.uniforms.pxr = PXR; c.uniforms.opacity = {value:1}; c.uniforms.quiet = {value:0}; if (WHITE) c.uniforms.white = {value:0}; c.clipping = !!cut; c.clippingPlanes = !cut ? [] : layer ? laid(layer) : WEDGE; c.clipIntersection = !!cut; c.userData = Object.assign({}, m.userData); c.color = c.uniforms.color.value; Object.assign(c.uniforms, m.userData.shared || {}); wallMats.set(k, c); } return wallMats.get(k); }
-  function copyOf(src, vi, cut){ const m = new T.Mesh(src.geometry, src.userData.wall ? wallMat(src.material, cut, src.userData.open) : openMat(src.material)); m.position.copy(src.position); m.quaternion.copy(src.quaternion); m.scale.copy(src.scale); m.userData.part = src.userData.part; if (src.userData.fine) m.userData.noInk = true; return own(m, src.parent, vi); }
+  // a solid cut by a box of space is cut by the whole of it in the close-up
+  const boxMats = new Map(), boxMat = (m, b) => { if (!boxMats.has(m)){ const c = m.clone(); c.uniforms.pxr = PXR; c.uniforms.opacity = {value:1}; c.uniforms.quiet = {value:0}; if (WHITE) c.uniforms.white = {value:0}; c.clippingPlanes = boxPlanes(CUT_BOX[b], 1).map(p => p.applyMatrix4(engine.matrixWorld)); c.clipIntersection = true; c.userData = Object.assign({}, m.userData); c.color = c.uniforms.color.value; boxMats.set(m, c); } return boxMats.get(m); };
+  function copyOf(src, vi, cut){ const m = new T.Mesh(src.geometry, src.userData.box ? boxMat(src.material, src.userData.box) : src.userData.wall ? wallMat(src.material, cut, src.userData.open) : openMat(src.material)); m.position.copy(src.position); m.quaternion.copy(src.quaternion); m.scale.copy(src.scale); m.userData.part = src.userData.part; if (src.userData.fine) m.userData.noInk = true; return own(m, src.parent, vi); }
   const capM = capMaterial(), lensCaps = {}, lensCap = look => lensCaps[capKey(look)] || (lensCaps[capKey(look)] = lookedCap(look));
   // the half section, brought to the pipe that grows out of this wall (as the big drawing's cut is)
   function wedgeFor(ports){ let w = HALF.slice(); ports.forEach(o => { const p = o.phi; if (p > w[0] + 1 && p < w[1] - 1){ if (p - w[0] < w[1] - p) w = [p, w[1]]; else w = [w[0], p]; } }); return w; }
@@ -278,7 +286,7 @@ const LENS = STEPS.every(S => S.lens) ? (function(){
     N.rows.forEach(m => { if (atOk(m.userData.s)) ringOf(m, vi, !!item.clip); });
     N.shells.forEach(S => shellOf(S, vi, item.section ? HALF : null));
     (N.ports || []).forEach(S => portOf(S, vi, !!item.section));
-    N.meshes.forEach(m => copyOf(m, vi, item.section));
+    N.meshes.forEach(m => { if (!m.userData.gone) copyOf(m, vi, item.section); });
     N.arrays.forEach(A => { if (item.only && A.geoOf){ own(new T.Mesh(A.geoOf(item.only), A.material), A.mesh.parent, vi).userData.part = A.mesh.userData.part; }
       else if (A.geoOf) copyOf(A.mesh, vi); else { const m = new T.InstancedMesh(A.mesh.geometry, A.mesh.userData.wall ? wallMat(A.mesh.material, item.section) : A.mesh.material, A.mesh.count); m.instanceMatrix.copy(A.mesh.instanceMatrix); m.count = A.mesh.count; own(m, A.mesh.parent, vi); } });
     (N.live || []).forEach(src => { const m = new T.InstancedMesh(src.geometry, src.material, src.count); m.instanceMatrix = src.userData.lensMatrix || src.instanceMatrix;
@@ -301,7 +309,7 @@ const LENS = STEPS.every(S => S.lens) ? (function(){
   const lp = (vi, a) => { const p = W3(a).project(cams[vi]); return [(p.x*0.5 + 0.5)*box.w, (-p.y*0.5 + 0.5)*box.h]; };
   function flowPath(vi, pts, o){
     pts = pts.map(pointOf);
-    const P = []; for (let i=0;i<pts.length-1;i++) for (let t=0;t<10;t++){ const A = pts[i], Bq = pts[i+1], u = t/10; P.push(lp(vi, [A[0] + (Bq[0]-A[0])*u, A[1] + (Bq[1]-A[1])*u, A[2] + (Bq[2]-A[2])*u])); }
+    const P = [], at3 = q => eLocal(q[0], q[1], q[2]*D2R); for (let i=0;i<pts.length-1;i++) for (let t=0;t<10;t++){ const A = pts[i], Bq = pts[i+1], u = t/10; if (o.straight){ const e = at3(A).lerp(at3(Bq), u); P.push(lp(vi, [Math.hypot(e.x, e.z), e.y, Math.atan2(e.x, e.z)/D2R])); } else P.push(lp(vi, [A[0] + (Bq[0]-A[0])*u, A[1] + (Bq[1]-A[1])*u, A[2] + (Bq[2]-A[2])*u])); }
     P.push(lp(vi, pts[pts.length-1]));
     const len = [0]; for (let i=1;i<P.length;i++) len.push(len[i-1] + Math.hypot(P[i][0]-P[i-1][0], P[i][1]-P[i-1][1]));
     const tot = len[len.length-1], pack = o.pack ?? 1, tab = [0];
@@ -316,7 +324,7 @@ const LENS = STEPS.every(S => S.lens) ? (function(){
     MK.forEach(m => { m.flows = []; m.turns = []; });
     VIEWS.forEach((v, vi) => (v.marks || []).forEach(mk => {
       if (mk.type === 'turn') MK[vi].turns.push(arcPath(vi, radius(mk.r, mk.s), mk.s, mk.from, mk.to, mk.spool));
-      else MK[vi].flows.push(flowPath(vi, mk.points, {k:mk.kind === 'hot' ? 'hot' : mk.kind === 'liquid' ? 'liquid' : mk.kind === 'move' ? 'move' : mk.kind === 'smoke' || mk.kind === 'powder' || MARKED[mk.kind] ? mk.kind : 'cold', n:mk.dots || 3, arrow:!!mk.arrow, rate:mk.rate, dt:mk.delay || 0, pack:mk.pack, grade:!!mk.grade}));
+      else MK[vi].flows.push(flowPath(vi, mk.points, {k:mk.kind === 'hot' ? 'hot' : mk.kind === 'liquid' ? 'liquid' : mk.kind === 'move' ? 'move' : mk.kind === 'smoke' || mk.kind === 'powder' || MARKED[mk.kind] ? mk.kind : 'cold', n:mk.dots || 3, arrow:!!mk.arrow, rate:mk.rate, dt:mk.delay || 0, pack:mk.pack, grade:!!mk.grade, straight:!!mk.straight}));
     }));
   }
   buildMarks();
@@ -525,6 +533,7 @@ function sweepLines(turned){
   const saved = snapshot(), out = {states:0, straight:0, one:0, two:0, dropped:[], hidden:0, fromBuild:0, problems:[], plain:{straight:0, one:0, two:0, dropped:[]}}, pin0 = pinned;
   const look = name => { drawArrows(); placeLines(); out.states++; if (linesFrom === 'build') out.fromBuild++;
     LABELS.forEach(L => count(name, L.id, L.path, L.seen)); if (LENS) count(name, 'lens', LENS.path(), true); BOXES.forEach(B => { if (B.part && pinned === B.part) count(name, 'box ' + B.part, B.path, B.seen); });
+    const planned_ = !/turned|cutaway|picked/.test(name) && DATA.routes && DATA.routes[stateKey()]; if (planned_) LABELS.forEach((L, i) => { if (planned_.labels[i] && !L.path) out.problems.push(name + ': the label of ' + L.id + ' has lost its line'); });
     lineProblems().forEach(p => out.problems.push(name + ': ' + p)); if (NAMES.length) (out.names || (out.names = {}))[name] = NAMES.filter(N => N.shown).length; if (MECH && !/turned|cutaway|picked/.test(name)) round(name); if (RIDERS && !MECH && !/turned|cutaway|picked/.test(name)) travel(name); };
   // and those that go with a part between two positions, all the way (a line that has faded there does not count)
   const travel = name => { const v0 = Object.values(MOVERS).map(M0 => M0.v), put = f => { Object.values(MOVERS).forEach((M0, i) => { M0.v = f(M0, i); M0.g.matrix.copy(moverPose(M0.mv, M0.v)); M0.each.forEach(g => g(M0.v)); }); engine.updateMatrixWorld(true); rideLines(); };
@@ -650,7 +659,7 @@ requestAnimationFrame(frame);
 /* ---------------- the page checks itself ----------------
    Only with #check after the address (for the person who built the page): the full 16 px check over every step, cut
    and control setting, shown in a banner. A reader never sees a check, and none runs for one. */
-const CHECKING = /(^#|[#&,])check\b/.test(location.hash), ASKED = +(/[#&,]step=(\d+)/.exec(location.hash) || [])[1] || 0;     // #step=3: the page opens on that step (for a picture of it)
+const CHECKING = /(^#|[#&,])check\b/.test(location.hash), ASKED = +(/[#&,]step=(\d+)/.exec(location.hash) || [])[1] || 0, SHUT = /[#&,]shut\b/.test(location.hash);     // #step=3: the page opens on that step, #shut: with the cutaway closed (for a picture of it)
 const SELF = {seen:new Set(), problems:[], ready:false};
 function showBanner(lines, ok){
   const b = $('checkBanner'); if (!b || !CHECKING) return;
@@ -670,9 +679,9 @@ function selfCheck(now){
   // the side pictures first: they need the page to be free, and the sweep that follows keeps it busy for seconds
   const t1 = performance.now(), go = () => {
     const blank = document.hidden ? [] : PICQ.filter(q => !q.shown); if (blank.length && performance.now() - t1 < 15000){ setTimeout(go, 100); return; }
-    const show = () => { if (ASKED) goStep(clamp(ASKED, 1, NSTEP) - 1); }; if (!CHECKING){ show(); return; }      // (the check first: it looks at every step itself)
+    const show = () => { if (SHUT){ cutS = 0; $('cut').value = 0; applyCut(0); bump(); } if (ASKED) goStep(clamp(ASKED, 1, NSTEP) - 1); }; if (!CHECKING){ show(); return; }      // (the check first: it looks at every step itself)
     const r = checkAll(), a = agree().bad.concat(blank.map(q => 'side picture (' + q.name + ') is still blank')); showBanner(r.problems.concat(a), !r.problems.length && !a.length); show(); };
-  if (CHECKING || ASKED) go();
+  if (CHECKING || ASKED || SHUT) go();
 }, 900));
 
 window.__illustrate = {

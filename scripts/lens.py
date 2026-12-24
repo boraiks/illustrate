@@ -13,6 +13,7 @@ import pathlib
 import re
 
 import expand as EX
+import free as FR
 import mech as MX
 import moves as MV
 import body as BD
@@ -69,7 +70,7 @@ def half_of(d, sh):
 class Pts:
     """sampled points of the shapes a view may draw, tagged with what they are"""
 
-    def __init__(self, d, items, size, faces=False):
+    def __init__(self, d, items, size, faces=False, most=1800):
         self.pts = []   # (x, y, z, key, kind, spacing) kind: target, context, clear, soft (a liquid in the lens)
         F = OL.Frame(d)
         for pid, sh, kind, half in items:
@@ -98,6 +99,10 @@ class Pts:
                 if sh["type"] == "body":
                     self.pts += [p + (sh["name"] + "#cap", kind, size / 22) for p in BD.face(d, sh, HW, max(size / 22, BD.solid(d, sh).size / 6))]
             flat = d.get("_half") if sh.get("clip") else None      # cut by the flat of the layer, here as in the drawing
+            if sh.get("type") == "solid":
+                k = "clear" if role in CLEAR and kind != "target" else ("soft" if role in CLEAR else kind)
+                self.pts += [(q[0], q[1], q[2], sh["name"] + cap, kind if cap else k, sp) for q, cap, sp in _solid(d, pid, sh, size)]
+                continue
             if half and sh.get("type") == "revolve" and isinstance(sh.get("profile"), list):
                 for q in _cap_points(sh["profile"], size / 22):
                     for pe in HW:
@@ -119,10 +124,16 @@ class Pts:
                 n += 1
             if open_ and kind == "target":      # and that face is what the reader has to see of it, not the metal behind
                 self.pts[start:] = [p for p in self.pts[start:] if p[3].endswith("#cap")]
-        if len(self.pts) > 1800:
-            step = len(self.pts) // 1800 + 1
+        if len(self.pts) > most:
+            step = len(self.pts) // most + 1
             self.pts = [p[:5] + (p[5] * math.sqrt(step),) for p in self.pts[::step]]
         self.quick = _Quick([p[:5] + (p[5] * 1.8,) for p in self.pts[::3]])   # a third of the points, for the first look
+
+    def without(self, name):
+        """the same points without those of one shape"""
+        out = Pts.__new__(Pts)
+        out.pts = [p for p in self.pts if p[3].split("#")[0] != name]
+        return out
 
 
 def _cap_points(prof, step):
@@ -163,6 +174,23 @@ def dense(d, pid, sh, size):
     key = (id(d), id(sh), round(size, 3), MX.token(sh))
     if key not in _DENSE:
         _DENSE[key] = _dense(d, pid, sh, size)
+    return _DENSE[key]
+
+
+def _solid(d, pid, sh, size):
+    """what is left of a solid when its box of space is taken away: [(point, "#cap" for one on the cut face, how far its neighbours are)]"""
+    step = 2.0 ** round(math.log2(max(size, 1e-3) / 26))       # (few steps, so that close-ups of about one size share the points)
+    key = (id(d), id(sh), "solid", step, MX.token(sh))
+    if key not in _DENSE:
+        cuts = (d.get("cut") or {}).get("boxes") or {}
+        off, gone, pts = cuts.get(sh.get("clip")), cuts.get(sh.get("with")), []
+        if not (gone and FR.out_of(sh, gone)):
+            lo, hi = zip(*[(min(q[k] for q in c), max(q[k] for q in c)) for c in [[p for g in sh["pieces"] for p in FR.corners(g)]] for k in range(3)])
+            sp = max(1.1 * step, max(b - a for a, b in zip(lo, hi)) / 38)
+            pts = [(q[:3], "", sp) for q in OL.sample_parts({"walls": None, "parts": [{"id": pid, "shapes": [sh]}]}, step, 36, solid=True) if not (off and SO.taken(q, off))]
+            if off:
+                pts += [(q, "#cap", 1.1 * step) for q in FR.face(sh, off, step)]
+        _DENSE[key] = pts
     return _DENSE[key]
 
 
@@ -320,7 +348,12 @@ def measure(P, E, T, fov=FOV, G=GRID):
         a = zb.get(c)
         if a and a[2] == "context":
             occ[a[1]] = occ.get(a[1], 0) + 1
-    return {"keys": keys, "through": through, "caps": caps, "occ": occ, "share": share, "unob": unob, "crop": crop, "ratio": ratio, "parts": parts, "depth": depth, "context": context, "seen": len(seen) / disc, "detail": detail}
+    front = {}         # and what really hides some of it: seen where the subject would be, and nearer
+    for c in seen - tset:
+        a = zb.get(c)
+        if a and a[2] == "context":
+            front[a[1]] = front.get(a[1], 0) + 1
+    return {"front": front, "keys": keys, "through": through, "caps": caps, "occ": occ, "share": share, "unob": unob, "crop": crop, "ratio": ratio, "parts": parts, "depth": depth, "context": context, "seen": len(seen) / disc, "detail": detail}
 
 
 def statistics_std(xs):
@@ -484,6 +517,74 @@ def said_shapes(cap, target):
     return own if own and len(own) < len(target) and not any(head & set(words_of(pid)) for pid, _ in target) else target
 
 
+def through_the_glass(d, target, hints, L, order=()):
+    """a thing cut by boxes of space is open to the reader from in front: the close-up is then the drawing itself, seen larger, from
+    where the reader stands or a little beside it, with all that is round the subject in its place. What still stands before the
+    subject is left out when that helps. (view, metrics, what fails) of the best one, or None when the subject draws nothing"""
+    hide, m = set(hints.get("hide") or []), d.get("_move")
+    first = [(pid, sh) for pid, sh in target if order and order[0] in (pid, sh.get("name"))]       # what the caption names comes first: a small thing beside a large one is not lost in it
+    if first and len(first) < len(target):
+        (a0, b0), (a1, b1) = [_bbox(_extent(d, q, L / 60) or [(0, 0, 0)]) for q in (first, target)]
+        if max(b1[k] - a1[k] for k in range(3)) > 1.4 * max(b0[k] - a0[k] for k in range(3)):
+            target = first
+    ids = {id(sh) for _, sh in target}
+    tp = _extent(d, target, L / 60)
+    mine = {pid for pid, _ in target if m and pid in m.mv}
+    if mine:        # it goes to and fro: the whole of its way
+        there = [MV.at(MV.free_pose(m.mv[pid], v), m.home(pid, q[:3])) for v in (0.0, 1.0) for q in tp for pid in [q[3]] if pid in mine]
+        wide = lambda P: max(b - a for a, b in zip(*_bbox(P)))
+        if wide([q[:3] for q in tp] + there) < 1.8 * wide(tp):
+            tp = [q[:3] for q in tp if q[3] not in mine] + there
+        else:       # it goes far beyond its own size: then where it comes to rest, or it would be a speck
+            mine = set()
+    cut = lambda p, sh: SO.taken(p, off) if (off := ((d.get("cut") or {}).get("boxes") or {}).get(sh.get("clip"))) else False
+    left = [q for pid, sh in target for q in _cached(d, pid, sh, L / 60, True) if not cut(q, sh)] if not mine else tp
+    tp = [q[:3] for q in left or tp]
+    if not tp:
+        return None
+    lo, hi = _bbox(tp)
+    T = tuple((lo[k] + hi[k]) / 2 for k in range(3))
+    size = max(max(hi[k] - lo[k] for k in range(3)), 0.03 * L)
+    up = (0.0, 1.0, 0.0) if OL.ORIENT["up"] else (-1.0, 0.0, 0.0)
+    a0, e0 = OL.P("AZ0"), OL.P("EL0")
+    items = [(pid, sh, "target" if id(sh) in ids else "clear" if role_of(d, sh.get("material")) in CLEAR else "context", False) for pid, sh in _shapes(d)
+             if pid not in hide and sh.get("name") not in hide and sh.get("type") not in ("flame", "spray")]
+    names = {sh["name"] for _, sh in target}
+    P0, got = Pts(d, items, 1.6 * size, most=9000), []
+    zoom = hints.get("zoom", 1.0)
+    for i, (da, de) in enumerate(((0, 0), (15, 0), (-15, 0), (0, 14), (25, 8), (-30, 6), (12, 28), (35, 0))):
+        a, e = math.radians(a0 + da), math.radians(max(-20, min(60, e0 + de)))
+        w = (math.cos(e) * math.sin(a), math.sin(e), math.cos(e) * math.cos(a))
+        v = _n(w if up[1] else (-w[1], w[0], w[2]))
+        rr = max(math.sqrt(max(0.0, math.dist(p, T) ** 2 - _dot(tuple(p[k] - T[k] for k in range(3)), v) ** 2)) for p in tp[::max(1, len(tp) // 400)])
+        for fill in (0.8, 0.6):
+            dist = max(rr, 0.05 * L) / (math.tan(math.radians(FOV / 2)) * fill * zoom)
+            E = tuple(T[k] + v[k] * dist for k in range(3))
+            its, P = items, P0
+            q = measure(P, E, T)
+            for _ in range(3):      # what stands before it, one piece after the other, as long as more of the subject shows
+                over = sorted(((n, k.split("#")[0]) for k, n in q["front"].items() if k.split("#")[0] not in names), reverse=True)
+                if q["unob"] >= 0.65 or not over or over[0][0] < 0.02 * math.pi * (GRID / 2) ** 2:
+                    break
+                less = [it for it in its if it[1]["name"] != over[0][1]]
+                P2 = P.without(over[0][1])
+                q2 = measure(P2, E, T)
+                if q2["unob"] < q["unob"] + 0.12:
+                    break
+                its, P, q = less, P2, q2
+            got.append((score(q, (0.25, 0.75)) - 0.05 * i - 0.6 * (len(items) - len(its)) - 1.5 * max(0.0, q["crop"] - 0.1), v, E, its, q))
+    got.sort(key=lambda x: -x[0])
+    first = None
+    for _, v, E, its, q in got[:6]:
+        view = _view_of(d, "whole", v, E, its, T)
+        q["types"] = {sh.get("type") for _, sh in target}
+        f = gate_fails(q)
+        first = first or (view, q, f)
+        if not f:
+            return view, q, f
+    return first
+
+
 def solve(d, target_ids, hints=None, prev=None, ext=None):
     """the best readable close-up of the parts target_ids; returns (lens view, metrics, reasons it is not readable)"""
     hints = hints or {}
@@ -500,6 +601,10 @@ def solve(d, target_ids, hints=None, prev=None, ext=None):
         return None, None, [("outside", "the step names no shapes to look at")]
     ext = ext or OL.extent(d)
     L = max(ext[1] - ext[0], 2 * ext[2])
+    if d.get("_free") and not set(hints) & {"recipe", "from", "_only"}:
+        got = through_the_glass(d, target, hints, L, order)
+        if got:
+            return got
     tp = _extent(d, target, L / 80)
     if not tp:
         return None, None, [("outside", "the subject draws nothing")]
@@ -1011,7 +1116,7 @@ def measure_view(d, L, zone):
     F = OL.Frame(d)
     E = OL.loc(*F.point(L["eye"]))
     T = OL.loc(*F.point(L["at"]))
-    m = measure(Pts(d, items, size), E, T, L.get("fov", FOV))
+    m = measure(Pts(d, items, size, most=9000 if d.get("_free") else 1800), E, T, L.get("fov", FOV))
     m["types"] = {sh.get("type") for pid, sh, k, _ in items if k == "target"}
     return m
 
@@ -1572,6 +1677,13 @@ def _move_marks(d, view, parts):
     for p in d.get("parts", []):
         mv = p.get("move")
         if p["id"] not in parts or not mv:
+            continue
+        if "line" in mv or "way" in mv:        # placed by x, y and z: the way its farthest point goes, or its middle
+            pts = OL.sample_parts({"walls": d.get("walls"), "parts": [p]}, 0.15, 12, solid=True)
+            if pts:
+                c = max((q[:3] for q in pts), key=lambda q: math.dist(MV.at(MV.free_pose(mv, 1.0), q), q)) if mv.get("turn") else tuple(sum(q[k] for q in pts) / len(pts) for k in range(3))
+                track = [_polar(MV.at(MV.free_pose(mv, i / 8), c)) for i in range(9)]
+                marks.append({"type": "flow", "kind": "move", "points": track, "dots": 3, "arrow": True, "rate": mv["by"]})
             continue
         if not mv.get("turn") and mv.get("shift"):   # a shift: a short straight track outward or along
             pts = OL.sample_parts({"walls": d.get("walls"), "parts": [p]}, 0.15, 12, solid=True)

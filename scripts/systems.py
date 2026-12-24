@@ -126,7 +126,7 @@ def rests(d, F, st):
 def place(V, R, d, center, dist, off, scene, states, sight):
     """choose the legend's place; d["legend"] = {box, columns}, or nothing when no place is free"""
     S, steps, F = d["systems"], d["steps"], OL.Frame(d)
-    base, cuts0 = OL.Camera(center, dist, off=off), (d.get("cut") or {}).get("layers") or {}
+    base, cuts0 = OL.Camera(center, dist, off=off), V.SO.cuts_of(d)
     for i, s in enumerate(S):
         if not any(V.more_points(d, p, base, sight, cuts0, 1) for p in s["parts"]):
             R.warn("systems/%d" % i, "nothing of '%s' can be seen in the opening view, so the legend names a colour the reader does not find" % s["name"], "Open the cut wider, add a part of it that shows, or leave the system out.")

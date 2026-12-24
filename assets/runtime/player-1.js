@@ -81,6 +81,12 @@ const ROLES = {
   'plastic-black':{c:'#8e8c9a', val:0.5, off:0.0, env:0.3, gloss:0.5, spec:0.3},
   'plastic-yellow':{c:'#ffd96a', val:1.0, off:0.12, env:0.28, gloss:0.55, spec:0.42},
   'plastic-green':{c:'#a7d995', val:1.0, off:0.1, env:0.28, gloss:0.55, spec:0.42},
+  // black and grey things without a tint, leather, chromed metal, a printed circuit board
+  'black':{c:'#8f8a80', val:0.46, off:0.0, env:0.16, gloss:0.45, spec:0.3},
+  'graphite':{c:'#b5b1a8', val:0.62, off:0.02, env:0.2, gloss:0.45, spec:0.3},
+  'leather':{c:'#857c72', val:0.44, off:0.02, env:0.04, gloss:0.18, spec:0.08, tex:[0.7, 0.7]},
+  'chrome':{c:'#f2f3f5', val:0.95, off:0.04, env:0.55, gloss:0.95, spec:1.0},
+  'circuit-board':{c:'#6fae7a', val:0.8, off:0.06, env:0.2, gloss:0.5, spec:0.3},
   // metals and other materials of everyday things
   'metal-brushed':{c:'#dfe3ea', val:0.95, off:0.02, env:0.8, gloss:0.5, spec:0.55, tex:[1, 0]},
   'brass':{c:'#f0cf72', val:0.95, off:0.06, env:0.85, gloss:0.75, spec:0.7},
@@ -325,6 +331,8 @@ uniform vec2 tex;                        // fine surface: brushed streaks, wood 
 #ifdef BORE
 uniform vec4 bore[BORE];                 // round openings through a wall: phi, s, radius, from this distance out
 #endif
+#ifdef HOLED${HOLED_GLSL}
+#endif
 #ifdef SLOTS
 uniform vec4 slotA; uniform vec3 slotB;  // vent slots pressed into a wall: phi from, to, s from, to; how many, open share, 1 when they run along the axis
 #endif
@@ -368,6 +376,9 @@ ${WIN_GLSL}
 float hair(float d, float fw){ return 1.0 - smoothstep(0.35, 1.0, d/max(fw, 1e-5)); }
 ${FILL_GRAIN}void main(){
   #include <clipping_planes_fragment>
+  #ifdef HOLED
+  if (inHole(vL)) discard;
+  #endif
   #ifdef WIN_N
   float wf = max(0.7*length(fwidth(vL)), 1e-4), wq = winQ(vL, winO.z + max(winO.z, wf)); if (wq < 0.0) discard;
   float wd = winO.x > 0.002 && wq < 0.5 ? winD(vL) : 1e6; if (wd < 0.0) discard;
@@ -511,7 +522,7 @@ function metal(id, sp, o){
   const B = LOOK.ink.blade, ao = (sp.ao || [0, 0, 1, 0.3]).map((v, i) => i < 2 ? v*AO_K : v);
   const u = {
     color:{value:new T.Color(sp.c || '#ffffff')}, opacity:{value:1}, paper:{value:PAPER}, quiet:{value:0},
-    shade:{value:new T.Vector4(sp.val ?? 1, sp.off ?? 0, sp.env ?? 0.5, sp.gloss ?? 0.45)},
+    shade:{value:new T.Vector4(sp.val ?? 1, (sp.off ?? 0) + (o.flat ? 0.17 : 0), (sp.env ?? 0.5)*(o.flat ? 0.2 : 1), sp.gloss ?? 0.45)},      // (a flat face mirrors one spot of the room, light or dark, all over: it is drawn duller than a round one, and a little lighter where it faces the reader)
     spec:{value:sp.spec ?? 0.25}, ao:{value:new T.Vector4(...ao)},
     warm:{value:sp.warm || 0}, emit:{value:sp.emit || 0}, glow:{value:0}, bend:{value:sp.bend ?? (o.blade ? (B.bend || 0) : 0)}, le:{value:sp.le ?? (o.blade ? (B.le || 0) : 0)},
     glowS:{value:GLOW_S}, glowR:{value:GLOW_R},
@@ -522,6 +533,7 @@ function metal(id, sp, o){
   };
   let shared = null; const defines = {}; if (o.blade) defines.BLADE = ''; if (sp.seams) defines.SEAMS = ''; if (sp.ribs) defines.RIBS = ''; if (sp.rivets) defines.RIVETS = ''; if (sp.tex) defines.TEX = '';
   if (o.bores && o.bores.length){ defines.BORE = o.bores.length; u.bore = {value:o.bores.map(b => new T.Vector4(...b))}; }
+  if (o.cuts){ defines.HOLED = o.cuts.length; Object.assign(u, holeUniforms(o.cuts)); }
   if (o.vents){ const v = o.vents; defines.SLOTS = ''; u.slotA = {value:new T.Vector4(v.phi[0]*D2R, v.phi[1]*D2R, v.s[0], v.s[1])}; u.slotB = {value:new T.Vector3(v.count || 5, v.open ?? 0.5, v.run === 'axial' ? 1 : 0)}; }
   if (o.windows){ const W = o.windows; defines.WIN_N = W.pts.length; defines.WIN_C = W.list.length; u.winP = {value:W.pts}; u.winI = {value:W.idx}; u.winB = {value:W.box}; u.winO = W.open; u.winT = {value:W.table()}; u.winM = {value:W.map}; u.winCol = {value:CUTC.clone()}; }
   if (o.fibre){ defines.FIBRE = ''; u.fib = {value:new T.Vector4(...o.fibre)}; u.tendon = {value:new T.Color(ROLES.tendon.c)}; }
@@ -529,13 +541,13 @@ function metal(id, sp, o){
   if (o.span){ defines.IRIS = ''; u.span = {value:new T.Vector2(...o.span)}; }
   if (WHITE) u.white = {value:0};
   if (o.tint){ defines.TINTED = ''; u.color2 = {value:new T.Color((ROLES[roleOf(o.tint)] || {}).c || '#ffffff')}; }
-  if (o.clip && !o.blade && !o.open){ defines.FILLED = ''; u.cutCol = {value:sp.cap ? new T.Color(sp.cap) : CUTC.clone()}; if (o.grain){ defines.GRAIN = GRAINS[o.grain]; u.unit = {value:GRAIN_UNIT()}; }
+  if ((o.clip || o.cuts) && !o.blade && !o.open){ defines.FILLED = ''; u.cutCol = {value:sp.cap ? new T.Color(sp.cap) : CUTC.clone()}; if (o.grain){ defines.GRAIN = GRAINS[o.grain]; u.unit = {value:GRAIN_UNIT()}; }
     if (o.side === T.BackSide) defines.BACKED = '';
     if (o.walls){ const W = o.walls, [a, b] = o.coats, own = {wHole:W.hole, wRind:W.rind, wBeat:W.beat, wLo:W.lo, wWide:W.wide}; defines.WALLED = ''; Object.assign(u, own, {wCoat:{value:new T.Vector4(a ? a.thickness : 0, b ? b.thickness : 0, 0, 0)}, wIn:{value:capOfRole(a ? a.material : 'membrane')}, wOut:{value:capOfRole(b ? b.material : 'membrane')}}); shared = own; } }
   const m = new T.ShaderMaterial({uniforms:u, vertexShader:METAL_VS, fragmentShader:METAL_FS, defines,
-    polygonOffset:true, polygonOffsetFactor:1, polygonOffsetUnits:1, side:o.side || ((o.clip || o.open) && !o.blade ? T.DoubleSide : T.FrontSide), clipping:!!o.clip});
+    polygonOffset:true, polygonOffsetFactor:1, polygonOffsetUnits:1, side:o.side || ((o.clip || o.cuts || o.open) && !o.blade ? T.DoubleSide : T.FrontSide), clipping:!!o.clip});
   if (shared) m.userData.shared = shared;
-  m.color = u.color.value; m.userData.windows = o.windows || null; m.userData.bores = o.bores && o.bores.length ? o.bores : null; m.userData.filled = !!(o.clip && !o.blade && !o.open);
+  m.color = u.color.value; m.userData.windows = o.windows || null; m.userData.bores = o.bores && o.bores.length ? o.bores : null; m.userData.filled = !!((o.clip || o.cuts) && !o.blade && !o.open); if (o.cuts) m.userData.holed = o.cuts;
   Object.defineProperty(m, 'opacity', {get(){ return u.opacity.value; }, set(v){ u.opacity.value = v; }, configurable:true});
   m.userData.base = m.color.clone(); if (sp.warm || sp.emit) hotMats.push(m);
   P(id).mats.push(m); return m;
@@ -853,13 +865,19 @@ const NAMED = {};   // named shapes, for the lens: {shells, meshes, rows, arrays
 const named = (n) => n ? (NAMED[n] || (NAMED[n] = {shells:[], meshes:[], rows:[], glows:[], arrays:[]})) : {shells:[], meshes:[], rows:[], glows:[], arrays:[]};
 const vaneSets = [], glows = [], clipLayers = {};
 // clip planes that open and close with a layer's wedge (for pieces that are not turned shapes)
+const CUT_BOX = (DATA.cut || {}).boxes || {};      // boxes of space that are taken away: {lo, hi}, a side that is null is open
+// the sides of such a box as planes that look away from it; it comes in from the front as the cutaway opens
+function boxPlanes(b, cf){ const P = [], z = b.lo[2] === null ? 0 : b.lo[2] + (1.02*EXTENT.R - b.lo[2])*(1 - cf);
+  [0, 1, 2].forEach(k => { const n = V3(+(k === 0), +(k === 1), +(k === 2)); if (b.lo[k] !== null) P.push(new T.Plane(n.clone().negate(), k === 2 ? z : b.lo[k])); if (b.hi[k] !== null) P.push(new T.Plane(n, -b.hi[k])); }); return P; }
+const inBox = (b, p) => [p.x, p.y, p.z].every((v, k) => (b.lo[k] === null || v > b.lo[k]) && (b.hi[k] === null || v < b.hi[k]));
 function clipFor(layer){
-  if (!clipLayers[layer]) clipLayers[layer] = {planes:[new T.Plane(), new T.Plane()], mats:[]};
+  if (!clipLayers[layer]) clipLayers[layer] = {planes:CUT_BOX[layer] ? boxPlanes(CUT_BOX[layer], 0) : [new T.Plane(), new T.Plane()], mats:[]};
   return clipLayers[layer];
 }
 function setClips(cf){
   engine.updateMatrixWorld(true);
-  Object.keys(clipLayers).forEach(k => { const [a0, a1] = cutRange(k, cf), C = clipLayers[k].planes;
+  Object.keys(clipLayers).forEach(k => { if (CUT_BOX[k]){ const P = boxPlanes(CUT_BOX[k], cf); clipLayers[k].planes.forEach((p, i) => p.copy(P[i]).applyMatrix4(engine.matrixWorld)); return; }
+    const [a0, a1] = cutRange(k, cf), C = clipLayers[k].planes;
     C[0].set(new T.Vector3(-Math.cos(a0), 0, Math.sin(a0)), 0).applyMatrix4(engine.matrixWorld);
     C[1].set(new T.Vector3(Math.cos(a1), 0, -Math.sin(a1)), 0).applyMatrix4(engine.matrixWorld); });
 }
@@ -1274,12 +1292,12 @@ function buildShape(part, sh){
   // pieces that are not turned shapes; with clip they are cut by a layer's wedge and fade with the outer skins
   const C = sh.clip || sh.with ? clipFor(sh.clip || sh.with) : null, fades = !!C && !(MECH && MECH.moves(body));   // a piston is cut with its cylinder, but stays solid when the case turns to glass
   // "with": taken away whole when its layer's cut reaches it (it sits on that wall)
-  const goes = sh.with ? (phis, half, show) => { const V = {build(cf){ const [a0, a1] = cutRange(sh.with, cf), open = a1 - a0 > 0.002, m = (a0 + a1)/2, h = (a1 - a0)/2;
+  const goes = sh.with && !CUT_BOX[sh.with] ? (phis, half, show) => { const V = {build(cf){ const [a0, a1] = cutRange(sh.with, cf), open = a1 - a0 > 0.002, m = (a0 + a1)/2, h = (a1 - a0)/2;
     if (V.ra !== undefined && Math.abs(a0 - V.ra) < 1e-4 && Math.abs(a1 - V.rb) < 1e-4) return; V.ra = a0; V.rb = a1; show(phis.map(p => !open || Math.abs(angDiff(p, m)) > h + half)); }}; vaneSets.push(V); } : null;
   const phiSpan = g => { g.computeBoundingBox(); const p = g.attributes.position, A = []; for (let i=0;i<p.count;i++) if (Math.hypot(p.getX(i), p.getZ(i)) > 1e-4) A.push(Math.atan2(p.getX(i), p.getZ(i))); if (!A.length) return [0, 0]; const m = Math.atan2(A.reduce((s, a) => s + Math.sin(a), 0), A.reduce((s, a) => s + Math.cos(a), 0)); return [m, Math.max(...A.map(a => Math.abs(angDiff(a, m))))]; };
   const mats = {};
   function mat(name){
-    if (!mats[name]){ const m = M(id, name, sh.clip || sh.bundles ? Object.assign(sh.clip ? {clip:true, grain:FLAT_GRAIN[roleOf(name)]} : {}, sh.bundles && roleOf(name) === 'muscle' ? {fibre:[Math.max(40, sh.bundles*7), ...(sh.tendon || [-1, 2]), 1]} : {}) : undefined); if (sh.clip){ m.clippingPlanes = C.planes; m.clipIntersection = true; } if (fades) C.mats.push(m); mats[name] = m; }
+    if (!mats[name]){ const m = sh.type === 'solid' ? M(id, name, Object.assign({flat:sh.pieces.every(p => p.k === 'box' || p.k === 'plan' || p.k === 'shell')}, sh.voids ? {cuts:sh.voids} : {}, sh.clip ? {clip:true, grain:FLAT_GRAIN[roleOf(name)]} : {})) : M(id, name, sh.clip || sh.bundles ? Object.assign(sh.clip ? {clip:true, grain:FLAT_GRAIN[roleOf(name)]} : {}, sh.bundles && roleOf(name) === 'muscle' ? {fibre:[Math.max(40, sh.bundles*7), ...(sh.tendon || [-1, 2]), 1]} : {}) : undefined); if (sh.clip){ m.clippingPlanes = C.planes; m.clipIntersection = true; } if (fades) C.mats.push(m); mats[name] = m; }
     return mats[name];
   }
   const ePt = p => { const q = pointOf(p); return eLocal(q[0], q[1], q[2]*D2R); };
@@ -1307,6 +1325,9 @@ function buildShape(part, sh){
     if (d.at[2]) g.rotateY(d.at[2]*D2R);
     return g;
   }
+  if (sh.type === 'solid'){ const m = put(SOLID.geo(sh), sh.material); if (sh.clip) m.userData.box = sh.clip;
+    if (sh.with){ const q = m.geometry.attributes.position, c = V3(); let hit = false; for (let i=0;i<q.count && !hit;i++) hit = inBox(CUT_BOX[sh.with], c.fromBufferAttribute(q, i)); m.userData.gone = hit; if (hit) vaneSets.push({build(cf){ m.visible = cf < 0.02; }}); }
+    return; }
   if ((sh.type === 'body' || sh.type === 'hollow' || sh.type === 'valve') && buildBody(part, sh, {id, N, parent, C})) return;
   if (sh.type === 'vessels' || sh.type === 'folds' || sh.type === 'threads' || sh.type === 'tube' && (sh.bundles || sh.swells || sh.deeps && !sh.bore)){ buildTissue(part, sh, {id, N, put, mat, parent, C}); return; }
   if (sh.type === 'array'){
@@ -1550,6 +1571,9 @@ function updateMovers(dt){
 }
 // where a moving part is at v (0 one position, 1 the other), in the machine's own frame
 function moverPose(mv, v){
+  if (mv.line || mv.way){      // placed by x, y and z: a turn about any line, then a shift any way
+    const m = new T.Matrix4(); if (mv.turn){ const [o, a] = mv.line; m.makeTranslation(o[0], o[1], o[2]).multiply(new T.Matrix4().makeRotationAxis(V3(a[0], a[1], a[2]), mv.turn*D2R*v)).multiply(new T.Matrix4().makeTranslation(-o[0], -o[1], -o[2])); }
+    return mv.way ? m.premultiply(new T.Matrix4().makeTranslation(mv.way[0]*v, mv.way[1]*v, mv.way[2]*v)) : m; }
   const pv = pointOf(mv.pivot || [0, 0, 0]), ph = pv[2]*D2R, P0 = eLocal(pv[0], pv[1], ph);
   const ax = mv.axis === 'axial' ? new T.Vector3(0, 1, 0) : mv.axis === 'radial' ? new T.Vector3(Math.sin(ph), 0, Math.cos(ph)) : new T.Vector3(Math.cos(ph), 0, -Math.sin(ph));
   const m = new T.Matrix4().makeTranslation(P0.x, P0.y, P0.z).multiply(new T.Matrix4().makeRotationAxis(ax, (mv.turn || 0)*D2R*v)).multiply(new T.Matrix4().makeTranslation(-P0.x, -P0.y, -P0.z));
