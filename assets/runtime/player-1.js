@@ -323,6 +323,15 @@ uniform vec4 bore[BORE];                 // round openings through a wall: phi, 
 #ifdef SLOTS
 uniform vec4 slotA; uniform vec3 slotB;  // vent slots pressed into a wall: phi from, to, s from, to; how many, open share, 1 when they run along the axis
 #endif
+#ifdef FIBRE
+uniform vec4 fib; uniform vec3 tendon;   // fibres of a muscle: lines round it, white tendon until and from (shares of its length), how strong
+#endif
+#ifdef SLANT
+uniform vec2 slant;                      // fibres in a wall: lines round it, and how much they lean along it
+#endif
+#ifdef IRIS
+uniform vec2 span;                       // an iris: its inner and outer edge
+#endif
 #ifdef FILLED
 uniform vec3 cutCol;                     // a piece cut open by the wedge shows a filled, clean face
 #endif
@@ -349,7 +358,7 @@ uniform vec3 winCol;
 ${WIN_GLSL}
 #endif
 float hair(float d, float fw){ return 1.0 - smoothstep(0.35, 1.0, d/max(fw, 1e-5)); }
-void main(){
+${FILL_GRAIN}void main(){
   #include <clipping_planes_fragment>
   #ifdef WIN_N
   float wf = max(0.7*length(fwidth(vL)), 1e-4), wq = winQ(vL, winO.z + max(winO.z, wf)); if (wq < 0.0) discard;
@@ -359,7 +368,11 @@ void main(){
   for (int i=0; i<BORE; i++){ float sb = sin(bore[i].x), cb = cos(bore[i].x), tb = vL.x*cb - vL.z*sb; if (vL.x*sb + vL.z*cb > bore[i].w && tb*tb + (vL.y - bore[i].y)*(vL.y - bore[i].y) < bore[i].z*bore[i].z) discard; }
   #endif
   #ifdef FILLED
-  if (!gl_FrontFacing){ gl_FragColor = vec4(mix(cutCol, paper, ${WHITE ? 'max(quiet, 0.45*white)' : 'quiet'}), opacity);
+  vec3 face = cutCol;
+  #if defined(GRAIN) && NUM_CLIPPING_PLANES > 0
+  if (!gl_FrontFacing) face = mix(cutCol, filledFace(cutCol), 1.0 - quiet);
+  #endif
+  if (!gl_FrontFacing){ gl_FragColor = vec4(mix(face, paper, ${WHITE ? 'max(quiet, 0.45*white)' : 'quiet'}), opacity);
   #include <colorspace_fragment>
     return; }
   #endif
@@ -424,9 +437,35 @@ ${ifWhite(`  float plainVal = max(val, 0.05);
     float gr = sin(vL.y*9.0 + sin(an*5.0 + vL.y*1.3)*1.8 + rq*6.0);
     val *= 1.0 - tex.y*0.12*smoothstep(0.55, 1.0, gr); }
   #endif
+  #ifdef FIBRE
+  float te = 0.0;
+  { float q = vUv.x*fib.x, id = mod(floor(q), fib.x), h = fract(sin(id*12.9898)*43758.5453), f = fwidth(vUv.x*fib.x)*pxr, on = 1.0 - smoothstep(0.2, 0.55, f);
+    float x = vUv.y*(5.0 + 4.0*h) + h*9.0, run = smoothstep(0.0, 0.12, fract(x))*(1.0 - smoothstep(0.55 + 0.35*h, 1.0, fract(x)));
+    te = max(1.0 - smoothstep(fib.y - 0.02 + 0.07*h, fib.y + 0.02 + 0.07*h, vUv.y), smoothstep(fib.z - 0.02 - 0.07*h, fib.z + 0.02 - 0.07*h, vUv.y));
+    val *= 1.0 - fib.w*mix(0.55, 0.22, te)*run*on*hair(abs(fract(q) - 0.5), f); val += fib.w*0.09*(1.0 - run)*on*hair(abs(fract(q + 0.5) - 0.5), f*1.6); }
+  #endif
+  #ifdef SLANT
+  { float q = atan(vL.x, vL.z)/6.2831853*slant.x + vL.y*slant.y, id = mod(floor(q), slant.x), h = fract(sin(id*12.9898)*43758.5453), f = min(fwidth(q), fwidth(fract(q + 0.5)))*pxr, x = vL.y*(0.35 + 0.3*h) + h*9.0, run = smoothstep(0.0, 0.12, fract(x))*(1.0 - smoothstep(0.55 + 0.35*h, 1.0, fract(x)));
+    val *= 1.0 - 0.4*run*(1.0 - smoothstep(0.2, 0.55, f))*hair(abs(fract(q) - 0.5), f); }
+  #endif
+  #ifdef IRIS
+  float iz = clamp((rr - span.x)/max(span.y - span.x, 1e-4), 0.0, 1.0), ic, ia = atan(vL.x, vL.z)/6.2831853;
+  { float q = ia*76.0 + 0.5*sin(iz*7.0 + sin(ia*6.2831853*9.0)*2.0), id = mod(floor(q), 76.0), h = fract(sin(id*12.9898)*43758.5453), f = min(fwidth(q), fwidth(fract(q + 0.5)))*pxr, on = 1.0 - smoothstep(0.25, 0.6, f);
+    ic = 0.34 + 0.045*sin(ia*6.2831853*23.0) + 0.02*sin(ia*6.2831853*61.0);
+    float from = iz < ic ? 0.0 : ic + 0.25*h, on2 = step(from, iz)*(1.0 - smoothstep(0.72 + 0.25*h, 0.95, iz));
+    val *= 1.0 - 0.5*on*on2*hair(abs(fract(q) - 0.5), f); val += 0.12*on*(1.0 - on2*0.6)*hair(abs(fract(q + 0.5) - 0.5), f*1.8);
+    float q2 = ia*26.0 + 0.3*h; vec2 e = vec2((fract(q2) - 0.5)*1.5, (iz - ic - 0.14)*4.2); val *= 1.0 - 0.42*(1.0 - smoothstep(0.32, 0.46, length(e)))*step(0.4, fract(sin(floor(q2)*7.13)*917.3));      // the pits beside the inner ring
+    val *= 1.0 - 0.45*(1.0 - smoothstep(0.0, 0.03, abs(iz - ic))); val *= mix(0.5, 1.0, smoothstep(0.0, 0.06, iz))*mix(1.0, 0.62, smoothstep(0.84, 0.98, iz)); }
+  #endif
 ${ifWhite(`  float marks = clamp(val/plainVal, 0.0, 1.0);   // ribs, rivets, slots: drawn on the surface, so they stay
 `)}  val = ${LOOK.tone.lift.toFixed(3)} + ${(1 - LOOK.tone.lift).toFixed(3)}*pow(max(val, 0.0), ${LOOK.tone.gamma.toFixed(3)});
   vec3 col = palette(val) * color;
+  #ifdef FIBRE
+  col = palette(val) * mix(color, tendon, te);
+  #endif
+  #ifdef IRIS
+  col = mix(col, palette(val)*vec3(0.9, 0.66, 0.36), 0.75*(1.0 - smoothstep(ic - 0.06, ic + 0.08, iz)));
+  #endif
   // hot metal glows faintly near the hot zone: glowR is [radius where it fades out, radius where it is full]
   // (either order), glowS [rise from, full at, full until, gone at] along the axis
   float gR = glowR.x <= glowR.y ? smoothstep(glowR.x, glowR.y, rr) : 1.0 - smoothstep(glowR.y, glowR.x, rr);
@@ -469,8 +508,11 @@ function metal(id, sp, o){
   if (o.bores && o.bores.length){ defines.BORE = o.bores.length; u.bore = {value:o.bores.map(b => new T.Vector4(...b))}; }
   if (o.vents){ const v = o.vents; defines.SLOTS = ''; u.slotA = {value:new T.Vector4(v.phi[0]*D2R, v.phi[1]*D2R, v.s[0], v.s[1])}; u.slotB = {value:new T.Vector3(v.count || 5, v.open ?? 0.5, v.run === 'axial' ? 1 : 0)}; }
   if (o.windows){ const W = o.windows; defines.WIN_N = W.pts.length; defines.WIN_C = W.list.length; u.winP = {value:W.pts}; u.winI = {value:W.idx}; u.winB = {value:W.box}; u.winO = W.open; u.winT = {value:W.table()}; u.winM = {value:W.map}; u.winCol = {value:CUTC.clone()}; }
+  if (o.fibre){ defines.FIBRE = ''; u.fib = {value:new T.Vector4(...o.fibre)}; u.tendon = {value:new T.Color(ROLES.tendon.c)}; }
+  if (o.slant){ defines.SLANT = ''; u.slant = {value:new T.Vector2(...o.slant)}; }
+  if (o.span){ defines.IRIS = ''; u.span = {value:new T.Vector2(...o.span)}; }
   if (WHITE) u.white = {value:0};
-  if (o.clip && !o.blade){ defines.FILLED = ''; u.cutCol = {value:sp.cap ? new T.Color(sp.cap) : CUTC.clone()}; }
+  if (o.clip && !o.blade){ defines.FILLED = ''; u.cutCol = {value:sp.cap ? new T.Color(sp.cap) : CUTC.clone()}; if (o.grain){ defines.GRAIN = GRAINS[o.grain]; u.unit = {value:GRAIN_UNIT()}; } }
   const m = new T.ShaderMaterial({uniforms:u, vertexShader:METAL_VS, fragmentShader:METAL_FS, defines,
     polygonOffset:true, polygonOffsetFactor:1, polygonOffsetUnits:1, side:o.side || (o.clip && !o.blade ? T.DoubleSide : T.FrontSide), clipping:!!o.clip});
   m.color = u.color.value; m.userData.windows = o.windows || null; m.userData.bores = o.bores && o.bores.length ? o.bores : null; m.userData.filled = !!(o.clip && !o.blade);
@@ -498,9 +540,10 @@ function capMaterial(c){ return new T.MeshBasicMaterial({color:c ? new T.Color(c
 // water show their own, and a see-through body cut across its middle keeps a see-through face, or it would hide all that is in it
 function capLook(sh){ const name = (sh.materials || [sh.material])[0], sp = ROLES[((DATA.materials || {})[name] || {}).role || name] || {}, P0 = sh.profile || [], s = P0.map(q => q[1]), r = Math.max(0, ...P0.map(q => q[0]));
   const area = Math.abs(P0.reduce((a, q, i) => { const w = P0[(i + 1) % P0.length]; return a + q[0]*w[1] - w[0]*q[1]; }, 0))/2, tall = Math.max(...s) - Math.min(...s), fat = !!sp.glass && r > 0.3*EXTENT.R && tall > 0.1*(EXTENT.s1 - EXTENT.s0) && area > 0.35*r*tall;
-  return fat ? {c:sp.cap || '#c6e4f6', see:0.3} : sp.cap ? {c:sp.cap} : null; }
-function capOf(id, look){ const p = P(id); if (!look) return p.capMat; const k = look.c + (look.see || ''); if (!p.caps[k]) p.caps[k] = lookedCap(look); return p.caps[k]; }
-function lookedCap(look){ const m = capMaterial(look.c); m.userData.look = look; m.userData.own = new T.Color(look.c); if (look.see){ m.userData.clear = true; m.opacity = look.see; m.depthWrite = false; m.side = T.DoubleSide; } return m; }
+  return fat ? {c:sp.cap || '#c6e4f6', see:0.3} : sp.cap ? {c:sp.cap, grain:sp.glass ? undefined : GRAIN_OF[roleOf(name)]} : null; }
+function capOf(id, look){ const p = P(id); if (!look) return p.capMat; const k = capKey(look); if (!p.caps[k]) p.caps[k] = lookedCap(look); return p.caps[k]; }
+const capKey = look => look.c + (look.see || '') + (look.grain || '');
+function lookedCap(look){ const m = look.grain ? grainCap(look) : capMaterial(look.c); m.userData.look = look; m.userData.own = new T.Color(look.c); if (look.see){ m.userData.clear = true; m.opacity = look.see; m.depthWrite = false; m.side = T.DoubleSide; } return m; }
 function eachCap(p, f){ f(p.capMat, CUTC, 1); Object.values(p.caps).forEach(m => f(m, m.userData.own, m.userData.look.see || 1)); }
 const RIM_VS = `varying vec3 vN; varying vec3 vV;
 void main(){ vec4 mv = modelViewMatrix*vec4(position,1.0); vN = normalize(normalMatrix*normal); vV = normalize(-mv.xyz); gl_Position = projectionMatrix*mv; }`;
@@ -522,7 +565,7 @@ function orient(loop, ccw){
   return ((a > 0) === ccw) ? loop : loop.slice().reverse();
 }
 function asLoops(prof){ return typeof prof[0][0] === 'number' ? [prof] : prof; }
-function revolveGeo(prof, phi0, dphi, segs, matOf){
+function revolveGeo(prof, phi0, dphi, segs, matOf, rim){
   const loops = asLoops(prof), pos=[], nor=[], groups={};
   const avg = (u,v) => { const x=u[0]+v[0], y=u[1]+v[1], l=Math.hypot(x,y)||1; return [x/l,y/l]; };
   loops.forEach((pr, li) => {
@@ -536,6 +579,7 @@ function revolveGeo(prof, phi0, dphi, segs, matOf){
       const base = pos.length/3;
       for (let s=0;s<=segs;s++){
         const ph = phi0 + dphi*s/segs, sn = Math.sin(ph), cs = Math.cos(ph);
+        if (rim && (rim.at[i] || rim.at[(i+1)%n])){ const w = rim.f(ph), A = rim.at[i] || [0, 0], B = rim.at[(i+1)%n] || [0, 0]; pos.push((a[0] + A[0]*w)*sn, a[1] + A[1]*w, (a[0] + A[0]*w)*cs); nor.push(na[0]*sn, na[1], na[0]*cs); pos.push((b[0] + B[0]*w)*sn, b[1] + B[1]*w, (b[0] + B[0]*w)*cs); nor.push(nb[0]*sn, nb[1], nb[0]*cs); continue; }
         pos.push(a[0]*sn, a[1], a[0]*cs); nor.push(na[0]*sn, na[1], na[0]*cs);
         pos.push(b[0]*sn, b[1], b[0]*cs); nor.push(nb[0]*sn, nb[1], nb[0]*cs);
       }
@@ -685,7 +729,8 @@ function rimGeo(W){
 }
 function shell(id, loops, mats, matOf, o){
   o = o || {};
-  const S = {id, loops, mats, matOf, ports:o.name && PORTS[o.name] || [], cut:-1, outer:!!o.outer, spool:o.spool, layer:o.layer || 'casing', segs:o.segs || 120, name:o.name};
+  const S = {id, loops, mats, matOf, ports:o.name && PORTS[o.name] || [], cut:-1, outer:!!o.outer, spool:o.spool, layer:o.layer || 'casing', segs:o.segs || 120, name:o.name, frill:o.frill};
+  S.capped = (a, b) => { let L = S.loops; if (S.frill) L = [L[0].map((p, i) => { const q = S.frill.at[i], w = q ? S.frill.f(b) : 0; return q ? [p[0] + q[0]*w, p[1] + q[1]*w].concat(p.slice(2)) : p; })].concat(L.slice(1)); const g = capGeo(L, a, b, S.ports); return o.cap && o.cap.grain && L.length === 1 ? grained(g, L[0], S) : g; };
   S.mesh = new T.Mesh(new T.BufferGeometry(), mats); S.mesh.userData.part = id; if (o.spool) S.mesh.userData.spool = o.spool;
   S.mesh.userData.outer = S.outer; engine.add(S.mesh); pickables.push(S.mesh);
   if (S.outer && !MECH){ S.rim = new T.Mesh(S.mesh.geometry, rimMat); S.mesh.add(S.rim); }   // (a finned cylinder's rims, one behind another, would turn black)
@@ -703,9 +748,9 @@ function shell(id, loops, mats, matOf, o){
     S.ra = a0; S.rb = a1; S.cut = cf;
     const open = cut > 0.002;
     const phi0 = open ? a1 : 0, dphi = open ? TAU - cut : TAU;
-    const geo = revolveGeo(S.loops, phi0, dphi, Math.max(16, Math.ceil(S.segs*dphi/TAU)), matOf);
+    const geo = revolveGeo(S.loops, phi0, dphi, Math.max(16, Math.ceil(S.segs*dphi/TAU)), matOf, S.frill);
     const old = S.mesh.geometry; S.mesh.geometry = geo; if (S.rim) S.rim.geometry = geo; old.dispose();
-    S.cap.geometry.dispose(); S.cap.geometry = open ? capGeo(S.loops, phi0, phi0+dphi, S.ports) : new T.BufferGeometry();
+    S.cap.geometry.dispose(); S.cap.geometry = open ? S.capped(phi0, phi0+dphi) : new T.BufferGeometry();
     S.cap.visible = open;
   };
   shells.push(S); return S;
@@ -1101,7 +1146,7 @@ function smoothed(g, deg){
 const SWELLS = [];
 function swell(S, sh){ const A = sh.swells.from || sh.profile, B = sh.swells.to, turned = orient(A, true)[0] !== A[0], put = L => turned ? L.slice().reverse() : L; let was = -1;
   S.copies = []; return {by:sh.swells.by, name:sh.name, now:() => was, set(v){ v = clamp(v, 0, 1); if (Math.abs(v - was) < 2e-3 && !(v !== was && (v === 0 || v === 1))) return; was = v;
-    S.loops = [put(A.map((a, i) => [a[0] + (B[i][0] - a[0])*v, a[1] + (B[i][1] - a[1])*v].concat(a.slice(2))))]; S.ra = undefined; S.build(cutFrac); S.copies.forEach(f => f()); }}; }
+    S.loops = [put(A.map((a, i) => [a[0] + (B[i][0] - a[0])*v, a[1] + (B[i][1] - a[1])*v].concat(a.slice(2))))]; S.ra = undefined; S.build(cutFrac); S.copies.forEach(f => f()); (S.each || []).forEach(f => f()); }}; }
 // a limb: a tube that is thicker and thinner along its line, whole or hollow. How thick it is between two points: smooth, and
 // never beyond the values it runs between
 function limbAt(R, u){ const n = R.length, i = clamp(Math.floor(u), 0, n - 2), w = u - i, d = k => R[k+1] - R[k], lean = k => { if (k === 0 || k === n - 1) return d(Math.min(k, n - 2)); const a = d(k - 1), b = d(k); return a*b > 0 ? 2*a*b/(a + b) : 0; };
@@ -1130,14 +1175,15 @@ function buildShape(part, sh){
     const authored = [sh.profile].concat(sh.holes || []);
     const loops = authored.map((l, i) => orient(l, i === 0));
     const bores = sh.name && PORTS[sh.name] ? PORTS[sh.name].filter(o => o.bore !== false).map(o => [o.phi*D2R, o.s, portBore(o), portMouth(o, loops[0])]) : null;
-    const windows = sh.windows ? windowsOf(sh, sh.profile) : undefined, mats = (sh.materials || [sh.material]).map(m => M(id, m, {bores, vents:sh.vents, windows})), matOf = matOfFaces(sh, loops, authored);
+    const reach = L => [Math.min(...L.map(p => p[0])), Math.max(...L.map(p => p[0]))], look0 = roleOf(sh.material), top = reach(sh.profile)[1], extra = look0 === 'iris' ? {span:reach(sh.profile)} : look0 === 'muscle' ? {slant:[Math.round(TAU*top/(0.2*GRAIN_UNIT())), 1.4/GRAIN_UNIT()]} : {};
+    const windows = sh.windows ? windowsOf(sh, sh.profile) : undefined, mats = (sh.materials || [sh.material]).map(m => M(id, m, Object.assign({bores, vents:sh.vents, windows}, extra))), matOf = matOfFaces(sh, loops, authored);
     if (sh.whole && !sh.swells){
-      const m = solid(id, revolveGeo(loops, 0, TAU, sh.segments || 64, matOf), mats.length > 1 ? mats : mats[0], parent === engine ? engine : parent, {spool:sh.spool});
+      const m = solid(id, revolveGeo(loops, 0, TAU, sh.segments || (sh.scallop ? 240 : 64), matOf, scallopOf(sh, loops[0])), mats.length > 1 ? mats : mats[0], parent === engine ? engine : parent, {spool:sh.spool});
       N.meshes.push(m); return;
     }
-    const S = shell(id, loops, mats, matOf, {outer:sh.outer, spool:sh.spool, layer:sh.layer || (sh.swells ? 'none' : undefined), segs:sh.segments || 120, name:sh.name, inner:sh.inner, cap:capLook(sh), windows, lensMats:windows && (sh.materials || [sh.material]).map(m => M(id, m))});
+    const S = shell(id, loops, mats, matOf, {outer:sh.outer, spool:sh.spool, layer:sh.layer || (sh.swells ? 'none' : undefined), segs:sh.segments || (sh.scallop ? 6*sh.scallop.count : 120), frill:scallopOf(sh, loops[0]), name:sh.name, inner:sh.inner, cap:capLook(sh), windows, lensMats:windows && (sh.materials || [sh.material]).map(m => M(id, m))});
     if (sh.outer) outerParts.add(id);
-    if (sh.swells) SWELLS.push(swell(S, sh));
+    if (sh.swells) SWELLS.push(swell(S, sh)); if (extra.span) (S.each || (S.each = [])).push(() => { const q = reach(S.loops[0]); mats[0].uniforms.span.value.set(q[0], q[1]); });
     N.shells.push(S); return;
   }
   if (sh.type === 'lathe'){
@@ -1213,7 +1259,7 @@ function buildShape(part, sh){
   const phiSpan = g => { g.computeBoundingBox(); const p = g.attributes.position, A = []; for (let i=0;i<p.count;i++) if (Math.hypot(p.getX(i), p.getZ(i)) > 1e-4) A.push(Math.atan2(p.getX(i), p.getZ(i))); if (!A.length) return [0, 0]; const m = Math.atan2(A.reduce((s, a) => s + Math.sin(a), 0), A.reduce((s, a) => s + Math.cos(a), 0)); return [m, Math.max(...A.map(a => Math.abs(angDiff(a, m))))]; };
   const mats = {};
   function mat(name){
-    if (!mats[name]){ const m = M(id, name, sh.clip ? {clip:true} : undefined); if (sh.clip){ m.clippingPlanes = C.planes; m.clipIntersection = true; } if (fades) C.mats.push(m); mats[name] = m; }
+    if (!mats[name]){ const m = M(id, name, sh.clip || sh.bundles ? Object.assign(sh.clip ? {clip:true, grain:FLAT_GRAIN[roleOf(name)]} : {}, sh.bundles && roleOf(name) === 'muscle' ? {fibre:[Math.max(40, sh.bundles*7), ...(sh.tendon || [-1, 2]), 1]} : {}) : undefined); if (sh.clip){ m.clippingPlanes = C.planes; m.clipIntersection = true; } if (fades) C.mats.push(m); mats[name] = m; }
     return mats[name];
   }
   const ePt = p => { const q = pointOf(p); return eLocal(q[0], q[1], q[2]*D2R); };
@@ -1241,6 +1287,7 @@ function buildShape(part, sh){
     if (d.at[2]) g.rotateY(d.at[2]*D2R);
     return g;
   }
+  if (sh.type === 'vessels' || sh.type === 'folds' || sh.type === 'threads' || sh.type === 'tube' && (sh.bundles || sh.deeps && !sh.bore)){ buildTissue(part, sh, {id, N, put, mat, parent, C}); return; }
   if (sh.type === 'array'){
     const n = sh.count, from = sh.from ?? 0, to = sh.to ?? 360, phase = sh.phase || 0, angle = k => (from + (to - from)*(k + phase)/n);
     if (sh.shapes.length === 1 && !sh.merge){

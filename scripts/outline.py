@@ -11,6 +11,7 @@ import math
 import mech as MX
 import moves as MV
 import soft as SF
+import tissue as TI
 
 CLEAR = {"glass", "plastic-clear", "clear-tissue", "jelly", "water"}       # roles that are truly see-through: they hide nothing
 W, H = 1280, 800
@@ -224,9 +225,15 @@ def sample_parts(d, step_len, n_round, solid=False, sweep=False, outline=False):
 
     for part in d.get("parts", []):
         pid = part.get("id")
-        for sh in part.get("shapes", []):
+        for sh in [x for s_ in part.get("shapes", []) for x in (TI.stand_in(s_) if s_.get("type") in ("folds", "threads") else (s_,))]:
             t = sh.get("type")
             n_before = len(out)
+            if outline and (sh.get("_in") or t == "vessels"):       # they lie on or in a wall that is sampled itself
+                continue
+            if t == "vessels":
+                for q in TI.points(sh, solid):
+                    add(q + (pid,))
+                continue
             if t == "pool":          # water in a tank, half full: its outer side and its surface
                 up = lambda r, h: math.acos(max(-1.0, min(1.0, -h / r))) if r > 1e-6 else 0.0
                 rad = lambda x, s: 0.0 if x is None else F.radius(x if not isinstance(x, str) else {"wall": x}, s)

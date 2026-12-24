@@ -32,6 +32,7 @@ import start as SR  # noqa: E402
 import moves as MV  # noqa: E402
 import mech as MX  # noqa: E402
 import soft as SF  # noqa: E402
+import tissue as TI  # noqa: E402
 import solids as SO  # noqa: E402
 import steam as ST  # noqa: E402
 import windows as WN  # noqa: E402
@@ -47,7 +48,8 @@ ROLES = ["paint", "paint-cowl", "paint-inner", "acoustic-panel", "casing", "fram
          "muscle", "tendon", "bone", "cartilage", "fat", "skin", "membrane", "tissue", "tissue-dark", "tissue-white", "gland", "nerve", "artery", "vein", "iris", "jelly", "clear-tissue",
          "rock", "rock-dark", "soil", "lava", "water"]
 SHAPE_TYPES = ["revolve", "lathe", "blades", "array", "tube", "coil", "ring", "box", "cylinder", "cone", "sphere", "plate", "loft", "flame", "spray",
-               "contents", "knife", "toothed", "knob", "spout", "handle", "housing", "stand", "port", "guard", "cam", "roller", "gear", "charge", "spark", "pool"]
+               "contents", "knife", "toothed", "knob", "spout", "handle", "housing", "stand", "port", "guard", "cam", "roller", "gear", "charge", "spark", "pool",
+               "coats", "vessels", "folds", "threads"]
 QTYPES = ["table", "lag", "sum", "pow", "abs", "pos", "mul", "latch", "state", "cycle", "port"]
 MOVE_SHAPES = {"box", "cylinder", "cone", "sphere", "knob", "spout", "handle", "plate", "tube", "ring", "lathe", "array", "knife", "toothed"}
 FLOW_KINDS = ["cold", "gas", "hot", "liquid", "electric", "oil", "smoke", "powder", "steam", "blood-red", "blood-blue", "light"]
@@ -387,10 +389,12 @@ SHAPE_KEYS["pool"] = ({"type", "name", "outer", "inner", "from", "to", "by", "li
 SHAPE_KEYS["spark"] = ({"type", "name", "at", "size", "by"}, {"type", "at", "size", "by"})
 for k_ in MX.FRAMED[:12]:       # these may stand about another axis or ride a link
     SHAPE_KEYS[k_] = (SHAPE_KEYS[k_][0] | {"about", "rides"}, SHAPE_KEYS[k_][1])
-for k_, more_ in (("revolve", {"clip"}), ("tube", {"bore"}), ("plate", {"holes"}), ("coil", {"squeeze", "at"})):
+for k_, more_ in (("revolve", {"clip", "scallop"}), ("tube", {"bore", "bundles", "tendon", "ends", "roll", "hugs", "sheath"}), ("plate", {"holes"}), ("coil", {"squeeze", "at"})):
     SHAPE_KEYS[k_] = (SHAPE_KEYS[k_][0] | more_, SHAPE_KEYS[k_][1])
+for k_, v_ in TI.NEW.items():
+    SHAPE_KEYS[k_] = v_
 for k_ in SHAPE_KEYS:
-    if k_ not in ("contents", "flame", "spray", "charge", "spark", "pool"):
+    if k_ not in ("contents", "flame", "spray", "charge", "spark", "pool", *TI.NEW):
         SHAPE_KEYS[k_] = (SHAPE_KEYS[k_][0] | {"loose"}, SHAPE_KEYS[k_][1])
 LIQUID_LOOKS = ["water", "milk", "juice", "smoothie", "soup", "oil", "coffee", "blood", "blood-blue", "lava", "none"]
 MOTIONS = ["still", "vortex", "circulate", "boil", "drain"]
@@ -403,6 +407,13 @@ def check_shape(R, C, path, sh, pid, extents):
         return
     t = sh["type"]
     allowed, req = SHAPE_KEYS[t]
+    if t in TI.NEW:         # checked and worked out before (tissue.expand)
+        if isinstance(sh.get("name"), str):
+            C.names.setdefault(sh["name"], []).append((t, sh))
+        mat_ok(R, C, path + "/material", sh.get("material"))
+        if isinstance(sh.get("swells"), dict) and sh["swells"].get("by") not in C.quantities:
+            R.err(path + "/swells/by", "unknown quantity %r" % (sh["swells"].get("by"),), "Name the quantity of the shape they are tied to.")
+        return
     check_keys(R, path, sh, allowed, req)
     if any(k in sh for k in ("about", "rides")) or isinstance(sh.get("spool"), str) and isinstance(C.d.get("spools"), dict) and isinstance(C.d["spools"].get(sh["spool"]), dict) and "axis" in C.d["spools"][sh["spool"]]:
         extents = []        # measured about its own axis: the machine's size is taken when everything stands in its place
@@ -1283,6 +1294,8 @@ def _sample(d, ext, dist, fine):
     with MV.resting(d):
         parts = OL.sample_parts(d, step_len, n_round, sweep=True, outline=True) + NM.bevels(d, step_len, 4 / px)      # a rim of a few pixels is lost in the margin
     parts = parts + OL.moved(d, parts, 0.1 * max(ext[1] - ext[0], 2 * ext[2]))        # a lid that opens takes room when it stands open
+    if fine and any(sh.get("radii") for p in d["parts"] for sh in p["shapes"]):
+        parts = TI.outside(d, parts, 0.35 * step_len)
     if not fine and len(parts) > 4000:   # the coarse search needs only one point per small cell of the outline
         cell = max(ext[1] - ext[0], 2 * ext[2]) / 85
         keep, seen_ = [], set()
@@ -1470,15 +1483,35 @@ BENT = [0]          # how freely the last layout's lines run: 0 clear of all tex
 LINES = [0.0]       # how good the last layout with places on both sides was: the length of its lines, more when one side has most
 
 
+def larger(C, d, ext, got, coarse):
+    """a body with limbs reaches far to some sides and not to others: moved a little on the page, or along its axis, it may
+    stand larger than _frame's few tries have found"""
+    mid, L, hint = (ext[0] + ext[1]) / 2, ext[1] - ext[0], [0]
+    for g in (0.88, 0.91, 0.94, 0.97):
+        for c in (mid, mid + 0.05 * L, mid - 0.05 * L):
+            for off in ((0.0, 20.0), (-40.0, 20.0), (0.0, 0.0), (-40.0, 0.0), (0.0, -20.0)):
+                dist = got[1] * g
+                q = Scene(d, ext, c, dist, off=off, cache=coarse)
+                if not q.fits(hint) or not layout_labels(Report(), C, d, ext, c, dist, q, off):
+                    continue
+                q = Scene(d, ext, c, dist, fine=True, off=off)
+                s_ = None if q.problems(first_only=True) else layout_labels(Report(), C, d, ext, c, dist, q, off)
+                if s_:
+                    return c, round(dist, 3), off, q, s_
+    return got
+
+
 def frame_subject(R, C, d, ext):
     """the framing (see _frame), and then its place in the room between the columns: a drawing that leaves a blank band beside
     the left column is centred, with labels on both sides of it, as large as that allows"""
     got = _frame(R, C, d, ext)
     if not got or "distance" in (d.get("view") or {}) or any(l.get("slot") for l in d["labels"]) or OL.ORIENT["up"]:      # (a standing machine has labels on both sides as it is)
         return got
-    c, dist, off, sc, slots = got
     base = OL.auto_distance(ext)
     coarse = sample_cache(d, ext, base, fine=False)
+    if any(sh.get("radii") for p in d["parts"] for sh in p["shapes"]):
+        got = larger(C, d, ext, got, coarse)
+    c, dist, off, sc, slots = got
 
     def across(s):
         """where the drawing begins on the left, and where its middle is (see heart)"""
@@ -2561,7 +2594,7 @@ class Sight:
     def __init__(self, d, ext):
         self.L = max(ext[1] - ext[0], 2 * ext[2])
         m = d.get("_mech")
-        self.nodes = [n for n in SO.nodes_of(d, self.L / 30) if n.sh["type"] not in (("blades", "coil") if OL.ORIENT["face"] else ("blades", "ring", "coil")) and not (OL.ORIENT["face"] and n.sh["type"] == "knife" and n.sh.get("spool")) and DT.role_of(d, (n.sh.get("materials") or [n.sh.get("material")])[0]) not in OL.CLEAR]
+        self.nodes = [n for n in SO.nodes_of(d, self.L / 30) if n.sh["type"] not in (("blades", "coil", "threads") if OL.ORIENT["face"] else ("blades", "ring", "coil", "threads")) and not (OL.ORIENT["face"] and n.sh["type"] == "knife" and n.sh.get("spool")) and DT.role_of(d, (n.sh.get("materials") or [n.sh.get("material")])[0]) not in OL.CLEAR]
 
         for n in self.nodes:        # one that moves between two positions: asked where it stands in the view at hand
             if n.sh.get("_move"):
@@ -3615,9 +3648,15 @@ def _validate(d):
     draft = SR.still(R, d)
     import copy
     d = copy.deepcopy(d)       # housings and stands become plain shapes; the author's data stays as it is
+    within = TI.coats(R, d, check_keys)
+    TI.sheaths(R, d, check_keys)
     SF.curved(R, d)
     if R.errors or not EX.expand(R, d, check_keys) or not BL.expand(R, d, check_keys):
         return R, None
+    if any(sh.get("type") in TI.NEW or "scallop" in sh for p in d["parts"] for sh in p.get("shapes") or [] if isinstance(sh, dict)):
+        TI.expand(R, d, OL.Frame(d), check_keys)
+        if R.errors:
+            return R, None
     still = without_control(R, d)
     shelves = {(i, j): sh.pop("_shelves") for i, p in enumerate(d["parts"]) for j, sh in enumerate(p["shapes"]) if "_shelves" in sh}      # only for a message
     C = Ctx(d)
@@ -4316,6 +4355,9 @@ def _validate(d):
             return R, None
     EX.plan_cuts(R, d)
     out = copy.deepcopy(d)
+    inner = [sh for p in out["parts"] for sh in p["shapes"] if sh.get("name") in within]
+    for sh in inner:
+        sh["_in"] = True
     out.pop("starter", None)
     if "systems" in out:
         SY.colour(out)
@@ -4372,6 +4414,10 @@ def _validate(d):
     n_detail = DT.apply(out, ext_t[2])
     MV.attach(out, OL.Frame(out), max(ext_t[1] - ext_t[0], 2 * ext_t[2]))
     tie_moving(out)
+    bare_ = TI.plain(out, DT.role_of)
+    if bare_ is not None:
+        R.warn("parts", "this body has little fine structure (%s): beside a machine's blades and pipes it looks empty" % (", ".join(bare_) or "none"),
+               "Give it what the real one has, at least three kinds: `vessels` over a wall, `folds` along it, a wall in `coats`, muscles as limbs, a nerve in its `sheath`, `threads`; each takes a few numbers (spec, Tissue and limbs).")
     if n_detail:
         SO.check(Report(), out, ext_t)      # an added detail that the cut would leave hanging is left out
     MV.use(out, (MV.stands(out, None) or [None])[0])
@@ -4419,6 +4465,9 @@ def _validate(d):
     held = what_holds(R, C, out, ext_t, center, dist, off, free) if fill_of(scene) < FILL_WARN else None
     n_thumbs = TH.make(out, center, dist, off)
     out.pop("_boxy", None)
+    for sh in inner:
+        sh.pop("_in")
+    TI.on_walls(out)
     MV.detach(out)
     if "_ext" in out:
         out["extent"] = [round(v, 3) for v in out.pop("_ext")]

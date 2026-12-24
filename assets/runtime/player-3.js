@@ -243,8 +243,12 @@ const LENS = STEPS.every(S => S.lens) ? (function(){
   const openMats = new Map(), FLAT = MECH ? [new T.Plane(), new T.Plane()] : null;
   if (FLAT){ const a0 = HALF[0]*D2R, a1 = HALF[1]*D2R; FLAT[0].set(new T.Vector3(-Math.cos(a0), 0, Math.sin(a0)), 0).applyMatrix4(engine.matrixWorld); FLAT[1].set(new T.Vector3(Math.cos(a1), 0, -Math.sin(a1)), 0).applyMatrix4(engine.matrixWorld); }
   function openMat(m){ if (!FLAT || Array.isArray(m) || !(m.clippingPlanes && m.clippingPlanes.length)) return m; if (!openMats.has(m)){ if (m.userData.clear){ m.userData.lensPlanes = FLAT; openMats.set(m, m); } else { const c = m.clone(); c.uniforms.pxr = PXR; c.uniforms.opacity = {value:1}; c.uniforms.quiet = {value:0}; if (WHITE) c.uniforms.white = {value:0}; c.clippingPlanes = FLAT; c.clipIntersection = true; c.userData = Object.assign({}, m.userData); c.color = c.uniforms.color.value; openMats.set(m, c); } } return openMats.get(m); }
-  function copyOf(src, vi){ const m = new T.Mesh(src.geometry, openMat(src.material)); m.position.copy(src.position); m.quaternion.copy(src.quaternion); m.scale.copy(src.scale); m.userData.part = src.userData.part; return own(m, src.parent, vi); }
-  const capM = capMaterial(), lensCaps = {}, lensCap = look => lensCaps[look.c + (look.see || '')] || (lensCaps[look.c + (look.see || '')] = lookedCap(look));
+  // vessels and folds on a wall: cut by the half section when their wall is, whole when it is whole
+  const wallMats = new Map(), WEDGE = [new T.Plane(), new T.Plane()];
+  { const a0 = HALF[0]*D2R, a1 = HALF[1]*D2R; WEDGE[0].set(new T.Vector3(-Math.cos(a0), 0, Math.sin(a0)), 0).applyMatrix4(engine.matrixWorld); WEDGE[1].set(new T.Vector3(Math.cos(a1), 0, -Math.sin(a1)), 0).applyMatrix4(engine.matrixWorld); }
+  function wallMat(m, cut){ const k = m.uuid + !!cut; if (!wallMats.has(k)){ const c = m.clone(); c.uniforms.pxr = PXR; c.uniforms.opacity = {value:1}; c.uniforms.quiet = {value:0}; if (WHITE) c.uniforms.white = {value:0}; c.clipping = !!cut; c.clippingPlanes = cut ? WEDGE : []; c.clipIntersection = !!cut; c.userData = Object.assign({}, m.userData); c.color = c.uniforms.color.value; wallMats.set(k, c); } return wallMats.get(k); }
+  function copyOf(src, vi, cut){ const m = new T.Mesh(src.geometry, src.userData.wall ? wallMat(src.material, cut) : openMat(src.material)); m.position.copy(src.position); m.quaternion.copy(src.quaternion); m.scale.copy(src.scale); m.userData.part = src.userData.part; if (src.userData.fine) m.userData.noInk = true; return own(m, src.parent, vi); }
+  const capM = capMaterial(), lensCaps = {}, lensCap = look => lensCaps[capKey(look)] || (lensCaps[capKey(look)] = lookedCap(look));
   // the half section, brought to the pipe that grows out of this wall (as the big drawing's cut is)
   function wedgeFor(ports){ let w = HALF.slice(); ports.forEach(o => { const p = o.phi; if (p > w[0] + 1 && p < w[1] - 1){ if (p - w[0] < w[1] - p) w = [p, w[1]]; else w = [w[0], p]; } }); return w; }
   function portOf(S, vi, half){
@@ -255,10 +259,10 @@ const LENS = STEPS.every(S => S.lens) ? (function(){
     if (wedge) wedge = wedgeFor(S.ports);
     const open = !!wedge, a0 = open ? wedge[0]*D2R : 0, a1 = open ? wedge[1]*D2R : 0;
     const phi0 = open ? a1 : 0, dphi = open ? TAU - (a1 - a0) : TAU;
-    const m = new T.Mesh(revolveGeo(S.loops, phi0, dphi, Math.max(24, Math.ceil(S.segs*1.5*dphi/TAU)), S.matOf), S.lensMats || S.mats); m.userData.part = S.id;
+    const m = new T.Mesh(revolveGeo(S.loops, phi0, dphi, Math.max(24, Math.ceil(S.segs*1.5*dphi/TAU)), S.matOf, S.frill), S.lensMats || S.mats); m.userData.part = S.id;
     own(m, engine, vi);
-    let c = null; if (open){ c = new T.Mesh(capGeo(S.loops, phi0, phi0 + dphi, S.ports), S.look ? lensCap(S.look) : capM); c.userData.part = S.id; if (S.look && S.look.see){ c.userData.noInk = true; c.renderOrder = 2; } own(c, engine, vi); }
-    if (S.copies) S.copies.push(() => { m.geometry.dispose(); m.geometry = revolveGeo(S.loops, phi0, dphi, Math.max(24, Math.ceil(S.segs*1.5*dphi/TAU)), S.matOf); if (c){ c.geometry.dispose(); c.geometry = capGeo(S.loops, phi0, phi0 + dphi, S.ports); } });
+    let c = null; if (open){ c = new T.Mesh(S.capped(phi0, phi0 + dphi), S.look ? lensCap(S.look) : capM); c.userData.part = S.id; if (S.look && S.look.see){ c.userData.noInk = true; c.renderOrder = 2; } own(c, engine, vi); }
+    if (S.copies) S.copies.push(() => { m.geometry.dispose(); m.geometry = revolveGeo(S.loops, phi0, dphi, Math.max(24, Math.ceil(S.segs*1.5*dphi/TAU)), S.matOf, S.frill); if (c){ c.geometry.dispose(); c.geometry = S.capped(phi0, phi0 + dphi); } });
     return m;
   }
   const flameGroups = new Map();
@@ -268,9 +272,9 @@ const LENS = STEPS.every(S => S.lens) ? (function(){
     N.rows.forEach(m => { if (atOk(m.userData.s)) ringOf(m, vi, !!item.clip); });
     N.shells.forEach(S => shellOf(S, vi, item.section ? HALF : null));
     (N.ports || []).forEach(S => portOf(S, vi, !!item.section));
-    N.meshes.forEach(m => copyOf(m, vi));
+    N.meshes.forEach(m => copyOf(m, vi, item.section));
     N.arrays.forEach(A => { if (item.only && A.geoOf){ own(new T.Mesh(A.geoOf(item.only), A.material), A.mesh.parent, vi).userData.part = A.mesh.userData.part; }
-      else if (A.geoOf) copyOf(A.mesh, vi); else { const m = new T.InstancedMesh(A.mesh.geometry, A.mesh.material, A.mesh.count); m.instanceMatrix.copy(A.mesh.instanceMatrix); m.count = A.mesh.count; own(m, A.mesh.parent, vi); } });
+      else if (A.geoOf) copyOf(A.mesh, vi); else { const m = new T.InstancedMesh(A.mesh.geometry, A.mesh.userData.wall ? wallMat(A.mesh.material, item.section) : A.mesh.material, A.mesh.count); m.instanceMatrix.copy(A.mesh.instanceMatrix); m.count = A.mesh.count; own(m, A.mesh.parent, vi); } });
     (N.live || []).forEach(src => { const m = new T.InstancedMesh(src.geometry, src.material, src.count); m.instanceMatrix = src.userData.lensMatrix || src.instanceMatrix;
       if (src.instanceColor) m.instanceColor = src.instanceColor; m.userData.part = src.userData.part; m.renderOrder = src.renderOrder; own(m, src.parent, vi); });
     N.glows.forEach(G => {

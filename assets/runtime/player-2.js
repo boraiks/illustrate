@@ -295,7 +295,7 @@ function anchorVisible(id, wpt){
     if (!h.object.visible || cutAway(h)) continue;
     const m0 = Array.isArray(h.object.material) ? h.object.material[0] : h.object.material, glass = !!(m0 && m0.userData && m0.userData.clear);
     if (h.object.userData.part === id && (glass || blocks(h.object))){ mine = Math.min(mine, h.distance); break; }
-    if (glass || !blocks(h.object)) continue;   // what stands behind glass can be seen
+    if (glass || !blocks(h.object) || h.object.userData.fine) continue;   // what stands behind glass, or behind fine threads, can be seen
     other = Math.min(other, h.distance); break;
   }
   return mine <= other || other > dist - 0.5;

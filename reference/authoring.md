@@ -137,11 +137,12 @@ A drill, a vacuum cleaner or a leaf blower is a round case with something at its
 ## 5h. Organs
 
 1. **Choose the cut that anatomy books choose** (an eye from top to bottom, a heart from the front) and say in `drawingLabel` which side is seen: a left eye, from the temple. Then up, down, left and right are fixed for every vessel, muscle and nerve.
-2. **Trace a section drawing**: the outline first, in millimetres, then each coat inside it with a cut layer of its own. A thin coat may be drawn two or three times too thick, so that it can be seen; an order or a side is never changed.
+2. **Trace a section drawing**: the outline first, in millimetres, then its `coats` from the outside in. A thin coat may be drawn two or three times too thick, so that it can be seen, and a label says so; an order or a side is never changed.
 3. **Give each tissue its role** (`muscle`, `bone`, `nerve`, `artery`, `vein`) and keep to it: red is blood from the lungs, blue is blood going back to them.
-4. **What moves is the point**: a chamber that squeezes, a pupil that narrows. Use `swells`, slowly enough to watch, and let a step `sweep` it.
-5. **What the body looks at, hears or carries** may stand beside the organ, small and `loose` (a candle before an eye).
-6. **Say what is left out**, and never a word about illness unless it is the topic: no advice, no cures.
+4. **Fill it with fine structure**: go over every large plain surface and ask what the real one has there: `vessels` (from which side do they come?), `folds` (how many?), `threads`, muscles as flat straps with their tendons, a nerve in its `sheath`. Look up the count and the side.
+5. **What moves is the point**: a chamber that squeezes, a pupil that narrows. Use `swells`, slowly enough to watch, and let a step `sweep` it.
+6. **What the body looks at, hears or carries** may stand beside the organ, small and `loose` (a candle before an eye).
+7. **Say what is left out** (a muscle cut away with the near half), and never a word about illness unless it is the topic: no advice, no cures.
 
 ## 6. Motion
 

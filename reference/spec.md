@@ -19,7 +19,7 @@ This page is long because it is complete. `py scripts/start.py KIND subject.json
 | a piston pushed to and fro by hand (a bicycle pump, a soap pump, a syringe) | A piston moved by hand; the tables parts[].move, motion.events, charge |
 | a hull or a body with rooms | Windows; the tables revolve.windows and pool |
 | a thing that stands still, with no motor (a thermos, a volcano) | A body that stands still |
-| an organ, a joint, a bone, a tooth | A body that stands still; Tissue and limbs; Likeness; the tables revolve.swells, tube, likeness |
+| an organ, a joint, a bone, a tooth | A body that stands still; Tissue and limbs; Likeness; the tables coats, vessels, folds, threads, revolve.swells, tube, likeness |
 | a second box that shows a change or compares kinds | Strips and rows |
 
 Skip unless a message sends you there: the older scenes, a scene, scene.place, scene.items, view, steps[].lens by hand, steps[].thumb. Common validator messages, near the end, is for looking up.
@@ -41,7 +41,7 @@ Leave these out; the build fills them in and prints what it chose:
 
 - <!-- guide: - -->**Framing** (`view`): the largest drawing that keeps 16 px clear of every page block in every view (the opening page, the opening page turned to its limits, every step with its camera, cut, flows and red marks), trying centres along the axis and moving the drawing up, down, left or right. **The machine stands in the middle of the page's free stage** (between the text on the left and the controls on the right, between the labels above it and the step thumbnails), and the labels, the boxes and the close-up are ranged round it: of the places where it fits at this size, or up to 5% smaller, it takes the one nearest the middle. What counts is its body: the middle lies half-way between the middle of its outline, without a cord, a mast or a tip, and the point where its silhouette would balance. A tall or short machine has labels on both sides. It reports how much of the stage the drawing fills and warns below 40%.<!-- /guide --><!-- guide says: the framing (`view`): the largest drawing that fits every view and step, with the body of the machine in the middle of the page; it reports how much of the stage is filled -->
 - <!-- guide: - -->**Label slots**: chosen with the framing so that no leader crosses another or runs through text, and every label keeps 16 px from every block and mark.<!-- /guide --><!-- guide says: label slots and leaders, step thumbnails, the cameras of close-ups, names for unnamed shapes (`partid-1`) -->
-- **Automatic detail** (`detail`, on by default): seams and rivet rows on painted metal skins, seams on painted shells, ribs on large casings, bolt circles on flanges, vent slots (pressed into the wall itself) and screws on plastic housings, a rubber grip with screws on plastic plates that are handles, not walls, clamps on pipes, a lip on a loft's mouth, stripes on turning shafts. Deterministic, never overriding what you wrote. `"detail": "off"` on the file or on one part removes it.
+- **Automatic detail** (`detail`, on by default): seams and rivet rows on painted metal skins, seams on painted shells, ribs on large casings, bolt circles on flanges, vent slots (pressed into the wall itself) and screws on plastic housings, a rubber grip with screws on plastic plates that are handles, not walls, clamps on pipes, a lip on a loft's mouth, stripes on turning shafts<!-- guide: organ -->; on tissue, bundles and tendons for muscles, cords for nerves<!-- /guide -->. It never overrides what you wrote. `"detail": "off"` on the file or on one part removes it.
 - <!-- guide: - -->**Thumbnails**: steps without `thumb` get one drawn from the machine's own silhouette, with the step's parts in yellow and its key mark (air in, a turn, heat, a squeeze, air out).<!-- /guide -->
 - <!-- guide: - -->**Lens cameras**: a lens asked for in words (`look`) is aimed by the build, and every step's close-up is checked: the step's parts must fill enough of the lens where nothing else covers them.<!-- /guide -->
 - <!-- guide: - -->**Shape names**: unnamed shapes are called `partid-1`, `partid-2`, ...<!-- /guide -->
@@ -57,7 +57,7 @@ A material names a `role` and may add `seams`, `ribs`, `rivets`; a shape may als
 - Blades: `fan-blade`, `blade-light`, `blade-dark`, `blade-hot`, `blade-warm`, `vane`, `vane-hot`, `vane-light`.
 - <!-- guide: round crank -->Hot metal in an engine: `liner`, `disc-warm`, `disc-hot`, `plug` (and the `-hot`, `-warm` blades) warm up inside the `motion.glow` region.<!-- /guide -->
 - See-through: `glass`, `plastic-clear`<!-- guide: box still organ -->, `water` (a `plate` or `box` of it in a square tank)<!-- /guide --> are truly transparent, tinted, brighter at the rim; what is inside shows through them and they hide nothing in a close-up.
-- <!-- guide: organ -->Tissue, in the colours of anatomy books, each with a cut face of its own: `muscle` (red-brown), `tendon`, `bone` (ivory), `cartilage` (pale blue-white), `fat` (yellow), `skin`, `membrane` (a thin pink lining), `tissue`, `tissue-dark`, `tissue-white`, `gland`, `nerve` (yellow), `artery` (red), `vein` (blue), `iris`; and see-through: `clear-tissue` (a cornea, a lens), `jelly` (all but invisible).<!-- /guide -->
+- <!-- guide: organ -->Tissue, in the colours of anatomy books, each with a cut face of its own: `muscle` (red-brown), `tendon`, `bone` (ivory), `cartilage` (pale blue-white), `fat` (yellow), `skin`, `membrane` (a thin pink lining), `tissue`, `tissue-dark`, `tissue-white`, `gland`, `nerve` (yellow), `artery` (red), `vein` (blue), `iris`; the cut face shows the grain of each (fibres in muscle, sponge in bone, lobes in fat, layers in a lining, cut vessels in `tissue-dark`); and see-through: `clear-tissue` (a cornea, a lens), `jelly` (all but invisible).<!-- /guide -->
 - <!-- guide: still -->Ground: `rock`, `rock-dark`, `soil`, `lava`.<!-- /guide -->
 - Others: `rubber`, `ceramic`, `wood`, `mica`, `bread`, `toast`, `oil` (amber, for oil that stands in a sump or a tray and is drawn as a plate), `hot-wire`. `hot-wire` is a heating element: it glows red, then orange and yellow, with a haze, as `motion.glow.by` rises, wherever it is, in the drawing and in the lens.
 
@@ -66,6 +66,7 @@ A material names a `role` and may add `seams`, `ribs`, `rivets`; a shape may als
 - Bodies: `housing` (give its outside, a thickness and a layer: it comes with a floor, and takes shelves, feet and vents) for every case, base or tank of a machine; `port` (a pipe or boss that grows out of a wall with a rounded joint, opens into it and is cut in half with it) for every inlet, outlet and stub; `stand` (feet shaped to the body, on a plate) under a machine that lies down. Use these before tracing your own.
 - Turned shapes: `revolve` (a closed profile turned round the axis, cut by its `layer`), `lathe` (an open profile turned whole), `blades` (rows), `loft` (a hollow shell whose section goes from round to a flat slot; whole unless it names a `layer`).
 - Placed pieces: `box`, `cylinder`, `cone`, `sphere` (each may lean with `tilt`, `turn`, `offset`, and turn with a `spool`), `plate` (a flat outline with a thickness: a bracket, a fin), `array` (copies round the axis), `tube`, `ring`, `coil`, `flame`, `spray`.
+- <!-- guide: organ -->Fine structure of tissue: `coats` (a wall in layers), `vessels` (a tree that branches over a wall), `folds` (ridges along a wall or round a ring), `threads` (fine ones between two rings). A few numbers draw hundreds of pieces: see Tissue and limbs.<!-- /guide -->
 - <!-- guide: rooms -->Water in a tank of a machine that lies down: `pool`.<!-- /guide -->
 - <!-- guide: crank hand-tool -->Parts of links (only in a machine with `axes`): `cam`, `roller`, `gear`, `charge`, `spark`.<!-- /guide -->
 - <!-- guide: jar box -->Kitchen and household pieces: `knife` (flat blades from a hub, each bent up or down: a blender's blades), `toothed` (a toothed or lobed ring across the axis: a drive coupling), `knob` (with grip notches and a pointer), `spout` (a pouring lip on a rim), `handle` (an oval grip that follows a path: a jug handle). A lid is a `revolve` with a `plate` or small `revolve` on top.<!-- /guide -->
@@ -159,25 +160,48 @@ A thermos, a light bulb, a volcano or an organ has no motor. Take the starter `s
 ```
 
 - **A control only when it changes something in the drawing**: light that narrows a pupil, gas that lifts the lava. The build refuses one that changes nothing.
-- **Layers**: give each wall a cut layer of its own, a little narrower than the one round it, so that every coat shows its edge.
+- **Layers**: a cut layer of its own for each wall, so that every coat shows its edge: a little narrower than the one round it, or 8 to 10 degrees wider on each side where the reader looks into the hollow and should see each coat from within.
 - **A hollow deep in a thick wall**: let the wall have a `layer` (never `whole`), and name the filling, or a thin lining of the hollow, in the close-up's `look`. When a wall still fills the circle the message gives a lens that the build has tried.
 
 ## Tissue and limbs
 
-Soft bodies have no straight sides. Three means, all on shapes you know:
+Soft bodies have no straight sides, and where a machine has blades and pipes they have coats, fibres, vessels, folds and threads. The outlines first:
 
 - **`"curved": true` on a `revolve`**: the profile becomes one soft line through its points. Points marked 1 are passed in a curve, the others stay corners (the rim of an opening). Eight to twelve points draw an organ.
 - **A limb**: a `tube` whose `radius` is a list, one for each point of its path: a muscle thick in the middle, a bone with thick ends, a stomach. `bore`, a number or a list, makes it hollow; `clip` opens it. It bends as its path does, so it suits what no turned shape can draw.
-- **`swells`** on a `revolve`: a second outline `to` with as many points, reached as the quantity `by` goes from 0 to 1. A chamber squeezes, a pupil widens, a lens grows fat. A lining swells with its wall: give both the same `by`.
+- **`swells`** on a `revolve`: a second outline `to` with as many points, reached as the quantity `by` goes from 0 to 1. A chamber squeezes, a pupil widens, a lens grows fat.
 
 ```json
 {"shapes": [
- {"type": "revolve", "name": "iris-ring", "curved": true, "layer": "front", "material": "iris", "profile": [[1.1, 3.4, 1], [1.4, 3.1, 1], [5.6, 3], [5.6, 3.5], [1.4, 3.6, 1]], "swells": {"by": "open", "to": [[3.5, 3.4, 1], [3.8, 3.1, 1], [5.6, 3], [5.6, 3.5], [3.8, 3.6, 1]]}},
- {"type": "tube", "name": "upper-muscle", "path": [[10.7, 7.6, -90], [12.4, 13.5, -90], [9.9, 23, -90], [6.3, 30.5, -90]], "radius": [0.2, 0.8, 1.1, 0.75], "material": "muscle"}]}
+ {"type": "revolve", "name": "iris-ring", "curved": true, "layer": "front", "material": "iris", "profile": [[1.1, 3.4, 1], [1.4, 3.1, 1], [5.6, 3], [5.6, 3.5], [1.4, 3.6, 1]], "swells": {"by": "open", "to": [[3.5, 3.4, 1], [3.8, 3.1, 1], [5.6, 3], [5.6, 3.5], [3.8, 3.6, 1]]}}]}
 ```
 
+Then the fine structure: a few numbers, and the build works out every piece.
+
+- **`coats`**: a wall from its outside in, each coat with a name, a thickness, a material and a cut layer. A coat may belong to another `part` (its own label and step), begin further along the wall (`from`) and end in a `scallop`ed edge. With `swells` all coats go to a second outline together.
+- **`vessels`**: one trunk from a point to one or more others, branching over a wall's inner or outer side or over a limb, cut and swelling with it. Draw two trees, `artery` and `vein`, with slightly different ways.
+- **`folds`**: ridges along a wall (`on`, `height`), such as the folds of a stomach or the ridges in a heart, or fins round a ring (`outline`).
+- **`threads`**: many fine threads between two rings.
+- **Muscles and nerves** are limbs. `[across, deep]` in the radius list makes a flat strap, and `hugs` bends it round the body it lies on. The build draws a muscle in bundles, with a white tendon where it runs out thin and a flat cut face where it ends thick, and a nerve as cords; `sheath` puts a hollow coat round the first part of a limb, so that its cords come out of it.
+
+<!-- guide: - -->
+```json
+{"wall": [
+ {"type": "coats", "outline": [[2.4, 13], [4.4, 11], [5.2, 7.4], [4.2, 3.6], [1.9, 0.7], [0, 0]], "coats": [
+  {"name": "wall-muscle", "thickness": [0.8, 1.3, 1.5, 1.6], "material": "muscle", "layer": "wall", "outer": true},
+  {"name": "lining", "thickness": 0.35, "material": "membrane", "layer": "inside"}]},
+ {"type": "vessels", "name": "arteries", "on": "wall-muscle", "from": [3, 12.6, 100], "to": [[[5, 8, 52], [2.5, 1.5, 48]], [5, 8, 150]], "width": 0.4, "material": "artery"},
+ {"type": "folds", "name": "ridges", "on": "lining", "count": 18, "height": 0.35, "thickness": 0.42, "material": "membrane"}]}
+```
+<!-- /guide --><!-- guide says: (The starter's wall is written so.) -->
+```json
+{"nerve": [{"type": "tube", "name": "cable", "path": [[3.3, 22, 180], [4.1, 25.6, 180], [5.6, 30, 180]], "radius": [0.95, 1.7, 1.75], "sheath": {"thickness": 0.3, "points": 2, "material": "tissue-white"}, "material": "nerve"}],
+ "strap": [{"type": "tube", "name": "upper-muscle", "path": [[10.9, 8.2, -99], [12.2, 12.6, -100], [11.9, 20.5, -104], [9.3, 27.2, -108]], "radius": [[4.3, 0.12], [4.5, 0.45], [4.2, 0.95], [2.7, 0.95]], "hugs": true, "material": "muscle"}]}
+```
+
+- **A page of tissue wants at least three of these kinds**; the build warns below that. Use the real numbers (seventy folds, six muscles).
 - **A flow along a line** counts `from` and `to` of a step as lengths along its `path`, not as s.
-- An organ hangs in the body and stands on nothing: `"floats": true` on an upright one takes the shadow away. `"detail": "off"` keeps bolts and seams off it.
+- An organ hangs in the body and stands on nothing: `"floats": true` on an upright one takes the shadow away.
 
 ## Likeness
 
@@ -1084,6 +1108,7 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 | `inner` | true | false | a skin inside another (a pressure hull): its missing pieces leave no hair line |
 | `curved` | true | false | the profile is one soft line through its points: those marked 1 are passed in a curve, the others stay corners. For a body, a drop, a lens; eight to twelve points are enough |
 | `swells` | object | none | a second outline it goes to with a quantity: a pupil that widens, a chamber that squeezes |
+| `scallop` | object | none | its rim drawn back in arcs all round: a serrated or a frilled edge |
 | `loose` | a reason in words | none | only for a thing that really is apart (a lid shown lifted off); everything else must touch the machine |
 | `about` | axis name | the main axis | stands still on this axis: every r, s and phi is then measured about it. Never together with a `spool` that has an axis (that shape turns, and its place comes with the spool) or with `rides` |
 | `rides` | slider link, its ".rod", or follower link | none | moves with the piston (s = 0 is its pin), the rod (its axis is the crank's, r and phi from the crankpin, phi 0 toward the piston) or the valve (as it stands when shut) |
@@ -1102,6 +1127,120 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 
 ```json
 {"to": [[1.1, 3, 0], [4.9, 3.1, 0], [4.9, 3.3, 0], [1.1, 3.2, 0]], "by": "light"}
+```
+
+### scallop (of a revolve or a coat)
+
+| key | type and range | default | meaning |
+|---|---|---|---|
+| `count` | 6..120 | required | arcs round the rim |
+| `depth` | number | required | how deep they go |
+| `end` | "start" or "end" | the only rim, else start | for a wall open at both ends: the rim at the smaller or the larger s |
+
+```json
+{"count": 48, "depth": 0.7}
+```
+
+### shape: coats (a wall in layers)
+
+| key | type and range | default | meaning |
+|---|---|---|---|
+| `type` | "coats" | required |  |
+| `name` | text | none |  |
+| `outline` | list of [r, s] | required | the outside of the wall, once, from its rim to its other end (r = 0 where it closes on the axis); the build makes one soft line of it |
+| `coats` | list of 1 to 6 | required | from the outside in |
+| `swells` | object | none | a second outline to which all coats go together |
+
+```json
+{"type": "coats", "outline": [[2.4, 13], [5.2, 7.4], [1.9, 0.7], [0, 0]], "coats": [{"name": "wall-muscle", "thickness": [0.8, 1.6], "material": "muscle", "layer": "wall", "outer": true}, {"name": "lining", "thickness": 0.35, "material": "membrane", "layer": "lining"}]}
+```
+
+### coats[]
+
+| key | type and range | default | meaning |
+|---|---|---|---|
+| `name` | identifier | required | each coat becomes a turned shape of this name, for labels, vessels, folds and close-ups |
+| `part` | part id | the part it is written in | puts this coat into another part, so that it has a label and a step of its own |
+| `thickness` | number, or a list from the rim to the other end | required |  |
+| `material` | material or role | required |  |
+| `layer` | cut layer | required | one for each coat |
+| `from` | number | 0 | how far from the rim, along the wall, this coat begins |
+| `outer` | true | false | the outermost: turns see-through with the slider |
+| `scallop` | object | none | a scalloped rim |
+
+```json
+{"name": "lining", "part": "lining", "thickness": 0.35, "material": "membrane", "layer": "lining"}
+```
+
+### coats.swells
+
+| key | type and range | default | meaning |
+|---|---|---|---|
+| `by` | quantity name | required | 0 the one outline, 1 the other |
+| `to` | list of [r, s] | required | the outside of the wall at 1, traced like `outline`; any number of points |
+| `thicker` | 0.3..3 | 1 | how much thicker the coats are then: a wall that squeezes grows thick |
+
+```json
+{"by": "beat", "to": [[2.4, 13], [4.8, 7.4], [1.8, 0.7], [0, 0]], "thicker": 1.5}
+```
+
+### shape: vessels (a branching tree)
+
+| key | type and range | default | meaning |
+|---|---|---|---|
+| `type` | "vessels" | required |  |
+| `name` | text | partid-N | another name grows another tree |
+| `on` | name of a revolve, a coat or a limb | required | the surface they run over; they are cut, and they swell, with it |
+| `side` | "outer" or "inner" | "outer" | inner: the side toward the hollow (not of a limb) |
+| `from` | [r, s, phi] | required | where the trunk enters |
+| `to` | list of 1 to 12 points, or lists of points | required | a trunk runs to each, or through each list; every point is brought onto the surface |
+| `width` | number | required | of the trunk at its root; it thins out to the twigs |
+| `twigs` | 0..14 | 6 | side shoots of each trunk |
+| `branches` | 0..3 | 2 | how many times these branch again |
+| `avoid` | list of [r, s, phi, how wide] | none | places without vessels |
+| `material` | material or role | required | artery or vein |
+| `clip` | cut layer | that of the wall |  |
+
+```json
+{"type": "vessels", "on": "wall-muscle", "from": [3, 12.6, 100], "to": [[[5, 8, 70], [2.5, 1.5, 60]], [5, 8, 150]], "width": 0.4, "material": "artery"}
+```
+
+### shape: folds (ridges round a ring)
+
+| key | type and range | default | meaning |
+|---|---|---|---|
+| `type` | "folds" | required |  |
+| `name` | text | partid-N |  |
+| `count` | 3..160 | required | round the whole ring |
+| `on` | name of a revolve or a coat | on or outline | they run along this wall, and swell with it |
+| `side` | "inner" or "outer" | "inner" | with on |
+| `height` | number | required with on | how far they stand out |
+| `between` | [from, to], shares of the wall's length | [0.1, 0.9] | with on |
+| `outline` | list of [r, s] | on or outline | one fold seen from its side, for folds that are no part of a wall's length |
+| `thickness` | number | required | in its middle; it thins out to its edge |
+| `material` | material or role | required |  |
+| `clip` | cut layer | that of the wall |  |
+
+```json
+{"type": "folds", "on": "lining", "count": 18, "height": 0.35, "thickness": 0.42, "material": "membrane"}
+```
+
+### shape: threads (fine threads between two rings)
+
+| key | type and range | default | meaning |
+|---|---|---|---|
+| `type` | "threads" | required |  |
+| `name` | text | partid-N |  |
+| `count` | 3..700 | required | 150 to 400 read as many |
+| `from` | list of [r, s] | required | the ring, or rings, where they begin |
+| `to` | list of [r, s] | required | and where they end; with several rings they cross |
+| `width` | number | required | very thin: 0.004 of the body's radius |
+| `material` | material or role | required |  |
+| `clip` | cut layer | none |  |
+| `swells` | {to, by} | none | where the far ends go with a quantity: as many points as `to` |
+
+```json
+{"type": "threads", "count": 260, "from": [[5.7, 5.2], [7.3, 6.5]], "to": [[4.5, 5], [4.5, 6]], "width": 0.05, "material": "tendon"}
 ```
 
 ### likeness
@@ -1490,7 +1629,13 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 | `type` | "tube" | required |  |
 | `name` | text | partid-N |  |
 | `path` | list of points, or {along, ...} | required | the pipe's line. A flow inside it is seen only when the pipe is plastic-clear or cut open |
-| `radius` | number, or a list: one for each point (a limb) | required |  |
+| `radius` | number, or a list: one for each point (a limb) | required | a pair [across, deep] in the list: flat there |
+| `bundles` | 3..60 | by its size | of a limb: bundles of fibres. A `muscle` shows them as ridges, a `nerve` as round cords |
+| `tendon` | [until, from], shares of its length | where it is thin | of a muscle: white up to the first and from the second; -1 and 2 for none |
+| `ends` | two of "round", "cut" | cut where it is thick | of a limb: a cut end is flat and shows the bundles |
+| `roll` | degrees | 0 | deep points out from the axis; this turns a flat limb about its own line |
+| `hugs` | true | false | a flat limb bends round the body it lies on |
+| `sheath` | object | none | a hollow coat round a limb |
 | `segments` | 8..360 | about 6 per point |  |
 | `sides` | 3.. | 8 |  |
 | `material` | material or role | required |  |
@@ -1533,6 +1678,18 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 
 ```json
 {"turns": 26}
+```
+
+### tube.sheath
+
+| key | type and range | default | meaning |
+|---|---|---|---|
+| `thickness` | number | required |  |
+| `points` | 2.. | all | over how many points of the path, from the first: what is inside comes out of it |
+| `material` | material or role | required |  |
+
+```json
+{"thickness": 0.3, "points": 4, "material": "tissue-white"}
 ```
 
 ### tube.clamps

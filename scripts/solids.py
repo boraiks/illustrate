@@ -10,9 +10,10 @@ import mech as MX
 import moves as MV
 import outline as OL
 import soft as SF
+import tissue as TI
 import windows as WN
 
-SKIP = {"contents", "flame", "spray", "charge", "spark", "pool"}
+SKIP = {"contents", "flame", "spray", "charge", "spark", "pool", "vessels"}
 TOUCH = 0.006      # solids must come this close, as a share of the machine's length (about 3 px on the page)
 RUN = 0.035        # a turning part may keep this much running clearance from what carries it
 
@@ -260,6 +261,13 @@ def nodes_of(d, step):
         for sh in part.get("shapes", []):
             t = sh.get("type")
             if t in SKIP:
+                continue
+            if t in ("folds", "threads"):       # as the ring they fill
+                n = Node(pid, sh)
+                n.loop, n.holes = [tuple(q[:2]) for q in TI.stand_in(sh)[0]["profile"]], []
+                n.pts, n.dist = ring_pts(line_pts(n.loop + n.loop[:1], step)), turned(n.loop, [])
+                n.box()
+                out.append(n)
                 continue
             if t == "array":
                 a0, a1 = sh.get("from", 0), sh.get("to", 360)

@@ -60,7 +60,7 @@ KINDS = {
     "still": ("a made or natural thing that is cut open and stands still, with walls, layers and hollows and no motor: a thermos, a light bulb, a battery, a volcano",
               ["A body that stands still"], ["3.", "5g."], ["shape:tube", "shape:sphere", "shape:coil", "swells", "drive", "q-state", "event"]),
     "organ": ("an organ of the body, or a joint, a bone, a tooth, the skin, cut open: an eye, a heart, a stomach, a knee joint, a tooth",
-              ["A body that stands still", "Tissue and limbs", "Likeness"], ["3.", "5h."], ["shape:sphere", "shape:contents", "drive", "likeness", "proportion"]),
+              ["A body that stands still", "Tissue and limbs", "Likeness"], ["3.", "5h."], ["shape:threads", "scallop", "sheath", "shape:sphere", "shape:contents", "drive", "likeness", "proportion"]),
 }
 # the machines that belong to each kind, as a request or a title names them (the last of these words in it counts)
 WORDS = {
@@ -79,10 +79,10 @@ WORDS = {
 }
 # what to make of one that is less obvious
 HINTS = {
-    "eye(?: ?ball)?": "It lies: write \"orientation\": \"horizontal\" and take out `floats`; the light comes in at s = 0. Read examples/eye.json, a finished one: its three coats on cut layers of their own, the clear lens and jelly, a pupil that `swells`.",
-    "heart": "Two pumps side by side. The left one can be the turned chamber of the starter; the right one lies round it and is a hollow limb. Blue blood goes through the right side to the lungs, red blood through the left side to the body. Say what is left out.",
+    "eye(?: ?ball)?": "It lies: write \"orientation\": \"horizontal\" and take out `floats`; the light comes in at s = 0. Read examples/eye.json, a finished one: its wall of three `coats`, `vessels` from one point, `folds` and `threads` round the lens, flat muscles, a pupil that `swells`.",
+    "heart": "Two pumps side by side. The left one can be the turned chamber of the starter, with `folds` inside and `vessels` outside; the right one lies round it and is a hollow limb. Blue blood goes through the right side to the lungs, red blood through the left side to the body. Say what is left out.",
     "(?:knee|hip|elbow|shoulder|finger|ankle|wrist|hinge|ball and socket|joint)(?: joint)?": "Bones are limbs (`tube` with a list of radii), their ends capped with `cartilage`; ligaments are thin limbs in `tendon`, a clear film between the ends is `jelly`. One bone may `move` about a pivot, 20 to 60 degrees.",
-    "lung|kidney|stomach|liver|bladder|intestine|gut": "Its outline is a limb rather than a turned shape: one `tube` with a list of radii, `bore` for its hollow, `clip` to open it.",
+    "lung|kidney|stomach|liver|bladder|intestine|gut": "Its outline is a limb rather than a turned shape: one `tube` with a list of radii, `bore` for its hollow, `clip` to open it, a `sheath` as its outer coat, `vessels` over it.",
     "tooth|teeth|molar|skin|bone|femur": "Layers one inside the other: each a turned shape or a limb with a cut layer of its own, a little narrower than the one round it.",
     "volcano": "The mountain is one thick turned shape in `rock`, with the pipe and the chamber as its hollow; the lava is `contents` in `lava`, its level by the control. Name the mountain's own layers.",
     "thermos|vacuum (?:flask|bottle)": "The gap between the two walls is empty: say so in a label, and draw nothing in it.",
@@ -160,6 +160,7 @@ def places(d):
     import mech
     import outline as OL
     import soft
+    import tissue
 
     class Quiet:
         errors, warnings, notes = [], [], []
@@ -168,11 +169,17 @@ def places(d):
             pass
         warn = err
     d = copy.deepcopy({k: d[k] for k in ("walls", "cut", "parts", "spools", "axes", "links", "cycle", "orientation") if k in d})
+    any_keys = lambda *a: True
+    for p in d["parts"]:        # (vessels lie on a wall that is compared itself)
+        p["shapes"] = [sh for sh in p["shapes"] if sh["type"] != "vessels"]
+    tissue.coats(Quiet(), d, any_keys)
+    tissue.sheaths(Quiet(), d, any_keys)
     for p in d["parts"]:
         for sh in p["shapes"]:
             if sh["type"] == "tube":
                 soft.check_limb(Quiet(), "", sh)
-    expand.expand(Quiet(), d, lambda *a: True)
+    expand.expand(Quiet(), d, any_keys)
+    tissue.expand(Quiet(), d, OL.Frame(d), any_keys)
     if d.get("axes"):
         mech.attach(d)
     got = []
@@ -325,7 +332,7 @@ def used(d):
         for s in p["shapes"]:
             t = {"cone": "cylinder"}.get(s["type"], s["type"])
             add("shape:" + t)
-            for k, n in (("swells", "swells"), ("wound", "wound"), ("feet", "housing-feet"), ("vents", "vents"), ("former", "former"), ("windows", "window"), ("flange", "port-flange"), ("pieces", "contents-pieces"), ("clamps", "clamps"), ("shapes", "small")):
+            for k, n in (("swells", "coats-swells" if t == "coats" else "swells"), ("coats", "coat"), ("scallop", "scallop"), ("sheath", "sheath"), ("wound", "wound"), ("feet", "housing-feet"), ("vents", "vents"), ("former", "former"), ("windows", "window"), ("flange", "port-flange"), ("pieces", "contents-pieces"), ("clamps", "clamps"), ("shapes", "small")):
                 if k in s and not (t == "stand" and k == "feet"):
                     add(n)
             if t == "stand":
@@ -345,12 +352,12 @@ def linked(kind, d):
 # what a guide leaves out of its field tables. PLAIN: keys that every starter already shows. SPARE: keys that few pages need,
 # named in one line under their table, unless the kind's own starter uses them
 PLAIN = {"top": {"format", "starter", "meta", "walls", "cut", "materials", "spools", "motion"}, "lens-top": {"openCaption", "offCaption", "offView"}, "box": {"picture"}, "fact": {"picture"}}
-SPARE = {"top": {"hangs", "systems", "outsideStep", "likeness", "floats"}, "meta": {"language"}, "motion": {"glow", "hand"}, "part": {"air", "detail"}, "shape:revolve": {"swells", "curved", "holes", "materials", "faces", "segments", "inner", "windows", "clip", "vents"},
-         "shape:lathe": {"spline", "segments", "paint"}, "shape:array": {"merge", "phase"}, "small": {"offset", "sides"}, "shape:coil": {"phase", "sides", "clip", "former", "squeeze"}, "shape:tube": {"segments", "sides", "clamps", "wound"},
+SPARE = {"top": {"hangs", "systems", "outsideStep", "likeness", "floats"}, "meta": {"language"}, "motion": {"glow", "hand"}, "part": {"air", "detail"}, "shape:revolve": {"swells", "curved", "holes", "materials", "faces", "segments", "inner", "windows", "clip", "vents", "scallop"},
+         "shape:lathe": {"spline", "segments", "paint"}, "shape:array": {"merge", "phase"}, "small": {"offset", "sides"}, "shape:coil": {"phase", "sides", "clip", "former", "squeeze"}, "shape:tube": {"segments", "sides", "clamps", "wound", "bundles", "tendon", "ends", "roll", "hugs", "sheath"},
          "shape:blades": {"chordStep", "thicknessRatio", "mesh", "phase", "follow", "sweep"}, "shape:port": {"name", "fillet", "loose"}, "shape:gear": {"loose"}, "shape:cylinder": {"sides", "offset", "part"}, "shape:sphere": {"offset"}, "shape:box": {"offset"},
          "flow-band": {"entry", "heat"}, "flow-path": {"spread"}, "step": {"thumb", "crank", "moment", "pan"}, "lens-look": {"marks", "section"}, "box": {"part", "anchors"}, "box-wide": {"part", "anchors"}, "fact": {"part"}, "frame-strip": {"notes"},
          "book-scene": {"fov", "fit", "zoom", "shade", "patch"}, "solid": {"patternSize", "color2"}, "drive": {"off"}, "q-lag": {"off", "snap"}, "material": {"seams", "ribs", "rivets"}, "name": {"anchors"}}
-NEEDS = {"crank": {"systems", "outsideStep", "hand", "crank", "moment"}, "rooms": {"systems", "outsideStep"}, "still": {"swells", "curved"}, "organ": {"swells", "curved", "likeness", "floats"}}
+NEEDS = {"crank": {"systems", "outsideStep", "hand", "crank", "moment"}, "rooms": {"systems", "outsideStep"}, "still": {"swells", "curved"}, "organ": {"swells", "curved", "likeness", "floats", "scallop", "bundles", "tendon", "ends", "roll", "hugs", "sheath"}}
 
 
 def keys_of(v):

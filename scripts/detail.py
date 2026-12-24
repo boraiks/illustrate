@@ -7,6 +7,8 @@ one part with "detail": "off" on that part. Standard library only.
 """
 import math
 
+import tissue as TI
+
 PAINT_METAL = {"paint", "paint-cowl", "casing"}            # skins of painted metal: seams with rivet rows
 PAINT = {"paint-red", "paint-blue", "paint-yellow", "paint-white", "paint-green", "paint-inner"}
 CASING = {"casing", "housing", "frame", "drum-light", "drum-dark", "metal-brushed"}
@@ -105,6 +107,7 @@ def apply(d, R_ext):
 
     def note(k):
         kinds[k] = kinds.get(k, 0) + 1
+    added += TI.auto(d, R_ext, role_of, note)
     for part in d.get("parts", []):
         if part.get("detail", "auto") == "off":
             continue
@@ -214,7 +217,7 @@ def apply(d, R_ext):
                                         "material": "fitting-metal"})
                     added += 1
                     note("grips and screws")
-            elif t == "loft":
+            elif t == "loft" and role not in TI.TISSUE:
                 last = sh["sections"][-1]
                 th = sh["thickness"]
                 lip = {"type": "loft", "name": "%s-lip" % tag, "auto": True, "thickness": r2(th * 2.2), "material": "plastic-black",

@@ -573,13 +573,13 @@ def still_tests():
     refused("still", lambda d: d["steps"][0].update(hold={"drive": 1}), "no control to hold", "a step cannot hold a control that is not there")
     refused("organ", lambda d: d["parts"][2]["shapes"][0].update(radius=[1, 1]), "one radius for each point", "a limb has as many radii as its path has points")
     refused("organ", lambda d: d["parts"][2]["shapes"][0].update(bore=[0.7, 0.75, 1.2, 0.9]), "leaves no wall", "a limb's hollow leaves a wall at every point")
-    refused("organ", lambda d: d["parts"][0]["shapes"][0]["swells"]["to"].pop(), "the profile has", "both outlines of a shape that swells have the same number of points")
+    ring = {"type": "revolve", "name": "ring", "profile": [[2.8, 6, 1], [3.6, 7, 1], [2.8, 8, 1]], "layer": "lining", "material": "tissue", "swells": {"by": "beat", "to": [[2, 6, 1], [3.6, 7, 1], [2.8, 8, 1], [2.4, 8, 1]]}}
+    refused("organ", lambda d: d["parts"][1]["shapes"].append(ring), "the profile has", "both outlines of a shape that swells have the same number of points")
     refused("organ", lambda d: d["likeness"]["proportions"][0].update({"is": [0.2, 0.3]}), "in the drawing it is", "a proportion that is off is refused with its measure")
     refused("organ", lambda d: d["likeness"]["knownBy"].append("aorta"), "no part or shape is called", "what the thing is known by has to be drawn")
 
     def hide(d):
-        d["parts"][1]["shapes"][0].pop("layer")
-        d["parts"][1]["shapes"][0]["whole"] = True
+        d["parts"][1]["shapes"].append({"type": "sphere", "name": "cover", "at": [0, 5, 0], "radius": 1.3, "material": "membrane", "loose": "it only hides the stone for this test"})
         d["parts"].append({"id": "core", "name": "Core", "shapes": [{"type": "sphere", "name": "stone", "at": [0, 5, 0], "radius": 0.6, "material": "bone", "loose": "it only lies there for this test"}]})
         d["likeness"]["knownBy"].append("core")
     refused("organ", hide, "'core' cannot be seen", "and has to be seen on the opening page")
@@ -604,6 +604,89 @@ def still_tests():
     bad = {t: told(t)[:80] for t, w in want.items() if w not in told(t)}
     say(not bad, "an organ and a still thing lead to their kinds, an idea gets an honest answer, an animal is refused", bad)
     return failed
+
+
+def tissue_tests():
+    """the fine structure of tissue: coats, vessels, folds, threads, flat limbs in bundles, and what the build adds by itself"""
+    import copy
+    import detail
+    import soft
+    import start
+    import tissue
+    failed = 0
+
+    def say(ok, text, why=""):
+        nonlocal failed
+        failed += not ok
+        print(("PASS" if ok else "FAIL") + "  tissue: " + text + ("" if ok else ": %s" % (why,)))
+    R, out = validate.validate(start.load("organ"))
+    S = {sh["name"]: (p["id"], sh) for p in out["parts"] for sh in p["shapes"]}
+    say(not R.errors and S["wall-muscle"][0] == "wall" and S["lining-skin"][0] == "lining" and S["lining-skin"][1]["type"] == "revolve", "a wall of coats becomes one turned shape for each coat, in the part that asks for it", R.errors[:1])
+    a, b = S["wall-muscle"][1]["swells"]["from"], S["wall-muscle"][1]["swells"]["to"]
+    say(len(a) == len(b) and min(q[1] for q in a) == 0 and abs(max(q[0] for q in a) - 5.2) < 0.05, "both outlines of a swelling coat have the same points, and the first is the outline that was written", (len(a), len(b)))
+    say(not any(k.startswith("_") for p in out["parts"] for sh in p["shapes"] for k in sh), "no mark of the build is left in the page")
+    v = S["wall-arteries"][1]
+    wall = tissue.Turned({"profile": a}, "outer")
+    pts = [(tissue.loc(r, s, f), w) for L in v["lines"] for r, s, f, w in L]
+    far = max(math.dist(p, wall.at(p)[0]) - w for p, w in pts)
+    say(len(v["lines"]) > 25 and far < 0.12, "a tree of vessels has its twigs and stays on its wall", (len(v["lines"]), far))
+    say(all(len(p) == len(q) for p, q in zip(v["lines"], v["swells"]["lines"])) and v["clip"] == "wall", "it swells and is cut with that wall")
+    again = {sh["name"]: sh for p in validate.validate(start.load("organ"))[1]["parts"] for sh in p["shapes"]}
+    say(again["wall-arteries"] == v, "the same file grows the same tree")
+    wide = max(w for _, w in pts)
+    say(abs(wide - 0.2) < 1e-6 and min(w for _, w in pts) < 0.2 * wide, "its trunk is as wide as written, its twigs are thin", wide)
+    shown = [{q["use"] for q in st["lens"]["show"]} for st in out["steps"]]
+    say(all("wall-muscle" in w for w in shown if "wall-arteries" in w), "no close-up shows vessels without their wall")
+
+    def errors(change):
+        d = start.load("organ")
+        change({sh.get("name", sh["type"]): sh for p in d["parts"] for sh in p["shapes"]}, d)
+        return validate.validate(d)[0].errors
+    strap = {"type": "tube", "name": "strap", "path": [[4.2, 11, 90], [4.9, 7, 90], [3.7, 3, 90]], "radius": [[1, 0.1], [1.2, 0.4], [1, 0.4]], "hugs": True, "material": "muscle"}
+    for change, words, text in [
+            (lambda s, d: s["wall-arteries"].update(on="nowhere"), "no limb is called", "vessels need a wall"),
+            (lambda s, d: s["wall-arteries"].update(width=4), "a vessel 4 wide", "and are narrower than the body"),
+            (lambda s, d: s["lining-folds"].update(count=90), "do not fit round a ring", "folds have to fit round their ring"),
+            (lambda s, d: s["lining-folds"].update(outline=[[1, 1], [2, 2], [1, 3]]), "either an outline", "folds run along a wall or have an outline"),
+            (lambda s, d: s["coats"]["coats"][1].update(part="nobody"), "unknown part", "a coat goes to a part that is there"),
+            (lambda s, d: s["coats"]["swells"].update(thicker=9), "swells to a second outline", "a squeezing wall grows at most three times as thick"),
+            (lambda s, d: d["parts"][0]["shapes"].append(dict(strap, bore=0.1)), "is not hollow", "a flat limb has no hollow"),
+            (lambda s, d: d["parts"][0]["shapes"].append(dict(strap, radius=0.4)), "is for a limb", "what belongs to limbs is refused on a plain tube"),
+            (lambda s, d: d["parts"][0]["shapes"].append(dict(strap, sheath={"thickness": 0.1, "material": "tendon"})), "a sheath lies round a round limb", "a sheath goes round a round limb"),
+            (lambda s, d: d["parts"][0]["shapes"].append({"type": "threads", "count": 900, "from": [[1, 5]], "to": [[2, 5]], "width": 0.02, "material": "tendon"}), "3 to 700", "threads are many, not endless"),
+            (lambda s, d: s["wall-arteries"].update(lines=[]), "lines", "nobody writes the twigs by hand")]:
+        e = errors(change)
+        say(any(words in x for x in e), text, e[:2])
+    d = start.load("organ")
+    d["parts"][0]["shapes"].append(copy.deepcopy(strap))
+    R, o = validate.validate(d)
+    m = next(sh for p in o["parts"] for sh in p["shapes"] if sh["name"] == "strap") if o else {}
+    say(m.get("bundles", 0) >= 8 and m.get("tendon", [0])[0] > 0 and m.get("ends") == ["round", "cut"], "a muscle gets its bundles, a tendon at its thin end and a cut face at its thick one", R.errors[:1] or m)
+    d["parts"][0]["shapes"].append({"type": "vessels", "name": "limb-vessels", "on": "strap", "from": [4.6, 10, 90], "to": [[4.4, 4, 90]], "width": 0.1, "material": "artery"})
+    R, o = validate.validate(d)
+    say(o and len(next(sh for p in o["parts"] for sh in p["shapes"] if sh["name"] == "limb-vessels")["lines"]) > 5, "vessels run over a limb too", R.errors[:1])
+    own = {"parts": [{"id": "a", "shapes": [{"type": "tube", "material": "muscle", "radii": [0.2, 1], "bundles": 5, "ends": ["cut", "cut"]}, {"type": "tube", "material": "nerve", "radii": [1, 1]}]},
+                     {"id": "b", "detail": "off", "shapes": [{"type": "tube", "material": "nerve", "radii": [1, 1]}]}]}
+    detail.apply(own, 10)
+    x, y, z = own["parts"][0]["shapes"][0], own["parts"][0]["shapes"][1], own["parts"][1]["shapes"][0]
+    say(x["bundles"] == 5 and x["ends"] == ["cut", "cut"] and y["bundles"] >= 7 and "bundles" not in z, "never over what is written, and not where detail is off", own)
+    d = start.load("organ")
+    for p in d["parts"]:
+        p["shapes"] = [sh for sh in p["shapes"] if sh["type"] not in ("vessels", "folds")]
+    d["parts"][1]["shapes"] = []
+    R = validate.validate(d)[0]
+    say(any("little fine structure" in w for w in R.warnings), "a plain body is told so", R.errors[:1] or R.warnings)
+    say(not any("little fine structure" in w for w in validate.validate(start.load("still"))[0].warnings), "a machine or a thing is not")
+    F = outline_frame({})
+    C = soft.along(F, {"path": [[5, 0, 0], [5, 4, 0], [5, 8, 0]], "radii": [2, 2, 2], "deeps": [0.5, 0.5, 0.5]}, 0.5)
+    near = soft.distance(C)[0]
+    say(near((1.8, 4, 5)) == 0 and near((0, 4, 5.4)) == 0 and near((0, 4, 6)) > 0.4 and near((2.5, 4, 5)) > 0.4, "a flat limb is wide across and thin outward", [near(p) for p in ((1.8, 4, 5), (0, 4, 5.4), (0, 4, 6), (2.5, 4, 5))])
+    return failed
+
+
+def outline_frame(d):
+    import outline
+    return outline.Frame(d)
 
 
 def quote_tests():
@@ -643,7 +726,7 @@ def main():
         n = sum(x.startswith("=") for x in names) + 40
         lines, bare = [ex.submit(one, x) for x in names[:n]], [ex.submit(build_one, (x, {"names": None})) for x in NAMED]
         ready = dict([(x[1:] + "{}", r.result()[3]) for x, r in zip(names, lines) if x.startswith("=")] + [r.result() for r in bare])
-        longer = [ex.submit(aside, (t, ready)) for t in ("word_tests", "rod_tests", "face_tests", "height_tests", "starter_tests", "quote_tests", "name_tests", "lens_gate_tests", "window_tests", "line_tests", "runtime_checks", "mech_tests", "turning_tests", "change_tests", "follow_tests", "steam_tests", "closeup_tests", "surround_tests", "hidden_tests", "system_tests", "still_tests")]
+        longer = [ex.submit(aside, (t, ready)) for t in ("word_tests", "rod_tests", "face_tests", "height_tests", "starter_tests", "quote_tests", "name_tests", "lens_gate_tests", "window_tests", "line_tests", "runtime_checks", "mech_tests", "turning_tests", "change_tests", "follow_tests", "steam_tests", "closeup_tests", "surround_tests", "hidden_tests", "system_tests", "still_tests", "tissue_tests")]
         lines += [ex.submit(one, x) for x in names[n:]]
         for line, bad, sets, _ in (r.result() for r in lines):
             print(line, flush=True)

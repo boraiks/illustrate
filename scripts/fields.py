@@ -208,12 +208,47 @@ SECTIONS = [
   ("windows", "list of 1 to 6", "none", "openings with an outline, instead of layer: the skin stays whole round them"), ("inner", "true", "false", "a skin inside another (a pressure hull): its missing pieces leave no hair line"),
   ("curved", "true", "false", "the profile is one soft line through its points: those marked 1 are passed in a curve, the others stay corners. For a body, a drop, a lens; eight to twelve points are enough"),
   ("swells", "object", "none", "a second outline it goes to with a quantity: a pupil that widens, a chamber that squeezes"),
+  ("scallop", "object", "none", "its rim drawn back in arcs all round: a serrated or a frilled edge"),
   ("loose", "a reason in words", "none", "only for a thing that really is apart (a lid shown lifted off); everything else must touch the machine"),
  ], '{"type": "revolve", "profile": [[3.7, 0, 1], [4.2, 4, 1], [3.9, 16, 0], [3.5, 16, 0], [3.8, 4, 1], [3.4, 0.2, 1]], "material": "plastic-red", "outer": true, "layer": "shell"}'),
  ("swells", "revolve.swells", [
   ("to", "closed loop [[r, s, smooth], ...]", "required", "its outline at 1; `profile` is its outline at 0. Both have the same number of points in the same order: each point goes straight to its fellow"),
   ("by", Q, "required", "0 the one outline, 1 the other"),
  ], '{"to": [[1.1, 3, 0], [4.9, 3.1, 0], [4.9, 3.3, 0], [1.1, 3.2, 0]], "by": "light"}'),
+ ("scallop", "scallop (of a revolve or a coat)", [
+  ("count", "6..120", "required", "arcs round the rim"), ("depth", N, "required", "how deep they go"), ("end", "\"start\" or \"end\"", "the only rim, else start", "for a wall open at both ends: the rim at the smaller or the larger s"),
+ ], '{"count": 48, "depth": 0.7}'),
+ ("shape:coats", "shape: coats (a wall in layers)", [
+  ("type", "\"coats\"", "required", ""), ("name", "text", "none", ""),
+  ("outline", "list of [r, s]", "required", "the outside of the wall, once, from its rim to its other end (r = 0 where it closes on the axis); the build makes one soft line of it"),
+  ("coats", "list of 1 to 6", "required", "from the outside in"), ("swells", "object", "none", "a second outline to which all coats go together"),
+ ], '{"type": "coats", "outline": [[2.4, 13], [5.2, 7.4], [1.9, 0.7], [0, 0]], "coats": [{"name": "wall-muscle", "thickness": [0.8, 1.6], "material": "muscle", "layer": "wall", "outer": true}, {"name": "lining", "thickness": 0.35, "material": "membrane", "layer": "lining"}]}'),
+ ("coat", "coats[]", [
+  ("name", "identifier", "required", "each coat becomes a turned shape of this name, for labels, vessels, folds and close-ups"), ("part", "part id", "the part it is written in", "puts this coat into another part, so that it has a label and a step of its own"),
+  ("thickness", "number, or a list from the rim to the other end", "required", ""), ("material", "material or role", "required", ""), ("layer", "cut layer", "required", "one for each coat"),
+  ("from", N, "0", "how far from the rim, along the wall, this coat begins"), ("outer", "true", "false", "the outermost: turns see-through with the slider"), ("scallop", "object", "none", "a scalloped rim"),
+ ], '{"name": "lining", "part": "lining", "thickness": 0.35, "material": "membrane", "layer": "lining"}'),
+ ("coats-swells", "coats.swells", [
+  ("by", Q, "required", "0 the one outline, 1 the other"), ("to", "list of [r, s]", "required", "the outside of the wall at 1, traced like `outline`; any number of points"), ("thicker", "0.3..3", "1", "how much thicker the coats are then: a wall that squeezes grows thick"),
+ ], '{"by": "beat", "to": [[2.4, 13], [4.8, 7.4], [1.8, 0.7], [0, 0]], "thicker": 1.5}'),
+ ("shape:vessels", "shape: vessels (a branching tree)", [
+  ("type", "\"vessels\"", "required", ""), ("name", "text", "partid-N", "another name grows another tree"),
+  ("on", "name of a revolve, a coat or a limb", "required", "the surface they run over; they are cut, and they swell, with it"), ("side", "\"outer\" or \"inner\"", "\"outer\"", "inner: the side toward the hollow (not of a limb)"),
+  ("from", "[r, s, phi]", "required", "where the trunk enters"), ("to", "list of 1 to 12 points, or lists of points", "required", "a trunk runs to each, or through each list; every point is brought onto the surface"),
+  ("width", N, "required", "of the trunk at its root; it thins out to the twigs"), ("twigs", "0..14", "6", "side shoots of each trunk"), ("branches", "0..3", "2", "how many times these branch again"),
+  ("avoid", "list of [r, s, phi, how wide]", "none", "places without vessels"), ("material", "material or role", "required", "artery or vein"), ("clip", "cut layer", "that of the wall", ""),
+ ], '{"type": "vessels", "on": "wall-muscle", "from": [3, 12.6, 100], "to": [[[5, 8, 70], [2.5, 1.5, 60]], [5, 8, 150]], "width": 0.4, "material": "artery"}'),
+ ("shape:folds", "shape: folds (ridges round a ring)", [
+  ("type", "\"folds\"", "required", ""), ("name", "text", "partid-N", ""), ("count", "3..160", "required", "round the whole ring"),
+  ("on", "name of a revolve or a coat", "on or outline", "they run along this wall, and swell with it"), ("side", "\"inner\" or \"outer\"", "\"inner\"", "with on"), ("height", N, "required with on", "how far they stand out"), ("between", "[from, to], shares of the wall's length", "[0.1, 0.9]", "with on"),
+  ("outline", "list of [r, s]", "on or outline", "one fold seen from its side, for folds that are no part of a wall's length"),
+  ("thickness", N, "required", "in its middle; it thins out to its edge"), ("material", "material or role", "required", ""), ("clip", "cut layer", "that of the wall", ""),
+ ], '{"type": "folds", "on": "lining", "count": 18, "height": 0.35, "thickness": 0.42, "material": "membrane"}'),
+ ("shape:threads", "shape: threads (fine threads between two rings)", [
+  ("type", "\"threads\"", "required", ""), ("name", "text", "partid-N", ""), ("count", "3..700", "required", "150 to 400 read as many"),
+  ("from", "list of [r, s]", "required", "the ring, or rings, where they begin"), ("to", "list of [r, s]", "required", "and where they end; with several rings they cross"), ("width", N, "required", "very thin: 0.004 of the body's radius"),
+  ("material", "material or role", "required", ""), ("clip", "cut layer", "none", ""), ("swells", "{to, by}", "none", "where the far ends go with a quantity: as many points as `to`"),
+ ], '{"type": "threads", "count": 260, "from": [[5.7, 5.2], [7.3, 6.5]], "to": [[4.5, 5], [4.5, 6]], "width": 0.05, "material": "tendon"}'),
  ("likeness", "likeness", [
   ("knownBy", "list of 3 to 8 part ids or shape names", "required", "what one knows the real thing by; the build refuses the page when one of them cannot be seen on the opening page"),
   ("proportions", "list of 1 to 5", "required", "measures of the drawing beside those of the real thing"),
@@ -341,7 +376,9 @@ SECTIONS = [
  ], '{"shape": "box", "size": [0.14, 0.14, 3.3], "at": [1.95, 0.05]}'),
  ("shape:tube", "shape: tube", [
   ("type", "\"tube\"", "required", ""), ("name", "text", "partid-N", ""), ("path", "list of points, or {along, ...}", "required", "the pipe's line. A flow inside it is seen only when the pipe is plastic-clear or cut open"),
-  ("radius", "number, or a list: one for each point (a limb)", "required", ""), ("segments", "8..360", "about 6 per point", ""), ("sides", "3..", "8", ""),
+  ("radius", "number, or a list: one for each point (a limb)", "required", "a pair [across, deep] in the list: flat there"),
+  ("bundles", "3..60", "by its size", "of a limb: bundles of fibres. A `muscle` shows them as ridges, a `nerve` as round cords"), ("tendon", "[until, from], shares of its length", "where it is thin", "of a muscle: white up to the first and from the second; -1 and 2 for none"),
+  ("ends", "two of \"round\", \"cut\"", "cut where it is thick", "of a limb: a cut end is flat and shows the bundles"), ("roll", "degrees", "0", "deep points out from the axis; this turns a flat limb about its own line"), ("hugs", "true", "false", "a flat limb bends round the body it lies on"), ("sheath", "object", "none", "a hollow coat round a limb"), ("segments", "8..360", "about 6 per point", ""), ("sides", "3..", "8", ""),
   ("material", "material or role", "required", ""), ("clip", "cut layer", "none", ""), ("clamps", "object", "auto on pipes", "clamps along it"), ("wound", "object", "none", "a wire wound round it all along, as in the wall of a hose; the hose itself may then be plastic-clear and show its flow"),
   ("with", "layer", "none", "taken away whole when that layer's cut reaches it (it sits on that wall)"),
   ("loose", "a reason in words", "none", "only for a thing that really is apart (a lid shown lifted off); everything else must touch the machine"),
@@ -353,6 +390,9 @@ SECTIONS = [
  ("wound", "tube.wound", [
   ("turns", "2..45", "required", "how many turns from end to end"), ("wire", N, "0.09 of the hose's radius", "radius of the wire"), ("material", "material or role", "plastic-dark", ""),
  ], '{"turns": 26}'),
+ ("sheath", "tube.sheath", [
+  ("thickness", N, "required", ""), ("points", "2..", "all", "over how many points of the path, from the first: what is inside comes out of it"), ("material", "material or role", "required", ""),
+ ], '{"thickness": 0.3, "points": 4, "material": "tissue-white"}'),
  ("clamps", "tube.clamps", [
   ("every", "0.05..", "required", "spacing"), ("material", "material or role", "clamp-red", ""), ("fittings", "material, or false", "fitting-brass", "end fittings"),
  ], '{"every": 1.2}'),

@@ -56,21 +56,65 @@ def line_of(F, sh):
 
 
 def along(F, sh, step):
-    """[(centre, outer radius, inner radius)] along a limb"""
-    P, out = line_of(F, sh), []
+    """[(centre, outer radius, inner radius)] along a limb; of an oval one [(centre, radius across, inner radius, radius deep, the
+    way that is deep)]. The page's twin of the frame: assets/runtime/tissue.js, limbFrames"""
+    P, out, D = line_of(F, sh), [], sh.get("deeps")
     bores = sh.get("bores") or ([sh["bore"]] * len(P) if sh.get("bore") else None)
     for i in range(len(P) - 1):
         m = max(3, min(40, int(math.ceil(math.dist(P[i], P[i + 1]) / step))))
         for j in range(m + (i == len(P) - 2)):
             u = i + j / m
-            out.append((spline(P, u), limb_at(sh["radii"], u), limb_at(bores, u) if bores else 0.0))
+            out.append((spline(P, u), limb_at(sh["radii"], u), limb_at(bores, u) if bores else 0.0) + ((limb_at(D, u), None) if D else ()))
+    if not D:
+        return out
+    was, a = None, math.radians(sh.get("roll", 0))
+    for i, q in enumerate(out):
+        c, t = q[0], _way(out, i)
+        o = _flat((c[0], 0.0, c[2]) if math.hypot(c[0], c[2]) > 1e-3 else was or (0.0, 0.0, 1.0), t, was)
+        if was and sum(x * y for x, y in zip(o, was)) < 0:
+            o = tuple(-x for x in o)
+        was = o
+        x = (t[1] * o[2] - t[2] * o[1], t[2] * o[0] - t[0] * o[2], t[0] * o[1] - t[1] * o[0])
+        out[i] = q[:4] + (tuple(o[k] * math.cos(a) - x[k] * math.sin(a) for k in range(3)),)
     return out
+
+
+def _way(C, i):
+    a, b = C[max(0, i - 1)][0], C[min(len(C) - 1, i + 1)][0]
+    L = math.dist(a, b) or 1
+    return tuple((b[k] - a[k]) / L for k in range(3))
+
+
+def _flat(o, t, was):
+    """the direction o, made square to the line's own"""
+    for v in (o, was, (1.0, 0.0, 0.0), (0.0, 0.0, 1.0)):
+        if v is None:
+            continue
+        n = math.sqrt(sum(x * x for x in v)) or 1
+        k = sum(x * y for x, y in zip(v, t)) / n
+        w = tuple(x / n - k * y for x, y in zip(v, t))
+        n = math.sqrt(sum(x * x for x in w))
+        if n > 0.15:
+            return tuple(x / n for x in w)
+    return (0.0, 0.0, 1.0)
+
+
+def mixed(A, B, t):
+    """(radius across, radius deep, the deep way or None) between two places of along()"""
+    a = A[1] + (B[1] - A[1]) * t
+    return (a, A[3] + (B[3] - A[3]) * t, A[4]) if len(A) > 3 else (a, a, None)
 
 
 def rings(F, sh, step, n=16):
     """[(centre, [points round it])] of a limb's outer side"""
     C, out = along(F, sh, step), []
-    for i, (c, r, _) in enumerate(C):
+    for i, q in enumerate(C):
+        c, r = q[0], q[1]
+        if len(q) > 3:
+            t, o = _way(C, i), q[4]
+            x = (t[1] * o[2] - t[2] * o[1], t[2] * o[0] - t[0] * o[2], t[0] * o[1] - t[1] * o[0])
+            out.append((c, [tuple(c[k] + r * math.cos(2 * math.pi * j / n) * x[k] + q[3] * math.sin(2 * math.pi * j / n) * o[k] for k in range(3)) for j in range(n)]))
+            continue
         a, b = C[max(0, i - 1)][0], C[min(len(C) - 1, i + 1)][0]
         t = [b[k] - a[k] for k in range(3)]
         L = math.sqrt(sum(v * v for v in t)) or 1
@@ -86,18 +130,38 @@ def rings(F, sh, step, n=16):
 
 def distance(C):
     """the distance from a point to a limb, and a test for its hollow; C: along()"""
+    if len(C[0]) > 3:
+        def oval(p):
+            best = 1e9
+            for A, B in zip(C, C[1:]):
+                a, b = A[0], B[0]
+                v = (b[0] - a[0], b[1] - a[1], b[2] - a[2])
+                q = (p[0] - a[0], p[1] - a[1], p[2] - a[2])
+                t = max(0.0, min(1.0, (q[0] * v[0] + q[1] * v[1] + q[2] * v[2]) / ((v[0] * v[0] + v[1] * v[1] + v[2] * v[2]) or 1e-12)))
+                e = (q[0] - t * v[0], q[1] - t * v[1], q[2] - t * v[2])
+                L2 = e[0] * e[0] + e[1] * e[1] + e[2] * e[2]
+                ra, rb, o = mixed(A, B, t)
+                y = e[0] * o[0] + e[1] * o[1] + e[2] * o[2]
+                k = math.sqrt(max(0.0, L2 - y * y) / (ra * ra) + y * y / (rb * rb))
+                if k <= 1:
+                    return 0.0
+                best = min(best, math.sqrt(L2) * (1 - 1 / k))
+            return best
+        return oval, lambda p: False
+    # of each stretch: its start, its way, what divides by its length squared, the radii at its start and how much they grow
+    S = [(a, tuple(b[k] - a[k] for k in range(3)), 1 / (math.dist(a, b) ** 2 or 1e-12), ra, rb - ra, ia, ib - ia) for (a, ra, ia), (b, rb, ib) in zip(C, C[1:])]
     def near(p):
-        best = (1e9, 0.0)
-        for (a, ra, ia), (b, rb, ib) in zip(C, C[1:]):
-            v = [b[k] - a[k] for k in range(3)]
-            q = [p[k] - a[k] for k in range(3)]
-            L2 = sum(x * x for x in v) or 1e-12
-            t = max(0.0, min(1.0, sum(x * y for x, y in zip(q, v)) / L2))
-            d = math.sqrt(sum((q[k] - t * v[k]) ** 2 for k in range(3)))
-            r = ra + (rb - ra) * t
-            if d - r < best[0]:
-                best = (d - r, d - (ia + (ib - ia) * t))
-        return best
+        best, hollow = 1e9, 0.0
+        x, y, z = p
+        for a, v, k, ra, da, ia, di in S:
+            qx, qy, qz = x - a[0], y - a[1], z - a[2]
+            t = (qx * v[0] + qy * v[1] + qz * v[2]) * k
+            t = 0.0 if t < 0 else 1.0 if t > 1 else t
+            ex, ey, ez = qx - t * v[0], qy - t * v[1], qz - t * v[2]
+            d = math.sqrt(ex * ex + ey * ey + ez * ez)
+            if d - ra - da * t < best:
+                best, hollow = d - ra - da * t, d - ia - di * t
+        return best, hollow
 
     def dist(p):
         out, inn = near(p)
@@ -108,6 +172,34 @@ def distance(C):
 def check_limb(R, path, sh):
     """a tube whose radius (and bore) is a list, one for each point of its path. Afterwards `radius` and `bore` are the largest"""
     P = sh.get("path")
+    if isinstance(sh.get("radius"), list) and any(isinstance(x, list) for x in sh["radius"]):
+        two = [x if isinstance(x, list) else [x, x] for x in sh["radius"]]
+        if not all(len(x) == 2 and all(is_num(v) and v > 0 for v in x) for x in two):
+            R.err(path + "/radius", "a flat limb has [across, deep] for each point, half its width and half its depth", "For example [[4.5, 0.4], [4.8, 1], [3, 0.9]]: deep is the way out from the axis.")
+            return False
+        if "bore" in sh:
+            R.err(path + "/bore", "a limb with an oval section is not hollow", "Give a hollow limb round radii, or leave `bore` out.")
+            return False
+        sh["radius"], sh["deeps"] = [x[0] for x in two], [float(x[1]) for x in two]
+    for k in ("bundles", "tendon", "ends", "roll", "hugs"):
+        if k in sh and not isinstance(sh.get("radius"), list) and "radii" not in sh:
+            R.err(path + "/" + k, "%s is for a limb: a tube whose radius is a list" % k, "Write one radius for each point of the path.")
+            return False
+    if "bundles" in sh and not (isinstance(sh["bundles"], int) and 3 <= sh["bundles"] <= 60):
+        R.err(path + "/bundles", "should be a whole number from 3 to 60", "Leave it out: a muscle and a nerve get theirs from the build.")
+        return False
+    if "tendon" in sh and not (isinstance(sh["tendon"], list) and len(sh["tendon"]) == 2 and all(is_num(x) for x in sh["tendon"]) and sh["tendon"][0] < sh["tendon"][1]):
+        R.err(path + "/tendon", "tendon is [until, from], shares of the muscle's length", "[0.2, 0.9]: white for the first fifth and the last tenth. -1 and 2 stand for none.")
+        return False
+    if "ends" in sh and not (isinstance(sh["ends"], list) and len(sh["ends"]) == 2 and all(x in ("round", "cut") for x in sh["ends"])):
+        R.err(path + "/ends", "ends is two of \"round\" and \"cut\"", "A cut end is flat and shows the bundles.")
+        return False
+    if "roll" in sh and not is_num(sh["roll"]):
+        R.err(path + "/roll", "roll is an angle in degrees", "It turns a flat limb about its own line.")
+        return False
+    if "hugs" in sh and sh["hugs"] is not True:
+        R.err(path + "/hugs", "hugs is true: a flat limb that bends round the body it lies on", "Leave it out for a straight section.")
+        return False
     for k, many in (("radius", "radii"), ("bore", "bores")):
         v = sh.get(k)
         if not isinstance(v, list):
