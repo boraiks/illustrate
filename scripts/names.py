@@ -126,14 +126,19 @@ class Eye:
 
 
 def rims(d, step_len):
-    """points on the rims of bevelled plates, as a name stands closer to the drawing than anything else does; and along the
-    sides of long rods, whose outline knows only their ends"""
+    """points on the rims of bevelled plates, as a name stands closer to the drawing than anything else does; along the
+    sides of long rods, whose outline knows only their ends; and across the edge of thick plates, whose outline knows only
+    their two faces"""
     rods = []
     for p in d["parts"]:
         for sh in p.get("shapes", []):
             if sh.get("type") == "cylinder" and sh["length"] > 6 * step_len and not sh.get("_mech"):
                 m = int(sh["length"] / step_len)
                 rods += OL.along(d, sh, p["id"], [i / m for i in range(1, m)])
+            if sh.get("type") == "plate" and sh.get("plane", "side") == "side" and sh["thickness"] > 2 * step_len and not sh.get("_mech"):
+                m = int(sh["thickness"] / step_len) + 1
+                q = OL.sample_parts({"walls": d.get("walls"), "parts": [{"id": p["id"], "shapes": [sh]}]}, 5 * step_len, 24)      # in pairs: a point on one face, the same on the other
+                rods += [tuple(a[k] + (b[k] - a[k]) * i / m for k in range(3)) + (p["id"],) for a, b in zip(q[::2], q[1::2]) for i in range(1, m)]
     return bevels(d, step_len) + rods
 
 
@@ -296,7 +301,7 @@ def place(V, R, d, center, dist, off, scene, states, sight):
     fixed_rects += [r for st in states.values() for r in st["world"]["rects"]]
     fixed_rects = [list(r) for r in {tuple(round(v, 1) for v in r) for r in fixed_rects}]
     taken = Field()
-    for r in fixed_rects:
+    for r in fixed_rects + [V.label_rect(d, l, l["slot"])[0] for l in d["labels"]]:       # a label keeps the whole width of its place
         taken.rect(r, 0)
     taken.close()
     hero = Field()

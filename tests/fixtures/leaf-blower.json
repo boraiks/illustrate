@@ -1,0 +1,54 @@
+{
+"format": "illustrate/1",
+"starter": "round",
+"meta": {
+  "title": "Leaf blower",
+  "intro": "A leaf blower is a handheld machine that moves debris with air. An electric motor spins a fan, which pulls air in and pushes it out through a nozzle.",
+  "drawingLabel": "A cutaway of a yellow leaf blower showing its fan, electric motor, tube, nozzle and handle."},
+"walls": {"hub": [[0, 1.2], [9, 1.2]], "inside": [[0, 2.9], [7.5, 2.8], [9.1, 1.3], [16, 1.1]]},
+"cut": {"layers": {"case": [-40, 40], "core": [-30, 10]}},
+"spools": {"rotor": {"speed": "spin", "max": 0.8, "dir": 1}},
+"motion": {
+  "drive": {"name": "Speed", "idle": 0.25, "start": 0.6, "labels": ["Off", "Low", "High"]},
+  "quantities": {
+    "target": {"type": "table", "of": "drive", "points": [[0, 0], [0.12, 0], [0.13, 0.35], [0.25, 0.4], [1, 1]]},
+    "spin": {"type": "lag", "target": "target", "up": 0.9, "down": 0.9, "off": 0.9, "coast": 2.5, "snap": 0.002},
+    "flow": {"type": "pos", "of": "spin"}},
+  "running": "flow",
+  "gauges": [{"name": "Air flow", "of": "flow"}]},
+"parts": [
+  {"id": "case", "name": "Tube", "shapes": [
+    {"type": "revolve", "name": "case-wall", "profile": [[3.2, 0, 1], [3.2, 7.5, 1], [2.3, 8.8, 1], [1.5, 9.1], [1.5, 14.6], [1.0, 14.6], [1.2, 9.2], [2.8, 7.5, 1], [2.9, 0, 1]], "layer": "case", "outer": true, "material": "paint-yellow"},
+    {"type": "revolve", "name": "nozzle", "profile": [[1.5, 14.6], [1.3, 15.2, 1], [1.3, 16.2], [1.0, 16.2], [1.0, 14.6]], "layer": "case", "outer": true, "material": "paint-yellow"}]},
+  {"id": "wheel", "name": "Fan", "shapes": [
+    {"type": "lathe", "name": "hub", "profile": [[0, 1.0], [0.8, 1.1], [1.2, 1.4], [1.2, 2.4], [0.3, 2.6]], "spool": "rotor", "material": "polished"},
+    {"type": "blades", "name": "blade-row", "at": 1.8, "count": 7, "chord": [1.0, 1.3], "stagger": [32, 58], "thickness": [0.14, 0.07], "camber": 0.16, "foil": true, "hub": {"wall": "hub", "add": -0.03}, "tip": {"wall": "inside", "add": -0.3}, "spool": "rotor", "material": "brass"}]},
+  {"id": "shaft", "name": "Shaft", "shapes": [
+    {"type": "lathe", "name": "rod", "profile": [[0.28, 1.5], [0.28, 7.5]], "spool": "rotor", "material": "shaft-light"}]},
+  {"id": "motor", "name": "Motor", "shapes": [
+    {"type": "cylinder", "name": "motor-can", "at": [0, 3.7, 0], "anchor": "base", "radius": 1.5, "length": 3.4, "material": "metal-brushed"},
+    {"type": "blades", "name": "struts", "at": 6.2, "count": 5, "chord": 1.2, "stagger": [0, 0], "thickness": 0.16, "hub": 1.55, "tip": {"wall": "inside", "add": 0.05}, "cutWith": "case", "material": "casing"}]},
+  {"id": "handle", "name": "Handle", "shapes": [
+    {"type": "handle", "name": "grip", "path": [[2.9, 3.6, -90], [4.6, 3.9, -90], [4.6, 6.9, -90], [2.9, 7.2, -90]], "width": 0.7, "material": "plastic-black"}]}],
+"flows": [
+  {"id": "stream", "kind": "cold", "rate": "flow", "from": -2.5, "to": 16, "count": 150, "inner": [[-2.5, 0.4], [1.8, 1.3], [8.5, 1.2], [16, 0.6]], "outer": [[-2.5, 2.8], [1.8, 2.6], [8.5, 1.45], [16, 1.1]], "parts": [{"part": "wheel"}]}],
+"labels": [
+  {"part": "wheel", "text": "Its blades pull air in and push it down the tube."},
+  {"part": "motor", "text": "Electricity turns it, and it spins the shaft and fan."},
+  {"part": "case", "text": "The air rushes along it and out of the nozzle."},
+  {"part": "handle", "text": "You hold it here and aim the nozzle at the leaves."}],
+"names": [
+  {"part": "shaft", "name": "Shaft"},
+  {"part": "wheel", "shape": "hub", "name": "Hub"},
+  {"part": "case", "shape": "nozzle", "name": "Nozzle"}],
+"steps": [
+  {"name": "Switch on", "caption": "Switching on sends electricity to the electric motor, which starts to spin.", "zone": ["motor"], "mark": "turn", "lens": {"caption": "The motor, at work"}},
+  {"name": "Shaft", "caption": "The shaft carries the spin back to the fan at the rear.", "zone": ["shaft", "motor"], "mark": "turn", "lens": {"caption": "The shaft, turning", "look": ["shaft"]}},
+  {"name": "Fan", "caption": "The fan blades pull air in from behind and push it forward.", "zone": ["wheel"], "flows": [{"flow": "stream", "from": -2.5, "to": 5}], "mark": "in", "lens": {"caption": "The fan blades, close up"}},
+  {"name": "Nozzle", "caption": "The air rushes down the tube and leaves the nozzle at high speed.", "zone": ["case"], "flows": [{"flow": "stream", "from": 5, "to": 16}], "mark": "out", "lens": {"caption": "The nozzle, close up", "look": ["nozzle"]}}],
+"boxes": [
+  {"title": "Hair dryers", "kind": "related object", "captions": ["The first hair dryer, from 1888, was for a salon and not handheld.", "Handheld dryers only came on the market around 1920."], "bookPicture": {"turn": -24, "tilt": 12, "items": [{"prop": "hairDryer"}]}, "sources": [{"name": "Wikipedia, Hair dryer", "url": "https://en.wikipedia.org/wiki/Hair_dryer", "quote": ["In 1888 the first hair dryer was invented by French stylist Alexandre Godefroy", "Godefroy invented it for use in his hair salon in France, and it was not portable or handheld.", "Around 1920, hair dryers began to go on the market in handheld form."]}]},
+  {"title": "Blower vacs", "kind": "another use", "captions": ["Some leaf blowers can also suck leaves into a bag.", "A vacuum cleaner-like mechanism pulls in leaves and twigs."], "bookPicture": {"turn": -24, "tilt": 12, "items": [{"prop": "vacuum"}]}, "sources": [{"name": "Wikipedia, Leaf blower", "url": "https://en.wikipedia.org/wiki/Leaf_blower", "quote": "Some units called blower vacs, can also suck in leaves and small twigs via a vacuum cleaner-like mechanism into a bag."}]}],
+"facts": [
+  {"kind": "info", "text": "Leaf blowers at hurricane-force speeds spread allergens and pathogens into the air we breathe.", "bookPicture": {"turn": -24, "tilt": 12, "items": [{"prop": "leafBlower"}, {"prop": "flowArrow", "color": "blue", "width": 0.12, "points": [[0.35, 0.9, 0], [0.8, 1.0, 0.1], [1.5, 0.95, 0.1]]}]}, "source": {"name": "Wikipedia, Leaf blower", "url": "https://en.wikipedia.org/wiki/Leaf_blower", "quote": "Blasting out air at hurricane-force speeds, leaf blowers spread allergens, toxins, pollutants and pathogens into the air we breathe"}}]
+}

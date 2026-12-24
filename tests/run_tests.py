@@ -205,6 +205,45 @@ def face_tests():
     return failed
 
 
+def height_tests():
+    """a drawing as wide as the page allows stands in the middle of the room between the labels above it and the step
+    thumbnails, not at the highest place it fits; one that does not stand high is left where it is"""
+    failed, kept, settle = 0, [], validate.settle
+
+    def say(ok, text, why=""):
+        nonlocal failed
+        failed += not ok
+        print(("PASS" if ok else "FAIL") + "  height: " + text + ("" if ok else ": " + str(why)))
+
+    def spy(C, d, ext, got):
+        new = settle(C, d, ext, got)
+        kept.append((got, new))
+        return new
+    validate.settle = spy
+    try:
+        R, out = validate.validate(json.loads((HERE / "fixtures" / "leaf-blower.json").read_text(encoding="utf-8")))
+        if R.errors:
+            say(False, "the leaf blower builds", R.errors[0])
+            return failed
+        old, new = kept[-1]
+        ys = [q[1] for cell in new[3].views[0]["occ"].values() for q in cell if not q[2].startswith("flow ")]
+        top = max(validate.label_rect(out, l, l["slot"])[0][3] for l in out["labels"] if l["slot"].startswith("top"))
+        above, below = min(ys) - top, validate.STAGE[3] - max(ys)
+        say(abs(above - below) <= 40, "a wide machine has as much room under it as above it", (round(above), round(below)))
+        say(new[1] <= old[1], "and is drawn no smaller for it", (old[1], new[1]))
+        say(not new[3].problems(), "and keeps clear of every block in every view", new[3].problems()[:1])
+        say(old[4] == new[4], "and its labels stay in their places", (old[4], new[4]))
+        out = built("vacuum-cleaner")
+        say(out["view"]["distance"] == 155.221 and out["view"]["offset"][1] > 0, "the vacuum cleaner comes down too, as large as it was", out["view"])
+        out = built("ducted-fan")
+        say((out["view"].get("offset") or [0, 0])[1] == -30, "a drawing near the middle stays where it is", out["view"])
+        out = built("jet-engine")
+        say(out["view"] == {"center": 19.4, "distance": 156.7}, "a framing that is given is kept", out["view"])
+    finally:
+        validate.settle = settle
+    return failed
+
+
 def starter_tests():
     """every starter builds untouched, with one warning (that it is a draft), and its guide holds what its kind needs"""
     import fields
@@ -525,7 +564,7 @@ def main():
         n = sum(x.startswith("=") for x in names) + 40
         lines, bare = [ex.submit(one, x) for x in names[:n]], [ex.submit(build_one, (x, {"names": None})) for x in NAMED]
         ready = dict([(x[1:] + "{}", r.result()[3]) for x, r in zip(names, lines) if x.startswith("=")] + [r.result() for r in bare])
-        longer = [ex.submit(aside, (t, ready)) for t in ("word_tests", "rod_tests", "face_tests", "starter_tests", "quote_tests", "name_tests", "lens_gate_tests", "window_tests", "line_tests", "runtime_checks", "mech_tests", "change_tests", "follow_tests", "steam_tests", "closeup_tests", "surround_tests", "hidden_tests", "system_tests")]
+        longer = [ex.submit(aside, (t, ready)) for t in ("word_tests", "rod_tests", "face_tests", "height_tests", "starter_tests", "quote_tests", "name_tests", "lens_gate_tests", "window_tests", "line_tests", "runtime_checks", "mech_tests", "change_tests", "follow_tests", "steam_tests", "closeup_tests", "surround_tests", "hidden_tests", "system_tests")]
         lines += [ex.submit(one, x) for x in names[n:]]
         for line, bad, sets, _ in (r.result() for r in lines):
             print(line, flush=True)

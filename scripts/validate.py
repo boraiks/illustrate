@@ -1446,6 +1446,7 @@ def slots_found_later(R):
 ROOM = (300, 1030)          # the free room between the left column and the right one
 MIDDLE, OFF_MIDDLE = 658, 32        # its middle; a drawing this close to it stands in the middle
 BLANK = 60          # so much empty room beside the left column is a gap
+BENT = [0]          # how freely the last layout's lines run: 0 clear of all text, 1 close to some, 2 one has to be led round something
 LINES = [0.0]       # how good the last layout with places on both sides was: the length of its lines, more when one side has most
 
 
@@ -1504,6 +1505,41 @@ def frame_subject(R, C, d, ext):
     if best:
         return best[1]
     OL.ORIENT["both"] = False
+    return got
+
+
+def settle(C, d, ext, got):
+    """a drawing as wide as the page allows is equally large at many heights, and the search may end at the highest of them.
+    One that stands high, with a blank band under it, comes down to the middle of the free room: between the labels above
+    it (or the top of the page) and the step thumbnails, or as near to that as it fits. Every other framing stays"""
+    if not got or "distance" in (d.get("view") or {}):
+        return got
+    c, dist, off, sc, slots = got
+    solid = {k: ys for k, ys in ((k, [q[1] for q in cell if not q[2].startswith("flow ")]) for k, cell in sc.views[0]["occ"].items()) if ys}
+    ends = [y for ys in solid.values() for y in ys]
+    # where it stands: the middle of its outline, or of its mass when that is lower (a mast or a rod on top weighs little)
+    now = max((min(ends) + max(ends)) / 2, sum((k[1] + 0.5) * CELL for k in solid) / len(solid))
+    st, table = STAGE_UP if OL.ORIENT["up"] else STAGE, slots_of(d)
+    top = max([label_rect(d, d["labels"][i], s_)[0][3] for i, s_ in slots.items() if table[s_]["side"] == "T"] or [st[1]])
+    down = (top + st[3]) / 2 - now
+    if down <= OFF_MIDDLE or not layout_labels(Report(), C, d, ext, c, dist, sc, off):
+        return got
+    lines, kept = BENT[0], dict(d, labels=[dict(l, slot=slots[i]) for i, l in enumerate(d["labels"])])
+    coarse = sample_cache(d, ext, OL.auto_distance(ext), fine=False)
+    for g in (1.0, 1.03, 1.06):         # as large as it was; a little smaller only if it cannot come down otherwise
+        for k in range(12):
+            o = (off[0], round(off[1] + down * (1 - k / 12), 1))
+            if g > 1 and down * k / 12 > OFF_MIDDLE:
+                break
+            if not Scene(d, ext, c, dist * g, off=o, cache=coarse).fits([0]):
+                continue
+            q = Scene(d, ext, c, dist * g, fine=True, off=o)
+            if q.problems(first_only=True):
+                continue
+            for e in (kept, d):         # the labels stay in their places if they can; their lines run no worse than they did
+                s_ = layout_labels(Report(), C, e, ext, c, dist * g, q, o)
+                if s_ and BENT[0] <= lines:
+                    return c, round(dist * g, 3), o, q, s_
     return got
 
 
@@ -2367,7 +2403,7 @@ def layout_labels(R, C, d, ext, center, dist, scene, off=(0.0, 0.0)):
                     put(k + 1, asg, cost + long_(i, s_))
                     del asg[i]
         put(0, {}, 0.0)
-        LINES[0] = best[0] or 0.0
+        LINES[0], BENT[0] = best[0] or 0.0, 0
         return best[1]
 
     def search(k, asg):
@@ -2392,6 +2428,7 @@ def layout_labels(R, C, d, ext, center, dist, scene, off=(0.0, 0.0)):
             pad[0] = p_
             memo.clear()
             search(0, dict(fixed))
+    BENT[0] = 2 if pad[0] is None else int(pad[0] < 6.5)
     return best[1]
 
 
@@ -4139,7 +4176,7 @@ def _validate(d):
     if n_detail:
         SO.check(Report(), out, ext_t)      # an added detail that the cut would leave hanging is left out
     MV.use(out, (MV.stands(out, None) or [None])[0])
-    fr = frame_subject(R, C, out, ext_t)
+    fr = settle(C, out, ext_t, frame_subject(R, C, out, ext_t))
     MV.use(out)
     if not fr:
         return R, None
