@@ -370,7 +370,7 @@ SECTIONS = [
   ("loose", "a reason in words", "none", "only for a thing that really is apart (a lid shown lifted off); everything else must touch the machine"),
  ], '{"type": "ring", "r": 3.45, "s": 0.05, "thickness": 0.14, "material": "plastic-black"}'),
  ("shape:box", "shape: box", [
-  ("type", "\"box\"", "required", ""), ("name", "text", "partid-N", ""), ("at", P3, "required", ""), ("size", "[round, along, out]", "required", ""),
+  ("type", "\"box\"", "required", ""), ("name", "text", "partid-N", ""), ("at", P3, "required", ""), ("size", "[round, along, out]", "required", "sideways round the axis, along it, out from it. A switch 1.6 long, 0.9 broad and 0.6 proud of its wall: [0.9, 1.6, 0.6], whatever its phi"),
   ("tilt", "-180..180", "0", ""), ("turn", "-180..180", "0", ""), ("offset", N, "0", "moved out, away from the axis, after its tilt and turn; below 0 inward"), ("material", "material or role", "required", ""), ("clip", "cut layer", "none", ""), ("anchor", "\"centre\" or \"base\"", "\"centre\"", "centre: `at` is the middle of the shape; base: the shape starts at `at` and runs along its axis (feet, posts)"), ("spool", "spool name", "none", "turns with that spool"),
   ("with", "layer", "none", "taken away whole when that layer's cut reaches it (it sits on that wall)"),
   ("loose", "a reason in words", "none", "only for a thing that really is apart (a lid shown lifted off); everything else must touch the machine"),

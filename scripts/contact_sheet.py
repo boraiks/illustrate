@@ -27,7 +27,8 @@ MORE += [("kettle", {"kind": "whistling", "steam": True}), ("fruit", {"kind": "b
 # the states of the things with states: how each looks at the ends of its range
 STATES = {"snapDisc": [{"bend": -1}, {"bend": 1, "hot": 1}], "contacts": [{"open": 0}, {"open": 1}], "bimetal": [{"bend": 0}, {"bend": 1, "hot": 1}], "spring": [{"squash": 1}, {"squash": -1}], "syringe": [{"push": 0}, {"push": 1}],
           "thermometer": [{"level": 0}, {"level": 1}], "balloon": [{"fill": 0}, {"fill": 1}], "battery": [{"level": 1}, {"level": 0.15}], "tap": [{"open": 0}, {"open": 1}], "flapValve": [{"open": 0}, {"open": 1}], "umbrella": [{"bend": 1}, {"bend": -1}, {"open": 0}],
-          "reverserEngine": [{"open": 0}, {"open": 1}], "blender": [{"food": "whole"}, {"food": "chopped"}, {"food": "smooth"}], "door": [{}, {"open": 1}], "bucket": [{"fill": 0.1}, {"fill": 1}]}
+          "reverserEngine": [{"open": 0}, {"open": 1}], "blender": [{"food": "whole"}, {"food": "chopped"}, {"food": "smooth"}], "door": [{}, {"open": 1}], "bucket": [{"fill": 0.1}, {"fill": 1}],
+          "coffeeBeans": [{}, {"ground": True}], "burrs": [{"open": 0}, {"open": 1}], "coffeePress": [{"push": 0}, {"push": 1}], "tyreValve": [{"open": 0}, {"open": 1}], "toaster": [{"up": False}, {}], "hairDryer": [{}, {"diffuser": True}]}
 
 
 def lists(lib):

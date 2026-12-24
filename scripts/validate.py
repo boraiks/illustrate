@@ -1746,6 +1746,7 @@ def lens_gate(R, d):
             R.err("steps/%d/lens" % i, "the close-up of step %d is the same picture as step %d's (same view, same marks)" % (i + 1, i),
                   "Make its moment look different: a liquid that only boils near the top of the heat (\"bubbles\": a quantity that rises late), a hold, or another part to look at.")
             continue
+    plain_closeups(R, d)
     for i, st in enumerate(d["steps"]):
         if i in done or (R.errors and any(e.startswith("steps/%d/lens" % i) for e in R.errors)):
             continue
@@ -1869,6 +1870,39 @@ MAGNITUDE_RE = re.compile(r"\b(hundreds|thousands|millions|billions|dozens|tens 
 UPRIGHT_WORDS = ("blender", "shaver", "razor", "trimmer", "hair clipper", "frother", "kettle", "mixer", "coffee maker", "coffee machine", "(?<!angle )grinder", "juicer", "food processor", "water heater", "boiler",
                  "lamp", "lighthouse", "water tower", "toothbrush", "drill press", "cocktail shaker")
 OUT_OF_SCOPE = ("camera", "phone", "computer", "robot")        # (what is refused outright is in mech.SUBJECTS)
+
+
+def plain_closeups(R, d):
+    """a close-up with nothing in it but boxes and cylinders, seen flat"""
+    for i, st in enumerate(d["steps"]):
+        m, look = (d.get("_lens_metrics") or {}).get(i), ((d.get("_lens_words") or {}).get(i) or {}).get("look") or st.get("zone") or []
+        S = [sh for _, sh in LN.subject_shapes(d, look) if not sh.get("auto")]
+        if m and len(S) > 1 and all(sh["type"] in LN.PLAIN for sh in S) and m.get("depth", 1) < 0.03 and m.get("detail", 1) < 0.15:
+            R.warn("steps/%d/lens" % i, "the close-up of step %d shows only plain blocks (%s), seen flat: nothing in it says what they are" % (i + 1, ", ".join(sh["name"] for sh in S[:4])),
+                   "Give them what one would know them by (a motor: its copper windings, a brass ring, a cooling fan; a case: a collar where a shaft leaves it), or look at a part that has a shape of its own.")
+
+
+def solid_grip(R, d):
+    """an uncut grip below a lying case that is cut open (held_tool says it of a drill)"""
+    if any("grip is a closed block" in w for w in R.warnings) or d.get("orientation") == "upright" or not ((d.get("cut") or {}).get("layers")):
+        return
+    for p in d["parts"]:
+        S = [sh for sh in p["shapes"] if not sh.get("auto")]
+        G = [sh for sh in S if sh["type"] == "plate" and sh.get("plane", "side") == "side" and not sh.get("clip") and isinstance(sh.get("phi"), (int, float)) and abs(sh["phi"] - 90) < 20 and sh.get("thickness", 0) >= 0.8]
+        if re.search(r"\b(?:handle|grip)\b", "%s %s" % (p["id"], p.get("name", "")), re.I) and G and all(sh["type"] in ("plate", "box") for sh in S):
+            R.warn("parts/" + p["id"], "the case is cut open, and its grip '%s' is one solid block" % (G[0].get("name") or p["id"]),
+                   "Cut its near half away, so that the switch and the wires in it are seen: py scripts/start.py --section \"A handle cut open\" prints the pieces.")
+
+
+def chopped_at_once(R, d):
+    """food that is chopped by the speed itself is fine the moment the machine runs, and whole again when it stops"""
+    qs = (d.get("motion") or {}).get("quantities") or {}
+    for p in d["parts"]:
+        for sh in p["shapes"]:
+            q = (sh.get("pieces") or {}).get("chop") if sh.get("type") == "contents" else None
+            if q in qs and qs[q].get("type") not in ("latch", "state") and LN.rise_time(d, q) < 3 and not any(q in LN.holds(st) for st in d["steps"]):
+                R.warn("parts/%s" % p["id"], "the pieces follow '%s', which comes up at once: they are chopped as soon as the machine runs, and alike in every step" % q,
+                       "Give them a slow quantity of their own, and let each step hold it (0 whole, 1 fine): py scripts/start.py --section \"What a liquid's motion\", Food that gets finer.")
 
 
 def check_open(R, d, ext):
@@ -3280,6 +3314,8 @@ def resolve(R, d, ext):
                 else:
                     R.err("steps/%d/lens" % i, "the close-up of step %d is filled by the plain side of '%s': only %.0f%% of the circle is left to what its caption names (%s)" % (i + 1, wall[0], wall[1] * 100, cap),
                           "Cut '%s' open (a \"clip\" layer of its own, and a thinner plate inside it), or leave it out of this close-up: \"lens\": {\"caption\": %s, \"look\": %s, \"hide\": [\"%s\"]}." % (wall[0], json.dumps(cap), json.dumps(list(L["look"])), wall[0]))
+            else:
+                view, m = LN.whole_mover(d, s_, view, L["look"], cap, hints, prev, ext) or (view, m)
             prev = tuple(view.pop("chain", view["dir"]))
             behind = view.pop("behind", None)
             if behind:
@@ -3288,6 +3324,8 @@ def resolve(R, d, ext):
                        "Write \"look\": %s in this step's lens: what stands in front is then left out. Or let the cut open '%s' (a turned shape with a \"layer\", not \"whole\")." % (json.dumps(behind[3]), behind[1]))
             view["caption"] = cap
             view["marks"] = L.get("marks") or LN.auto_marks(d, view, set(L["look"]), s_)
+            if view.pop("way", None) and not L.get("marks"):
+                LN.on_the_way(view["marks"])
             d.setdefault("_lens_metrics", {})[i] = m
             view.pop("dir", None); view.pop("mode", None)
             m, on = d.get("_move"), {pid for pid, _ in LN.subject_shapes(d, L["look"])}
@@ -3384,8 +3422,8 @@ def _validate(d):
             keep = len(words)
             while keep > 1 and wrap_lines(" ".join(words[:keep]), LAYOUT["text"]["introWidth"], LAYOUT["text"]["introSize"]) > 4:
                 keep -= 1
-            R.err("meta/intro", "the intro takes %d lines; it must fit in four (that is about %d of your words with these word lengths)" % (n_lines, keep),
-                  "Cut about %d words." % (len(words) - keep))
+            R.err("meta/intro", "the intro takes %d lines; it must fit in four (you have %d words; about %d of them fit)" % (n_lines, len(words), keep),
+                  "Cut about %d." % max(1, len(words) - keep))
         for k, n in (("opening", 14), ("offCaption", 16), ("drawingLabel", 40)):
             if k in meta:
                 check_text(R, "meta/" + k, meta[k], n, name=k)
@@ -4080,12 +4118,15 @@ def _validate(d):
         MX.collisions(R, out, mech, nodes, size)
         MX.use(out, None)
         tie_anchors(out, nodes)
-        if not R.errors:
+        if not R.errors and any(l.get("type") == "slider" for l in (d.get("links") or {}).values() if isinstance(l, dict)):
             R.notes.append("the crank was turned through a whole cycle: nothing runs through anything else")
     if not R.errors:
         BL.strikes(R, out, bare, ext_t)
         SO.springs(R, out, ext_t)
     check_open(R, out, ext_t)
+    if not R.errors:
+        solid_grip(R, out)
+        chopped_at_once(R, out)
     SO.flicker(R, out, ext_t)
     MV.attach(out, OL.Frame(out), max(ext_t[1] - ext_t[0], 2 * ext_t[2]))
     resolve(R, out, ext_t)

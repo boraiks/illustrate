@@ -1,0 +1,40 @@
+{
+ "base": "kettle",
+ "about": "a hair dryer without its cord is still the same picture, and the message says which key makes another",
+ "expect": "`hairDryer` with another `diffuser`",
+ "patch": [
+  {
+   "set": "facts/0/text",
+   "value": "A hair dryer has a fan and a hot wire."
+  },
+  {
+   "set": "facts/0/bookPicture",
+   "value": {
+    "turn": -24,
+    "tilt": 12,
+    "items": [
+     {
+      "prop": "hairDryer"
+     }
+    ]
+   }
+  },
+  {
+   "set": "facts/1/text",
+   "value": "A hair dryer needs a strong wire."
+  },
+  {
+   "set": "facts/1/bookPicture",
+   "value": {
+    "turn": -24,
+    "tilt": 12,
+    "items": [
+     {
+      "prop": "hairDryer",
+      "cord": false
+     }
+    ]
+   }
+  }
+ ]
+}

@@ -197,18 +197,23 @@ COMMON = {"the", "and", "with", "for", "was", "its", "one", "that", "from", "are
           "empty", "front", "right", "left", "side", "seen", "made", "make", "use", "used", "using", "part", "thing", "put", "set", "machine", "electric", "plain", "work", "own", "while", "when", "where", "which", "what", "how", "why", "not", "all", "could", "would", "can", "ha", "wa"}
 
 
+def fit(k, W):
+    """how much these words speak of this prop"""
+    p = PROPS[k]
+    lead, name = told(re.split(r"[:,]| with | in ", p["about"])[0]), told(k)
+    q = sum(3 if w in name else 3 if w in told(p.get("words", "")) else 2 if w in lead else 1 if w in told(p["about"]) else 0 for w in W)
+    return q + len(W & name) / len(name) if q else 0
+
+
 def nearest(text, n=3, but=(), used=()):
     """the props of the library that these words name or nearly name, best first: [name]. but: words that do not count;
     used: props that the page shows already (all but those that change with a key of their own)"""
     W = told(text) - {w.rstrip("s") for w in COMMON} - set(but)
     score = {}
-    for k, p in PROPS.items():
-        if k in HELPERS | HOLDS | {"made", "machine", "box", "pipe", "hose"} or k in used:
-            continue
-        lead, name = told(re.split(r"[:,]| with | in ", p["about"])[0]), told(k)
-        q = sum(3 if w in name else 3 if w in told(p.get("words", "")) else 2 if w in lead else 1 if w in told(p["about"]) else 0 for w in W)
+    for k in PROPS:
+        q = 0 if k in HELPERS | HOLDS | {"made", "machine", "box", "pipe", "hose"} or k in used else fit(k, W)
         if q >= 2:
-            score[k] = q + len(W & name) / len(name)
+            score[k] = q / 2 if PROPS[k].get("needs") and len(W) > 1 and not told(PROPS[k]["needs"]) & W else q
     return [k for k in sorted(score, key=lambda k: -score[k]) if score[k] >= 0.5 * max(score.values())][:n]
 
 
@@ -218,7 +223,7 @@ VAGUE = {"hand", "power", "powered", "people", "person", "down", "back", "air", 
 def offer(text, but=(), used=()):
     """a sentence for a message: what the library has for these words and the page does not show yet"""
     got = nearest(text, but=set(but) | VAGUE, used=used)
-    return "For these words the library has %s." % ", ".join("`%s` (%s)" % (k, re.split(r"[:,]", PROPS[k]["about"])[0]) for k in got) if got else \
+    return "For these words the library has %s." % ", ".join("`%s` (%s)" % (k, re.split(r"[:,;]", PROPS[k]["about"])[0]) for k in got) if got else \
         "The library has nothing that these words name (py scripts/start.py --props word word lists what it has for other words)."
 
 
@@ -253,11 +258,45 @@ def things(pic):
     out = []
     for i in pic.get("items") or []:
         if i["prop"] not in HELPERS:
-            own = {k: v for k, v in i.items() if k not in ("id", "at", "turn", "tip", "scale", "floor") and "color" not in k}
+            own = {k: v for k, v in i.items() if k not in ("id", "at", "turn", "tip", "scale", "floor") and "color" not in k and (i["prop"], k) != ("hairDryer", "cord")}
             if i["prop"] == "made":
                 own["solids"] = [{k: v for k, v in s.items() if "color" not in k} for s in i["solids"]]
             out.append(json.dumps(own, sort_keys=True))
     return sorted(out)
+
+
+def states(k):
+    """the keys of a prop that change what it shows (not its colours): with another value of one of these it is another picture"""
+    return [q for q, t in PROPS[k]["params"].items() if (k, q) != ("hairDryer", "cord") and (t in ("unit", "swing", "bool") or t.startswith("enum:"))]
+
+
+def again(ks):
+    """a sentence for a message: how one of these props may stand on the page a second time"""
+    L = ["`%s` with another %s" % (k, " or ".join("`%s`" % q for q in states(k)[:3])) for k in ks if k in PROPS and states(k)]
+    return " In another state a prop is another picture: %s." % ", ".join(L) if L else ""
+
+
+ADDS = {"diffuser", "ground"}        # a key that puts the very thing it names into the picture, and is off unless written
+
+
+def unfit(k, item, card, page, used):
+    """why a prop that shares a word with a card is still not what the card tells of, or None. card: its words,
+    page: the machine's name; used: props that other pictures of the page show"""
+    W = told(card) - {w.rstrip("s") for w in COMMON} - VAGUE
+    needs = told(PROPS[k].get("needs", ""))
+    plain = lambda q: re.split(r"[:,;]", PROPS[q]["about"])[0]
+    if needs and not needs & (told(card) | told(page)):
+        return "the picture shows %s, and the words share only '%s' with it" % (plain(k), "', '".join(sorted((told(k) | told(PROPS[k]["about"])) & (told(card) | told(page)) - {"the", "and", "with", "for", "one", "it", "from"})) or "nothing")
+    left = [q for q in states(k) if q in ADDS and not item.get(q) and told(q) & told(card)]
+    if left:
+        return "the card says '%s', and `%s` shows that only with \"%s\": true" % (left[0], k, left[0])
+    mine = lambda q: told(page) and told(q) >= told(page) - {"electric"}
+    rest = [(fit(q, W), q) for q in PROPS if q not in HELPERS | HOLDS | {"made", "machine", "box", "pipe", "hose", k} and q not in used and not mine(q)]
+    n, q = max(rest)
+    f = fit(k, W)
+    if n >= 6 and f < 5 and n >= 1.45 * f:
+        return "the picture shows %s, and the words speak more of %s" % (plain(k), plain(q))
+    return None
 
 
 PAST = re.compile(r"\bbefore (?:power|electric\w*|motors?|there|the|it)\b|\bearl(?:y|iest)\b|\bancient\b|\blong ago\b|\bby hand\b|\bhand[- ](?:power(?:ed)?|crank(?:ed)?|worked)\b|\bthe (?:very )?first (?:ones?|models?|machines?)\b|\bin 1[0-8]\d\d\b|\b1[0-9]th[- ]century\b|\bold(?:en)? days\b", re.I)
@@ -281,7 +320,7 @@ def look_through(R, d):
         for where, q in seen:
             if q and q in own:
                 R.err(path + ("" if is_wide(o) else "/bookPicture"), "this is the same picture as in %s (%s)" % (where, ", ".join(sorted({json.loads(x)["prop"] for x in q}))),
-                      "Change one of the two (a picture may stand only once): here, %s Else the same prop in another state (open, cut, filled), or a picture put together with \"made\", which a fact may have too." % (lambda t: t[0].lower() + t[1:])(offer(words, used=used)))
+                      "Change one of the two (a picture may stand only once): here, %s Or a picture put together with \"made\", which a fact may have too.%s" % ((lambda t: t[0].lower() + t[1:])(offer(words, used=used)), again(sorted({json.loads(x)["prop"] for x in q}))))
                 break
         seen += [(path, q) for q in own]
         for j, p in enumerate(pics):
@@ -297,15 +336,20 @@ def look_through(R, d):
         if not is_wide(o) and len(props) == 1:
             k = next(iter(props))
             if k not in HOLDS | {"made", "machine"} and not (told(k) | told(PROPS[k]["about"])) - {"the", "and", "with", "for", "one", "its", "from", "early", "plain", "left"} & told(words + " " + title):
-                R.warn(path + "/bookPicture", "the picture shows %s, and the words do not speak of one" % PROPS[k]["about"].split(",")[0],
+                R.warn(path + "/bookPicture", "the picture shows %s, and the words do not speak of one" % re.split(r"[:,;]", PROPS[k]["about"])[0],
                        "%s Draw the thing the words tell of, or change the fact to one that can be drawn; a thing that is only like it misleads." % offer(words, used=used))
+            elif k in PROPS and k not in HOLDS | {"made", "machine", "box", "pipe", "hose"}:
+                item = next(i for p in pics for i in p.get("items") or [] if i["prop"] == k)
+                why = unfit(k, item, words, name, used)
+                if why:
+                    R.warn(path + "/bookPicture", why, "Write that key." if why.endswith(": true") else "%s Draw the thing the words tell of, or tell something that a prop shows; a thing that is only like it misleads." % offer(words, used=used | {k}))
             # the page's own machine as it is today, under words about other days
             when = PAST.search(words)
             if when and k not in HOLDS and "early" not in PROPS[k]["about"] and told(k) & told(name) and told(k) | told(PROPS[k].get("words", "")) >= told(name) - {"electric"}:
-                R.warn(path + "/bookPicture", "the words tell of other days ('%s'), and the picture shows %s, the page's own machine as it is today" % (when.group(0), PROPS[k]["about"].split(",")[0]),
+                R.warn(path + "/bookPicture", "the words tell of other days ('%s'), and the picture shows %s, the page's own machine as it is today" % (when.group(0), re.split(r"[:,;]", PROPS[k]["about"])[0]),
                        "Draw what the words tell of. %s Or put it together with \"made\", or tell something that today's machine shows." % offer(words, used=used | {k}))
             elif when and k not in HOLDS and re.search(r"\bby hand\b|\bhand[- ](?:power|crank|work)", words, re.I) and told(k) & told(name):
-                R.warn(path + "/bookPicture", "the words tell of work by hand, and the picture shows %s, which has a motor" % PROPS[k]["about"].split(",")[0],
+                R.warn(path + "/bookPicture", "the words tell of work by hand, and the picture shows %s, which has a motor" % re.split(r"[:,;]", PROPS[k]["about"])[0],
                        "Draw what the hand moved. %s Or put it together with \"made\"." % offer(words, used=used | {k}))
 
 

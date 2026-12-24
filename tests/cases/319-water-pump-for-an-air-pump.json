@@ -1,0 +1,23 @@
+{
+ "base": "kettle",
+ "about": "a big water pump beside words about an electric pump for tyres",
+ "warn": "the words share only 'pump' with it",
+ "patch": [
+  {
+   "set": "facts/0/text",
+   "value": "An electric pump for a car can fill bicycle tyres too."
+  },
+  {
+   "set": "facts/0/bookPicture",
+   "value": {
+    "turn": -24,
+    "tilt": 12,
+    "items": [
+     {
+      "prop": "pump"
+     }
+    ]
+   }
+  }
+ ]
+}

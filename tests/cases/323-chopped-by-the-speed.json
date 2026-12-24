@@ -1,0 +1,11 @@
+{
+ "base": "blender",
+ "about": "pieces that are chopped as fast as the blades turn",
+ "warn": "the pieces follow 'speed', which comes up at once",
+ "patch": [
+  {
+   "set": "parts/7/shapes/0/pieces/chop",
+   "value": "speed"
+  }
+ ]
+}

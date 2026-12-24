@@ -4,7 +4,7 @@ One JSON object describes one machine. The runtime draws it; the validator (`scr
 
 ## Read this first
 
-This page is long because it is complete. `py scripts/start.py KIND subject.json` gathers what one kind of machine needs into one short guide, with a small file to begin from; read that instead of this page when your kind is among the eight. Otherwise you still need not read all of it. Read the parts that your machine needs, and come back for a table when you use its key.
+This page is long because it is complete. `py scripts/start.py KIND subject.json` gathers what one kind of machine needs into one short guide, with a small file to begin from; read that instead of this page when your kind is among the ten. Otherwise you still need not read all of it. Read the parts that your machine needs, and come back for a table when you use its key.
 
 | your machine | read |
 |---|---|
@@ -169,6 +169,8 @@ Labels: leave `anchors` out and the build finds a point of the part the reader s
 | vortex + boil | dips and ripples | specks swirl, bubbles rise |
 
 `warm` tints the liquid warmer as its quantity rises. In the close-up, circulation is drawn as two loops in the section, and boiling as a rising track with the bubbles enlarged.
+
+**Food that gets finer** (beans to powder, fruit to a smooth drink): the pieces shrink with a quantity of its own that rises slowly and that each step holds. Never let `chop` follow the speed: then all is chopped at once, and grows whole again when the machine slows. In `motion.quantities` (`target` is what the speed follows): `"fine": {"type": "lag", "target": "target", "up": 9, "down": 30, "off": 30, "snap": 0.002}`. The pieces: `{"kind": "beans", "count": 110, "size": 0.32, "chop": "fine"}`. The steps: `"hold": {"fine": 0}` where they are whole, then 0.45, then 1. For the powder that gathers, a second shape in the same part: `{"type": "contents", "name": "powder", "wall": "jarIn", "from": 8.4, "level": {"by": "fine", "from": 8.45, "to": 9.4}, "liquid": "coffee", "layer": "jar"}`.
 
 ## Placed shapes and the opening state
 
@@ -413,6 +415,28 @@ A drill or an electric screwdriver has a fast motor and a slow shaft, with gears
 - A machine lies down with `axes` only when every one is `"toward": "along"` and every link is `gears`. With a crank, a cam or a hidden belt it has to stand.
 - Labels of turning parts far from the axis (jaws, a chuck) may find no line that stays clear all the way round: make them small labels under `names`.
 
+## A handle cut open
+
+A hair dryer, a heat gun or a leaf blower is held by a grip below its round case. Beside a case that is cut open a solid grip looks like a block. Cut it too: its near half goes, and the switch and the wires lie in the hollow. These pieces hang below a case of radius 3.4, between s = 4 and s = 9:
+
+```json
+{"cut": {"layers": {"grip": [48, 90]}},
+ "handle": [
+  {"type": "plate", "name": "grip", "phi": 90, "outline": [[4, 3.1], [4.4, 7], [4, 11.6], [7.6, 11.6], [8.2, 7], [9.2, 3.1]], "thickness": 2.6, "bevel": 0.4, "clip": "grip", "material": "plastic-red"},
+  {"type": "plate", "name": "hollow", "phi": 90, "outline": [[4.5, 3.3], [4.85, 7], [4.5, 11.2], [7.2, 11.2], [7.75, 7], [8.6, 3.3]], "thickness": 0.2, "material": "plastic-dark"},
+  {"type": "plate", "name": "switch", "phi": 90, "outline": [[6.1, 5.2], [7.9, 5.2], [7.7, 7.6], [6.1, 7.6]], "thickness": 1.2, "material": "plastic-white"},
+  {"type": "tube", "name": "wire-up", "path": [[5.3, 6.4, 86], [4.4, 5.6, 85.5], [3.3, 5.4, 84]], "radius": 0.14, "material": "copper"},
+  {"type": "tube", "name": "wire-down", "path": [[7.4, 6.6, 87.5], [9.4, 5.8, 88], [11.3, 5.8, 89]], "radius": 0.14, "material": "copper"},
+  {"type": "tube", "name": "cord", "path": [[11.2, 5.8, 90], [12.6, 5.6, 90], [13.3, 4.6, 90], [13.4, 3, 90]], "radius": 0.34, "material": "rubber"}],
+ "button": [
+  {"type": "plate", "name": "slide", "phi": 90, "outline": [[7.6, 5.4], [8.55, 5.4], [8.5, 7], [7.6, 7]], "thickness": 1.2, "bevel": 0.2, "material": "plastic-black"}],
+ "lens": {"caption": "The switch in the handle", "eye": [18, 11, 14], "at": [6.8, 6.4, 90], "fov": 22, "spot": [6.6, 7, 90], "show": [{"use": "slide"}, {"use": "switch"}, {"use": "wire-up"}, {"use": "wire-down"}, {"use": "hollow"}, {"use": "grip", "clip": true}]}}
+```
+
+- Add the layer `grip` to the ones you have. `handle` and `button` are the `shapes` of two parts, both with `"detail": "off"`; give `button` the name "Switch" and `"move": {"by": "drive", "shift": [-0.5, 0]}`, and take away what the handle was.
+- For another case: `r` (the second number of an outline, the first of a path) begins 0.3 inside the case's radius; move every `s` by the same amount. Lean the grip by moving its lower points along s. `hollow` is the outline of `grip`, 0.4 smaller all round.
+- `lens` is the whole close-up of the step in which it is switched on; move its `s` values too. Small labels: `button`, and `cord` ("Power cord").
+
 ## Two beaters side by side
 
 A hand mixer: two beaters on shafts of their own turn opposite ways, driven through one closed gear case. In a real one a worm on the motor's shaft turns two gear wheels; a worm cannot be drawn, so the case stays closed, it joins the motor to both shafts, and its label says what is hidden: "Gear case. Hidden gears turn the two beaters opposite ways." Begin from the starter `jar` and put these in:
@@ -431,14 +455,18 @@ A hand mixer: two beaters on shafts of their own turn opposite ways, driven thro
   {"type": "tube", "name": "cord", "path": [[4.4, 11.6, -90], [5.8, 11.8, -90], [6.6, 13, -90], [6.6, 14.6, -90]], "radius": 0.28, "material": "rubber"},
   {"type": "knob", "name": "dial", "at": [0, 14.3, 0], "radius": 0.85, "length": 0.7, "axis": "axial", "notches": 12, "material": "plastic-white"}],
  "motor": [
-  {"type": "cylinder", "name": "motor-can", "at": [0, 12, 90], "axis": "radial", "radius": 1.2, "length": 4, "sides": 36, "material": "metal-brushed"}],
+  {"type": "cylinder", "name": "core", "at": [0, 12.05, 90], "axis": "radial", "radius": 1.2, "length": 1.7, "sides": 36, "material": "metal-brushed"},
+  {"type": "cylinder", "name": "windings", "at": [0, 12.05, 90], "axis": "radial", "radius": 0.95, "length": 2.7, "sides": 10, "material": "copper"},
+  {"type": "cylinder", "name": "contacts", "at": [1.65, 12.05, 90], "axis": "radial", "radius": 0.5, "length": 0.7, "sides": 24, "material": "fitting-brass"},
+  {"type": "cylinder", "name": "cooling-fan", "at": [1.7, 12.05, -90], "axis": "radial", "radius": 1.05, "length": 0.25, "sides": 12, "material": "plastic-white"},
+  {"type": "cylinder", "name": "motor-shaft", "at": [0, 12.05, 90], "axis": "radial", "radius": 0.2, "length": 4.6, "material": "polished"}],
  "gears": [
   {"type": "box", "name": "gear-case", "at": [0, 10.1, 0], "size": [5.2, 1.7, 2.6], "material": "casing"}],
  "beaters": [
-  {"type": "lathe", "name": "left-shaft", "profile": [[0.18, 5.1], [0.18, 9.3]], "spool": "left", "material": "polished"},
+  {"type": "lathe", "name": "left-shaft", "profile": [[0.18, 5.1], [0.18, 8.75], [0.48, 8.85], [0.48, 9.25], [0.18, 9.25], [0.18, 9.3]], "spool": "left", "material": "polished"},
   {"type": "plate", "name": "left-loop-1", "phi": 0, "outline": [[1, 0], [1.6, 0.75], [3.2, 1], [4.8, 0.6], [5.4, 0.15], [5.4, -0.15], [4.8, -0.6], [3.2, -1], [1.6, -0.75]], "holes": [[[1.3, 0], [1.75, 0.55], [3.2, 0.76], [4.7, 0.42], [5.1, 0], [4.7, -0.42], [3.2, -0.76], [1.75, -0.55]]], "thickness": 0.1, "spool": "left", "material": "polished"},
   {"type": "plate", "name": "left-loop-2", "phi": 90, "outline": [[1, 0], [1.6, 0.75], [3.2, 1], [4.8, 0.6], [5.4, 0.15], [5.4, -0.15], [4.8, -0.6], [3.2, -1], [1.6, -0.75]], "holes": [[[1.3, 0], [1.75, 0.55], [3.2, 0.76], [4.7, 0.42], [5.1, 0], [4.7, -0.42], [3.2, -0.76], [1.75, -0.55]]], "thickness": 0.1, "spool": "left", "material": "polished"},
-  {"type": "lathe", "name": "right-shaft", "profile": [[0.18, 5.1], [0.18, 9.3]], "spool": "right", "material": "polished"},
+  {"type": "lathe", "name": "right-shaft", "profile": [[0.18, 5.1], [0.18, 8.75], [0.48, 8.85], [0.48, 9.25], [0.18, 9.25], [0.18, 9.3]], "spool": "right", "material": "polished"},
   {"type": "plate", "name": "right-loop-1", "phi": 0, "outline": [[1, 0], [1.6, 0.75], [3.2, 1], [4.8, 0.6], [5.4, 0.15], [5.4, -0.15], [4.8, -0.6], [3.2, -1], [1.6, -0.75]], "holes": [[[1.3, 0], [1.75, 0.55], [3.2, 0.76], [4.7, 0.42], [5.1, 0], [4.7, -0.42], [3.2, -0.76], [1.75, -0.55]]], "thickness": 0.1, "spool": "right", "material": "polished"},
   {"type": "plate", "name": "right-loop-2", "phi": 90, "outline": [[1, 0], [1.6, 0.75], [3.2, 1], [4.8, 0.6], [5.4, 0.15], [5.4, -0.15], [4.8, -0.6], [3.2, -1], [1.6, -0.75]], "holes": [[[1.3, 0], [1.75, 0.55], [3.2, 0.76], [4.7, 0.42], [5.1, 0], [4.7, -0.42], [3.2, -0.76], [1.75, -0.55]]], "thickness": 0.1, "spool": "right", "material": "polished"}],
  "bowl": [
@@ -447,9 +475,11 @@ A hand mixer: two beaters on shafts of their own turn opposite ways, driven thro
   {"type": "contents", "name": "fill", "wall": "bowlIn", "from": 0.6, "level": 3, "liquid": "milk", "motion": ["vortex", "circulate"], "by": "speed", "layer": "bowl"}]}
 ```
 
-- `walls`, `cut`, `axes`, `spools`, `links` and `cycle` replace the starter's. The link `pair` gives the second beater its turn, the other way round; its wheels are not drawn. The distance between the shafts is module x (sum of the teeth) / 2: here 2.3, twice the `r` of each axis.
-- `body`, `motor`, `gears`, `beaters`, `bowl` and `cream` are the `shapes` of six parts of these ids, in place of the starter's; name the third "Gear case". The motor sits on the shelf `deck`, the gear case hangs from it, and both shafts end inside the case.
-- `labels` go to the motor, the gear case, the beaters, the bowl and the cream; `names` to the `grip` ("Handle"), the `cord` ("Power cord") and the `dial`. The steps' `zone`s: the motor with the gears (`"look": ["motor", "gears"]`, so that the close-up shows them joined), the gears with the beaters, the beaters, the cream with the beaters.
+- **What goes, what comes.** Of the starter `jar` keep `format`, `orientation`, `motion` and the frame of the texts. `walls`, `cut`, `spools` from here replace its own; `axes`, `links` and `cycle` are new keys beside them. All of its parts (`base`, `motor`, `jar`, `lid`, `blades`, `liquid`) go, with every label, name and `zone` that names one.
+- Six parts come instead, with these ids, and the lists above as their `shapes`: `body` ("Body"), `motor` ("Motor"), `gears` ("Gear case"), `beaters` ("Beaters"), `bowl` ("Bowl"), `cream` ("Cream").
+- `labels`: `motor`, `gears`, `beaters`, `bowl`, `cream`. `names`: `{"part": "body", "shape": "grip", "name": "Handle"}`, the same with `cord` ("Power cord"). The knob `dial` is the page's own control, `motion.drive`: call both "Speed" (the name goes over the lever), and give the knob no small label.
+- The steps' `zone`s: `["motor", "gears"]` with `"look": ["motor", "gears"]` in its `lens`, so that the close-up shows them joined; `["gears", "beaters"]`; `["beaters"]`; `["beaters", "cream"]`.
+- The link `pair` gives the second beater its turn, the other way round; its wheels are not drawn. The distance between the shafts is module x (sum of the teeth) / 2: here 2.3, twice the `r` of each axis. The motor sits on the shelf `deck`, the gear case hangs from it, and both shafts end inside the case.
 
 ## Pictures
 
@@ -1556,7 +1586,7 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 | `type` | "box" | required |  |
 | `name` | text | partid-N |  |
 | `at` | point [r, s, phi]; r may be a radius spec | required |  |
-| `size` | [round, along, out] | required |  |
+| `size` | [round, along, out] | required | sideways round the axis, along it, out from it. A switch 1.6 long, 0.9 broad and 0.6 proud of its wall: [0.9, 1.6, 0.6], whatever its phi |
 | `tilt` | -180..180 | 0 |  |
 | `turn` | -180..180 | 0 |  |
 | `offset` | number | 0 | moved out, away from the axis, after its tilt and turn; below 0 inward |

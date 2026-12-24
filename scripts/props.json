@@ -461,6 +461,107 @@
    ],
    "words": "whisk beaters mixer whip cream"
   },
+  "coffeeBeans": {
+   "group": "Kitchen and food",
+   "about": "a heap of coffee beans; ground: true for ground coffee",
+   "params": {
+    "ground": "bool"
+   },
+   "required": [],
+   "size": [
+    0.113,
+    0.0336,
+    0.113
+   ],
+   "words": "bean grind grinding powder grounds roast roasted"
+  },
+  "burrs": {
+   "group": "Kitchen and food",
+   "about": "the two burrs of a grinder: open 0 closed, 1 apart",
+   "params": {
+    "open": "unit",
+    "color": "color"
+   },
+   "required": [],
+   "size": [
+    0.113,
+    0.102,
+    0.0811
+   ],
+   "words": "burr grinder grind grinding mill disc crush coffee pepper bean steel"
+  },
+  "coffeeMill": {
+   "group": "Kitchen and food",
+   "about": "a hand coffee mill",
+   "params": {
+    "color": "color"
+   },
+   "required": [],
+   "size": [
+    0.208,
+    0.272,
+    0.164
+   ],
+   "words": "grinder grind grinding crank bean"
+  },
+  "coffeePress": {
+   "group": "Kitchen and food",
+   "about": "a glass coffee press: push 0 plunger up, 1 down",
+   "params": {
+    "push": "unit",
+    "color": "color"
+   },
+   "required": [],
+   "size": [
+    0.157,
+    0.24,
+    0.108
+   ],
+   "words": "french pot brew brewing filter grounds plunger cafetiere"
+  },
+  "standMixer": {
+   "group": "Kitchen and food",
+   "about": "a stand mixer",
+   "params": {
+    "color": "color"
+   },
+   "required": [],
+   "size": [
+    0.399,
+    0.375,
+    0.223
+   ],
+   "words": "beater dough whisk cream batter bowl electric"
+  },
+  "whisk": {
+   "group": "Kitchen and food",
+   "about": "a wire whisk for the hand",
+   "params": {
+    "color": "color"
+   },
+   "required": [],
+   "size": [
+    0.295,
+    0.074,
+    0.0704
+   ],
+   "words": "beat whip egg cream balloon hand"
+  },
+  "toaster": {
+   "group": "Kitchen and food",
+   "about": "a toaster; up: false keeps the slices down",
+   "params": {
+    "color": "color",
+    "up": "bool"
+   },
+   "required": [],
+   "size": [
+    0.316,
+    0.276,
+    0.15
+   ],
+   "words": "toast bread slice"
+  },
   "flask": {
    "group": "Laboratory and desk",
    "about": "a glass flask of liquid",
@@ -806,17 +907,19 @@
   },
   "hairDryer": {
    "group": "Tools and appliances",
-   "about": "a hair dryer, blowing to the left",
+   "about": "a hair dryer, blowing to the left; diffuser: true adds one",
    "params": {
     "color": "color",
-    "cord": "bool"
+    "cord": "bool",
+    "diffuser": "bool"
    },
    "required": [],
    "size": [
     0.446,
     0.217,
     0.11
-   ]
+   ],
+   "words": "diffuser curls"
   },
   "heatGun": {
    "group": "Tools and appliances",
@@ -886,7 +989,8 @@
     0.428,
     0.353,
     0.484
-   ]
+   ],
+   "words": "dryer salon hair hood"
   },
   "barrel": {
    "group": "Tools and appliances",
@@ -1089,6 +1193,34 @@
    ],
    "words": "brush sweep sweeping dust"
   },
+  "compressor": {
+   "group": "Tools and appliances",
+   "about": "a small air compressor on its tank",
+   "params": {
+    "color": "color"
+   },
+   "required": [],
+   "size": [
+    0.673,
+    0.462,
+    0.337
+   ],
+   "words": "inflate inflator electric pump tyre pressure workshop"
+  },
+  "bell": {
+   "group": "Tools and appliances",
+   "about": "an electric bell",
+   "params": {
+    "color": "color"
+   },
+   "required": [],
+   "size": [
+    0.125,
+    0.2,
+    0.063
+   ],
+   "words": "doorbell chime ring gong electromagnet coil hammer"
+  },
   "gears": {
    "group": "Parts of machines",
    "about": "a big and a small gear wheel in mesh, facing the reader",
@@ -1157,7 +1289,8 @@
     0.62,
     0.432,
     0.31
-   ]
+   ],
+   "needs": "water well impeller pipe factory basement cellar flood irrigation field pond pool sewage oil"
   },
   "pipe": {
    "group": "Water",
@@ -1245,7 +1378,22 @@
     0.0211,
     0.0448,
     0.0211
-   ]
+   ],
+   "needs": "drop droplet drip rain leak dew"
+  },
+  "propeller": {
+   "group": "Water",
+   "about": "a ship's propeller",
+   "params": {
+    "color": "color"
+   },
+   "required": [],
+   "size": [
+    0.843,
+    0.843,
+    0.57
+   ],
+   "words": "ship boat screw blades"
   },
   "house": {
    "group": "Outdoors",
@@ -1602,7 +1750,8 @@
     0.075,
     0.192,
     0.06
-   ]
+   ],
+   "needs": "turbine jet engine gas steam"
   },
   "reverserEngine": {
    "group": "Vehicles and engines",
@@ -1990,6 +2139,21 @@
     0.084
    ],
    "words": "cordless rechargeable cell charge charger lithium"
+  },
+  "tyreValve": {
+   "group": "Things with states",
+   "about": "a tyre valve cut open: open 0 shut, 1 pressed",
+   "params": {
+    "open": "unit",
+    "color": "color"
+   },
+   "required": [],
+   "size": [
+    0.068,
+    0.089,
+    0.05
+   ],
+   "words": "tire pump inflate schrader pin"
   }
  }
 }

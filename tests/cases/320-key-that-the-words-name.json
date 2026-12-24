@@ -1,0 +1,23 @@
+{
+ "base": "kettle",
+ "about": "a plain hair dryer beside words about its diffuser",
+ "warn": "shows that only with \"diffuser\": true",
+ "patch": [
+  {
+   "set": "facts/0/text",
+   "value": "A diffuser spreads the air of a hair dryer, so curls stay in place."
+  },
+  {
+   "set": "facts/0/bookPicture",
+   "value": {
+    "turn": -24,
+    "tilt": 12,
+    "items": [
+     {
+      "prop": "hairDryer"
+     }
+    ]
+   }
+  }
+ ]
+}

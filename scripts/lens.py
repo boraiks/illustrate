@@ -507,7 +507,10 @@ def solve(d, target_ids, hints=None, prev=None, ext=None):
     lo, hi = _bbox(tp)
     # a long part named with a compact one (a shaft with its turbine): frame the first-named compact part
     first = _extent(d, [(pid, sh) for pid, sh in target if pid == order[0] or sh.get("name") == order[0]], L / 80)
-    if first and len(target_ids) > 1:
+    if hints.get("_reach"):        # a part that goes to and fro: frame the whole of its way
+        tp = tp + hints["_reach"]
+        lo, hi = _bbox(tp)
+    elif first and len(target_ids) > 1:
         flo, fhi = _bbox(first)
         if max(hi[k] - lo[k] for k in range(3)) > 1.8 * max(fhi[k] - flo[k] for k in range(3)) and max(hi[k] - lo[k] for k in range(3)) > 0.25 * L:
             tp, lo, hi = first, flo, fhi
@@ -1392,6 +1395,38 @@ def caption_check(d, step, look, cap):
         return ("its caption names the %s, which has no shape of its own: the circle shows all of %s" % (feat, ", ".join(look)),
                 "Give that shape a name (\"name\": \"%s\") and look at it alone: \"look\": [\"%s\"]." % (feat, feat))
     return None
+
+
+def whole_mover(d, step, view, look, cap, hints, prev, ext):
+    """in a step that sweeps a part to and fro, a corner of that part filling the circle does not say what rose or fell, and
+    the circle is empty while the part is elsewhere. Returns (view, metrics) of a close-up with the whole of its way in it,
+    inside what it slides in, or None when the caption names no such part, when the part is seen whole already, or when the
+    author has chosen the framing"""
+    if not (step or {}).get("sweep") or set(hints) & {"zoom", "from", "recipe"}:
+        return None
+    head = set(caption_head(cap)[:2])
+    P = next((p for p in d["parts"] if p["id"] in look and isinstance(p.get("move"), dict) and head & vocab(d, {p["id"]}, None)), None)
+    if not P or measure_view(d, view, {P["id"]})["crop"] <= 0.35:
+        return None
+    L = max(ext[1] - ext[0], 2 * ext[2])
+    with MV.resting(d, (MV.stands(d, step) or [None])[0]):
+        reach = [q for sh in P["shapes"] for q in _extent(d, [(P["id"], sh)], L / 80)]
+    for z in (1.0, 0.8, 0.65):
+        v, m, fails = solve(d, [P["id"]], dict(hints, look=[P["id"]], recipe="section", zoom=z, _reach=reach), prev, ext)
+        if v and m["crop"] <= 0.2 and m["share"] >= 0.05 and all(f[0] in ("small", "flat") for f in fails):
+            return dict(v, way=True), m
+    return None
+
+
+def on_the_way(marks):
+    """the arrow of a part whose whole way is in the circle: as long as that way, not past it (see _move_marks: it runs from
+    -0.32 to 1.6 of the way)"""
+    for k in marks:
+        if k.get("kind") == "move" and len(k["points"]) == 3:
+            a, b = k["points"][0], k["points"][2]
+            u = [(f + 0.32) / 1.92 for f in (0.12, 0.5, 0.88)] if abs(b[1]) + abs(b[0]) >= abs(a[1]) + abs(a[0]) else [(1.6 - f) / 1.92 for f in (0.88, 0.5, 0.12)]
+            k["points"] = [[round(a[j] + (b[j] - a[j]) * t, 3) for j in range(3)] for t in u]
+    return marks
 
 
 def subject_shapes(d, look):

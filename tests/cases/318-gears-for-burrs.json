@@ -1,0 +1,23 @@
+{
+ "base": "kettle",
+ "about": "two gear wheels beside words about crushing beans, which name gears only by the way",
+ "warn": "the words speak more of the two burrs",
+ "patch": [
+  {
+   "set": "facts/0/text",
+   "value": "A burr grinder crushes coffee beans between two rough discs; gears slow them down."
+  },
+  {
+   "set": "facts/0/bookPicture",
+   "value": {
+    "turn": -24,
+    "tilt": 12,
+    "items": [
+     {
+      "prop": "gears"
+     }
+    ]
+   }
+  }
+ ]
+}

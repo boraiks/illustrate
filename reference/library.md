@@ -61,6 +61,13 @@ Every prop also takes `at`, `turn`, `tip`, `scale` and `floor` (spec, scene.item
 | `fridge` | a fridge | 0.62 x 1.8 x 0.68 | `color` (colour) |
 | `gasRing` | one burner of a gas cooker, lit; a pan stands on it at 0.073 | 0.36 x 0.076 x 0.36 | `color` (colour) |
 | `eggBeater` | a hand-cranked egg beater with two whisks | 0.17 x 0.33 x 0.09 | `color` (colour) |
+| `coffeeBeans` | a heap of coffee beans; ground: true for ground coffee | 0.11 x 0.034 x 0.11 | `ground` (true/false) |
+| `burrs` | the two burrs of a grinder: open 0 closed, 1 apart | 0.11 x 0.1 x 0.081 | `open` (0 to 1); `color` (colour) |
+| `coffeeMill` | a hand coffee mill | 0.21 x 0.27 x 0.16 | `color` (colour) |
+| `coffeePress` | a glass coffee press: push 0 plunger up, 1 down | 0.16 x 0.24 x 0.11 | `push` (0 to 1); `color` (colour) |
+| `standMixer` | a stand mixer | 0.4 x 0.38 x 0.22 | `color` (colour) |
+| `whisk` | a wire whisk for the hand | 0.29 x 0.074 x 0.07 | `color` (colour) |
+| `toaster` | a toaster; up: false keeps the slices down | 0.32 x 0.28 x 0.15 | `color` (colour); `up` (true/false) |
 
 ### Laboratory and desk
 
@@ -102,7 +109,7 @@ Every prop also takes `at`, `turn`, `tip`, `scale` and `floor` (spec, scene.item
 
 | prop | what it is | size | its own keys |
 |---|---|---|---|
-| `hairDryer` | a hair dryer, blowing to the left | 0.45 x 0.22 x 0.11 | `color` (colour); `cord` (true/false) |
+| `hairDryer` | a hair dryer, blowing to the left; diffuser: true adds one | 0.45 x 0.22 x 0.11 | `color` (colour); `cord` (true/false); `diffuser` (true/false) |
 | `heatGun` | a heat gun, blowing to the left | 0.27 x 0.24 x 0.095 | `color` (colour) |
 | `handDryer` | a wall hand dryer you put your hands down into | 0.3 x 1.5 x 0.29 | `color` (colour) |
 | `vacuum` | an early cylinder vacuum cleaner | 0.54 x 0.37 x 0.28 | `color` (colour) |
@@ -122,6 +129,8 @@ Every prop also takes `at`, `turn`, `tip`, `scale` and `floor` (spec, scene.item
 | `brace` | a carpenter's wooden brace: a drill turned by its bent handle, its bit pointing down | 0.17 x 0.42 x 0.07 | `color` (colour) |
 | `bellows` | bellows squeezed by hand to blow air, their nozzle to the right | 0.6 x 0.2 x 0.2 | `color` (colour); `open` (0 to 1) |
 | `broom` | a broom, its bristles on the floor | 0.3 x 0.99 x 0.12 | `color` (colour) |
+| `compressor` | a small air compressor on its tank | 0.67 x 0.46 x 0.34 | `color` (colour) |
+| `bell` | an electric bell | 0.12 x 0.2 x 0.063 | `color` (colour) |
 
 ### Parts of machines
 
@@ -143,6 +152,7 @@ Every prop also takes `at`, `turn`, `tip`, `scale` and `floor` (spec, scene.item
 | `wellSection` | the ground cut open: a deep well with a pump at its bottom | 7 x 10 x 3.1 | `color` (colour); `width` (number); `deep` (number) |
 | `puddle` | a puddle | 0.6 x 0.012 x 0.35 | `color` (colour); `width` (number) |
 | `drop` | a drop of water | 0.021 x 0.045 x 0.021 | `radius` (number) |
+| `propeller` | a ship's propeller | 0.84 x 0.84 x 0.57 | `color` (colour) |
 
 ### Outdoors
 
@@ -214,6 +224,7 @@ Every prop also takes `at`, `turn`, `tip`, `scale` and `floor` (spec, scene.item
 | `umbrella` | an umbrella: open 0 shut, 1 open; bend 1 as it should be, -1 blown inside out | 1 x 0.83 x 1 | `open` (0 to 1); `bend` (-1 to 1); `color` (colour) |
 | `dustBag` | the paper bag of a vacuum cleaner: fill 0 flat, 1 stuffed; turn it 60 to see it swell | 0.23 x 0.25 x 0.1 | `fill` (0 to 1); `color` (colour) |
 | `batteryPack` | the battery pack of a cordless tool, cut open on its cells: level 0 empty, 1 full | 0.12 x 0.1 x 0.084 | `level` (0 to 1); `color` (colour) |
+| `tyreValve` | a tyre valve cut open: open 0 shut, 1 pressed | 0.068 x 0.089 x 0.05 | `open` (0 to 1); `color` (colour) |
 
 <!-- props:end -->
 

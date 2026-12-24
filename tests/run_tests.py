@@ -220,7 +220,7 @@ def starter_tests():
             or ([] if "starter" not in out else ["the page's data still names the starter"])
         text = start.guide(k, "fan.json")
         have = {t for t in start.used(d) if "**%s**" % start.rows_of(t)[0] in text}
-        lost = [t for t in start.used(d) if t not in have] + [h for h in start.KINDS[k][1] if "## " + h not in text] + ([] if "leave `reference/`, `examples/` and the code closed" in text[:2500] and "`fan.json`" in text[:500] and "first build" in text[:500] else ["the reading list at its top"])
+        lost = [t for t in start.used(d) if t not in have] + [h for h in start.KINDS[k][1] if "## " + h not in text] + ([] if "Leave `reference/`, `examples/` and the code closed" in text[:2500] and "`fan.json`" in text[:500] and "first build" in text[:500] else ["the reading list at its top"])
         n = len(text.encode("utf-8"))
         if n > 66000:       # one reading: an agent's tools show about this much of a file at once
             lost.append("it is %d bytes long" % n)
@@ -366,12 +366,44 @@ def starter_tests():
     k.update({q: B[q] for q in ("walls", "cut", "axes", "spools", "links", "cycle")})
     k["parts"] = [{"id": q, "name": "Gear case" if q == "gears" else q.capitalize(), "shapes": B[q]} for q in ("body", "motor", "gears", "beaters", "bowl", "cream")]
     k["labels"] = [{"part": q, "text": "[What it does, with a verb.]"} for q in ("motor", "gears", "beaters", "bowl", "cream")]
-    k["names"] = [{"part": "body", "shape": q, "name": n} for q, n in (("grip", "Handle"), ("cord", "Power cord"), ("dial", "Speed dial"))]
+    k["names"] = [{"part": "body", "shape": q, "name": n} for q, n in (("grip", "Handle"), ("cord", "Power cord"))]
     for q, z in zip(k["steps"], (["motor", "gears"], ["gears", "beaters"], ["beaters"], ["cream", "beaters"])):
         q.update(zone=z, lens=dict({"caption": "The %s [what to see]" % z[0]}, **({"look": z} if z[0] == "motor" else {})))
     R, out = validate.validate(k)
     say(out and not R.errors and len(R.warnings) == 1, "the two beaters of the reference build from the starter without a warning", (R.errors + R.warnings[1:])[:2])
     say("Two beaters" in told("hand mixer") and "drill" in told("angle grinder") and "No heading" in told("--section", "nonsense"), "a hand mixer is led to its pieces, an angle grinder to the nearest thing", told("hand mixer"))
+    # a grip cut open, hung below the case of the starter `round` as the section says it
+    B = json.loads(re.search(r"```json\n(.*?)```", told("--section", "a handle cut open"), re.S).group(1))
+    k = start.load("round")
+    k["cut"]["layers"].update(B["cut"]["layers"])
+    k["parts"][0]["shapes"] = [s for s in k["parts"][0]["shapes"] if s["type"] != "stand"]
+    k["names"] = [n for n in k["names"] if n.get("shape") != "foot"] + [{"part": "button"}, {"part": "handle", "shape": "cord", "name": "Power cord"}]
+    k["parts"] += [{"id": "handle", "name": "Handle", "detail": "off", "shapes": B["handle"]}, {"id": "button", "name": "Switch", "detail": "off", "move": {"by": "drive", "shift": [-0.5, 0]}, "shapes": B["button"]}]
+    k["steps"][0].update(zone=["button", "handle"], lens=B["lens"])
+    R, out = validate.validate(k)
+    say(out and not R.errors and len(R.warnings) == 1, "the handle cut open hangs below the starter's case without a warning", (R.errors + R.warnings[1:])[:2])
+    # a part that a step sweeps is seen whole, all along its way
+    import lens
+    import moves
+    k = start.load("hand-pump")
+    k["steps"][0]["lens"] = {"caption": "The piston rising in the barrel"}
+    R, out = validate.validate(k)
+    crop = []
+    if out and not R.errors:
+        moves.attach(out, lens.OL.Frame(out))
+        for at in moves.stands(out, out["steps"][0]):
+            moves.use(out, at)
+            crop.append(lens.measure_view(out, out["steps"][0]["lens"], {"piston"})["crop"])
+        moves.detach(out)
+    say(crop and max(crop) < 0.5 and crop[-1] <= 0.35, "the close-up of a piston that rises shows it at both ends of its way", crop or R.errors[:1])
+    # a close-up of bare blocks, seen flat
+    R = validate.Report()
+    bare = {"steps": [{"zone": ["motor"]}], "_lens_metrics": {0: {"depth": 0.01, "detail": 0.1}}, "parts": [{"id": "motor", "shapes": [{"type": "cylinder", "name": "can"}, {"type": "box", "name": "case"}]}]}
+    validate.plain_closeups(R, bare)
+    bare["parts"][0]["shapes"].append({"type": "coil", "name": "wire"})
+    validate.plain_closeups(R, bare)
+    say(len(R.warnings) == 1 and "plain blocks (can, case)" in R.warnings[0], "a close-up of boxes and cylinders alone is said to be plain", R.warnings)
+    say("`coffeeMill`" in told("coffee grinder") and "`tyreValve`" in told("bicycle pump"), "a request by name is answered with the props near it", told("coffee grinder"))
     # what hangs in the air is told which way to go, and which wedge took its wall
     def handled(up, wedge):
         k = start.load("round")

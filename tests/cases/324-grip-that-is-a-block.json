@@ -1,0 +1,13 @@
+{
+ "base": "hair-dryer",
+ "about": "an uncut grip with a box on it, below a case that is cut open",
+ "warn": "is one solid block",
+ "patch": [
+  {
+   "delete": "parts/1/shapes/2"
+  },
+  {
+   "delete": "names/2"
+  }
+ ]
+}
