@@ -35,7 +35,7 @@ Only when no kind is built like your thing, read the references instead: `refere
 - An upright machine with **one** cylinder and a crank: petrol, diesel or gas engine, steam engine with a slide valve, its eccentric and steam on both sides of the piston, piston pump; with cams, valves and plain gears. Starter `crank`; `examples/petrol-engine.json` is a finished one.
 - One pair of plain gears between a motor and a slower shaft, in a machine that lies down (a drill). Planetary gears are not drawn: a closed gear case, named as such, is the honest way (guide, Gears in a machine that lies down).
 - Two beaters side by side that turn opposite ways (a hand mixer): `py scripts/start.py --section "Two beaters"` prints the pieces.
-- **Organs and joints**, cut open: turned bodies with soft outlines (`curved`) that swell and squeeze (`swells`), limbs for muscles, bones and nerves (a `tube` with a list of radii), walls in `coats`, `vessels` that branch from one trunk, `folds` and `threads` in number, tissue in the colours of anatomy books with a grain on its cut faces, blood in red and blue. Starter `organ`; `examples/eye.json` is a finished one.
+- **Organs and joints**, cut open: turned bodies with soft outlines (`curved`) that swell and squeeze (`swells`), limbs for muscles, bones and nerves (a `tube` with a list of radii), several rooms in one muscle with their valves, beating in phases (`body`, `valve`, `clock`), walls in `coats`, `vessels` that branch from one trunk, `folds` and `threads` in number, tissue in the colours of anatomy books with a grain on its cut faces, blood in red and blue. Starter `organ`; `examples/eye.json` and `examples/heart.json` are finished ones.
 - **Things that stand still**, cut open: a thermos, a light bulb, a volcano. No control and no `motion` are needed; a control, if there is one, must change something the reader sees. Starter `still`.
 - Round bodies with rooms (a submarine), opened by stepped windows. Starter `rooms`; `examples/submarine.json` is a finished one.
 
@@ -128,5 +128,5 @@ The jet page is the model. Its words, as examples:
 - `reference/`: `spec.md` (the format), `authoring.md` (describing a real machine, writing like the book), `library.md` (the props of the side pictures).
 - `starters/`: one small file for each kind, for `scripts/start.py`.
 - `scripts/start.py`, `scripts/build.py`, `scripts/validate.py`, `scripts/quotes.py` and their helpers (Python 3, standard library only).
-- `examples/`: eleven subjects as JSON; `jet-engine` is the canonical one. `scripts/build.py --examples` builds their pages.
+- `examples/`: twelve subjects as JSON; `jet-engine` is the canonical one. `scripts/build.py --examples` builds their pages.
 - `tests/`: `run_tests.py` (cases and the spec coverage check), `fuzz.py` with `fuzz-harness.html`, and `parity-harness.html` (every built page must agree with the build).

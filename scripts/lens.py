@@ -15,6 +15,7 @@ import re
 import expand as EX
 import mech as MX
 import moves as MV
+import body as BD
 import outline as OL
 import solids as SO
 
@@ -91,6 +92,11 @@ class Pts:
                         self.pts.append((r * math.sin(a), s, r * math.cos(a), sh["name"] + "-pieces", kind, size / 40))
                 continue
             HW = half_of(d, sh) if half else HALF
+            own = sh.get("clip") if sh["type"] in ("body", "hollow", "valve") or sh["type"] == "vessels" and sh.get("on") in BD.KNOWN else None      # (opened along its own cut)
+            if own and half:
+                HW = d["cut"]["layers"][own]
+                if sh["type"] == "body":
+                    self.pts += [p + (sh["name"] + "#cap", kind, size / 22) for p in BD.face(d, sh, HW, max(size / 22, BD.solid(d, sh).size / 6))]
             flat = d.get("_half") if sh.get("clip") else None      # cut by the flat of the layer, here as in the drawing
             if half and sh.get("type") == "revolve" and isinstance(sh.get("profile"), list):
                 for q in _cap_points(sh["profile"], size / 22):
@@ -1257,6 +1263,8 @@ def glows(d, sh):
 
 def _deps(q):
     t = q.get("type")
+    if t == "clock":
+        return [q["by"]] if "by" in q else []
     if t in ("table", "pow", "abs", "pos", "latch"):
         return [q.get("of")]
     if t == "lag":
@@ -1304,7 +1312,7 @@ def step_state(d, step):
                         v *= g(n)
                 elif t == "latch":
                     v = g(q["of"])
-                elif t == "state":
+                elif t in ("state", "clock"):
                     v = q.get("start", 0.0)
                 else:
                     v = 0.0

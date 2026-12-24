@@ -13,7 +13,7 @@ the page was opened out of sight and shown later.
 <div id="log"></div><div id="frame"></div>
 <script>
 'use strict';
-const PAGES = ['jet-engine', 'ducted-fan', 'hair-dryer', 'water-pump', 'blender', 'kettle', 'petrol-engine', 'submarine', 'electric-drill', 'vacuum-cleaner', 'eye'].map(n => '../examples/' + n + '.html');
+const PAGES = ['jet-engine', 'ducted-fan', 'hair-dryer', 'water-pump', 'blender', 'kettle', 'petrol-engine', 'submarine', 'electric-drill', 'vacuum-cleaner', 'eye', 'heart'].map(n => '../examples/' + n + '.html');
 const SIZES = [[1024, 768], [1280, 800], [1920, 1080], [900, 620], [390, 844], [844, 390]];
 const PARITY = [];
 const fresh = (url, hash) => url + (url.includes('?') ? '&' : '?') + 't=' + Date.now() + (hash || '');
@@ -47,7 +47,8 @@ async function checkPage(url, snaps, w, h, noLines){
     const want = /side=scene/.test(url) ? 'scene' : 'book'; if (A.side() !== want) out.bad.push('the side pictures are drawn as "' + A.side() + '", not "' + want + '"');
     out.notes = A.notes().reduce((n, q) => n + q[1].length, 0);
     if (!noLines){ const L = A.sweepLines(); L.problems.slice(0, 5).forEach(p => out.problems.push(p)); out.lines = [L.states, L.straight, L.one, L.two, L.dropped.length, L.fromBuild, A.placeMs().median];
-    if (L.fromBuild < 2 + 2*n) out.bad.push('the page draws its own lines in ' + (2 + 2*n - L.fromBuild) + ' plain views instead of the build\'s'); }
+    const plain = 2 + 2*n - ((A.data().motion.drive || {}).off === 0 ? 1 : 0);      // (a control whose lowest mark is no off: a heart at rest)
+    if (L.fromBuild < plain) out.bad.push('the page draws its own lines in ' + (plain - L.fromBuild) + ' plain views instead of the build\'s'); }
     if (!A.mech() && A.rooms().length){      // air under a piston that a hand pushes: its floor stays, and it thickens as the room gets small
       A.setLever(1); A.goStep(0); { const W = [], b = win.document.getElementById('play'); if (!A.overview()){ b.click(); if (!A.overview()) b.click(); } for (let i=0;i<500;i++){ A.advance(16); W.push(A.rooms()[0]); } const small = Math.min(...W.map(r => r.high - r.low)), big = Math.max(...W.map(r => r.high - r.low)), thick = Math.max(...W.map(r => r.dense)), at = W.find(r => r.dense === thick);
         if (big < 2*small || at.high - at.low > small + 0.3*(big - small)) out.bad.push('the air under the piston is not squeezed: room ' + small.toFixed(2) + ' to ' + big.toFixed(2) + ', densest at ' + (at.high - at.low).toFixed(2)); out.air = [small, big, thick]; } }

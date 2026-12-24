@@ -57,7 +57,7 @@ A material names a `role` and may add `seams`, `ribs`, `rivets`; a shape may als
 - Blades: `fan-blade`, `blade-light`, `blade-dark`, `blade-hot`, `blade-warm`, `vane`, `vane-hot`, `vane-light`.
 - <!-- guide: round crank -->Hot metal in an engine: `liner`, `disc-warm`, `disc-hot`, `plug` (and the `-hot`, `-warm` blades) warm up inside the `motion.glow` region.<!-- /guide -->
 - See-through: `glass`, `plastic-clear`<!-- guide: box still organ -->, `water` (a `plate` or `box` of it in a square tank)<!-- /guide --> are truly transparent, tinted, brighter at the rim; what is inside shows through them and they hide nothing in a close-up.
-- <!-- guide: organ -->Tissue, in the colours of anatomy books, each with a cut face of its own: `muscle` (red-brown), `tendon`, `bone` (ivory), `cartilage` (pale blue-white), `fat` (yellow), `skin`, `membrane` (a thin pink lining), `tissue`, `tissue-dark`, `tissue-white`, `gland`, `nerve` (yellow), `artery` (red), `vein` (blue), `iris`; the cut face shows the grain of each (fibres in muscle, sponge in bone, lobes in fat, layers in a lining, cut vessels in `tissue-dark`); and see-through: `clear-tissue` (a cornea, a lens), `jelly` (all but invisible).<!-- /guide -->
+- <!-- guide: organ -->Tissue, in the colours of anatomy books, each with a cut face of its own: `muscle` (red-brown), `tendon`, `bone` (ivory), `cartilage` (pale blue-white), `fat` (yellow), `skin`, `membrane` (a thin pink lining), `tissue`, `tissue-dark`, `tissue-white`, `gland`, `nerve` (yellow), `artery` (red), `vein` (blue), `iris`, `leaflet` (the pale leaf of a valve), `lining-blue` and `lining-red` (the inside of a room with used or fresh blood); the cut face shows the grain of each (fibres in muscle, sponge in bone, lobes in fat, layers in a lining, cut vessels in `tissue-dark`); and see-through: `clear-tissue` (a cornea, a lens), `jelly` (all but invisible).<!-- /guide -->
 - <!-- guide: still -->Ground: `rock`, `rock-dark`, `soil`, `lava`.<!-- /guide -->
 - Others: `rubber`, `ceramic`, `wood`, `mica`, `bread`, `toast`, `oil` (amber, for oil that stands in a sump or a tray and is drawn as a plate), `hot-wire`. `hot-wire` is a heating element: it glows red, then orange and yellow, with a haze, as `motion.glow.by` rises, wherever it is, in the drawing and in the lens.
 
@@ -66,7 +66,7 @@ A material names a `role` and may add `seams`, `ribs`, `rivets`; a shape may als
 - Bodies: `housing` (give its outside, a thickness and a layer: it comes with a floor, and takes shelves, feet and vents) for every case, base or tank of a machine; `port` (a pipe or boss that grows out of a wall with a rounded joint, opens into it and is cut in half with it) for every inlet, outlet and stub; `stand` (feet shaped to the body, on a plate) under a machine that lies down. Use these before tracing your own.
 - Turned shapes: `revolve` (a closed profile turned round the axis, cut by its `layer`), `lathe` (an open profile turned whole), `blades` (rows), `loft` (a hollow shell whose section goes from round to a flat slot; whole unless it names a `layer`).
 - Placed pieces: `box`, `cylinder`, `cone`, `sphere` (each may lean with `tilt`, `turn`, `offset`, and turn with a `spool`), `plate` (a flat outline with a thickness: a bracket, a fin), `array` (copies round the axis), `tube`, `ring`, `coil`, `flame`, `spray`.
-- <!-- guide: organ -->Fine structure of tissue: `coats` (a wall in layers), `vessels` (a tree that branches over a wall), `folds` (ridges along a wall or round a ring), `threads` (fine ones between two rings). A few numbers draw hundreds of pieces: see Tissue and limbs.<!-- /guide -->
+- <!-- guide: organ -->Fine structure of tissue: `coats` (a wall in layers), `vessels` (a tree that branches over a wall), `folds` (ridges along a wall or round a ring), `threads` (fine ones between two rings). A few numbers draw hundreds of pieces: see Tissue and limbs. Rooms side by side in one muscle: `body`, with `valve` between them: see Bodies with rooms.<!-- /guide -->
 - <!-- guide: rooms -->Water in a tank of a machine that lies down: `pool`.<!-- /guide -->
 - <!-- guide: crank hand-tool -->Parts of links (only in a machine with `axes`): `cam`, `roller`, `gear`, `charge`, `spark`.<!-- /guide -->
 - <!-- guide: jar box -->Kitchen and household pieces: `knife` (flat blades from a hub, each bent up or down: a blender's blades), `toothed` (a toothed or lobed ring across the axis: a drive coupling), `knob` (with grip notches and a pointer), `spout` (a pouring lip on a rim), `handle` (an oval grip that follows a path: a jug handle). A lid is a `revolve` with a `plate` or small `revolve` on top.<!-- /guide -->
@@ -152,12 +152,13 @@ A thermos, a light bulb, a volcano or an organ has no motor. Take the starter `s
 
 - **No control, no `motion`**: leave `motion` out and the page has no lever, no gauges and no switched-off state. A step then shows its part, its cut and its close-up.
 - **Something flows by itself** (blood, heat, water): `"rate": "always"` runs a flow all the time and needs no `motion` either.
-- **Something goes on by itself** (a heart that beats): `motion` with `quantities` and `events` but no `drive`. A state gives the way, a lag follows it, two events turn it round at the ends:
+- **Something goes on by itself in phases** (a beat, a breath): a `clock` and tables of it, see Bodies with rooms. <!-- guide: - -->**To and fro** without phases: `motion` with `quantities` and `events` but no `drive`. A state gives the way, a lag follows it, two events turn it round at the ends:
 
 ```json
 {"motion": {"quantities": {"way": {"type": "state", "start": 1}, "beat": {"type": "lag", "target": "way", "up": 0.35, "down": 0.5}},
  "events": [{"when": "beat", "above": 0.93, "set": {"way": 0}}, {"when": "beat", "below": 0.07, "set": {"way": 1}}]}}
 ```
+<!-- /guide -->
 
 - **A control only when it changes something in the drawing**: light that narrows a pupil, gas that lifts the lava. The build refuses one that changes nothing.
 - **Layers**: a cut layer of its own for each wall, so that every coat shows its edge: a little narrower than the one round it, or 8 to 10 degrees wider on each side where the reader looks into the hollow and should see each coat from within.
@@ -169,7 +170,7 @@ Soft bodies have no straight sides, and where a machine has blades and pipes the
 
 - **`"curved": true` on a `revolve`**: the profile becomes one soft line through its points. Points marked 1 are passed in a curve, the others stay corners (the rim of an opening). Eight to twelve points draw an organ.
 - **A limb**: a `tube` whose `radius` is a list, one for each point of its path: a muscle thick in the middle, a bone with thick ends, a stomach. `bore`, a number or a list, makes it hollow; `clip` opens it. It bends as its path does, so it suits what no turned shape can draw.
-- **`swells`** on a `revolve`: a second outline `to` with as many points, reached as the quantity `by` goes from 0 to 1. A chamber squeezes, a pupil widens, a lens grows fat.
+- **`swells`** on a limb: a second radius list (and `bore` list). On a `revolve`: a second outline `to` with as many points, reached as the quantity `by` goes from 0 to 1. A chamber squeezes, a pupil widens, a lens grows fat.
 
 ```json
 {"shapes": [
@@ -202,6 +203,28 @@ Then the fine structure: a few numbers, and the build works out every piece.
 - **A page of tissue wants at least three of these kinds**; the build warns below that. Use the real numbers (seventy folds, six muscles).
 - **A flow along a line** counts `from` and `to` of a step as lengths along its `path`, not as s.
 - An organ hangs in the body and stands on nothing: `"floats": true` on an upright one takes the shadow away.
+
+## Bodies with rooms
+
+An organ that is no turned shape (a heart, a stomach, a kidney, a lung) is a **`body`**: a few limbs blended into one solid, with `hollows` in it. Give the outside a limb for each chamber or lobe that shows, and each hollow limbs of its own inside them.
+
+- **One wall between two rooms**: the wall is what the hollows leave. A hollow that names a limb as `beside` keeps clear of it and wraps round it as a crescent: the right room of a heart round the wall of the left one.
+- **Ways through**: a hollow whose limb runs into the next hollow opens into it; one that runs out of the body is an opening, for a vessel that begins there. A vessel is a `body` too, with a limb for each branch and `"ends": ["round", "cut"]`.
+- **Each hollow may have a `part`**: its own label, step and close-up. `pillars` stand up in it; `folds` `on` its name line it with cords of muscle.
+- **It beats**: limbs, hollows and pillars take `swells` with up to three quantities in one body. The vessels on it, the fat `over` it, its cut face and its folds go along.
+- **`valve`**: `leaves` with cords between two rooms, `pockets` where a vessel begins; `by` 0 is shut, 1 open.
+- **`clock`**: goes round from 0 to 1. A table of it for every chamber, valve and flow gives each its moment, and steps that `sweep` the clock, one stretch each, tell the round in order:
+
+```json
+{"quantities": {"beat": {"type": "clock", "seconds": 2.4},
+ "top-up": {"type": "table", "of": "beat", "points": [[0, 0], [0.3, 0], [0.4, 1], [0.56, 0], [1, 0]]},
+ "squeeze": {"type": "table", "of": "beat", "points": [[0, 0], [0.46, 0], [0.68, 1], [0.76, 1], [0.88, 0], [1, 0]]},
+ "let-in": {"type": "table", "of": "beat", "points": [[0, 1], [0.45, 1], [0.5, 0], [0.86, 0], [0.93, 1], [1, 1]]},
+ "let-out": {"type": "table", "of": "beat", "points": [[0, 0], [0.53, 0], [0.58, 1], [0.75, 1], [0.8, 0], [1, 0]]}}}
+```
+
+- The checks see a body at rest (every quantity at 0). Keep about 0.3 of a radius between a hollow and the outside, and let vessels that stand whole begin just above the cut opening, with a flow only where a room is open to the eye.
+- `examples/heart.json` is a finished one.
 
 ## Likeness
 
@@ -399,7 +422,7 @@ Kept current each round.
 - Draws boxy machines (see Machines that are not round) from plates: a toaster, a radio, a door chime. Their edges are plain; there is no automatic detail for them beyond screws and grips.
 - Draws roughly: parts off the axis (handles, feet, knobs, spouts, brackets) as plates, paths and small shapes; flattened nozzles; a lever or a latch as one piece that shifts or tips between two positions (`move`), not as a linkage that passes motion on.
 - Not supported yet, and refused by the build: several cylinders; engines with a swinging rotor; belts and chains in view; bevel, worm, planetary and shifting gears; clockwork (escapements, pendulums, balance wheels); the bodies of cars and other vehicles; locks, sewing machines and typewriters (levers and linkages); printers, washing machines and dishwashers.
-- Cannot draw: linkages (rods and levers that move one another, other than crank, rod and piston), rocker arms, a spring that bends or stands across the machine, shafts at a slant, a drum on a horizontal axis with water at the bottom, whole people, animals and figures, ideas, and motion other than turning round an axis, a part that goes between two places, a turned shape that swells, what the links above drive, liquids moving and pieces carried by them.
+- Cannot draw: linkages (rods and levers that move one another, other than crank, rod and piston), rocker arms, a spring that bends or stands across the machine, shafts at a slant, a drum on a horizontal axis with water at the bottom, whole people, animals and figures, ideas, and motion other than turning round an axis, a part that goes between two places, a turned shape, a limb or a body that swells, a valve, what the links above drive, liquids moving and pieces carried by them.
 - At the edge: say so to the user in one sentence, offer the closest subject it does well (one cylinder instead of a V8, a ceiling fan instead of a clock), and never fake a shape. The validator refuses a title or a part that names something from the "not supported yet" list, an engine with a piston but no links, and warns about the rest.
 
 ## Machines with more than one axis
@@ -892,6 +915,19 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 {"type": "state", "start": 0}
 ```
 
+### quantity: clock
+
+| key | type and range | default | meaning |
+|---|---|---|---|
+| `type` | "clock" | required | goes round from 0 to 1, again and again: a beat, a breath. Tables of it give each thing its own moment in the round |
+| `seconds` | 0.2..30, or [at 0, at 1] | required | for one round; two numbers with `by` |
+| `by` | quantity name | none | goes from the first number to the second with it |
+| `start` | 0..1 | 0 | where it stands when the page opens, and on a still page |
+
+```json
+{"type": "clock", "seconds": [2.4, 0.8], "by": "effort"}
+```
+
 ### motion.drive
 
 | key | type and range | default | meaning |
@@ -1190,7 +1226,7 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 |---|---|---|---|
 | `type` | "vessels" | required |  |
 | `name` | text | partid-N | another name grows another tree |
-| `on` | name of a revolve, a coat or a limb | required | the surface they run over; they are cut, and they swell, with it |
+| `on` | name of a revolve, a coat, a limb or a body | required | the surface they run over (of a body that lies `over` another: the two together); they are cut, and they swell, with it |
 | `side` | "outer" or "inner" | "outer" | inner: the side toward the hollow (not of a limb) |
 | `from` | [r, s, phi] | required | where the trunk enters |
 | `to` | list of 1 to 12 points, or lists of points | required | a trunk runs to each, or through each list; every point is brought onto the surface |
@@ -1212,7 +1248,7 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 | `type` | "folds" | required |  |
 | `name` | text | partid-N |  |
 | `count` | 3..160 | required | round the whole ring |
-| `on` | name of a revolve or a coat | on or outline | they run along this wall, and swell with it |
+| `on` | name of a revolve, a coat, a hollow limb or a body's hollow | on or outline | they run along this wall, and swell with it; in a hollow they are cords of muscle that wander and tie together, 3 to 60 |
 | `side` | "inner" or "outer" | "inner" | with on |
 | `height` | number | required with on | how far they stand out |
 | `between` | [from, to], shares of the wall's length | [0.1, 0.9] | with on |
@@ -1243,6 +1279,92 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 {"type": "threads", "count": 260, "from": [[5.7, 5.2], [7.3, 6.5]], "to": [[4.5, 5], [4.5, 6]], "width": 0.05, "material": "tendon"}
 ```
 
+### shape: body (limbs blended into one, with hollows)
+
+| key | type and range | default | meaning |
+|---|---|---|---|
+| `type` | "body" | required |  |
+| `name` | identifier | required |  |
+| `limbs` | list of 1 to 24 | required | what its outside is blended from: one for each chamber or lobe that shows |
+| `hollows` | list | none | what is hollow in it. Wall is what the hollows leave, so two of them side by side share one |
+| `blend` | number | a quarter of the largest radius | how far neighbouring limbs flow into one another; less leaves a deeper groove |
+| `material` | material or role | required |  |
+| `clip` | cut layer | none | cut open by this layer, with the grain of its tissue along the wall; whole without it |
+| `lining` | {thickness, material} | none | a thin coat inside, on the cut face |
+| `skin` | {thickness, material} | none | the same outside: the fat under a heart's own skin |
+| `over` | name of another body | none | lies on that one and ends where it begins: fat in a groove |
+| `loose` | a reason in words | none | only for a thing that really is apart |
+
+```json
+{"type": "body", "name": "heart-wall", "material": "muscle", "clip": "front", "limbs": [{"name": "left-wall", "path": [[4, 12, 90], [5, 9, 90], [7, 3, 90]], "radius": [3.5, 4, 1.7]}, {"path": [[3, 7, -90], [2, 5, 70], [4, 3, 88]], "radius": [3.1, 3.2, 1.6]}], "hollows": [{"name": "left-room", "limbs": [{"path": [[4, 12, 90], [6, 5, 90]], "radius": [2, 0.9]}]}, {"name": "right-room", "beside": "left-wall", "limbs": [{"path": [[3, 7, -90], [3.6, 3.4, 88]], "radius": [2.6, 1]}]}]}
+```
+
+### body.limbs[], hollows[].limbs[] and pillars[]
+
+| key | type and range | default | meaning |
+|---|---|---|---|
+| `path` | list of 2 or more [r, s, phi] | required | its middle line |
+| `radius` | one for each point, or one number; [across, deep] for a flat one | required |  |
+| `name` | identifier | none | for `beside`, and for cords that run to a pillar |
+| `ends` | two of "round", "cut" | round | cut: flat, as a vessel cut across; let the hollow run a little past it and it is open |
+| `roll` | degrees | 0 | turns a flat one about its own line |
+| `swells` | {by, radius, path} | none | its second radius list, and its second path if it also moves, as the quantity goes to 1 |
+
+```json
+{"path": [[4, 12, 90], [5, 9, 90], [7, 3, 90]], "radius": [2, 2.4, 0.6], "swells": {"by": "squeeze", "radius": [2, 1.6, 0.3]}}
+```
+
+### body.hollows[]
+
+| key | type and range | default | meaning |
+|---|---|---|---|
+| `name` | identifier | required | the hollow is then a shape of that name, for labels, `folds` and close-ups |
+| `part` | part id | the part of the body | gives it a label and a step of its own |
+| `limbs` | list | required | its shape; they may run on into another hollow (a way through) or out of the body (an opening) |
+| `material` | material or role | membrane | of its wall; `lining-blue` and `lining-red` tell used blood from fresh |
+| `beside` | name of a limb, or a list | none | keeps clear of it and so wraps round it, a crescent in section |
+| `pillars` | list of limbs | none | solid columns that stand up in it from its wall |
+
+```json
+{"name": "left-room", "part": "left", "material": "lining-red", "limbs": [{"path": [[4, 12, 90], [6, 5, 90]], "radius": [2, 0.9]}], "pillars": [{"name": "side-pillar", "path": [[7.5, 5, 95], [6, 8.5, 95]], "radius": [0.8, 0.4]}]}
+```
+
+### shape: valve (thin leaves in a ring)
+
+| key | type and range | default | meaning |
+|---|---|---|---|
+| `type` | "valve" | required |  |
+| `name` | text | partid-N |  |
+| `kind` | "leaves" or "pockets" | required | leaves hang into the room below, held by cords; pockets lie against the wall of a vessel and fill from above |
+| `at` | [r, s, phi] | required | the middle of its ring |
+| `toward` | [r, s, phi] | required | a point downstream: the way it lets things through |
+| `radius` | number | required | of its ring: as wide as the hollow there |
+| `leaves` | 2..4 | required |  |
+| `length` | number | required | of a leaf in its middle, 1 to 1.5 times the radius |
+| `turn` | degrees | 0 | turns the ring about its own line |
+| `by` | quantity name | required | 0 shut, 1 open |
+| `thickness` | number | 0.07 of the radius |  |
+| `material` | material or role | required | `leaflet` |
+| `clip` | cut layer | none | that of the body it stands in |
+| `cords` | object | none | for leaves |
+
+```json
+{"type": "valve", "name": "two-leaf", "kind": "leaves", "at": [4.3, 12, 90], "toward": [5, 9, 90], "radius": 2, "leaves": 2, "length": 2.8, "turn": 90, "by": "let-in", "material": "leaflet", "clip": "front", "cords": {"to": ["side-pillar"], "count": 8, "width": 0.07}}
+```
+
+### valve.cords
+
+| key | type and range | default | meaning |
+|---|---|---|---|
+| `to` | 1 to 4 pillars by name, or points | required | each cord runs to the nearest: to the last point of a pillar |
+| `count` | 2..24 | required | for each leaf; every cord parts in three near it |
+| `width` | number | required |  |
+| `material` | material or role | tendon |  |
+
+```json
+{"to": ["side-pillar", "middle-pillar"], "count": 8, "width": 0.07}
+```
+
 ### likeness
 
 | key | type and range | default | meaning |
@@ -1259,8 +1381,8 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 | key | type and range | default | meaning |
 |---|---|---|---|
 | `what` | text | required | in words: the lens across, by the length of the eye |
-| `of` | [part or shape, "length" or "across"] | required | what is measured in the drawing: `length` along s, `across` twice the largest radius |
-| `to` | [part or shape, "length" or "across"] | required | what it is measured by |
+| `of` | [part or shape, "length", "across", "long", "broad" or "wall"] | required | what is measured in the drawing: `length` along s, `across` twice the largest radius, `long` the greatest measure in any direction, `broad` the greatest square to that, `wall` how thick the wall round a body's hollow is |
+| `to` | the same | required | what it is measured by |
 | `is` | [low, high], each 0.001..1000 | required | what the share is in the real thing |
 | `source` | source | required | the page that gives the measures, with its words. The page itself does not show it |
 
@@ -1635,6 +1757,7 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 | `ends` | two of "round", "cut" | cut where it is thick | of a limb: a cut end is flat and shows the bundles |
 | `roll` | degrees | 0 | deep points out from the axis; this turns a flat limb about its own line |
 | `hugs` | true | false | a flat limb bends round the body it lies on |
+| `swells` | {by, radius, bore} | none | of a limb: its second radius list, and its second bore list if it is hollow, as the quantity goes to 1; vessels and folds go along |
 | `sheath` | object | none | a hollow coat round a limb |
 | `segments` | 8..360 | about 6 per point |  |
 | `sides` | 3.. | 8 |  |

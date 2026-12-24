@@ -2,10 +2,13 @@
 opening page, and proportions with the page that gives them; the build looks and measures. It cannot know whether the list is
 right, nor see a wrong colour, a wrong order or a part that was forgotten: that takes a look at a real section drawing
 (SKILL.md, Look at it). Python standard library only."""
+import math
+
+import body as BD
 import names as NM
 import outline as OL
 
-WAYS = ("length", "across")
+WAYS = ("length", "across", "long", "broad", "wall")
 
 
 def is_num(v):
@@ -53,9 +56,11 @@ def check(V, R, d, draft):
         for e in ("of", "to"):
             v = q[e]
             if not (isinstance(v, list) and len(v) == 2 and isinstance(v[0], str) and v[1] in WAYS):
-                R.err(path + "/" + e, "should be [part or shape, \"length\" or \"across\"]", "length is measured along s, across is the full width.")
+                R.err(path + "/" + e, "should be [part or shape, \"length\", \"across\", \"long\", \"broad\" or \"wall\"]", "length is measured along s, across is the full width; long is the greatest measure in any direction, broad the greatest square to that; wall is how thick the wall round a hollow of a body is.")
             elif v[0] not in have:
                 R.err(path + "/" + e, "no part or shape is called '%s'" % v[0], "Use a part id or a shape's name.")
+            elif v[1] == "wall" and have[v[0]][1][0]["type"] != "hollow":
+                R.err(path + "/" + e, "only a hollow of a body has a wall to measure", "Name one of the hollows; for a turned wall compare its coats across.")
         w = q["is"]
         if V.numlist(R, path + "/is", w, 2, 0.001, 1000) and w[0] >= w[1]:
             R.err(path + "/is", "is runs from the smaller share to the larger", "Write [low, high]: real ones differ, so leave room, for example [0.36, 0.44].")
@@ -65,9 +70,17 @@ def check(V, R, d, draft):
 
 def size(d, key, way):
     pid, shapes = pieces(d)[key]
+    if way == "wall":
+        return BD.walls(d, BD.KNOWN[shapes[0]["of"]], key)
     pts = OL.sample_parts({"walls": d.get("walls"), "parts": [{"id": pid, "shapes": [sh for sh in shapes if not sh.get("auto")]}]}, 0.5, 48)
     if not pts:
         return 0.0
+    if way in ("long", "broad"):
+        pts = pts[::max(1, len(pts) // 500)]
+        reach = lambda w: max(sum(p[k] * w[k] for k in range(3)) for p in pts) - min(sum(p[k] * w[k] for k in range(3)) for p in pts)
+        ways = [(math.cos(b) * math.cos(a), math.sin(b), math.cos(b) * math.sin(a)) for b in (math.pi * j / 24 for j in range(-11, 13)) for a in (math.pi * i / 24 for i in range(24))]
+        most = max(ways, key=reach)
+        return reach(most) if way == "long" else max(reach(w) for w in ways if abs(sum(a * b for a, b in zip(w, most))) < 0.09)
     span = lambda k: max(p[k] for p in pts) - min(p[k] for p in pts)
     return span(1) if way == "length" else max(span(0), span(2))
 

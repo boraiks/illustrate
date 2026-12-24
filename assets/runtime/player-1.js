@@ -123,6 +123,10 @@ const ROLES = {
   'nerve':{c:'#f7da62', val:0.98, off:0.15, env:0.05, gloss:0.45, spec:0.22, cap:'#f3d774'},
   'artery':{c:'#e44a3c', val:0.98, off:0.15, env:0.08, gloss:0.55, spec:0.3, cap:'#ea8074'},
   'vein':{c:'#6489d2', val:0.98, off:0.14, env:0.08, gloss:0.55, spec:0.3, cap:'#93aee2'},
+  // the inside of a space that holds blood: spent on its way to the lungs, fresh on its way out
+  'lining-blue':{c:'#a9b4e6', val:0.98, off:0.14, env:0.08, gloss:0.55, spec:0.3, cap:'#8f9fd8'},
+  'lining-red':{c:'#f0907e', val:0.98, off:0.15, env:0.08, gloss:0.55, spec:0.3, cap:'#e98f7c'},
+  'leaflet':{c:'#fff1da', val:0.66, off:0.46, env:0.05, gloss:0.45, spec:0.2, cap:'#fbf1dc'},      // the thin leaf of a valve
   'clear-tissue':{c:'#d3e8f6', val:1.0, off:0.08, env:0.8, gloss:0.9, spec:0.9, glass:true, body:0.26, cap:'#c4deee'},
   'jelly':{c:'#e2f1f8', val:1.0, off:0.08, env:0.6, gloss:0.8, spec:0.6, glass:true, body:0.07, cap:'#cfe7f3'},
   // the ground, and water that stands in a vessel which is not round (a plate or a box of it)
@@ -367,16 +371,21 @@ ${FILL_GRAIN}void main(){
   #ifdef BORE
   for (int i=0; i<BORE; i++){ float sb = sin(bore[i].x), cb = cos(bore[i].x), tb = vL.x*cb - vL.z*sb; if (vL.x*sb + vL.z*cb > bore[i].w && tb*tb + (vL.y - bore[i].y)*(vL.y - bore[i].y) < bore[i].z*bore[i].z) discard; }
   #endif
+  #ifdef BACKED      // (drawn from the back: the page's library turns the sides round)
+  bool front = !gl_FrontFacing;
+  #else
+  bool front = gl_FrontFacing;
+  #endif
   #ifdef FILLED
   vec3 face = cutCol;
   #if defined(GRAIN) && NUM_CLIPPING_PLANES > 0
-  if (!gl_FrontFacing) face = mix(cutCol, filledFace(cutCol), 1.0 - quiet);
+  if (!front) face = mix(cutCol, filledFace(cutCol), 1.0 - quiet);
   #endif
-  if (!gl_FrontFacing){ gl_FragColor = vec4(mix(face, paper, ${WHITE ? 'max(quiet, 0.45*white)' : 'quiet'}), opacity);
+  if (!front){ gl_FragColor = vec4(mix(face, paper, ${WHITE ? 'max(quiet, 0.45*white)' : 'quiet'}), opacity);
   #include <colorspace_fragment>
     return; }
   #endif
-  vec3 n = normalize(vN); if (!gl_FrontFacing) n = -n;
+  vec3 n = normalize(vN); if (!front) n = -n;
   #ifdef BLADE
   n = normalize(mix(n, normalize(vRN), bend));
   #endif
@@ -504,7 +513,7 @@ function metal(id, sp, o){
     ribs:{value:new T.Vector4(...(sp.ribs || [0, 0, 1, 0]))}, rivet:{value:new T.Vector4(...(sp.rivets || [0, 0, 1, 0]))}, tex:{value:new T.Vector2(...(sp.tex || [0, 0]))},
     pal0:{value:PAL3[0]}, pal1:{value:PAL3[1]}, pal2:{value:PAL3[2]}, pal3:{value:PAL3[3]}, pal4:{value:PAL3[4]}
   };
-  const defines = {}; if (o.blade) defines.BLADE = ''; if (sp.seams) defines.SEAMS = ''; if (sp.ribs) defines.RIBS = ''; if (sp.rivets) defines.RIVETS = ''; if (sp.tex) defines.TEX = '';
+  let shared = null; const defines = {}; if (o.blade) defines.BLADE = ''; if (sp.seams) defines.SEAMS = ''; if (sp.ribs) defines.RIBS = ''; if (sp.rivets) defines.RIVETS = ''; if (sp.tex) defines.TEX = '';
   if (o.bores && o.bores.length){ defines.BORE = o.bores.length; u.bore = {value:o.bores.map(b => new T.Vector4(...b))}; }
   if (o.vents){ const v = o.vents; defines.SLOTS = ''; u.slotA = {value:new T.Vector4(v.phi[0]*D2R, v.phi[1]*D2R, v.s[0], v.s[1])}; u.slotB = {value:new T.Vector3(v.count || 5, v.open ?? 0.5, v.run === 'axial' ? 1 : 0)}; }
   if (o.windows){ const W = o.windows; defines.WIN_N = W.pts.length; defines.WIN_C = W.list.length; u.winP = {value:W.pts}; u.winI = {value:W.idx}; u.winB = {value:W.box}; u.winO = W.open; u.winT = {value:W.table()}; u.winM = {value:W.map}; u.winCol = {value:CUTC.clone()}; }
@@ -512,9 +521,12 @@ function metal(id, sp, o){
   if (o.slant){ defines.SLANT = ''; u.slant = {value:new T.Vector2(...o.slant)}; }
   if (o.span){ defines.IRIS = ''; u.span = {value:new T.Vector2(...o.span)}; }
   if (WHITE) u.white = {value:0};
-  if (o.clip && !o.blade){ defines.FILLED = ''; u.cutCol = {value:sp.cap ? new T.Color(sp.cap) : CUTC.clone()}; if (o.grain){ defines.GRAIN = GRAINS[o.grain]; u.unit = {value:GRAIN_UNIT()}; } }
+  if (o.clip && !o.blade){ defines.FILLED = ''; u.cutCol = {value:sp.cap ? new T.Color(sp.cap) : CUTC.clone()}; if (o.grain){ defines.GRAIN = GRAINS[o.grain]; u.unit = {value:GRAIN_UNIT()}; }
+    if (o.side === T.BackSide) defines.BACKED = '';
+    if (o.walls){ const W = o.walls, [a, b] = o.coats, own = {wHole:W.hole, wRind:W.rind, wBeat:W.beat, wLo:W.lo, wWide:W.wide}; defines.WALLED = ''; Object.assign(u, own, {wCoat:{value:new T.Vector4(a ? a.thickness : 0, b ? b.thickness : 0, 0, 0)}, wIn:{value:capOfRole(a ? a.material : 'membrane')}, wOut:{value:capOfRole(b ? b.material : 'membrane')}}); shared = own; } }
   const m = new T.ShaderMaterial({uniforms:u, vertexShader:METAL_VS, fragmentShader:METAL_FS, defines,
     polygonOffset:true, polygonOffsetFactor:1, polygonOffsetUnits:1, side:o.side || (o.clip && !o.blade ? T.DoubleSide : T.FrontSide), clipping:!!o.clip});
+  if (shared) m.userData.shared = shared;
   m.color = u.color.value; m.userData.windows = o.windows || null; m.userData.bores = o.bores && o.bores.length ? o.bores : null; m.userData.filled = !!(o.clip && !o.blade);
   Object.defineProperty(m, 'opacity', {get(){ return u.opacity.value; }, set(v){ u.opacity.value = v; }, configurable:true});
   m.userData.base = m.color.clone(); if (sp.warm || sp.emit) hotMats.push(m);
@@ -1287,7 +1299,8 @@ function buildShape(part, sh){
     if (d.at[2]) g.rotateY(d.at[2]*D2R);
     return g;
   }
-  if (sh.type === 'vessels' || sh.type === 'folds' || sh.type === 'threads' || sh.type === 'tube' && (sh.bundles || sh.deeps && !sh.bore)){ buildTissue(part, sh, {id, N, put, mat, parent, C}); return; }
+  if ((sh.type === 'body' || sh.type === 'hollow' || sh.type === 'valve') && buildBody(part, sh, {id, N, parent, C})) return;
+  if (sh.type === 'vessels' || sh.type === 'folds' || sh.type === 'threads' || sh.type === 'tube' && (sh.bundles || sh.swells || sh.deeps && !sh.bore)){ buildTissue(part, sh, {id, N, put, mat, parent, C}); return; }
   if (sh.type === 'array'){
     const n = sh.count, from = sh.from ?? 0, to = sh.to ?? 360, phase = sh.phase || 0, angle = k => (from + (to - from)*(k + phase)/n);
     if (sh.shapes.length === 1 && !sh.merge){
@@ -1602,7 +1615,7 @@ const MO = DATA.motion, DRV = MO.drive, STILL = !!MO.still;      // STILL: a bod
 const IDLE_L = DRV.idle, START_L = DRV.start, OFF_L = DRV.off ?? DRV.idle*0.5;
 const HAND = MO.hand || null;
 const Q = {}, QDEF = MO.quantities || {}, QORDER = Object.keys(QDEF);
-QORDER.forEach(k => { if (QDEF[k] && (QDEF[k].type === 'latch' || QDEF[k].type === 'state')) QDEF[k].__name = k; });
+QORDER.forEach(k => { if (QDEF[k] && (QDEF[k].type === 'latch' || QDEF[k].type === 'state' || QDEF[k].type === 'clock')) QDEF[k].__name = k; });
 const EVENTS = (MO.events || []).map(e => Object.assign({on:null}, e));
 let HOLD = null;   // the quantities the shown step holds for its moment, until the reader moves the control
 let SWEEP = null;  // a step that shows something filling or emptying: its quantity rests at one value, goes to the other, rests there, and does it again
@@ -1620,6 +1633,7 @@ function qTarget(d){
     case 'latch': return Math.max(qInput(d.of), Q[d.__name] || 0);   // only ever rises: chopped food stays chopped
     case 'lag': return qInput(d.target);
     case 'cycle': return MECH.table(d.points);
+    case 'clock': return Q[d.__name] ?? (d.start || 0);      // goes round by itself: motionStep
     case 'state': return Q[d.__name] ?? (d.start || 0);   // only events (and a step's hold) change it
   }
   return 0;
@@ -1634,6 +1648,7 @@ function motionStep(dt){
   QORDER.forEach(k => {
     const d = QDEF[k];
     if (HOLD && HOLD[k] !== undefined){ const h = HOLD[k], v = Q[k] ?? h; Q[k] = v + (h - v)*(RM ? 1 : 1 - Math.exp(-dt/0.3)); return; }
+    if (d.type === 'clock'){ const v = Q[k] ?? (d.start || 0), T1 = Array.isArray(d.seconds) ? d.seconds[0] + (d.seconds[1] - d.seconds[0])*clamp(qInput(d.by), 0, 1) : d.seconds; Q[k] = RM ? d.start || 0 : (v + dt/T1) % 1; return; }
     if (d.type !== 'lag'){ Q[k] = qTarget(d); return; }
     if (hand && HAND && SPOOLS[HAND.spool].speed === k) return;   // set by the hand
     const t = qTarget(d), v = Q[k] || 0;

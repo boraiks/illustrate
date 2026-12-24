@@ -126,6 +126,12 @@ SECTIONS = [
  ("q-state", "quantity: state", [
   ("type", "\"state\"", "required", "a stored value; only events (and a step's hold) change it"), ("start", N, "0", "its value when the page opens"),
  ], '{"type": "state", "start": 0}'),
+ ("q-clock", "quantity: clock", [
+  ("type", "\"clock\"", "required", "goes round from 0 to 1, again and again: a beat, a breath. Tables of it give each thing its own moment in the round"),
+  ("seconds", "0.2..30, or [at 0, at 1]", "required", "for one round; two numbers with `by`"),
+  ("by", Q, "none", "goes from the first number to the second with it"),
+  ("start", "0..1", "0", "where it stands when the page opens, and on a still page")
+ ], '{"type": "clock", "seconds": [2.4, 0.8], "by": "effort"}'),
  ("drive", "motion.drive", [
   ("name", "text, up to 3 words", "required", "the control's name"),
   ("idle", "number 0.02..0.6", "required", "the control's idle setting"),
@@ -233,14 +239,14 @@ SECTIONS = [
  ], '{"by": "beat", "to": [[2.4, 13], [4.8, 7.4], [1.8, 0.7], [0, 0]], "thicker": 1.5}'),
  ("shape:vessels", "shape: vessels (a branching tree)", [
   ("type", "\"vessels\"", "required", ""), ("name", "text", "partid-N", "another name grows another tree"),
-  ("on", "name of a revolve, a coat or a limb", "required", "the surface they run over; they are cut, and they swell, with it"), ("side", "\"outer\" or \"inner\"", "\"outer\"", "inner: the side toward the hollow (not of a limb)"),
+  ("on", "name of a revolve, a coat, a limb or a body", "required", "the surface they run over (of a body that lies `over` another: the two together); they are cut, and they swell, with it"), ("side", "\"outer\" or \"inner\"", "\"outer\"", "inner: the side toward the hollow (not of a limb)"),
   ("from", "[r, s, phi]", "required", "where the trunk enters"), ("to", "list of 1 to 12 points, or lists of points", "required", "a trunk runs to each, or through each list; every point is brought onto the surface"),
   ("width", N, "required", "of the trunk at its root; it thins out to the twigs"), ("twigs", "0..14", "6", "side shoots of each trunk"), ("branches", "0..3", "2", "how many times these branch again"),
   ("avoid", "list of [r, s, phi, how wide]", "none", "places without vessels"), ("material", "material or role", "required", "artery or vein"), ("clip", "cut layer", "that of the wall", ""),
  ], '{"type": "vessels", "on": "wall-muscle", "from": [3, 12.6, 100], "to": [[[5, 8, 70], [2.5, 1.5, 60]], [5, 8, 150]], "width": 0.4, "material": "artery"}'),
  ("shape:folds", "shape: folds (ridges round a ring)", [
   ("type", "\"folds\"", "required", ""), ("name", "text", "partid-N", ""), ("count", "3..160", "required", "round the whole ring"),
-  ("on", "name of a revolve or a coat", "on or outline", "they run along this wall, and swell with it"), ("side", "\"inner\" or \"outer\"", "\"inner\"", "with on"), ("height", N, "required with on", "how far they stand out"), ("between", "[from, to], shares of the wall's length", "[0.1, 0.9]", "with on"),
+  ("on", "name of a revolve, a coat, a hollow limb or a body's hollow", "on or outline", "they run along this wall, and swell with it; in a hollow they are cords of muscle that wander and tie together, 3 to 60"), ("side", "\"inner\" or \"outer\"", "\"inner\"", "with on"), ("height", N, "required with on", "how far they stand out"), ("between", "[from, to], shares of the wall's length", "[0.1, 0.9]", "with on"),
   ("outline", "list of [r, s]", "on or outline", "one fold seen from its side, for folds that are no part of a wall's length"),
   ("thickness", N, "required", "in its middle; it thins out to its edge"), ("material", "material or role", "required", ""), ("clip", "cut layer", "that of the wall", ""),
  ], '{"type": "folds", "on": "lining", "count": 18, "height": 0.35, "thickness": 0.42, "material": "membrane"}'),
@@ -249,14 +255,65 @@ SECTIONS = [
   ("from", "list of [r, s]", "required", "the ring, or rings, where they begin"), ("to", "list of [r, s]", "required", "and where they end; with several rings they cross"), ("width", N, "required", "very thin: 0.004 of the body's radius"),
   ("material", "material or role", "required", ""), ("clip", "cut layer", "none", ""), ("swells", "{to, by}", "none", "where the far ends go with a quantity: as many points as `to`"),
  ], '{"type": "threads", "count": 260, "from": [[5.7, 5.2], [7.3, 6.5]], "to": [[4.5, 5], [4.5, 6]], "width": 0.05, "material": "tendon"}'),
+ ("shape:body", "shape: body (limbs blended into one, with hollows)", [
+  ("type", "\"body\"", "required", ""),
+  ("name", "identifier", "required", ""),
+  ("limbs", "list of 1 to 24", "required", "what its outside is blended from: one for each chamber or lobe that shows"),
+  ("hollows", "list", "none", "what is hollow in it. Wall is what the hollows leave, so two of them side by side share one"),
+  ("blend", N, "a quarter of the largest radius", "how far neighbouring limbs flow into one another; less leaves a deeper groove"),
+  ("material", "material or role", "required", ""),
+  ("clip", "cut layer", "none", "cut open by this layer, with the grain of its tissue along the wall; whole without it"),
+  ("lining", "{thickness, material}", "none", "a thin coat inside, on the cut face"),
+  ("skin", "{thickness, material}", "none", "the same outside: the fat under a heart's own skin"),
+  ("over", "name of another body", "none", "lies on that one and ends where it begins: fat in a groove"),
+  ("loose", "a reason in words", "none", "only for a thing that really is apart")
+ ], '{"type": "body", "name": "heart-wall", "material": "muscle", "clip": "front", "limbs": [{"name": "left-wall", "path": [[4, 12, 90], [5, 9, 90], [7, 3, 90]], "radius": [3.5, 4, 1.7]}, {"path": [[3, 7, -90], [2, 5, 70], [4, 3, 88]], "radius": [3.1, 3.2, 1.6]}], "hollows": [{"name": "left-room", "limbs": [{"path": [[4, 12, 90], [6, 5, 90]], "radius": [2, 0.9]}]}, {"name": "right-room", "beside": "left-wall", "limbs": [{"path": [[3, 7, -90], [3.6, 3.4, 88]], "radius": [2.6, 1]}]}]}'),
+ ("body-limb", "body.limbs[], hollows[].limbs[] and pillars[]", [
+  ("path", "list of 2 or more [r, s, phi]", "required", "its middle line"),
+  ("radius", "one for each point, or one number; [across, deep] for a flat one", "required", ""),
+  ("name", "identifier", "none", "for `beside`, and for cords that run to a pillar"),
+  ("ends", "two of \"round\", \"cut\"", "round", "cut: flat, as a vessel cut across; let the hollow run a little past it and it is open"),
+  ("roll", "degrees", "0", "turns a flat one about its own line"),
+  ("swells", "{by, radius, path}", "none", "its second radius list, and its second path if it also moves, as the quantity goes to 1")
+ ], '{"path": [[4, 12, 90], [5, 9, 90], [7, 3, 90]], "radius": [2, 2.4, 0.6], "swells": {"by": "squeeze", "radius": [2, 1.6, 0.3]}}'),
+ ("body-hollow", "body.hollows[]", [
+  ("name", "identifier", "required", "the hollow is then a shape of that name, for labels, `folds` and close-ups"),
+  ("part", "part id", "the part of the body", "gives it a label and a step of its own"),
+  ("limbs", "list", "required", "its shape; they may run on into another hollow (a way through) or out of the body (an opening)"),
+  ("material", "material or role", "membrane", "of its wall; `lining-blue` and `lining-red` tell used blood from fresh"),
+  ("beside", "name of a limb, or a list", "none", "keeps clear of it and so wraps round it, a crescent in section"),
+  ("pillars", "list of limbs", "none", "solid columns that stand up in it from its wall")
+ ], '{"name": "left-room", "part": "left", "material": "lining-red", "limbs": [{"path": [[4, 12, 90], [6, 5, 90]], "radius": [2, 0.9]}], "pillars": [{"name": "side-pillar", "path": [[7.5, 5, 95], [6, 8.5, 95]], "radius": [0.8, 0.4]}]}'),
+ ("shape:valve", "shape: valve (thin leaves in a ring)", [
+  ("type", "\"valve\"", "required", ""),
+  ("name", "text", "partid-N", ""),
+  ("kind", "\"leaves\" or \"pockets\"", "required", "leaves hang into the room below, held by cords; pockets lie against the wall of a vessel and fill from above"),
+  ("at", "[r, s, phi]", "required", "the middle of its ring"),
+  ("toward", "[r, s, phi]", "required", "a point downstream: the way it lets things through"),
+  ("radius", N, "required", "of its ring: as wide as the hollow there"),
+  ("leaves", "2..4", "required", ""),
+  ("length", N, "required", "of a leaf in its middle, 1 to 1.5 times the radius"),
+  ("turn", "degrees", "0", "turns the ring about its own line"),
+  ("by", Q, "required", "0 shut, 1 open"),
+  ("thickness", N, "0.07 of the radius", ""),
+  ("material", "material or role", "required", "`leaflet`"),
+  ("clip", "cut layer", "none", "that of the body it stands in"),
+  ("cords", "object", "none", "for leaves")
+ ], '{"type": "valve", "name": "two-leaf", "kind": "leaves", "at": [4.3, 12, 90], "toward": [5, 9, 90], "radius": 2, "leaves": 2, "length": 2.8, "turn": 90, "by": "let-in", "material": "leaflet", "clip": "front", "cords": {"to": ["side-pillar"], "count": 8, "width": 0.07}}'),
+ ("valve-cords", "valve.cords", [
+  ("to", "1 to 4 pillars by name, or points", "required", "each cord runs to the nearest: to the last point of a pillar"),
+  ("count", "2..24", "required", "for each leaf; every cord parts in three near it"),
+  ("width", N, "required", ""),
+  ("material", "material or role", "tendon", "")
+ ], '{"to": ["side-pillar", "middle-pillar"], "count": 8, "width": 0.07}'),
  ("likeness", "likeness", [
   ("knownBy", "list of 3 to 8 part ids or shape names", "required", "what one knows the real thing by; the build refuses the page when one of them cannot be seen on the opening page"),
   ("proportions", "list of 1 to 5", "required", "measures of the drawing beside those of the real thing"),
  ], '{"knownBy": ["cornea", "iris", "lens"], "proportions": [{...}]}'),
  ("proportion", "likeness.proportions[]", [
   ("what", "text", "required", "in words: the lens across, by the length of the eye"),
-  ("of", "[part or shape, \"length\" or \"across\"]", "required", "what is measured in the drawing: `length` along s, `across` twice the largest radius"),
-  ("to", "[part or shape, \"length\" or \"across\"]", "required", "what it is measured by"),
+  ("of", "[part or shape, \"length\", \"across\", \"long\", \"broad\" or \"wall\"]", "required", "what is measured in the drawing: `length` along s, `across` twice the largest radius, `long` the greatest measure in any direction, `broad` the greatest square to that, `wall` how thick the wall round a body's hollow is"),
+  ("to", "the same", "required", "what it is measured by"),
   ("is", "[low, high], each 0.001..1000", "required", "what the share is in the real thing"),
   ("source", "source", "required", "the page that gives the measures, with its words. The page itself does not show it"),
  ], '{"what": "the lens across, by the length of the eye", "of": ["lens", "across"], "to": ["sclera", "length"], "is": [0.36, 0.44], "source": {...}}'),
@@ -378,7 +435,7 @@ SECTIONS = [
   ("type", "\"tube\"", "required", ""), ("name", "text", "partid-N", ""), ("path", "list of points, or {along, ...}", "required", "the pipe's line. A flow inside it is seen only when the pipe is plastic-clear or cut open"),
   ("radius", "number, or a list: one for each point (a limb)", "required", "a pair [across, deep] in the list: flat there"),
   ("bundles", "3..60", "by its size", "of a limb: bundles of fibres. A `muscle` shows them as ridges, a `nerve` as round cords"), ("tendon", "[until, from], shares of its length", "where it is thin", "of a muscle: white up to the first and from the second; -1 and 2 for none"),
-  ("ends", "two of \"round\", \"cut\"", "cut where it is thick", "of a limb: a cut end is flat and shows the bundles"), ("roll", "degrees", "0", "deep points out from the axis; this turns a flat limb about its own line"), ("hugs", "true", "false", "a flat limb bends round the body it lies on"), ("sheath", "object", "none", "a hollow coat round a limb"), ("segments", "8..360", "about 6 per point", ""), ("sides", "3..", "8", ""),
+  ("ends", "two of \"round\", \"cut\"", "cut where it is thick", "of a limb: a cut end is flat and shows the bundles"), ("roll", "degrees", "0", "deep points out from the axis; this turns a flat limb about its own line"), ("hugs", "true", "false", "a flat limb bends round the body it lies on"), ("swells", "{by, radius, bore}", "none", "of a limb: its second radius list, and its second bore list if it is hollow, as the quantity goes to 1; vessels and folds go along"), ("sheath", "object", "none", "a hollow coat round a limb"), ("segments", "8..360", "about 6 per point", ""), ("sides", "3..", "8", ""),
   ("material", "material or role", "required", ""), ("clip", "cut layer", "none", ""), ("clamps", "object", "auto on pipes", "clamps along it"), ("wound", "object", "none", "a wire wound round it all along, as in the wall of a hose; the hose itself may then be plastic-clear and show its flow"),
   ("with", "layer", "none", "taken away whole when that layer's cut reaches it (it sits on that wall)"),
   ("loose", "a reason in words", "none", "only for a thing that really is apart (a lid shown lifted off); everything else must touch the machine"),

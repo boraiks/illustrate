@@ -684,6 +684,100 @@ def tissue_tests():
     return failed
 
 
+def body_tests():
+    """organs that are no turned shape: rooms in one muscle, valves, limbs that swell, and a beat in phases"""
+    import body
+    import lens
+    import soft
+    import start
+    import tissue
+    failed = 0
+
+    def say(ok, text, why=""):
+        nonlocal failed
+        failed += not ok
+        print(("PASS" if ok else "FAIL") + "  bodies: " + text + ("" if ok else ": %s" % (why,)))
+    heart = json.loads((ROOT / "examples" / "heart.json").read_text(encoding="utf-8"))
+
+    def made(d):
+        R = validate.Report()
+        body.expand(R, d, validate.check_keys)
+        return R
+    d = copy.deepcopy(heart)
+    R = made(d)
+    S = {sh["name"]: (p["id"], sh) for p in d["parts"] for sh in p["shapes"]}
+    rooms = ["right-atrium", "right-ventricle", "left-atrium", "left-ventricle"]
+    say(not R.errors and all(S[k][1]["type"] == "hollow" for k in rooms) and S["left-ventricle"][0] == "pump-l", "each hollow becomes a shape of the part it names", R.errors[:1])
+    F = body.solid(d, body.KNOWN["heart-wall"])
+    H = {h[0]: h for h in F.hollows}
+    at = lambda k, q: F.hollow(H[k], q)
+    right, left = body.points(d, S["right-ventricle"][1], 0), body.points(d, S["left-ventricle"][1], 0)
+    say(len(right) > 60 and max(abs(at("right-ventricle", q)) for q in right) < 0.2 and max(abs(at("left-ventricle", q)) for q in left) < 0.2, "the points it is measured by lie on its wall", len(right))
+    near = min(((math.dist(p, q), p, q) for p in right for q in left), key=lambda x: x[0])
+    mid = tuple((a + b) / 2 for a, b in zip(near[1], near[2]))
+    say(near[0] > 0.8 and F.at(mid) < 0, "two rooms side by side share one wall, solid all through", near[0])
+    say(min(F.byname["left-wall"].at(q) for q in right) > -0.35, "a hollow beside a limb keeps clear of it")
+    a, b = body.walls(d, body.KNOWN["heart-wall"], "left-ventricle"), body.walls(d, body.KNOWN["heart-wall"], "right-ventricle")
+    say(a > 2.9 * b > 0, "the wall round a hollow is measured: the left one three times the right one", (a, b))
+    v = S["two-leaf"][1]
+    say(len(v["cords"]["points"]) == 2 and v["cords"]["points"][0] == next(l for h in body.KNOWN["heart-wall"]["hollows"] for l in h.get("pillars") or [] if l["name"] == "side-pillar")["path"][-1], "cords run to the tips of the pillars they name")
+    ridges = next(h for h in body.KNOWN["heart-wall"]["hollows"] if h["name"] == "left-ventricle")["ridges"]
+    said = next(sh for p in heart["parts"] for sh in p["shapes"] if sh.get("on") == "left-ventricle")
+    say(ridges["count"] == said["count"] and ridges["height"] == said["height"] and not any(sh["type"] == "folds" for _, sh in S.values()), "folds along a hollow are its own ridges", ridges)
+
+    # the beat: nothing goes through a shut valve, and no blood goes back
+    tab = {k: q["points"] for k, q in heart["motion"]["quantities"].items() if q.get("of") == "beat"}
+    val = lambda k, x: validate.interp(tab[k], x)
+    T = [i / 200 for i in range(201)]
+    say(all(min(val("let-in", x), val("let-out", x)) == 0 for x in T) and all(val("fill", x) < 0.02 or val("let-in", x) > 0.3 for x in T) and all(val("out", x) < 0.02 or val("let-out", x) > 0.3 for x in T), "in the heart the two pairs of valves are never open together, and blood flows only through open ones")
+    sweeps = [st["sweep"] for st in heart["steps"] if "sweep" in st]
+    say(len(sweeps) == 5 and all(a["from"] < a["to"] <= b["from"] + 0.02 for a, b in zip(sweeps, sweeps[1:])), "its steps go through one beat in order", sweeps)
+    q = {"motion": {"drive": {"start": 0.5}, "quantities": {"beat": {"type": "clock", "seconds": 2, "start": 0.25}, "x": {"type": "table", "of": "beat", "points": [[0, 0], [1, 4]]}}}}
+    say(lens.step_state(q, None)["x"] == 1 and lens.step_state(q, {"sweep": {"of": "beat", "from": 0.4, "to": 0.6}})["x"] == 2, "a clock stands at its start, and in a step that sweeps it at the middle")
+
+    # refusals
+    def errors(change):
+        d = copy.deepcopy(heart)
+        s = {sh["name"]: sh for p in d["parts"] for sh in p["shapes"]}
+        change(s, s["heart-wall"], d)
+        return made(d).errors
+    for change, words, text in [
+            (lambda s, b, d: b["hollows"][1].update(beside="nobody"), "no limb of this body is called", "a hollow wraps round a limb that is there"),
+            (lambda s, b, d: b["hollows"][0].update(part="nobody"), "unknown part", "and goes to a part that is there"),
+            (lambda s, b, d: b["hollows"].append({"name": "far", "limbs": [{"path": [[30, 40, 0], [30, 44, 0]], "radius": 1}]}), "lies outside its body", "a hollow lies in its body"),
+            (lambda s, b, d: b["limbs"][0].update(radius=[1, 2]), "one radius above 0", "a limb has a radius for each point"),
+            (lambda s, b, d: b["limbs"][0]["swells"].update(radius=[1, 2]), "the second radius list", "and as many when it swells"),
+            (lambda s, b, d: [l.update(swells={"by": "q%d" % i, "radius": l["radius"]}) for i, l in enumerate(b["limbs"][:4])], "quantities", "one body follows at most three quantities"),
+            (lambda s, b, d: s["groove-fat"].update(over="nobody"), "is no body of its own", "what lies over a body names it"),
+            (lambda s, b, d: s["two-leaf"].update(kind="flaps"), "a valve has", "a valve has leaves or pockets"),
+            (lambda s, b, d: s["two-leaf"]["cords"].update(to=["nobody"]), "cords run to one to four pillars", "cords are tied to something"),
+            (lambda s, b, d: s["left-ridges"].update(count=200), "count of 3 to 60", "a hollow has so many ridges and no more"),
+            (lambda s, b, d: b.update(lining=0.2), "lining is {", "a lining has a thickness and a material")]:
+        e = errors(change)
+        say(any(words in x for x in e), text, e[:2])
+    organ = start.load("organ")
+    organ["motion"]["quantities"]["round"]["seconds"] = [2, 1]
+    say(any("a clock goes round" in e for e in validate.validate(organ)[0].errors), "a clock with two speeds says by what")
+
+    # limbs that swell
+    tube = {"type": "tube", "name": "bag", "path": [[4, 2, 90], [5, 6, 90], [4, 10, 90]], "radius": [1, 3, 1.2], "bore": [0.7, 2.6, 0.9], "swells": {"by": "beat", "radius": [1, 2, 1.2], "bore": [0.7, 1.2, 0.9]}, "material": "tissue"}
+    d = {"parts": [{"id": "bag", "shapes": [copy.deepcopy(tube), {"type": "folds", "on": "bag", "count": 9, "height": 0.3, "thickness": 0.3, "material": "membrane"}]}]}
+    R = made(d)
+    B = body.KNOWN.get("bag") or {}
+    say(not R.errors and B.get("by") == ["beat"] and B["hollows"][0]["limbs"][0]["swells"]["radius"][1] == 1.2 and B["hollows"][0]["ridges"]["count"] == 9, "a hollow limb that swells is a body, and its folds go along", R.errors[:1])
+    strap = {"type": "tube", "name": "strap", "path": [[4, 2, 90], [4, 6, 90], [4, 10, 90]], "radius": [[0.6, 0.3], [1, 0.6], [0.6, 0.3]], "swells": {"by": "beat", "radius": [[0.6, 0.3], [1.5, 1.2], [0.6, 0.3]]}, "material": "muscle"}
+    d = {"parts": [{"id": "arm", "shapes": [strap, {"type": "vessels", "name": "twigs", "on": "strap", "from": [4.6, 2.5, 90], "to": [[4.6, 9, 90]], "width": 0.1, "material": "artery"}]}]}
+    R = made(d)
+    tissue.expand(R, d, outline_frame(d), validate.check_keys)
+    v = d["parts"][0]["shapes"][1]
+    out = lambda L: max(r for line in L for r, *_ in line)
+    say(not R.errors and v["swells"]["by"] == "beat" and out(v["swells"]["lines"]) > out(v["lines"]) + 0.3, "vessels on a muscle that swells go out with it", R.errors[:1])
+    R = validate.Report()
+    soft.check_limb(R, "x", dict(copy.deepcopy(strap), swells={"by": "beat", "radius": [1]}))
+    say(R.errors and "second radius list" in R.errors[0], "with a second radius for each point", R.errors)
+    return failed
+
+
 def outline_frame(d):
     import outline
     return outline.Frame(d)
@@ -726,7 +820,7 @@ def main():
         n = sum(x.startswith("=") for x in names) + 40
         lines, bare = [ex.submit(one, x) for x in names[:n]], [ex.submit(build_one, (x, {"names": None})) for x in NAMED]
         ready = dict([(x[1:] + "{}", r.result()[3]) for x, r in zip(names, lines) if x.startswith("=")] + [r.result() for r in bare])
-        longer = [ex.submit(aside, (t, ready)) for t in ("word_tests", "rod_tests", "face_tests", "height_tests", "starter_tests", "quote_tests", "name_tests", "lens_gate_tests", "window_tests", "line_tests", "runtime_checks", "mech_tests", "turning_tests", "change_tests", "follow_tests", "steam_tests", "closeup_tests", "surround_tests", "hidden_tests", "system_tests", "still_tests", "tissue_tests")]
+        longer = [ex.submit(aside, (t, ready)) for t in ("word_tests", "rod_tests", "face_tests", "height_tests", "starter_tests", "quote_tests", "name_tests", "lens_gate_tests", "window_tests", "line_tests", "runtime_checks", "mech_tests", "turning_tests", "change_tests", "follow_tests", "steam_tests", "closeup_tests", "surround_tests", "hidden_tests", "system_tests", "still_tests", "tissue_tests", "body_tests")]
         lines += [ex.submit(one, x) for x in names[n:]]
         for line, bad, sets, _ in (r.result() for r in lines):
             print(line, flush=True)

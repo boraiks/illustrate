@@ -5,6 +5,7 @@ by exact distance (a profile, a box, a pipe), sampled only on one side of each p
 import json
 import math
 
+import body as BD
 import expand as EX
 import mech as MX
 import moves as MV
@@ -13,7 +14,7 @@ import soft as SF
 import tissue as TI
 import windows as WN
 
-SKIP = {"contents", "flame", "spray", "charge", "spark", "pool", "vessels"}
+SKIP = {"contents", "flame", "spray", "charge", "spark", "pool", "vessels", "hollow"}
 TOUCH = 0.006      # solids must come this close, as a share of the machine's length (about 3 px on the page)
 RUN = 0.035        # a turning part may keep this much running clearance from what carries it
 
@@ -266,6 +267,17 @@ def nodes_of(d, step):
                 n = Node(pid, sh)
                 n.loop, n.holes = [tuple(q[:2]) for q in TI.stand_in(sh)[0]["profile"]], []
                 n.pts, n.dist = ring_pts(line_pts(n.loop + n.loop[:1], step)), turned(n.loop, [])
+                n.box()
+                out.append(n)
+                continue
+            if t in ("body", "valve"):
+                n = Node(pid, sh)
+                if t == "body":
+                    S = BD.solid(d, sh)      # (a vessel that is not cut open is as good as full: nobody looks through its wall)
+                    n.dist, n.pts = (lambda p, S=S: max(0.0, S.at(p)) if S.host is None and sh.get("clip") else max(0.0, S.out(p))), BD.points(d, sh, step)
+                else:
+                    n.pts = BD.stand_in(d, sh)
+                    n.dist = lambda p, P=n.pts, w=0.25 * sh["radius"]: max(0.0, min(math.dist(p, q) for q in P) - w)
                 n.box()
                 out.append(n)
                 continue

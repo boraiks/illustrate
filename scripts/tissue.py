@@ -5,6 +5,7 @@ library only."""
 import math
 import random
 
+import body as BD
 import soft as SF
 
 COATS = {"type", "name", "outline", "coats", "swells"}
@@ -251,7 +252,8 @@ class Limb:
     """the outside of a limb"""
 
     def __init__(self, F, sh, step):
-        self.C = SF.along(F, sh, step)
+        self.C, P = SF.along(F, sh, step), SF.line_of(F, sh)
+        self.U = [i + j / m for i in range(len(P) - 1) for m in [max(3, min(40, int(math.ceil(math.dist(P[i], P[i + 1]) / step))))] for j in range(m)] + [len(P) - 1.0]
 
     def at(self, p):
         best = None
@@ -269,6 +271,24 @@ class Limb:
         y = dot(n, o)
         x = math.sqrt(max(0.0, 1 - y * y))
         return go(c, n, 1 / math.hypot(x / a, y / b)), n
+
+
+    def grown(self, lines, w):
+        """the same lines when the limb has its second radii: each place goes out or in from the middle line"""
+        out, C, n = [], self.C, len(self.C) - 1
+        size = lambda R, i: SF.limb_at(R, self.U[i])
+        for L in lines:
+            M = []
+            for r, s, phi, half in L:
+                p = loc(r, s, phi)
+                i = min(range(n + 1), key=lambda k: math.dist(C[k][0], p))
+                c, a, b, o = C[i][0], C[i][1], C[i][3] if len(C[i]) > 3 else C[i][1], C[i][4] if len(C[i]) > 4 else None
+                k, m, v = size(w["radii"], i) / a, size(w["deeps"], i) / b, sub(p, c)
+                y = dot(v, o) if o else 0.0
+                q = tuple(c[j] + (v[j] - y * o[j]) * k + y * o[j] * m if o else c[j] + v[j] * k for j in range(3))
+                M.append([round(math.hypot(q[0], q[2]), 2), round(q[1], 2), round(phi + (math.degrees(math.atan2(q[0], q[2])) - phi + 180) % 360 - 180, 1), half])
+            out.append(M)
+        return out
 
 
 # ---------------- vessels ----------------
@@ -381,14 +401,14 @@ def tree(S, sh, start, ways, step, near, avoid, no):
     return lines
 
 
-def written(S, L):
-    """a line as the page reads it: [[r, s, phi, half its width], ...], every second place, half sunk into the surface"""
+def written(S, L, up=0.3):
+    """a line as the page reads it: [[r, s, phi, half its width], ...], every second place, half sunk into the surface (or lying on it: up)"""
     out, was = [], None
     for i, (p, w) in enumerate(L):
         if i % 2 and i < len(L) - 1:
             continue
         q, n = S.at(p)
-        q = go(q, n, 0.3 * w)
+        q = go(q, n, up * w)
         phi = math.degrees(math.atan2(q[0], q[2]))
         while was is not None and phi - was > 180:
             phi -= 360
@@ -526,11 +546,12 @@ def vessels(R, d, F, path, sh, byname, near, no):
         if not SF.check_limb(R, path + "/on", host):
             return
     limb = isinstance(host, dict) and host.get("type") == "tube" and isinstance(host.get("path"), list) and host.get("radii")
-    if not limb and not (isinstance(host, dict) and host.get("type") == "revolve" and pairs(host.get("profile"), 3)):
-        R.err(path + "/on", "nothing turned and no limb is called %r" % (sh["on"],), "Name the wall (a revolve, a coat or a limb) that the vessels run over.")
+    mass = isinstance(host, dict) and host.get("type") == "body"
+    if not limb and not mass and not (isinstance(host, dict) and host.get("type") == "revolve" and pairs(host.get("profile"), 3)):
+        R.err(path + "/on", "nothing turned, no body and no limb is called %r" % (sh["on"],), "Name the wall (a revolve, a coat, a limb or a body) that the vessels run over.")
         return
     side = sh.get("side", "outer")
-    if side not in ("outer", "inner") or limb and side != "outer":
+    if side not in ("outer", "inner") or (limb or mass) and side != "outer":
         R.err(path + "/side", "side is \"outer\" (the default) or, on a turned wall, \"inner\"", "Inner: the side toward the hollow.")
         return
     point = lambda q: isinstance(q, list) and len(q) == 3 and all(is_num(v) for v in q) and q[0] >= 0
@@ -549,25 +570,27 @@ def vessels(R, d, F, path, sh, byname, near, no):
     if not is_num(sh["width"]) or sh["width"] <= 0:
         R.err(path + "/width", "should be a number above 0: how wide the trunk is where it starts", "About 0.03 of the body's radius.")
         return
-    P = [q[:2] for q in host["profile"]] if not limb else None
-    size = max(q[0] for q in P) if P else max(host["radii"])
+    P = [q[:2] for q in host["profile"]] if not limb and not mass else None
+    size = BD.reach(d, host) if mass else max(q[0] for q in P) if P else max(host["radii"])
     if sh["width"] > 0.3 * size:
         R.err(path + "/width", "a vessel %g wide on a body of radius %g" % (sh["width"], size), "About %.2f." % (0.03 * size))
         return
-    S = Limb(F, host, size / 6) if limb else Turned(host, side)
-    if not limb and len(S.L) < 2:
+    S = BD.Surface(BD.solid(d, host)) if mass else Limb(F, host, size / 6) if limb else Turned(host, side)
+    if not limb and not mass and len(S.L) < 2:
         R.err(path + "/side", "the wall '%s' has no %s side to run over" % (sh["on"], side), "Take the other side.")
         return
     step = 0.032 * size
     start = S.at(loc(*sh["from"]))[0]
     key = (sh["on"], side)
     lines = tree(S, sh, start, [[S.at(loc(*q))[0] for q in w] for w in ways], step, near.setdefault(key, Near(1.2 * step)), [(S.at(loc(*q[:3]))[0], q[3]) for q in av], no)
-    sh["lines"] = [written(S, L) for L in lines]
+    sh["lines"] = [written(S, L, 0.9 if mass else 0.3) for L in lines]
     w = host.get("swells")
-    if w and not limb:
+    if w and not limb and not mass:
         sh["swells"] = {"by": w["by"], "lines": carried(sh["lines"], P, [q[:2] for q in w["to"]])}
-    if "clip" not in sh and host.get("layer"):
-        sh["clip"] = host["layer"]
+    if w and limb:
+        sh["swells"] = {"by": w["by"], "lines": S.grown(sh["lines"], w)}
+    if "clip" not in sh and (host.get("layer") or mass and host.get("clip")):
+        sh["clip"] = host.get("layer") or host["clip"]
     if sh.get("clip") is None:
         sh.pop("clip", None)
 
@@ -601,8 +624,10 @@ def plain(d, role_of):
     if len(soft) < 0.6 * len(S) or len(soft) < 3:
         return None
     kinds = {t for t in ("vessels", "folds", "threads") if any(sh.get("type") == t for sh in S)}
-    kinds |= {"coats"} if len([sh for sh in soft if sh.get("type") == "revolve" and sh.get("layer")]) >= 2 else set()
+    kinds |= {"coats"} if len([sh for sh in soft if sh.get("type") == "revolve" and sh.get("layer")]) >= 2 or any(sh.get("lining") or sh.get("skin") for sh in S) else set()
     kinds |= {k for k, r in (("muscles in bundles", "muscle"), ("nerves in cords", "nerve")) if any(sh.get("bundles") and role_of(d, sh["material"]) == r for sh in soft)}
+    H = [h for sh in S if sh.get("type") == "body" for h in sh.get("hollows") or []]
+    kinds |= {k for k, on in (("chambers", len(H) > 1), ("ridges", any(h.get("ridges") for h in H)), ("pillars", any(h.get("pillars") for h in H)), ("valves", any(sh.get("type") == "valve" for sh in S))) if on}
     kinds |= {"small pieces in a ring"} if any(sh.get("type") == "array" and sh.get("count", 0) >= 12 for sh in S) else set()
     return sorted(kinds) if len(kinds) < 3 else None
 

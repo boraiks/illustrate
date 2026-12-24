@@ -32,18 +32,23 @@ uniform vec4 voidA[VOIDS]; uniform vec4 voidB[VOIDS];${VOID_GLSL}
 #endif
 void main(){
   #include <clipping_planes_fragment>
+  #ifdef BACKED
+  bool front = !gl_FrontFacing;
+  #else
+  bool front = gl_FrontFacing;
+  #endif
   #ifdef VOIDS
   if (inVoid(vP)) discard;
   #endif
   #ifdef BORE
   for (int i=0; i<BORE; i++){ float sb = sin(bore[i].x), cb = cos(bore[i].x), tb = vP.x*cb - vP.z*sb; if (vP.x*sb + vP.z*cb > bore[i].w && tb*tb + (vP.y - bore[i].y)*(vP.y - bore[i].y) < bore[i].z*bore[i].z) discard; }
   #endif
-  vec3 n = normalize(vN); if (!gl_FrontFacing) n = -n; float id = vId;
+  vec3 n = normalize(vN); if (!front) n = -n; float id = vId;
   #ifdef WIN_N
   if (winO.x > 0.002){ float wq = winQ(vP, 2.0*winO.z); if (wq < 0.0) discard; float wd = wq > 0.5 ? 1e6 : winD(vP); if (wd < 0.0) discard; if (wd < winO.z) id += 0.23; }      // an ink line where the pale edge meets the paint
   #endif
   #ifdef FILLED
-  if (!gl_FrontFacing){ n = vec3(0.0, 0.0, 1.0); id += 0.37; }
+  if (!front){ n = vec3(0.0, 0.0, 1.0); id += 0.37; }
   #endif
   gl_FragColor = vec4(n*0.5 + 0.5, fract(id));
 }`;
@@ -108,7 +113,7 @@ ${ifWhite(`  // white against white paper: the outer edge gets a whole pen line,
       const m0 = Array.isArray(o.material) ? o.material[0] : o.material, clip = !!(m0 && m0.clippingPlanes && m0.clippingPlanes.length);
       const m = new T.ShaderMaterial({uniforms:{oid:{value:(++oid*0.1372549) % 1}}, vertexShader:NVS, fragmentShader:NFS, clipping:clip, side:m0 ? m0.side : T.FrontSide});
       if (clip){ m.clippingPlanes = m0.clippingPlanes; m.clipIntersection = m0.clipIntersection; }
-      if (m0 && m0.userData.bores){ m.defines = {BORE:m0.userData.bores.length}; m.uniforms.bore = m0.uniforms.bore; } if (m0 && m0.userData.filled) m.defines = Object.assign({FILLED:''}, m.defines);
+      if (m0 && m0.userData.bores){ m.defines = {BORE:m0.userData.bores.length}; m.uniforms.bore = m0.uniforms.bore; } if (m0 && m0.userData.filled) m.defines = Object.assign({FILLED:''}, m.defines); if (m0 && m0.defines && 'BACKED' in m0.defines) m.defines.BACKED = '';
       if (m0 && m0.userData.windows){ m.defines = {WIN_N:m0.defines.WIN_N, WIN_C:m0.defines.WIN_C}; ['winP', 'winI', 'winB', 'winO', 'winT', 'winM'].forEach(k => { m.uniforms[k] = m0.uniforms[k]; }); }
       if (m0 && m0.userData.voids){ m.defines = {VOIDS:m0.userData.voids.A.length}; m.uniforms.voidA = {value:m0.userData.voids.A}; m.uniforms.voidB = {value:m0.userData.voids.B}; m.side = T.DoubleSide; }
       o.userData.nmat = m;
@@ -246,8 +251,9 @@ const LENS = STEPS.every(S => S.lens) ? (function(){
   // vessels and folds on a wall: cut by the half section when their wall is, whole when it is whole
   const wallMats = new Map(), WEDGE = [new T.Plane(), new T.Plane()];
   { const a0 = HALF[0]*D2R, a1 = HALF[1]*D2R; WEDGE[0].set(new T.Vector3(-Math.cos(a0), 0, Math.sin(a0)), 0).applyMatrix4(engine.matrixWorld); WEDGE[1].set(new T.Vector3(Math.cos(a1), 0, -Math.sin(a1)), 0).applyMatrix4(engine.matrixWorld); }
-  function wallMat(m, cut){ const k = m.uuid + !!cut; if (!wallMats.has(k)){ const c = m.clone(); c.uniforms.pxr = PXR; c.uniforms.opacity = {value:1}; c.uniforms.quiet = {value:0}; if (WHITE) c.uniforms.white = {value:0}; c.clipping = !!cut; c.clippingPlanes = cut ? WEDGE : []; c.clipIntersection = !!cut; c.userData = Object.assign({}, m.userData); c.color = c.uniforms.color.value; wallMats.set(k, c); } return wallMats.get(k); }
-  function copyOf(src, vi, cut){ const m = new T.Mesh(src.geometry, src.userData.wall ? wallMat(src.material, cut) : openMat(src.material)); m.position.copy(src.position); m.quaternion.copy(src.quaternion); m.scale.copy(src.scale); m.userData.part = src.userData.part; if (src.userData.fine) m.userData.noInk = true; return own(m, src.parent, vi); }
+  const LAID = {}, laid = layer => LAID[layer] || (LAID[layer] = (([a, b]) => [new T.Plane().set(new T.Vector3(-Math.cos(a), 0, Math.sin(a)), 0).applyMatrix4(engine.matrixWorld), new T.Plane().set(new T.Vector3(Math.cos(b), 0, -Math.sin(b)), 0).applyMatrix4(engine.matrixWorld)])(LAYER_BASE[layer]));      // a body is opened along its own cut
+  function wallMat(m, cut, layer){ const k = m.uuid + !!cut; if (!wallMats.has(k)){ const c = m.clone(); c.uniforms.pxr = PXR; c.uniforms.opacity = {value:1}; c.uniforms.quiet = {value:0}; if (WHITE) c.uniforms.white = {value:0}; c.clipping = !!cut; c.clippingPlanes = !cut ? [] : layer ? laid(layer) : WEDGE; c.clipIntersection = !!cut; c.userData = Object.assign({}, m.userData); c.color = c.uniforms.color.value; Object.assign(c.uniforms, m.userData.shared || {}); wallMats.set(k, c); } return wallMats.get(k); }
+  function copyOf(src, vi, cut){ const m = new T.Mesh(src.geometry, src.userData.wall ? wallMat(src.material, cut, src.userData.open) : openMat(src.material)); m.position.copy(src.position); m.quaternion.copy(src.quaternion); m.scale.copy(src.scale); m.userData.part = src.userData.part; if (src.userData.fine) m.userData.noInk = true; return own(m, src.parent, vi); }
   const capM = capMaterial(), lensCaps = {}, lensCap = look => lensCaps[capKey(look)] || (lensCaps[capKey(look)] = lookedCap(look));
   // the half section, brought to the pipe that grows out of this wall (as the big drawing's cut is)
   function wedgeFor(ports){ let w = HALF.slice(); ports.forEach(o => { const p = o.phi; if (p > w[0] + 1 && p < w[1] - 1){ if (p - w[0] < w[1] - p) w = [p, w[1]]; else w = [w[0], p]; } }); return w; }

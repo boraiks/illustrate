@@ -53,10 +53,14 @@ ${GRAIN_FN}void main(){
 const FILL_GRAIN = `
 #if defined(GRAIN) && NUM_CLIPPING_PLANES > 0
 uniform mat4 modelViewMatrix;
-${GRAIN_FN}
+${GRAIN_FN}${WALL_GRAIN}
 vec3 filledFace(vec3 own){
   float t = 0.0; for (int i=0; i<NUM_CLIPPING_PLANES; i++){ vec4 q = clippingPlanes[i]; float d = dot(vClipPosition, q.xyz); if (d <= q.w && abs(d) > 1e-6) t = max(t, min(1.0, q.w/d)); }
-  vec3 L = (inverse(modelViewMatrix)*vec4(-vClipPosition*t, 1.0)).xyz; return grainOf(own, vec2(L.y, length(L.xz)), -1.0);
+  vec3 L = (inverse(modelViewMatrix)*vec4(-vClipPosition*t, 1.0)).xyz;
+  #ifdef WALLED
+  return walled(own, L);
+  #endif
+  return grainOf(own, vec2(L.y, length(L.xz)), -1.0);
 }
 #endif
 `;
@@ -170,12 +174,12 @@ function buildTissue(part, sh, X){
   if (sh.type === 'tube'){
     const curve = pathCurve(sh), role = roleOf(sh.material);
     if (sh.bundles && role === 'nerve'){ put(cordsGeo(curve, sh), sh.material); return true; }
-    const L = limbShape(curve, sh), m = put(L.body, sh.material), look = {c:(ROLES[role] || {}).cap || LOOK.cut.color, grain:role === 'muscle' ? 'bundles' : GRAIN_OF[role]};
-    L.ends.forEach(g => { const o = new T.Mesh(g, capOf(id, look)); o.userData.part = id; parent.add(o); pickables.push(o); N.meshes.push(o); }); return true;
+    const L = limbShape(curve, sh), m = put(L.body, sh.material), big = sh.swells ? limbShape(curve, Object.assign({}, sh, {radii:sh.swells.radii, deeps:sh.swells.deeps})) : null, both = (g, to) => morphs(g, {pos:g.attributes.position.array.slice(), nor:g.attributes.normal.array.slice()}, {[sh.swells.by]:{pos:to.attributes.position.array, nor:to.attributes.normal.array}}, sh.name), look = {c:(ROLES[role] || {}).cap || LOOK.cut.color, grain:role === 'muscle' ? 'bundles' : GRAIN_OF[role]};
+    if (big) both(L.body, big.body); L.ends.forEach((g, k) => { if (big) both(g, big.ends[k]); const o = new T.Mesh(g, capOf(id, look)); o.userData.part = id; parent.add(o); pickables.push(o); N.meshes.push(o); }); return true;
   }
   if (sh.type === 'vessels'){
     const bold = 0.24*GRAIN_UNIT(), wide = sh.lines.map(L => Math.max(...L.map(p => p[3])) >= bold);
-    [wide, wide.map(w => !w)].forEach((only, thin) => { if (!only.some(Boolean)) return; const m = put(vesselGeo(sh.lines, only), sh.material); m.userData.wall = true; if (thin) fine(m); if (!sh.swells) return;      // on a wall that swells they go along with it
+    [wide, wide.map(w => !w)].forEach((only, thin) => { if (!only.some(Boolean)) return; const m = put(vesselGeo(sh.lines, only), sh.material); m.userData.wall = true; if (thin) fine(m); if (BODY_OF[sh.on]){ m.userData.open = sh.clip; carriedOn(sh.on, m.geometry); } if (!sh.swells) return;      // on a wall that swells they go along with it
       m.frustumCulled = false; lerped(m.geometry, vesselGeo(sh.swells.lines, only), sh); });
     return true;
   }

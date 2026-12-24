@@ -60,7 +60,7 @@ KINDS = {
     "still": ("a made or natural thing that is cut open and stands still, with walls, layers and hollows and no motor: a thermos, a light bulb, a battery, a volcano",
               ["A body that stands still"], ["3.", "5g."], ["shape:tube", "shape:sphere", "shape:coil", "swells", "drive", "q-state", "event"]),
     "organ": ("an organ of the body, or a joint, a bone, a tooth, the skin, cut open: an eye, a heart, a stomach, a knee joint, a tooth",
-              ["A body that stands still", "Tissue and limbs", "Likeness"], ["3.", "5h."], ["shape:threads", "scallop", "sheath", "shape:sphere", "shape:contents", "drive", "likeness", "proportion"]),
+              ["A body that stands still", "Tissue and limbs", "Bodies with rooms", "Likeness"], ["3.", "5h."], ["shape:body", "body-limb", "body-hollow", "shape:valve", "valve-cords", "q-clock", "sheath", "drive", "likeness", "proportion"]),
 }
 # the machines that belong to each kind, as a request or a title names them (the last of these words in it counts)
 WORDS = {
@@ -80,9 +80,9 @@ WORDS = {
 # what to make of one that is less obvious
 HINTS = {
     "eye(?: ?ball)?": "It lies: write \"orientation\": \"horizontal\" and take out `floats`; the light comes in at s = 0. Read examples/eye.json, a finished one: its wall of three `coats`, `vessels` from one point, `folds` and `threads` round the lens, flat muscles, a pupil that `swells`.",
-    "heart": "Two pumps side by side. The left one can be the turned chamber of the starter, with `folds` inside and `vessels` outside; the right one lies round it and is a hollow limb. Blue blood goes through the right side to the lungs, red blood through the left side to the body. Say what is left out.",
+    "heart": "Four rooms in one muscle: replace the starter's turned wall by a `body` with a hollow for each room, the right ventricle `beside` the left one's wall. Two valves of `leaves` on cords, two of `pockets`, one `clock` for the whole beat. Blue blood goes through the right side to the lungs, red blood through the left side to the body. Read examples/heart.json, a finished one. Say what is left out.",
     "(?:knee|hip|elbow|shoulder|finger|ankle|wrist|hinge|ball and socket|joint)(?: joint)?": "Bones are limbs (`tube` with a list of radii), their ends capped with `cartilage`; ligaments are thin limbs in `tendon`, a clear film between the ends is `jelly`. One bone may `move` about a pivot, 20 to 60 degrees.",
-    "lung|kidney|stomach|liver|bladder|intestine|gut": "Its outline is a limb rather than a turned shape: one `tube` with a list of radii, `bore` for its hollow, `clip` to open it, a `sheath` as its outer coat, `vessels` over it.",
+    "lung|kidney|stomach|liver|bladder|intestine|gut": "Its outline is no turned shape: a `body` of one or more limbs with a hollow in it, `clip` to open it, a `lining` and a `skin` as its thin coats, `folds` along the hollow, `vessels` over the outside. What squeezes or breathes `swells` by a `clock`.",
     "tooth|teeth|molar|skin|bone|femur": "Layers one inside the other: each a turned shape or a limb with a cut layer of its own, a little narrower than the one round it.",
     "volcano": "The mountain is one thick turned shape in `rock`, with the pipe and the chamber as its hollow; the lava is `contents` in `lava`, its level by the control. Name the mountain's own layers.",
     "thermos|vacuum (?:flask|bottle)": "The gap between the two walls is empty: say so in a label, and draw nothing in it.",
@@ -157,6 +157,7 @@ def places(d):
     """every drawn piece as (type, name, the box it fills, measured by the size of the whole machine)"""
     import copy
     import expand
+    import body
     import mech
     import outline as OL
     import soft
@@ -169,10 +170,12 @@ def places(d):
             pass
         warn = err
     d = copy.deepcopy({k: d[k] for k in ("walls", "cut", "parts", "spools", "axes", "links", "cycle", "orientation") if k in d})
-    any_keys = lambda *a: True
+    any_keys, known = lambda *a: True, dict(body.KNOWN)      # (the bodies of the subject in hand stay known)
     for p in d["parts"]:        # (vessels lie on a wall that is compared itself)
         p["shapes"] = [sh for sh in p["shapes"] if sh["type"] != "vessels"]
     tissue.coats(Quiet(), d, any_keys)
+    if not any("radii" in l for p in d["parts"] for sh in p["shapes"] if sh["type"] == "body" for l in sh["limbs"]):      # (else they have been worked out already)
+        body.expand(Quiet(), d, any_keys)
     tissue.sheaths(Quiet(), d, any_keys)
     for p in d["parts"]:
         for sh in p["shapes"]:
@@ -190,6 +193,8 @@ def places(d):
                 got.append((s["type"], s.get("name") or p["id"], [f(a[i] for a in q) for i in range(3) for f in (min, max)]))
     lo, hi = [min(g[2][2 * i] for g in got) for i in range(3)], [max(g[2][2 * i + 1] for g in got) for i in range(3)]
     L = max(max(b - a for a, b in zip(lo, hi)), 1e-6)
+    body.KNOWN.clear()
+    body.KNOWN.update(known)
     return [(t, n, [(b[j] - lo[j // 2]) / L for j in range(6)]) for t, n, b in got]
 
 
@@ -353,11 +358,14 @@ def linked(kind, d):
 # named in one line under their table, unless the kind's own starter uses them
 PLAIN = {"top": {"format", "starter", "meta", "walls", "cut", "materials", "spools", "motion"}, "lens-top": {"openCaption", "offCaption", "offView"}, "box": {"picture"}, "fact": {"picture"}}
 SPARE = {"top": {"hangs", "systems", "outsideStep", "likeness", "floats"}, "meta": {"language"}, "motion": {"glow", "hand"}, "part": {"air", "detail"}, "shape:revolve": {"swells", "curved", "holes", "materials", "faces", "segments", "inner", "windows", "clip", "vents", "scallop"},
-         "shape:lathe": {"spline", "segments", "paint"}, "shape:array": {"merge", "phase"}, "small": {"offset", "sides"}, "shape:coil": {"phase", "sides", "clip", "former", "squeeze"}, "shape:tube": {"segments", "sides", "clamps", "wound", "bundles", "tendon", "ends", "roll", "hugs", "sheath"},
+         "shape:lathe": {"spline", "segments", "paint"}, "shape:array": {"merge", "phase"}, "small": {"offset", "sides"}, "shape:coil": {"phase", "sides", "clip", "former", "squeeze"}, "shape:tube": {"segments", "sides", "clamps", "wound", "bundles", "tendon", "ends", "roll", "hugs", "sheath", "swells"},
          "shape:blades": {"chordStep", "thicknessRatio", "mesh", "phase", "follow", "sweep"}, "shape:port": {"name", "fillet", "loose"}, "shape:gear": {"loose"}, "shape:cylinder": {"sides", "offset", "part"}, "shape:sphere": {"offset"}, "shape:box": {"offset"},
          "flow-band": {"entry", "heat"}, "flow-path": {"spread"}, "step": {"thumb", "crank", "moment", "pan"}, "lens-look": {"marks", "section"}, "box": {"part", "anchors"}, "box-wide": {"part", "anchors"}, "fact": {"part"}, "frame-strip": {"notes"},
          "book-scene": {"fov", "fit", "zoom", "shade", "patch"}, "solid": {"patternSize", "color2"}, "drive": {"off"}, "q-lag": {"off", "snap"}, "material": {"seams", "ribs", "rivets"}, "name": {"anchors"}}
 NEEDS = {"crank": {"systems", "outsideStep", "hand", "crank", "moment"}, "rooms": {"systems", "outsideStep"}, "still": {"swells", "curved"}, "organ": {"swells", "curved", "likeness", "floats", "scallop", "bundles", "tendon", "ends", "roll", "hugs", "sheath"}}
+
+FEWER = {"organ": {"spool", "flow-band", "flow-part", "mark-turn", "radius-wall"}}      # tables that a kind has no use for: nothing in an organ turns
+FAR = {"organ": {"Vehicles and engines", "Tools and appliances"}}        # props that are far from its topics; --props finds them
 
 
 def keys_of(v):
@@ -387,12 +395,12 @@ def table(key, shared=(), crank=True, kind=None, uses=()):
     return "**%s**%s\n" % (title, " and " + ", ".join("`%s`" % k for k in also) if also else "") + "\n".join(line(r) for r in rows if r not in shared) + ("\n- rarely: %s" % ", ".join("`%s`" % k for k in spare) if spare else "")
 
 
-def props(kind="organ"):
+def props(kind=""):
     """the picture library in one line a prop (organs and bones only for a page about one)"""
     P = json.loads((HERE / "props.json").read_text(encoding="utf-8"))
     drinks, groups = P["props"]["mug"]["params"]["drink"], {}
     for n, p in P["props"].items():
-        if p["group"] != "People" and (kind == "organ" or p["group"] != "The body"):
+        if p["group"] != "People" and p["group"] not in FAR.get(kind, ()) and (kind in ("", "organ") or p["group"] != "The body"):
             own = ", ".join(k + (" (%s)" % v[5:].replace("|", ", ") if v.startswith("enum:") and v != drinks else "") for k, v in p["params"].items() if isinstance(v, str) and k != "color")
             plain = set(re.findall(r"[a-z]+", p["about"])) <= {w.lower() for w in re.findall(r"[A-Z]?[a-z]+", n)} | {"a", "an", "some"}        # `mug`: a mug
             groups.setdefault(p["group"], []).append("`%s`%s%s" % (n, "" if plain else " " + p["about"], " [%s]" % own if own else ""))
@@ -406,7 +414,7 @@ def guide(kind, subject="subject.json"):
     s_, a_ = pick(S, SPEC[:-3] + spec + SPEC[-3:]), pick(A, AUTHORING[:2] + authoring + AUTHORING[2:])
     tabs = []
     for k in TABLES[:TABLES.index("part") + 1] + used(d) + more + TABLES[TABLES.index("part") + 1:]:
-        if k not in tabs:
+        if k not in tabs and k not in FEWER.get(kind, ()):
             tabs.append(k)
     count = {}
     for k in tabs:

@@ -381,7 +381,16 @@
     {"flow": "foot2", "to": 10.5},
     {"flow": "foot3", "to": 10.5}],
    "mark": "in",
-   "lens": {"caption": "The curved, clear window", "look": ["cornea"]}},
+   "lens": {
+    "caption": "The curved, clear window",
+    "eye": [25, -7, -26],
+    "at": [1.2, 2.1, -10],
+    "fov": 28,
+    "spot": [2.6, 0.2, -80],
+    "show": [{"use": "window", "section": true}, {"use": "iris-ring", "section": true}, {"use": "lens-body"}, {"use": "sclera", "section": true}, {"use": "ciliary-body", "section": true}],
+    "marks": [
+     {"type": "flow", "kind": "light", "points": [[3.6, -4.5, -96], [2.6, 0.2, -96], [1.4, 3.3, -96], [0.9, 5.2, -96]], "dots": 3, "arrow": true, "rate": "shine"},
+     {"type": "flow", "kind": "light", "points": [[3.6, -4.5, 84], [2.6, 0.2, 84], [1.4, 3.3, 84], [0.9, 5.2, 84]], "dots": 3, "arrow": true, "rate": "shine"}]}},
   {
    "name": "Pupil",
    "caption": "It slips through the pupil, a round hole that shrinks in bright light.",

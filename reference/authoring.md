@@ -140,7 +140,8 @@ A drill, a vacuum cleaner or a leaf blower is a round case with something at its
 2. **Trace a section drawing**: the outline first, in millimetres, then its `coats` from the outside in. A thin coat may be drawn two or three times too thick, so that it can be seen, and a label says so; an order or a side is never changed.
 3. **Give each tissue its role** (`muscle`, `bone`, `nerve`, `artery`, `vein`) and keep to it: red is blood from the lungs, blue is blood going back to them.
 4. **Fill it with fine structure**: go over every large plain surface and ask what the real one has there: `vessels` (from which side do they come?), `folds` (how many?), `threads`, muscles as flat straps with their tendons, a nerve in its `sheath`. Look up the count and the side.
-5. **What moves is the point**: a chamber that squeezes, a pupil that narrows. Use `swells`, slowly enough to watch, and let a step `sweep` it.
+5. **What moves is the point**: a chamber that squeezes, a pupil that narrows. Use `swells`, slowly enough to watch, and let a step `sweep` it. What goes round in phases (a beat, a breath) follows one `clock`; each step then sweeps the next stretch of it.
+   - **Several rooms** (a heart): lay the drawing down in x to the right and y up, the cut at z = 0, and put every point in as r = the distance from the axis, phi = the angle to it. First the outside limbs, then the hollows; look at the cut face before anything else goes in. A valve's ring is as wide as the hollow where it stands.
 6. **What the body looks at, hears or carries** may stand beside the organ, small and `loose` (a candle before an eye).
 7. **Say what is left out** (a muscle cut away with the near half), and never a word about illness unless it is the topic: no advice, no cures.
 

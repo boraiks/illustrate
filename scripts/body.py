@@ -1,0 +1,481 @@
+"""Organs that are no turned shape: a `body` is one solid blended from limbs, with hollows in it. Chambers that lie side by side
+share the wall that is left between them; a part of a hollow may keep clear of another limb (`beside`) and so wrap round it; limbs
+and hollows swell and squeeze. A `valve` stands in the way from one hollow to the next: thin leaves on cords, or pockets. The page
+draws both (assets/runtime/body.js, the twin of what is measured here); the build's own checks look at them at rest. Python
+standard library only."""
+import json
+import math
+
+import soft as SF
+
+LIMB = {"name", "path", "radius", "roll", "ends", "swells"}
+BODY = {"type", "name", "material", "clip", "blend", "limbs", "hollows", "lining", "skin", "over", "loose"}
+HOLLOW = {"name", "part", "material", "limbs", "beside", "pillars"}
+VALVE = {"type", "name", "kind", "at", "toward", "radius", "leaves", "length", "turn", "by", "thickness", "material", "clip", "cords"}
+CORDS = {"to", "count", "width", "material"}
+NEW = {"body": (BODY, {"type", "name", "material", "limbs"}), "valve": (VALVE, {"type", "kind", "at", "toward", "radius", "leaves", "length", "by", "material"})}
+is_num = SF.is_num
+
+
+# ---------------- the field: how far a point lies outside (above 0) or inside a solid ----------------
+class Line:
+    """one limb as short straight stretches"""
+
+    def __init__(self, F, sh, step):
+        sh = dict(sh, radii=sh.get("radii") or [float(x) for x in sh["radius"]])
+        self.C = [q if len(q) > 3 else (q[0], q[1], 0.0, q[1], None) for q in SF.along(F, sh, step)]
+        self.S = []
+        for A, B in zip(self.C, self.C[1:]):
+            v = tuple(B[0][k] - A[0][k] for k in range(3))
+            self.S.append((A[0], v, 1 / (v[0] * v[0] + v[1] * v[1] + v[2] * v[2] or 1e-12), A[1], B[1] - A[1], A[3], B[3] - A[3], A[4]))
+        lo, hi = [min(q[0][k] for q in self.C) for k in range(3)], [max(q[0][k] for q in self.C) for k in range(3)]
+        self.mid = tuple((a + b) / 2 for a, b in zip(lo, hi))
+        self.far = max(math.dist(self.mid, q[0]) + max(q[1], q[3]) for q in self.C)
+        self.top = max(max(q[1], q[3]) for q in self.C)
+        self.flat = []
+        for on, a, b in zip(sh.get("ends") or (), (0, -1), (1, -2)):
+            if on == "cut":
+                a, b = self.C[a][0], self.C[b][0]
+                n = math.dist(a, b) or 1
+                self.flat.append((a, tuple((a[k] - b[k]) / n for k in range(3))))
+
+    def at(self, p):
+        best = 1e9
+        x, y, z = p
+        for a, v, k, ra, da, rb, db, o in self.S:
+            qx, qy, qz = x - a[0], y - a[1], z - a[2]
+            t = (qx * v[0] + qy * v[1] + qz * v[2]) * k
+            t = 0.0 if t < 0 else 1.0 if t > 1 else t
+            qx, qy, qz = qx - t * v[0], qy - t * v[1], qz - t * v[2]
+            L = math.sqrt(qx * qx + qy * qy + qz * qz)
+            r = ra + da * t
+            if o is not None:
+                w = (qx * o[0] + qy * o[1] + qz * o[2])
+                e = math.sqrt(max(0.0, L * L - w * w) / (r * r) + (w / (rb + db * t)) ** 2)
+                r = L / e if e > 1e-9 else min(r, rb + db * t)
+            if L - r < best:
+                best = L - r
+        for a, n in self.flat:
+            best = max(best, (x - a[0]) * n[0] + (y - a[1]) * n[1] + (z - a[2]) * n[2])
+        return best
+
+    def below(self, p):
+        """never more than at(p)"""
+        return math.dist(p, self.mid) - self.far
+
+
+def smin(a, b, k):
+    h = k - abs(a - b)
+    return min(a, b) - (h * h / (4 * k) if h > 0 and k > 0 else 0.0)
+
+
+def union(L, p, k):
+    best = 1e9
+    for q in L:
+        if q.below(p) < best + k:
+            best = smin(best, q.at(p), k) if best < 1e8 else q.at(p)
+    return best
+
+
+class Solid:
+    def __init__(self, F, sh, host=None):
+        size = max(max(max(x) if isinstance(x, list) else x for x in q["radius"]) for q in sh["limbs"])
+        step = size / 5
+        self.k, self.host, self.size = sh.get("blend", 0.25 * size), host, size
+        self.limbs = [Line(F, q, step) for q in sh["limbs"]]
+        self.byname = {q.get("name"): l for q, l in zip(sh["limbs"], self.limbs)}
+        self.hollows = [(h["name"], [Line(F, q, step) for q in h["limbs"]], [self.byname[n] for n in h.get("beside") or []], [Line(F, q, step) for q in h.get("pillars") or []]) for h in sh.get("hollows") or []]
+
+    def out(self, p):
+        """to the outside of the body, as if it were not hollow"""
+        return union(self.limbs, p, self.k)
+
+    def skin(self, p):
+        """the same; of a body that lies over another, the two together"""
+        return min(self.out(p), self.host.out(p)) if self.host else self.out(p)
+
+    def hollow(self, h, p):
+        d = union(h[1], p, 0.3 * self.k)
+        for q in h[2] + h[3]:
+            if d > 2 * self.k:
+                break
+            d = -smin(-d, q.at(p), 0.3 * self.k)
+        return d
+
+    def at(self, p):
+        d = self.out(p)
+        if self.host:
+            d = max(d, -self.host.out(p))
+        for h in self.hollows:
+            if d > 3 * self.size:
+                break
+            d = max(d, -self.hollow(h, p))
+        return d
+
+
+def reach(d, sh):
+    """the largest distance of a body from the axis"""
+    return max(math.hypot(q[0][0], q[0][2]) + max(q[1], q[3]) for l in solid(d, sh).limbs for q in l.C)
+
+
+_KEPT, KNOWN = {}, {}         # the fields worked out; the bodies of the subject in hand, by name
+
+
+def solid(d, sh):
+    """the field of a body, kept for as long as nothing in it changes"""
+    import outline as OL
+    host = KNOWN.get(sh.get("over"))
+    k = json.dumps([[x.get(n) for n in ("blend", "limbs", "hollows")] for x in (sh, host) if x], sort_keys=True)
+    if k not in _KEPT:
+        if len(_KEPT) > 60:
+            _KEPT.clear()
+        F = OL.Frame(d)
+        _KEPT[k] = Solid(F, sh, Solid(F, host) if host else None)
+        _KEPT[k].pts = {}
+    return _KEPT[k]
+
+
+class Surface:
+    """the outside of a body, for what runs over it (tissue.py, tree)"""
+
+    def __init__(self, S):
+        self.S, self.e, self.cell, self.kept = S, 0.02 * S.size, 0.045 * S.size, {}
+
+    def slope(self, p):
+        """how far outside, and the way out: worked out once for each small cell, and straight on from there within it"""
+        k = (round(p[0] / self.cell), round(p[1] / self.cell), round(p[2] / self.cell))
+        if k not in self.kept:
+            f, e = self.S.skin, self.e
+            v = f(p)
+            g = (f((p[0] + e, p[1], p[2])) - v, f((p[0], p[1] + e, p[2])) - v, f((p[0], p[1], p[2] + e)) - v)
+            n = math.sqrt(g[0] ** 2 + g[1] ** 2 + g[2] ** 2) or 1.0
+            self.kept[k] = (p, v, (g[0] / n, g[1] / n, g[2] / n))
+        o, v, n = self.kept[k]
+        return v + (p[0] - o[0]) * n[0] + (p[1] - o[1]) * n[1] + (p[2] - o[2]) * n[2], n
+
+    def at(self, p):
+        for _ in range(3):
+            d, n = self.slope(p)
+            p = (p[0] - n[0] * d, p[1] - n[1] * d, p[2] - n[2] * d)
+            if abs(d) < 0.02 * self.S.size:
+                break
+        return p, n
+
+
+# ---------------- points on it, for the checks that measure and look ----------------
+def cover(lines, f, ok, step):
+    """points on the surface f = 0 near these limbs"""
+    out, seen = [], set()
+    for l in lines:
+        n = max(12, min(40, int(2 * math.pi * l.top / step)))
+        C = l.C
+        last = None
+        for i, q in enumerate(C):
+            if last is not None and math.dist(q[0], last) < 0.8 * step and i < len(C) - 1:
+                continue
+            last = q[0]
+            t = SF._way([(x[0],) for x in C], i)
+            e = (0.0, 0.0, 1.0) if abs(t[2]) < 0.8 else (1.0, 0.0, 0.0)
+            u = SF._flat(e, t, None)
+            w = (t[1] * u[2] - t[2] * u[1], t[2] * u[0] - t[0] * u[2], t[0] * u[1] - t[1] * u[0])
+            lean = [0.0] + ([-1.4, -0.9, -0.45] if i == 0 else [0.45, 0.9, 1.4] if i == len(C) - 1 else [])
+            for a in lean:
+                for j in range(n if abs(a) < 1 else 4):
+                    b = 2 * math.pi * j / (n if abs(a) < 1 else 4)
+                    v = tuple(math.cos(a) * (math.cos(b) * u[k] + math.sin(b) * w[k]) + math.sin(a) * t[k] for k in range(3))
+                    r = max(q[1], q[3])
+                    p = tuple(q[0][k] + r * v[k] for k in range(3))
+                    for _ in range(4):
+                        g = f(p)
+                        if abs(g) < 0.02 * step:
+                            break
+                        p = tuple(p[k] - g * v[k] for k in range(3))
+                    if abs(g) > 0.15 * step or not ok(p):
+                        continue
+                    c = tuple(int(x // (0.7 * step)) for x in p)
+                    if c not in seen:
+                        seen.add(c)
+                        out.append(p)
+    return out
+
+
+def points(d, sh, step):
+    """[(x, y, z)] on a body's outside, or on the wall of one of its hollows"""
+    if sh["type"] == "hollow":
+        S = solid(d, KNOWN[sh["of"]])
+        h = next(x for x in S.hollows if x[0] == sh["name"])
+        lines, f, ok = h[1] + h[3], lambda p: S.hollow(h, p), lambda p: S.out(p) < 0 and all(o is h or S.hollow(o, p) > 0 for o in S.hollows)
+    else:
+        S = solid(d, sh)
+        lines, f, ok = S.limbs, S.out, lambda p: S.at(p) < 0.08 * S.size
+    fine = 0.16 * S.size if S.size * 0.16 > 0 else 1.0
+    if sh["name"] not in S.pts:
+        S.pts[sh["name"]] = cover(lines, f, ok, max(fine, 0.2 * min(l.top for l in lines)))
+    P = S.pts[sh["name"]]
+    if step > 2.5 * fine and len(P) > 200:
+        cell, seen = 0.8 * step, {}
+        for p in P:
+            seen.setdefault(tuple(int(x // cell) for x in p), p)
+        return list(seen.values())
+    return P
+
+
+def face(d, sh, wedge, step):
+    """points of the cut face that a wedge leaves"""
+    S, k = solid(d, sh), ("face", tuple(wedge), round(step, 2))
+    if k not in S.pts:
+        lo, hi = min(q[0][1] - q[1] for l in S.limbs for q in l.C), max(q[0][1] + q[1] for l in S.limbs for q in l.C)
+        far, out = reach(d, sh), []
+        for a in map(math.radians, wedge):
+            for i in range(int(far / step) + 1):
+                for j in range(int((hi - lo) / step) + 1):
+                    p = ((i + 0.5) * step * math.sin(a), lo + j * step, (i + 0.5) * step * math.cos(a))
+                    if S.at(p) < 0:
+                        out.append(p)
+        S.pts[k] = out
+    return S.pts[k]
+
+
+def walls(d, sh, name):
+    """how thick the wall round one hollow is: the middle value, over the places where it faces the outside of the body"""
+    S = solid(d, sh)
+    h = next(x for x in S.hollows if x[0] == name)
+    T, C = [], h[1][0].C
+    for q in points(d, {"type": "hollow", "name": name, "of": sh["name"]}, 0.0):
+        # (at the height of the middle half of its first limb: neither the way in nor the tip)
+        i = min(range(len(C)), key=lambda j: math.dist(C[j][0], q))
+        if 0.3 * len(C) <= i <= 0.75 * len(C) and min([1e9] + [l.at(q) for l in h[2]]) > 0.35 * S.size:
+            T.append(-S.out(q))
+    return sorted(T)[len(T) // 2] if T else 0.0
+
+
+# ---------------- valves ----------------
+def frame(at, to, turn=0.0):
+    """the middle of the ring, the way through, and two ways across"""
+    t = tuple(to[k] - at[k] for k in range(3))
+    n = math.sqrt(sum(x * x for x in t)) or 1.0
+    t = tuple(x / n for x in t)
+    a = SF._flat((0.0, 0.0, 1.0), t, None)
+    b = (t[1] * a[2] - t[2] * a[1], t[2] * a[0] - t[0] * a[2], t[0] * a[1] - t[1] * a[0])
+    c, s = math.cos(math.radians(turn)), math.sin(math.radians(turn))
+    return t, tuple(a[k] * c + b[k] * s for k in range(3)), tuple(b[k] * c - a[k] * s for k in range(3))
+
+
+def leaf_points(F, sh):
+    """points of an open valve's leaves"""
+    import outline as OL
+    at, to = OL.loc(*F.point(sh["at"])), OL.loc(*F.point(sh["toward"]))
+    t, a, b = frame(at, to, sh.get("turn", 0))
+    R, L, out = sh["radius"], sh["length"], []
+    for i in range(24):
+        w = 2 * math.pi * i / 24
+        for v in (0.0, 0.35, 0.7, 1.0):
+            r = R * (1 - 0.2 * v)
+            out.append(tuple(at[k] + r * (math.cos(w) * a[k] + math.sin(w) * b[k]) + t[k] * L * v * (0.75 if sh["kind"] == "leaves" else 0.5) for k in range(3)))
+    return out
+
+
+# ---------------- writing it out ----------------
+def limb_ok(R, path, q, quantities, many=None):
+    """a limb of a body, made ready: radii (and deeps) beside the radius that was written"""
+    if not isinstance(q, dict) or set(q) - LIMB or not {"path", "radius"} <= set(q):
+        R.err(path, "a limb is {\"path\": [[r, s, phi], ...], \"radius\": [one for each point]} and may have a name, ends, roll and swells", "For example {\"path\": [[4, 13, 90], [6, 4, 90]], \"radius\": [3.4, 1.2]}.")
+        return False
+    P = q["path"]
+    if not (isinstance(P, list) and len(P) >= 2 and all(isinstance(x, list) and len(x) == 3 and all(is_num(v) for v in x) and x[0] >= 0 for x in P)):
+        R.err(path + "/path", "a limb's path is a list of two or more points [r, s, phi]", "For example [[4, 13, 90], [6, 4, 90]].")
+        return False
+    if is_num(q["radius"]):
+        q["radius"] = [q["radius"]] * len(P)
+    good = lambda v: isinstance(v, list) and len(v) == len(P) and all(is_num(x) and x > 0 or isinstance(x, list) and len(x) == 2 and all(is_num(y) and y > 0 for y in x) for x in v)
+    if not good(q["radius"]):
+        R.err(path + "/radius", "a limb has one radius above 0 (or [across, deep]) for each of its %d points" % len(P), "Write %d numbers, or one for the whole limb." % len(P))
+        return False
+    flat = any(isinstance(x, list) for x in q["radius"])
+    pair = lambda v: [x if isinstance(x, list) else [x, x] for x in v] if flat else v
+    q["radius"] = pair(q["radius"])
+    if "ends" in q and not (isinstance(q["ends"], list) and len(q["ends"]) == 2 and all(x in ("round", "cut") for x in q["ends"])):
+        R.err(path + "/ends", "ends is two of \"round\" and \"cut\"", "A cut end is flat: a vessel cut across.")
+        return False
+    if "roll" in q and not is_num(q["roll"]):
+        R.err(path + "/roll", "roll is an angle in degrees", "It turns a flat limb about its own line.")
+        return False
+    w = q.get("swells")
+    if w is not None:
+        if not isinstance(w, dict) or set(w) - {"by", "radius", "path"} or "by" not in w or not ("radius" in w or "path" in w):
+            R.err(path + "/swells", "a limb swells to a second radius list, or a second path: {\"by\": quantity, \"radius\": [...]}", "One radius for each point of its path, as at rest.")
+            return False
+        if is_num(w.get("radius")):
+            w["radius"] = [w["radius"]] * len(P)
+        w["radius"] = pair(w["radius"]) if good(w.get("radius", q["radius"])) and "radius" in w else w.get("radius", q["radius"])
+        w.setdefault("path", P)
+        if not good(w["radius"]) or any(isinstance(x, list) != flat for x in w["radius"]) or not (isinstance(w["path"], list) and len(w["path"]) == len(P) and all(isinstance(x, list) and len(x) == 3 and all(is_num(v) for v in x) for x in w["path"])):
+            R.err(path + "/swells", "the second radius list and the second path have as many entries as the first (%d)" % len(P), "Point by point, where the limb goes as the quantity rises to 1.")
+            return False
+        quantities.add(w["by"] if isinstance(w["by"], str) else "?")
+    q["radii"] = [float(x[0] if isinstance(x, list) else x) for x in q["radius"]]
+    if flat:
+        q["deeps"] = [float(x[1]) for x in q["radius"]]
+    return True
+
+
+def from_limb(sh):
+    """a limb that swells, or that has folds inside, as the body it is"""
+    if sh.get("type") != "tube" or not isinstance(sh.get("radius"), list) or not isinstance(sh.get("path"), list) or any(isinstance(x, list) for x in sh["radius"]):
+        return None
+    w, bore = sh.get("swells") or {}, sh["bore"] if isinstance(sh.get("bore"), list) else [sh["bore"]] * len(sh["path"]) if "bore" in sh else None
+    if not isinstance(w, dict) or not all(isinstance(q, list) and len(q) == 3 and all(is_num(v) for v in q) for q in sh["path"]):
+        return None
+    name = sh.setdefault("name", "limb-%d" % len(sh["path"]))
+    limb = {"path": sh["path"], "radius": sh["radius"], "ends": ["cut", "cut"] if bore else ["round", "round"]}
+    inner = {"path": sh["path"], "radius": bore}
+    if bore:        # it opens at both ends
+        P, n = sh["path"], len(sh["path"])
+        xyz = lambda q: (q[0] * math.sin(math.radians(q[2])), q[1], q[0] * math.cos(math.radians(q[2])))
+        out = []
+        for a, b, r in ((P[0], P[1], bore[0]), (P[n - 1], P[n - 2], bore[-1])):
+            a, b = xyz(a), xyz(b)
+            L = math.dist(a, b) or 1
+            q = tuple(a[k] + (a[k] - b[k]) * r / L for k in range(3))
+            out.append([round(math.hypot(q[0], q[2]), 3), round(q[1], 3), round(math.degrees(math.atan2(q[0], q[2])), 2)])
+        inner = {"path": out[:1] + P[1:-1] + out[1:], "radius": bore}
+    for q, k in ((limb, "radius"), (inner, "bore")):
+        if w and (bore or q is limb):
+            q["swells"] = {"by": w.get("by"), "radius": w.get(k, q["radius"])}
+    new = {"type": "body", "name": name, "material": sh["material"], "limbs": [limb], "hollows": [{"name": name + "-inside", "limbs": [inner], "material": sh["material"]}] if bore else []}
+    return dict(new, **{k: sh[k] for k in ("clip", "loose") if k in sh})
+
+
+def expand(R, d, check_keys):
+    """check the bodies and valves, and write out what follows from them: a hollow becomes a shape of the part it belongs to, the
+    folds along a hollow become its ridges. Afterwards every limb has radii"""
+    P = [p for p in d.get("parts") or [] if isinstance(p, dict) and isinstance(p.get("shapes"), list)]
+    KNOWN.clear()
+    home, layers = {p.get("id"): p for p in P}, (d.get("cut") or {}).get("layers") or {}
+    role = lambda sh: ((d.get("materials") or {}).get(sh.get("material")) or {}).get("role", sh.get("material")) if isinstance(sh.get("material"), str) else None
+    folded = {sh.get("on") for p in P for sh in p["shapes"] if isinstance(sh, dict) and sh.get("type") == "folds"}
+    for p in P:
+        for j, sh in enumerate(p["shapes"]):
+            if isinstance(sh, dict) and sh.get("type") == "tube" and (isinstance(sh.get("swells"), dict) and ("bore" in sh or role(sh) not in ("muscle", "nerve")) or "bore" in sh and sh.get("name") in folded) and "sheath" not in sh:
+                p["shapes"][j] = from_limb(sh) or sh
+                for q in P:
+                    for f in q["shapes"]:
+                        if isinstance(f, dict) and f.get("type") == "folds" and f.get("on") == sh.get("name"):
+                            f["on"] = "%s-inside" % sh["name"]
+    B, H, new = {}, {}, []
+    for i, p in enumerate(P):
+        for j, sh in enumerate(p["shapes"]):
+            path = "parts/%d/shapes/%d" % (d["parts"].index(p), j)
+            if not isinstance(sh, dict) or sh.get("type") not in NEW:
+                continue
+            n = len(R.errors)
+            check_keys(R, path, sh, *NEW[sh["type"]])
+            if len(R.errors) > n:
+                continue
+            if "clip" in sh and sh["clip"] not in layers:
+                R.err(path + "/clip", "unknown cut layer %r" % (sh["clip"],), "Name a layer under cut/layers.")
+                continue
+            if sh["type"] == "valve":
+                continue
+            by = set()
+            if not isinstance(sh["limbs"], list) or not 1 <= len(sh["limbs"]) <= 24 or not all([limb_ok(R, "%s/limbs/%d" % (path, k), q, by) for k, q in enumerate(sh["limbs"])]):
+                if len(R.errors) == n:
+                    R.err(path + "/limbs", "a body is blended from 1 to 24 limbs", "One for each chamber or lobe that shows in its outline.")
+                continue
+            if "blend" in sh and not (is_num(sh["blend"]) and sh["blend"] > 0):
+                R.err(path + "/blend", "blend is a number above 0: how far two limbs flow into one another", "About a quarter of the largest radius; less leaves a deeper groove.")
+                continue
+            for k in ("lining", "skin"):
+                if k in sh and not (isinstance(sh[k], dict) and set(sh[k]) == {"thickness", "material"} and is_num(sh[k]["thickness"]) and sh[k]["thickness"] > 0):
+                    R.err(path + "/" + k, "%s is {\"thickness\": number, \"material\": role}: a thin coat %s the wall, seen on its cut face" % (k, "inside" if k == "lining" else "outside"), "For example {\"thickness\": 0.2, \"material\": \"membrane\"}.")
+            names = {q.get("name") for q in sh["limbs"]}
+            hs = sh.get("hollows", [])
+            for k, h in enumerate(hs if isinstance(hs, list) else [None]):
+                q = "%s/hollows/%d" % (path, k)
+                if not isinstance(h, dict) or set(h) - HOLLOW or not {"name", "limbs"} <= set(h) or not isinstance(h["limbs"], list) or not h["limbs"]:
+                    R.err(q, "a hollow is {\"name\", \"limbs\": [...]} and may have part, material, beside and pillars", "Its limbs are written like those of the body, and lie inside them.")
+                    continue
+                if not all([limb_ok(R, "%s/limbs/%d" % (q, m), l, by) for m, l in enumerate(h["limbs"])]) or not all([limb_ok(R, "%s/pillars/%d" % (q, m), l, by) for m, l in enumerate(h.get("pillars") or [])]):
+                    continue
+                if isinstance(h.get("beside"), str):
+                    h["beside"] = [h["beside"]]
+                for b in h.get("beside") or []:
+                    if b not in names:
+                        R.err(q + "/beside", "no limb of this body is called %r" % (b,), "Name the limb that this hollow wraps round, with \"name\" in limbs.")
+                if h.get("part", p.get("id")) not in home:
+                    R.err(q + "/part", "unknown part %r" % (h["part"],), "Name a part that is there (its `shapes` may be an empty list), or leave it out.")
+                    continue
+                if h["name"] in H or h["name"] in B:
+                    R.err(q + "/name", "two things are called '%s'" % h["name"], "Give each hollow a name of its own.")
+                H[h["name"]] = (h, sh)
+                cut = {"clip": sh["clip"]} if "clip" in sh else {}
+                new.append((home[h.pop("part", p.get("id"))], dict({"type": "hollow", "name": h["name"], "of": sh["name"], "material": h.pop("material", "membrane")}, **cut)))
+            if len(by) > 3:
+                R.err(path, "the limbs of one body follow %d quantities (%s)" % (len(by), ", ".join(sorted(by))), "At most three: the chambers that squeeze together share one.")
+            sh["by"] = sorted(by)
+            if sh["name"] in B:
+                R.err(path + "/name", "two bodies are called '%s'" % sh["name"], "Give each a name of its own.")
+            B[sh["name"]] = sh
+    for k, sh in B.items():
+        if "over" in sh and (sh["over"] not in B or B[sh["over"]] is sh or "over" in B[sh["over"]]):
+            R.err("parts", "'%s' lies over %r, which is no body of its own" % (k, sh["over"]), "Name the body that it lies on.")
+    if R.errors:
+        return
+    KNOWN.update(B)
+    for p, sh in new:
+        p["shapes"].append(sh)
+    for p in P:       # folds along the inside of a hollow: its ridges
+        keep = []
+        for j, sh in enumerate(p["shapes"]):
+            if not isinstance(sh, dict) or sh.get("type") != "folds" or sh.get("on") not in H:
+                keep.append(sh)
+                continue
+            path = "parts/%d/shapes/%d" % (d["parts"].index(p), j)
+            b = sh.get("between", [0.1, 0.9])
+            if not isinstance(sh.get("count"), int) or not 3 <= sh["count"] <= 60 or not (is_num(sh.get("height")) and sh["height"] > 0) or not (isinstance(b, list) and len(b) == 2 and all(is_num(x) for x in b) and 0 <= b[0] < b[1] <= 1):
+                R.err(path, "folds along a hollow have a count of 3 to 60, a height above 0, and run between two shares of its length", "For example {\"type\": \"folds\", \"on\": \"%s\", \"count\": 16, \"height\": 0.4, \"between\": [0.3, 1]}." % sh["on"])
+                continue
+            H[sh["on"]][0]["ridges"] = {"count": sh["count"], "height": sh["height"], "between": b}
+        p["shapes"][:] = keep
+    import outline as OL
+    F = OL.Frame(d)
+    for i, p in enumerate(P):
+        for j, sh in enumerate(p["shapes"]):
+            if isinstance(sh, dict) and sh.get("type") == "valve":
+                valve(R, F, "parts/%d/shapes/%d" % (d["parts"].index(p), j), sh, H, check_keys)
+    if R.errors:
+        return
+    for k, sh in B.items():
+        S = solid(d, sh)
+        for h in S.hollows:
+            C = [q[0] for l in h[1] for q in l.C]
+            if all(S.out(q) > 0 for q in C):
+                R.err("parts", "the hollow '%s' lies outside its body '%s'" % (h[0], k), "Lead a limb of the body round it.")
+
+
+def valve(R, F, path, sh, H, check_keys):
+    pt = lambda q: isinstance(q, list) and len(q) == 3 and all(is_num(v) for v in q) and q[0] >= 0
+    if sh["kind"] not in ("leaves", "pockets"):
+        R.err(path + "/kind", "a valve has \"leaves\" that swing on cords or \"pockets\" that fill", "Between two chambers of a heart: leaves. Where a vessel begins: pockets.")
+    elif not pt(sh["at"]) or not pt(sh["toward"]) or sh["at"] == sh["toward"]:
+        R.err(path, "a valve stands `at` a point, and lets things through `toward` another", "Both are [r, s, phi]: the middle of its ring, and a point downstream.")
+    elif not all(is_num(sh[k]) and sh[k] > 0 for k in ("radius", "length")) or not isinstance(sh["leaves"], int) or not 2 <= sh["leaves"] <= 4 or not is_num(sh.get("turn", 0)):
+        R.err(path, "a valve has a ring of a radius, 2 to 4 leaves, and leaves of a length", "The ring is as wide as the hollow there; the leaves are 1 to 1.5 times its radius long.")
+    elif "cords" in sh:
+        c = sh["cords"]
+        if not check_keys(R, path + "/cords", c, CORDS, {"to", "count", "width"}):
+            return
+        ends = {l.get("name"): l["path"][-1] for h, _ in H.values() for l in h.get("pillars") or []}
+        if not isinstance(c["to"], list) or not 1 <= len(c["to"]) <= 4 or not all(pt(q) or isinstance(q, str) and q in ends for q in c["to"]):
+            R.err(path + "/cords/to", "cords run to one to four pillars by name, or to points [r, s, phi]", "Name a pillar of the hollow below: its last point is its tip.")
+            return
+        if not isinstance(c["count"], int) or not 2 <= c["count"] <= 24 or not (is_num(c["width"]) and c["width"] > 0):
+            R.err(path + "/cords", "count (2 to 24) is how many cords hold each leaf, width how thick they are", "For example \"count\": 8, \"width\": 0.07.")
+            return
+        c["points"] = [q if isinstance(q, list) else ends[q] for q in c["to"]]
+
+
+def stand_in(d, sh):
+    """points of a shape of this file, for the checks: [(x, y, z)]"""
+    import outline as OL
+    return leaf_points(OL.Frame(d), sh)

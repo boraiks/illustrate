@@ -8,6 +8,7 @@ Shapes are taken closed (the page also checks the cutaway closed). Flows count w
 """
 import math
 
+import body as BD
 import mech as MX
 import moves as MV
 import soft as SF
@@ -107,6 +108,12 @@ def extent(d):
             if sh.get("type") == "blades" and sh.get("open"):
                 F = Frame(d)
                 R = max([R] + [F.radius(sh["tip"], a) for a in (sh["at"] if isinstance(sh["at"], list) else [sh["at"]])])
+            if sh.get("type") == "body":
+                for l in BD.solid(d, sh).limbs:
+                    for q in l.C:
+                        r = max(q[1], q[3])
+                        s0, s1 = min(q[0][1] - r, q[0][1] - r if s0 is None else s0), max(q[0][1] + r, q[0][1] + r if s1 is None else s1)
+                        R = max(R, math.hypot(q[0][0], q[0][2]) + r)
             if sh.get("type") not in ("revolve", "lathe"):
                 continue
             for loop in [sh.get("profile") or []] + list(sh.get("holes") or []):
@@ -229,6 +236,11 @@ def sample_parts(d, step_len, n_round, solid=False, sweep=False, outline=False):
             t = sh.get("type")
             n_before = len(out)
             if outline and (sh.get("_in") or t == "vessels"):       # they lie on or in a wall that is sampled itself
+                continue
+            if t in ("body", "hollow", "valve"):
+                if t != "hollow" or not outline:
+                    for q in BD.stand_in(d, sh) if t == "valve" else BD.points(d, sh, step_len):
+                        add(q + (pid,))
                 continue
             if t == "vessels":
                 for q in TI.points(sh, solid):

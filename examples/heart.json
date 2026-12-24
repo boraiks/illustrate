@@ -1,0 +1,910 @@
+{
+ "format": "illustrate/1",
+ "orientation": "upright",
+ "floats": true,
+ "meta": {
+  "title": "The human heart",
+  "intro": "Your heart is two pumps side by side in one hollow muscle. The right one sends used blood to the lungs. The left one sends it, fresh again, round the body.",
+  "drawingLabel": "A human heart from the front, cut open: two thin-walled atria above, two ventricles below, the left with the thicker wall, leaf valves on cords, pocket valves, the great vessels, fat and coronary vessels.",
+  "opening": "Its right side is on your left. The sac round it is left out."},
+ "cut": {"layers": {"front": [-106.0, 74.0]}},
+ "motion": {
+  "drive": {"name": "You", "idle": 0.15, "start": 0.2, "off": 0, "labels": ["Rest", "Walk", "Run"]},
+  "quantities": {
+   "effort": {"type": "table", "of": "drive", "points": [[0, 0], [1, 1]]},
+   "beat": {"type": "clock", "seconds": [2.4, 0.8], "by": "effort"},
+   "top-up": {"type": "table", "of": "beat", "points": [[0, 0], [0.3, 0], [0.4, 1], [0.46, 0.9], [0.56, 0], [1, 0]]},
+   "squeeze": {"type": "table", "of": "beat", "points": [[0, 0], [0.46, 0], [0.54, 0.2], [0.68, 1], [0.76, 1], [0.88, 0], [1, 0]]},
+   "let-in": {"type": "table", "of": "beat", "points": [[0, 1], [0.45, 1], [0.5, 0], [0.86, 0], [0.93, 1], [1, 1]]},
+   "let-out": {"type": "table", "of": "beat", "points": [[0, 0], [0.53, 0], [0.58, 1], [0.75, 1], [0.795, 0], [1, 0]]},
+   "gush": {"type": "table", "of": "beat", "points": [[0, 0], [0.53, 0], [0.66, 1], [0.78, 0.8], [1, 0]]},
+   "come": {"type": "table", "of": "beat", "points": [[0, 0.7], [0.28, 0.5], [0.32, 0], [0.46, 0], [0.54, 0.45], [0.86, 0.45], [0.94, 0.8], [1, 0.7]]},
+   "fill": {"type": "table", "of": "beat", "points": [[0, 0.7], [0.26, 0.4], [0.38, 1], [0.45, 0.3], [0.48, 0], [0.88, 0], [0.95, 0.9], [1, 0.7]]},
+   "out": {"type": "table", "of": "beat", "points": [[0, 0], [0.55, 0], [0.6, 1], [0.7, 1], [0.775, 0], [1, 0]]},
+   "pulse": {"type": "table", "of": "effort", "points": [[0, 0.34], [1, 1]]}},
+  "running": "pulse",
+  "gauges": [{"name": "Heart rate", "of": "pulse"}, {"name": "Squeeze", "of": "squeeze"}]},
+ "lens": {"opening": {"step": 1, "caption": "A leaf valve at work"}},
+ "parts": [
+  {
+   "id": "muscle",
+   "name": "Heart muscle",
+   "shapes": [
+    {
+     "type": "body",
+     "name": "heart-wall",
+     "material": "muscle",
+     "clip": "front",
+     "blend": 0.9,
+     "lining": {"thickness": 0.16, "material": "membrane"},
+     "skin": {"thickness": 0.2, "material": "fat"},
+     "limbs": [
+      {
+       "name": "left-wall",
+       "path": [[4.01, 12.4, 78.3], [5.1, 9.2, 76.2], [6.6, 4.9, 74.0], [7.6, 2.3, 73.2]],
+       "radius": [3.5, 3.95, 3.15, 1.6],
+       "swells": {"by": "squeeze", "radius": [3.45, 3.75, 2.9, 1.5]}},
+      {
+       "name": "right-wall",
+       "path": [[3.51, 7.3, -101.1], [1.52, 6.0, -82.8], [1.71, 4.1, 53.4], [4.81, 2.3, 70.4]],
+       "radius": [3.1, 3.25, 2.65, 1.55],
+       "swells": {"by": "squeeze", "radius": [3.05, 2.98, 2.4, 1.5]}},
+      {
+       "name": "right-outflow",
+       "path": [[1.52, 7.0, -82.8], [1.87, 9.4, -90.5], [1.81, 12.0, -99.7]],
+       "radius": [3.0, 2.35, 1.7],
+       "swells": {"by": "squeeze", "radius": [2.8, 2.15, 1.7]}},
+      {"name": "left-outflow", "path": [[3.06, 11.4, 85.3], [1.79, 14.0, 128.1]], "radius": [2.1, 1.58]},
+      {
+       "name": "right-top",
+       "path": [[6.22, 13.0, -110.6], [6.61, 10.4, -109.5], [6.2, 9.2, -106.9]],
+       "radius": [2.5, 2.95, 2.7],
+       "swells": {"by": "top-up", "radius": [2.35, 2.62, 2.45]}},
+      {
+       "name": "left-top",
+       "path": [[3.76, 16.5, 99.2], [5.12, 16.4, 86.4], [6.33, 15.6, 79.4]],
+       "radius": [2.4, 2.9, 2.4],
+       "swells": {"by": "top-up", "radius": [2.25, 2.55, 2.15]}},
+      {"name": "wall-top", "path": [[1.17, 11.6, 144.0], [1.89, 9.4, 106.0]], "radius": [1.3, 1.5]},
+      {"name": "lower-mouth", "path": [[6.91, 9.4, -116.0], [7.55, 6.9, -127.0]], "radius": [2.3, 1.9]},
+      {"name": "sleeve-1", "path": [[6.68, 17.0, 90.5], [8.16, 17.3, 88.5]], "radius": [1.3, 1.08]},
+      {"name": "sleeve-2", "path": [[6.65, 15.7, 89.7], [8.15, 15.45, 88.2]], "radius": [1.2, 1.02]},
+      {"name": "sleeve-3", "path": [[4.1, 16.9, 121.0], [3.93, 16.7, 156.7]], "radius": [1.3, 1.1]},
+      {"name": "sleeve-4", "path": [[4.24, 15.6, 119.0], [3.95, 15.2, 155.3]], "radius": [1.25, 1.05]},
+      {"name": "right-auricle", "path": [[6.32, 12.8, -95.0], [4.84, 13.9, -76.3], [3.96, 14.2, -63.0]], "radius": [1.8, 1.4, 0.7]},
+      {"name": "left-auricle", "path": [[7.2, 15.6, 72.4], [6.96, 14.8, 55.6], [5.6, 14.6, 39.2]], "radius": [1.7, 1.3, 0.6]}],
+     "hollows": [
+      {
+       "name": "right-atrium",
+       "part": "atria-r",
+       "material": "lining-blue",
+       "limbs": [
+        {"path": [[6.22, 13.0, -110.6], [6.61, 10.4, -109.5], [6.0, 9.3, -107.0]], "radius": [2.05, 2.5, 2.25], "swells": {"by": "top-up", "radius": [1.75, 1.95, 1.85]}},
+        {"path": [[6.0, 9.3, -106.0], [4.3, 8.0, -103.3]], "radius": [2.2, 2.15]},
+        {"path": [[6.42, 13.5, -110.5], [6.52, 18, -110.4]], "radius": [1.4, 1.35]},
+        {"path": [[7.06, 9.0, -118.3], [7.53, 7.0, -126.6], [7.63, 4, -127.5]], "radius": [1.4, 1.4, 1.4]}]},
+      {
+       "name": "right-ventricle",
+       "part": "pump-r",
+       "material": "lining-blue",
+       "beside": "left-wall",
+       "limbs": [
+        {
+         "path": [[4.3, 8.0, -103.3], [1.71, 6.1, -85.4], [1.71, 4.1, 53.4], [4.41, 2.5, 70.1]],
+         "radius": [2.15, 2.72, 2.12, 1.0],
+         "swells": {"by": "squeeze", "radius": [2.12, 2.05, 1.45, 0.7]}},
+        {"path": [[1.62, 6.8, -84.2], [1.87, 9.4, -90.5], [1.81, 13.4, -99.7]], "radius": [2.4, 1.8, 1.42], "swells": {"by": "squeeze", "radius": [1.85, 1.45, 1.42]}}],
+       "pillars": [
+        {"name": "front-pillar", "path": [[1.22, 1.8, 129.0], [1.0, 3.4, 169.7], [1.28, 5.0, -144.7]], "radius": [0.75, 0.6, 0.36]},
+        {"name": "back-pillar", "path": [[2.88, 2.6, -139.7], [2.82, 4.0, -133.5], [2.85, 5.4, -124.4]], "radius": [0.65, 0.5, 0.3]},
+        {"name": "band", "path": [[2.68, 5.7, 100.6], [1.56, 4.5, 119.0], [1.0, 3.3, 158.3]], "radius": [0.4, 0.28, 0.36]}]},
+      {
+       "name": "left-atrium",
+       "part": "atria-l",
+       "material": "lining-red",
+       "limbs": [
+        {"path": [[3.76, 16.5, 99.2], [5.12, 16.4, 86.4], [6.23, 15.7, 79.5]], "radius": [2.0, 2.5, 2.0], "swells": {"by": "top-up", "radius": [1.65, 1.95, 1.6]}},
+        {"path": [[4.63, 15.2, 80.2], [4.25, 12.9, 76.7]], "radius": [2.1, 2.08]},
+        {"path": [[9.83, 17.7, 86.3], [6.29, 17.1, 91.6]], "radius": [0.66, 0.7]},
+        {"path": [[9.83, 15.3, 86.3], [6.26, 15.6, 90.7]], "radius": [0.62, 0.66]},
+        {"path": [[4.61, 16.5, 176.5], [3.85, 16.7, 155.0], [4.1, 16.9, 121.0]], "radius": [0.66, 0.68, 0.7]},
+        {"path": [[4.61, 15.0, 176.5], [3.86, 15.2, 153.6], [4.24, 15.6, 119.0]], "radius": [0.62, 0.64, 0.66]}]},
+      {
+       "name": "left-ventricle",
+       "part": "pump-l",
+       "material": "lining-red",
+       "limbs": [
+        {
+         "path": [[4.25, 12.9, 76.7], [5.1, 9.6, 76.2], [6.3, 5.8, 74.0], [7.2, 3.6, 73.2]],
+         "radius": [2.08, 2.35, 1.7, 0.55],
+         "swells": {"by": "squeeze", "radius": [2.05, 1.62, 0.95, 0.3]}},
+        {"path": [[4.23, 10.6, 80.8], [2.44, 12.4, 93.2], [1.77, 13.9, 121.3], [1.8, 15, 144.6]], "radius": [1.5, 1.3, 1.32, 1.32]}],
+       "pillars": [
+        {"name": "side-pillar", "path": [[8.25, 5.0, 80.3], [7.24, 7.0, 80.3], [6.34, 9.0, 80.3]], "radius": [0.85, 0.7, 0.4]},
+        {"name": "middle-pillar", "path": [[5.63, 4.2, 93.7], [5.12, 6.4, 91.0], [4.63, 8.5, 87.7]], "radius": [0.85, 0.7, 0.4]}]}]}]},
+  {
+   "id": "fat",
+   "name": "Fat",
+   "shapes": [
+    {
+     "type": "body",
+     "name": "groove-fat",
+     "material": "fat",
+     "clip": "front",
+     "blend": 0.4,
+     "over": "heart-wall",
+     "limbs": [
+      {"path": [[6.5, 5.7, -106.0], [6.67, 8.0, -82.1], [5.3, 10.4, -70.2], [4.33, 12.6, -72.3]], "radius": [0.95, 0.8, 0.8, 0.7]},
+      {
+       "path": [[6.5, 5.7, -106.0], [5.83, 7.0, -137.0], [4.03, 9.5, 171.1], [6.23, 12.4, 116.4], [7.86, 13.4, 88.7], [8.0, 13.4, 74.0]],
+       "radius": [0.95, 0.8, 0.8, 0.8, 0.8, 0.9]},
+      {"path": [[8.0, 13.4, 74.0], [7.59, 13.2, 55.6], [5.38, 13.2, 32.0], [3.4, 13.0, 12.1]], "radius": [0.9, 0.8, 0.75, 0.7]},
+      {"path": [[3.4, 13.0, 12.1], [3.77, 10, 5.8], [4.05, 6.4, 16.9], [5.1, 2.6, 48.4]], "radius": [0.7, 0.7, 0.55, 0.35]}]}]},
+  {"id": "atria-r", "name": "Right atrium", "shapes": []},
+  {
+   "id": "pump-r",
+   "name": "Right ventricle",
+   "shapes": [{"type": "folds", "name": "right-ridges", "on": "right-ventricle", "count": 12, "height": 0.42, "between": [0.14, 1], "thickness": 0.6, "material": "muscle"}]},
+  {"id": "atria-l", "name": "Left atrium", "shapes": []},
+  {
+   "id": "pump-l",
+   "name": "Left ventricle",
+   "shapes": [{"type": "folds", "name": "left-ridges", "on": "left-ventricle", "count": 12, "height": 0.33, "between": [0.28, 1], "thickness": 0.5, "material": "muscle"}]},
+  {
+   "id": "leaf-valves",
+   "name": "Leaf valves",
+   "shapes": [
+    {
+     "type": "valve",
+     "name": "three-leaf",
+     "kind": "leaves",
+     "at": [4.35, 8.05, -103.4],
+     "toward": [1.68, 6.1, -88.6],
+     "radius": 2.12,
+     "leaves": 3,
+     "length": 2.7,
+     "turn": 90,
+     "by": "let-in",
+     "thickness": 0.12,
+     "material": "leaflet",
+     "clip": "front",
+     "cords": {"to": ["front-pillar", "back-pillar"], "count": 11, "width": 0.07, "material": "tissue-white"}},
+    {
+     "type": "valve",
+     "name": "two-leaf",
+     "kind": "leaves",
+     "at": [4.3, 13.0, 76.7],
+     "toward": [5.1, 9.6, 76.2],
+     "radius": 2.05,
+     "leaves": 2,
+     "length": 2.9,
+     "turn": 90,
+     "by": "let-in",
+     "thickness": 0.12,
+     "material": "leaflet",
+     "clip": "front",
+     "cords": {"to": ["side-pillar", "middle-pillar"], "count": 11, "width": 0.07, "material": "tissue-white"}}]},
+  {
+   "id": "pocket-valves",
+   "name": "Pocket valves",
+   "shapes": [
+    {
+     "type": "valve",
+     "name": "lung-pockets",
+     "kind": "pockets",
+     "at": [1.84, 10.3, -93.5],
+     "toward": [1.81, 13.4, -99.7],
+     "radius": 1.62,
+     "leaves": 3,
+     "length": 1.55,
+     "turn": 90,
+     "by": "let-out",
+     "thickness": 0.1,
+     "material": "leaflet",
+     "clip": "front"},
+    {
+     "type": "valve",
+     "name": "body-pockets",
+     "kind": "pockets",
+     "at": [1.94, 13.3, 108.5],
+     "toward": [1.8, 15, 144.6],
+     "radius": 1.28,
+     "leaves": 3,
+     "length": 1.35,
+     "turn": 90,
+     "by": "let-out",
+     "thickness": 0.1,
+     "material": "leaflet",
+     "clip": "front"}]},
+  {
+   "id": "aorta",
+   "name": "Aorta",
+   "shapes": [
+    {
+     "type": "body",
+     "name": "great-artery",
+     "material": "artery",
+     "blend": 0.55,
+     "limbs": [
+      {
+       "path": [
+        [1.8, 14.1, 130.3],
+        [2.31, 15.7, 159.0],
+        [3.47, 17.8, -162.8],
+        [4.0, 20.2, -142.9],
+        [3.33, 22.8, -147.3],
+        [2.7, 24.1, 161.9],
+        [4.83, 22.9, 130.0],
+        [6.21, 20.3, 130.8],
+        [6.71, 16, 137.4],
+        [6.32, 8, 153.0],
+        [4.82, 0.4, 168.8]],
+       "radius": [1.65, 1.8, 1.8, 1.75, 1.65, 1.55, 1.45, 1.35, 1.25, 1.2, 1.15],
+       "ends": ["cut", "cut"],
+       "swells": {"by": "gush", "radius": [1.77, 1.93, 1.93, 1.87, 1.77, 1.66, 1.55, 1.44, 1.34, 1.28, 1.23]}},
+      {"path": [[3.18, 22.8, -152.3], [3.64, 25.2, -143.2], [4.43, 27.2, -134.3]], "radius": [0.95, 0.85, 0.82], "ends": ["round", "cut"]},
+      {"path": [[2.8, 24, 166.0], [2.9, 25.8, 166.0], [2.83, 27.8, 172.1]], "radius": [0.72, 0.62, 0.6], "ends": ["round", "cut"]},
+      {"path": [[3.45, 23.6, 141.9], [3.89, 25.6, 134.8], [4.28, 27.3, 126.6]], "radius": [0.78, 0.68, 0.66], "ends": ["round", "cut"]}],
+     "hollows": [
+      {
+       "name": "great-artery-inside",
+       "material": "artery",
+       "limbs": [
+        {
+         "path": [
+          [1.8, 13.12, 108.1],
+          [2.31, 15.7, 159.0],
+          [3.47, 17.8, -162.8],
+          [4.0, 20.2, -142.9],
+          [3.33, 22.8, -147.3],
+          [2.7, 24.1, 161.9],
+          [4.83, 22.9, 130.0],
+          [6.21, 20.3, 130.8],
+          [6.71, 16, 137.4],
+          [6.32, 8, 153.0],
+          [4.63, -0.76, 172.0]],
+         "radius": [1.43, 1.58, 1.58, 1.53, 1.43, 1.33, 1.23, 1.13, 1.03, 0.98, 0.93],
+         "swells": {"by": "gush", "radius": [1.55, 1.71, 1.71, 1.65, 1.55, 1.44, 1.33, 1.22, 1.12, 1.06, 1.01]}},
+        {"path": [[3.18, 22.8, -152.3], [3.64, 25.2, -143.2], [4.89, 28.27, -130.8]], "radius": [0.78, 0.68, 0.65]},
+        {"path": [[2.8, 24, 166.0], [2.9, 25.8, 166.0], [2.8, 28.99, 175.9]], "radius": [0.58, 0.48, 0.46]},
+        {"path": [[3.45, 23.6, 141.9], [3.89, 25.6, 134.8], [4.57, 28.41, 122.0]], "radius": [0.63, 0.53, 0.51]}]}]},
+    {
+     "type": "vessels",
+     "name": "wall-vessels-1",
+     "on": "great-artery",
+     "from": [1.46, 15, 89.9],
+     "to": [[[0.2, 16.4, 74.0], [1.97, 18.4, -130.0], [2.26, 20.6, -118.8]], [[1.65, 21.8, -120.0], [1.02, 22.8, 175.3], [3.0, 22.6, 127.1]]],
+     "width": 0.12,
+     "twigs": 10,
+     "branches": 2,
+     "material": "vein"}]},
+  {
+   "id": "lung-artery",
+   "name": "Pulmonary artery",
+   "shapes": [
+    {
+     "type": "body",
+     "name": "lung-artery",
+     "material": "vein",
+     "blend": 0.55,
+     "limbs": [
+      {
+       "path": [[1.81, 12.4, -99.7], [1.6, 15.4, -91.5], [0.41, 18.0, -92.0], [2.1, 19.7, 99.3], [5.25, 20.1, 91.7], [8.61, 19.4, 86.7]],
+       "radius": [1.72, 1.65, 1.6, 1.4, 1.15, 0.95],
+       "ends": ["cut", "cut"],
+       "swells": {"by": "gush", "radius": [1.82, 1.75, 1.7, 1.48, 1.22, 1.01]}},
+      {
+       "path": [[0.82, 18.9, 150.0], [4.12, 19.2, 178.0], [6.55, 19.2, -164.7], [8.49, 18.9, -140.4], [10.68, 19.1, -128.0]],
+       "radius": [1.2, 1.15, 1.1, 1.05, 0.92],
+       "ends": ["round", "cut"]},
+      {"path": [[5.85, 20, 90.9], [7.23, 20.8, 88.4], [8.61, 21.6, 86.7]], "radius": [0.8, 0.72, 0.68], "ends": ["round", "cut"]},
+      {"path": [[8.32, 18.9, -141.2], [9.53, 17.9, -132.8], [10.73, 17.3, -127.3]], "radius": [0.8, 0.7, 0.66], "ends": ["round", "cut"]}],
+     "hollows": [
+      {
+       "name": "lung-artery-inside",
+       "material": "vein",
+       "limbs": [
+        {
+         "path": [[1.9, 11.21, -102.4], [1.6, 15.4, -91.5], [0.41, 18.0, -92.0], [2.1, 19.7, 99.3], [5.25, 20.1, 91.7], [9.78, 19.16, 85.8]],
+         "radius": [1.52, 1.45, 1.4, 1.2, 0.95, 0.75],
+         "swells": {"by": "gush", "radius": [1.62, 1.55, 1.5, 1.28, 1.02, 0.81]}},
+        {"path": [[0.82, 18.9, 150.0], [4.12, 19.2, 178.0], [6.55, 19.2, -164.7], [8.49, 18.9, -140.4], [11.65, 19.18, -124.4]], "radius": [1.03, 0.98, 0.93, 0.88, 0.75]},
+        {"path": [[5.85, 20, 90.9], [7.23, 20.8, 88.4], [9.64, 22.19, 85.8]], "radius": [0.66, 0.58, 0.54]},
+        {"path": [[8.32, 18.9, -141.2], [9.53, 17.9, -132.8], [11.66, 16.87, -124.1]], "radius": [0.66, 0.56, 0.52]}]}]},
+    {
+     "type": "vessels",
+     "name": "wall-vessels-2",
+     "on": "lung-artery",
+     "from": [2.44, 12.8, -51.0],
+     "to": [[[2.72, 15.6, -52.0], [1.9, 17.8, -34.4], [1.52, 19.4, 50.8], [4.82, 20.2, 78.8]], [[1.84, 14.8, -28.5], [1.34, 17.2, 10.6], [2.42, 18.8, 66.9]]],
+     "width": 0.11,
+     "twigs": 10,
+     "branches": 2,
+     "material": "artery"}]},
+  {
+   "id": "great-veins",
+   "name": "Great veins",
+   "shapes": [
+    {
+     "type": "body",
+     "name": "upper-vein",
+     "material": "vein",
+     "blend": 0.55,
+     "limbs": [
+      {"path": [[6.47, 14.6, -110.4], [6.53, 18.6, -111.3], [6.36, 23.0, -114.1]], "radius": [1.72, 1.66, 1.62], "ends": ["cut", "round"]},
+      {"path": [[6.36, 22.6, -114.1], [7.34, 24.6, -112.3], [8.62, 26.6, -110.0]], "radius": [1.35, 1.12, 1.05], "ends": ["round", "cut"]},
+      {"path": [[6.36, 22.6, -114.1], [5.41, 24.6, -110.2], [4.61, 26.3, -102.3]], "radius": [1.3, 1.05, 1.0], "ends": ["round", "cut"]}],
+     "hollows": [
+      {
+       "name": "upper-vein-inside",
+       "material": "vein",
+       "limbs": [
+        {"path": [[6.45, 13.4, -110.2], [6.53, 18.6, -111.3], [6.36, 23.0, -114.1]], "radius": [1.56, 1.5, 1.46]},
+        {"path": [[6.36, 22.6, -114.1], [7.34, 24.6, -112.3], [9.27, 27.6, -109.1]], "radius": [1.21, 0.98, 0.91]},
+        {"path": [[6.36, 22.6, -114.1], [5.41, 24.6, -110.2], [4.18, 27.32, -96.1]], "radius": [1.16, 0.91, 0.86]}]}]},
+    {
+     "type": "body",
+     "name": "lower-vein",
+     "material": "vein",
+     "blend": 0.55,
+     "limbs": [{"path": [[7.55, 6.8, -127.0], [7.63, 4, -127.5], [7.54, 0.4, -127.8]], "radius": [1.66, 1.62, 1.62], "ends": ["cut", "cut"]}],
+     "hollows": [{"name": "lower-vein-inside", "material": "vein", "limbs": [{"path": [[7.51, 8.0, -126.7], [7.63, 4, -127.5], [7.51, -0.8, -127.9]], "radius": [1.5, 1.46, 1.46]}]}]},
+    {
+     "type": "vessels",
+     "name": "wall-vessels-3",
+     "on": "upper-vein",
+     "from": [6.12, 15.0, -94.7],
+     "to": [[[7.07, 17.4, -97.9], [6.28, 20.0, -96.8], [7.21, 23.6, -103.6]], [[5.69, 17.0, -95.9], [5.64, 21.2, -98.9]]],
+     "width": 0.11,
+     "twigs": 9,
+     "branches": 2,
+     "material": "artery"}]},
+  {
+   "id": "lung-veins",
+   "name": "Lung veins",
+   "shapes": [
+    {
+     "type": "body",
+     "name": "lung-veins",
+     "material": "artery",
+     "blend": 0.55,
+     "limbs": [
+      {"path": [[10.72, 15.7, -128.5], [7.94, 15.5, -146.9], [4.71, 16.4, 176.3], [3.83, 16.7, 144.1]], "radius": [0.9, 0.95, 0.95, 0.95], "ends": ["cut", "cut"]},
+      {"path": [[10.72, 13.2, -128.5], [7.81, 13.5, -145.8], [4.71, 14.9, 176.3], [3.9, 15.4, 141.4]], "radius": [0.86, 0.9, 0.9, 0.9], "ends": ["cut", "cut"]},
+      {"path": [[10.12, 17.8, 86.0], [9.05, 17.6, 87.4], [7.96, 17.3, 88.6]], "radius": [0.88, 0.9, 0.95], "ends": ["cut", "cut"]},
+      {"path": [[10.22, 15.2, 85.9], [9.05, 15.3, 87.4], [7.85, 15.5, 88.4]], "radius": [0.84, 0.86, 0.9], "ends": ["cut", "cut"]}],
+     "hollows": [
+      {
+       "name": "lung-veins-inside",
+       "material": "artery",
+       "limbs": [
+        {"path": [[11.68, 15.76, -124.9], [7.94, 15.5, -146.9], [4.71, 16.4, 176.3], [3.94, 16.84, 126.6]], "radius": [0.73, 0.78, 0.78, 0.78]},
+        {"path": [[11.71, 13.11, -125.1], [7.81, 13.5, -145.8], [4.71, 14.9, 176.3], [4.09, 15.62, 124.6]], "radius": [0.69, 0.73, 0.73, 0.73]},
+        {"path": [[11.28, 18.01, 84.7], [9.05, 17.6, 87.4], [6.82, 16.99, 90.1]], "radius": [0.71, 0.73, 0.78]},
+        {"path": [[11.39, 15.1, 84.6], [9.05, 15.3, 87.4], [6.67, 15.7, 89.7]], "radius": [0.67, 0.69, 0.73]}]}]}]},
+  {
+   "id": "own-vessels",
+   "name": "Coronary arteries",
+   "shapes": [
+    {
+     "type": "vessels",
+     "name": "own-right",
+     "on": "groove-fat",
+     "from": [4.24, 13.4, -61.0],
+     "to": [
+      [[5.87, 10.4, -63.1], [6.98, 8, -76.9], [7.21, 5.0, -102.8], [6.49, 6.2, -139.7], [4.9, 7.4, 175.8], [3.67, 3.4, 134.6]],
+      [[5.66, 9.6, -61.0], [5.19, 6, -43.6], [3.69, 2.6, -3.5]]],
+     "width": 0.62,
+     "twigs": 9,
+     "branches": 3,
+     "material": "artery"},
+    {
+     "type": "vessels",
+     "name": "own-left",
+     "on": "groove-fat",
+     "from": [3.16, 13.6, 2.4],
+     "to": [
+      [[4.37, 10, -0.1], [4.57, 6.4, 12.8], [5.46, 2.4, 45.6], [6.85, 1.4, 67.3]],
+      [[5.95, 13.2, 26.3], [8.06, 13.2, 50.6], [8.8, 13.0, 72.7], [7.82, 12.4, 106.5]],
+      [[5.24, 11, 18.9], [8.23, 8.2, 48.1], [8.68, 4.6, 59.3]],
+      [[6.53, 12.6, 34.0], [8.79, 11, 62.2], [9.42, 7, 70.3]]],
+     "width": 0.62,
+     "twigs": 9,
+     "branches": 3,
+     "material": "artery"},
+    {
+     "type": "vessels",
+     "name": "own-veins",
+     "on": "groove-fat",
+     "from": [4.95, 8.6, 178.0],
+     "to": [
+      [[6.66, 12.2, 122.7], [8.39, 12.6, 89.2], [8.54, 12.6, 60.5], [6.22, 12.3, 29.0], [4.61, 9.6, 8.3], [4.94, 6.0, 19.9], [5.9, 2.6, 47.9]],
+      [[4.83, 5.6, 139.6], [5.28, 2.4, 103.5]],
+      [[6.21, 5.6, -139.2], [6.61, 4.6, -109.5], [5.49, 5.0, -72.9], [3.93, 3.2, -30.7]],
+      [[7.21, 7.6, 107.7], [8.52, 5.4, 83.5]]],
+     "width": 0.62,
+     "twigs": 9,
+     "branches": 3,
+     "material": "vein"}]}],
+ "flows": [
+  {
+   "id": "from-body",
+   "kind": "blood-blue",
+   "rate": "come",
+   "count": 30,
+   "spread": 0.7,
+   "speed": 1.0,
+   "path": [[8.61, 28.6, -108.7], [7.05, 24, -112.5], [6.53, 19, -111.3], [6.46, 14, -109.5], [6.71, 11, -108.6], [6.0, 9.3, -106.0]]},
+  {
+   "id": "from-legs",
+   "kind": "blood-blue",
+   "rate": "come",
+   "count": 22,
+   "spread": 0.6,
+   "speed": 1.0,
+   "path": [[7.54, -1.2, -127.8], [7.63, 4, -127.5], [7.34, 7.6, -123.4], [6.53, 9.4, -111.3], [5.6, 9.2, -106.0]]},
+  {
+   "id": "down-right",
+   "kind": "blood-blue",
+   "rate": "fill",
+   "count": 34,
+   "spread": 0.8,
+   "speed": 1.0,
+   "path": [[6.2, 10.6, -107.8], [5.0, 8.6, -104.9], [3.21, 7.3, -102.4], [1.22, 5.9, -96.5], [1.2, 4.6, 69.2], [3.0, 3.7, 74.0]]},
+  {
+   "id": "to-lungs",
+   "kind": "blood-blue",
+   "rate": "out",
+   "count": 44,
+   "spread": 0.7,
+   "speed": 1.7,
+   "path": [
+    [1.8, 4.2, 70.8],
+    [0.45, 5.4, -79.4],
+    [1.53, 7.6, -94.7],
+    [1.82, 10.4, -96.5],
+    [1.63, 14.5, -95.4],
+    [0.41, 18.0, -92.0],
+    [2.1, 19.7, 99.3],
+    [5.25, 20.1, 91.7],
+    [8.61, 19.4, 86.7],
+    [10.2, 19.1, 85.3]]},
+  {
+   "id": "to-lungs-too",
+   "kind": "blood-blue",
+   "rate": "out",
+   "count": 26,
+   "spread": 0.5,
+   "speed": 1.7,
+   "path": [[0.64, 18.5, -157.3], [4.12, 19.2, 178.0], [6.55, 19.2, -164.7], [8.49, 18.9, -140.4], [10.68, 19.1, -128.0], [11.2, 19.15, -126.4]]},
+  {
+   "id": "from-lungs",
+   "kind": "blood-red",
+   "rate": "come",
+   "count": 20,
+   "spread": 0.4,
+   "speed": 1.0,
+   "path": [[11.49, 18.1, 84.5], [10.12, 17.8, 86.0], [8.25, 17.4, 88.0], [6.16, 16.9, 87.1], [4.84, 15.8, 81.1]]},
+  {
+   "id": "from-lungs-low",
+   "kind": "blood-red",
+   "rate": "come",
+   "count": 20,
+   "spread": 0.4,
+   "speed": 1.0,
+   "path": [[11.49, 15.1, 84.5], [10.22, 15.2, 85.9], [8.22, 15.4, 87.4], [6.12, 15.8, 85.3], [4.83, 15.4, 79.9]]},
+  {
+   "id": "from-far-lung",
+   "kind": "blood-red",
+   "rate": "come",
+   "count": 26,
+   "spread": 0.4,
+   "speed": 1.0,
+   "path": [[11.33, 15.8, -126.7], [10.72, 15.7, -128.5], [7.94, 15.5, -146.9], [4.61, 16.4, 176.5], [3.77, 16.8, 132.0], [4.32, 16.2, 87.4]]},
+  {
+   "id": "down-left",
+   "kind": "blood-red",
+   "rate": "fill",
+   "count": 34,
+   "spread": 0.8,
+   "speed": 1.0,
+   "path": [[4.84, 16.2, 81.1], [4.4, 14, 76.6], [4.6, 12, 75.2], [5.2, 9.4, 72.9], [6.0, 6.8, 73.0], [6.6, 5.2, 73.1]]},
+  {
+   "id": "to-body",
+   "kind": "blood-red",
+   "rate": "out",
+   "count": 48,
+   "spread": 0.7,
+   "speed": 1.7,
+   "path": [
+    [6.3, 5.8, 73.1],
+    [5.4, 8.6, 72.9],
+    [3.81, 11.0, 77.0],
+    [2.28, 12.6, 89.3],
+    [1.89, 14.4, 132.0],
+    [3.47, 17.8, -162.8],
+    [4.0, 20.2, -142.9],
+    [3.33, 22.8, -147.3],
+    [3.64, 25.2, -143.2],
+    [4.43, 27.2, -134.3],
+    [4.92, 28.6, -130.0]]},
+  {
+   "id": "to-body-2",
+   "kind": "blood-red",
+   "rate": "out",
+   "count": 12,
+   "spread": 0.3,
+   "speed": 1.7,
+   "path": [[2.67, 23.8, 177.0], [2.9, 25.8, 166.0], [2.83, 27.8, 172.1], [2.84, 29.4, 174.1]]},
+  {
+   "id": "to-body-3",
+   "kind": "blood-red",
+   "rate": "out",
+   "count": 12,
+   "spread": 0.3,
+   "speed": 1.7,
+   "path": [[3.26, 23.4, 146.1], [3.89, 25.6, 134.8], [4.28, 27.3, 126.6], [4.6, 28.7, 121.6]]},
+  {
+   "id": "to-legs",
+   "kind": "blood-red",
+   "rate": "out",
+   "count": 26,
+   "spread": 0.4,
+   "speed": 1.7,
+   "path": [[6.71, 16, 137.4], [6.32, 8, 153.0], [4.82, 0.4, 168.8], [4.47, -1.6, 174.3]]}],
+ "likeness": {
+  "knownBy": ["right-atrium", "right-ventricle", "left-atrium", "left-ventricle", "two-leaf", "three-leaf", "great-artery", "lung-artery"],
+  "proportions": [
+   {
+    "what": "the left ventricle's wall, by the right one's",
+    "of": ["left-ventricle", "wall"],
+    "to": ["right-ventricle", "wall"],
+    "is": [3, 6],
+    "source": {
+     "name": "Wikipedia, Ventricle (heart)",
+     "url": "https://en.wikipedia.org/wiki/Ventricle_(heart)",
+     "quote": "By young adulthood, the walls of the left ventricle have thickened from three to six times greater than that of the right ventricle."}},
+   {
+    "what": "the ring of the mitral valve, by the length of the heart",
+    "of": ["two-leaf", "broad"],
+    "to": ["heart-wall", "long"],
+    "is": [0.18, 0.3],
+    "source": {
+     "name": "Wikipedia, Mitral valve",
+     "url": "https://en.wikipedia.org/wiki/Mitral_valve",
+     "quote": "The normal diameter of the mitral annulus is 2.7 to 3.5 centimetres (1.1 to 1.4 in), and the circumference is 8 to 9 centimetres (3.1 to 3.5 in)."}}]},
+ "labels": [
+  {"part": "atria-r", "text": "Collects used blood from the body.", "slot": "left-3", "anchors": [[7.76, 11.6, -127.9], [6.91, 12.5, -128.1], [8.03, 10.4, -124.9]]},
+  {"part": "pump-r", "text": "Pumps it to the lungs, close by.", "slot": "left-4", "anchors": [[2.48, 3.9, -155.9], [2.38, 4.4, -173.8], [1.94, 3.6, 152.1]]},
+  {"part": "atria-l", "text": "Collects fresh blood from the lungs.", "slot": "right-1", "anchors": [[6.07, 15.9, 108.6], [5.53, 15.6, 114.6], [6.4, 15.4, 103.0]]},
+  {"part": "pump-l", "text": "Pumps blood round the whole body, so its wall is thick.", "slot": "right-4"},
+  {
+   "part": "leaf-valves",
+   "text": "Let blood down, but never back up.",
+   "slot": "right-3",
+   "anchors": [[5.63, 12.2, 90.5], [5.77, 11.6, 88.0], [4.75, 12.2, 96.2], [3.94, 12.0, 98.0]]},
+  {"part": "own-vessels", "text": "Feed the heart's own muscle.", "slot": "right-2", "anchors": [[8.9, 12.75, 76.5], [8.59, 12.69, 82.0], [5.6, 11.0, 18.8]]}],
+ "names": [
+  {"part": "aorta", "name": "Aorta"},
+  {"part": "great-veins", "shape": "upper-vein", "name": "Superior vena cava"},
+  {"part": "great-veins", "shape": "lower-vein", "name": "Inferior vena cava"},
+  {"part": "lung-artery", "name": "Pulmonary artery", "anchors": [[9.25, 18.9, -127.6], [9.59, 19.0, -126.1]]},
+  {"part": "lung-veins", "name": "Pulmonary veins"},
+  {"part": "pocket-valves", "shape": "lung-pockets", "name": "Pocket valve"},
+  {"part": "muscle", "name": "Septum", "anchors": [[1.9, 7.6, 74.0], [2.2, 6.8, 74.0], [2.6, 6.0, 74.0]]},
+  {"part": "pump-l", "name": "Papillary muscle", "anchors": [[7.1, 7.0, 75.6], [4.87, 6.4, 83.5]]}],
+ "steps": [
+  {
+   "name": "Fill",
+   "caption": "One slow beat begins: blood flows in from the veins, and down through the leaf valves.",
+   "zone": ["atria-r", "atria-l", "leaf-valves"],
+   "sweep": {"of": "beat", "from": 0.0, "to": 0.28, "seconds": 3},
+   "flows": [
+    {"flow": "from-body"},
+    {"flow": "from-legs"},
+    {"flow": "down-right"},
+    {"flow": "from-lungs"},
+    {"flow": "from-lungs-low"},
+    {"flow": "from-far-lung"},
+    {"flow": "down-left"}],
+   "mark": "in",
+   "lens": {
+    "caption": "Leaf valve, hanging open",
+    "eye": [30.59, 20, -27.3],
+    "at": [4.2, 8.4, -106.0],
+    "fov": 20,
+    "spot": [3.42, 7.4, -99.3],
+    "show": [
+     {"use": "lung-artery"},
+     {"use": "heart-wall", "section": true},
+     {"use": "groove-fat", "section": true},
+     {"use": "right-atrium", "section": true},
+     {"use": "right-ventricle", "section": true},
+     {"use": "left-atrium", "section": true},
+     {"use": "left-ventricle", "section": true},
+     {"use": "three-leaf", "section": true},
+     {"use": "two-leaf", "section": true},
+     {"use": "lung-pockets", "section": true},
+     {"use": "body-pockets", "section": true}],
+    "marks": [
+     {
+      "type": "flow",
+      "kind": "blood-blue",
+      "points": [[6.2, 10.8, -104.2], [5.01, 8.8, -102.6], [3.03, 7.0, -98.4], [1.46, 5.8, -90.1]],
+      "dots": 4,
+      "arrow": true,
+      "rate": "fill"}]}},
+  {
+   "name": "Top up",
+   "caption": "Both atria squeeze, and push the last of it into the ventricles.",
+   "zone": ["atria-r", "atria-l"],
+   "sweep": {"of": "beat", "from": 0.3, "to": 0.42, "seconds": 2},
+   "flows": [{"flow": "down-right"}, {"flow": "down-left"}],
+   "mark": "squeeze",
+   "lens": {
+    "caption": "Left atrium, squeezing",
+    "eye": [30.15, 21, -10.3],
+    "at": [4.71, 15.4, 86.3],
+    "fov": 22,
+    "spot": [4.94, 16.6, 105.8],
+    "show": [
+     {"use": "lung-artery"},
+     {"use": "heart-wall", "section": true},
+     {"use": "groove-fat", "section": true},
+     {"use": "right-atrium", "section": true},
+     {"use": "right-ventricle", "section": true},
+     {"use": "left-atrium", "section": true},
+     {"use": "left-ventricle", "section": true},
+     {"use": "three-leaf", "section": true},
+     {"use": "two-leaf", "section": true},
+     {"use": "lung-pockets", "section": true},
+     {"use": "body-pockets", "section": true}],
+    "marks": [{"type": "flow", "kind": "blood-red", "points": [[4.6, 16.4, 71.5], [4.4, 14.4, 71.4], [4.7, 12.2, 71.6]], "dots": 4, "arrow": true, "rate": "fill"}]}},
+  {
+   "name": "Lub",
+   "caption": "The ventricles tighten, and the leaf valves slam shut: that is the \"lub\".",
+   "zone": ["leaf-valves"],
+   "sweep": {"of": "beat", "from": 0.485, "to": 0.54, "seconds": 2},
+   "mark": "squeeze",
+   "lens": {
+    "caption": "Leaves held shut by cords",
+    "eye": [30.2, 13, -9.3],
+    "at": [4.9, 10.8, 74.0],
+    "fov": 19,
+    "spot": [4.6, 12.6, 71.5],
+    "show": [
+     {"use": "lung-artery"},
+     {"use": "heart-wall", "section": true},
+     {"use": "groove-fat", "section": true},
+     {"use": "right-atrium", "section": true},
+     {"use": "right-ventricle", "section": true},
+     {"use": "left-atrium", "section": true},
+     {"use": "left-ventricle", "section": true},
+     {"use": "three-leaf", "section": true},
+     {"use": "two-leaf", "section": true},
+     {"use": "lung-pockets", "section": true},
+     {"use": "body-pockets", "section": true}]}},
+  {
+   "name": "Out",
+   "caption": "The pocket valves open: used blood goes to the lungs, fresh blood to the body.",
+   "zone": ["pump-r", "pump-l", "pocket-valves", "aorta", "lung-artery"],
+   "sweep": {"of": "beat", "from": 0.56, "to": 0.75, "seconds": 3},
+   "flows": [{"flow": "to-lungs"}, {"flow": "to-lungs-too"}, {"flow": "to-body"}, {"flow": "to-body-2"}, {"flow": "to-body-3"}, {"flow": "to-legs"}],
+   "mark": "out",
+   "lens": {
+    "caption": "Pocket valve, pushed open",
+    "eye": [30.27, 18, -23.6],
+    "at": [1.6, 11.0, -106.0],
+    "fov": 15,
+    "spot": [1.8, 10.8, -106.0],
+    "show": [
+     {"use": "lung-artery"},
+     {"use": "heart-wall", "section": true},
+     {"use": "groove-fat", "section": true},
+     {"use": "right-atrium", "section": true},
+     {"use": "right-ventricle", "section": true},
+     {"use": "left-atrium", "section": true},
+     {"use": "left-ventricle", "section": true},
+     {"use": "three-leaf", "section": true},
+     {"use": "two-leaf", "section": true},
+     {"use": "lung-pockets", "section": true},
+     {"use": "body-pockets", "section": true}],
+    "marks": [{"type": "flow", "kind": "blood-blue", "points": [[1.75, 7.6, -92.8], [1.84, 9.4, -93.5], [1.84, 12.0, -93.5]], "dots": 4, "arrow": true, "rate": "out"}]}},
+  {
+   "name": "Dub",
+   "caption": "The ventricles go slack, and the pocket valves fill and snap shut: the \"dub\".",
+   "zone": ["pocket-valves"],
+   "sweep": {"of": "beat", "from": 0.775, "to": 0.87, "seconds": 2},
+   "mark": "squeeze",
+   "lens": {
+    "caption": "Pockets full, valve shut",
+    "eye": [30.27, 14, -23.6],
+    "at": [1.6, 11.0, -106.0],
+    "fov": 13,
+    "spot": [1.8, 10.6, -106.0],
+    "show": [
+     {"use": "lung-artery"},
+     {"use": "heart-wall", "section": true},
+     {"use": "groove-fat", "section": true},
+     {"use": "right-atrium", "section": true},
+     {"use": "right-ventricle", "section": true},
+     {"use": "left-atrium", "section": true},
+     {"use": "left-ventricle", "section": true},
+     {"use": "three-leaf", "section": true},
+     {"use": "two-leaf", "section": true},
+     {"use": "lung-pockets", "section": true},
+     {"use": "body-pockets", "section": true}]}},
+  {
+   "name": "Supply",
+   "caption": "The aorta's first branches, on the outside, feed the heart's own muscle.",
+   "zone": ["own-vessels", "fat"],
+   "cut": {"front": [-16.0, -16.0]},
+   "mark": "in",
+   "lens": {
+    "caption": "Coronary vessels in their fat",
+    "eye": [34.13, 14, -11.0],
+    "at": [3.28, 9.4, 36.4],
+    "fov": 24,
+    "spot": [4.28, 9.4, 21.4],
+    "show": [{"use": "heart-wall"}, {"use": "groove-fat"}, {"use": "own-left"}, {"use": "own-right"}, {"use": "own-veins"}, {"use": "lung-artery"}]}}],
+ "boxes": [
+  {
+   "title": "Spare parts",
+   "kind": "related object",
+   "captions": ["A worn-out valve can be swapped for one with two hard flaps.", "Others are sewn from the tissue of cows or pigs."],
+   "bookPicture": {
+    "turn": -28,
+    "tilt": 38,
+    "ground": "none",
+    "items": [
+     {
+      "prop": "made",
+      "at": [-0.021, 0, 0],
+      "solids": [
+       {"shape": "turned", "profile": [[0.0125, 0], [0.0165, 0], [0.0172, 0.003], [0.0165, 0.0065], [0.0125, 0.0065], [0.012, 0.003]], "color": "steel"},
+       {
+        "shape": "plate",
+        "outline": [[-0.0112, 0.0006], [0.0112, 0.0006], [0.0095, 0.006], [0.005, 0.0102], [0, 0.0114], [-0.005, 0.0102], [-0.0095, 0.006]],
+        "thickness": 0.0012,
+        "at": [0, 0.005, 0.0008],
+        "rot": [28, 0, 0],
+        "color": "dark"},
+       {
+        "shape": "plate",
+        "outline": [[-0.0112, -0.0006], [0.0112, -0.0006], [0.0095, -0.006], [0.005, -0.0102], [0, -0.0114], [-0.005, -0.0102], [-0.0095, -0.006]],
+        "thickness": 0.0012,
+        "at": [0, 0.005, -0.0008],
+        "rot": [152, 0, 0],
+        "color": "dark"}]},
+     {
+      "prop": "made",
+      "at": [0.021, 0, 0],
+      "solids": [
+       {"shape": "ring", "size": [0.0142, 0.0022], "at": [0, 0.002, 0], "rot": [90, 0, 0], "color": "white"},
+       {
+        "shape": "plate",
+        "outline": [[0.0, 0.0012], [0.01106, 0.00774], [0.00667, 0.01254], [0.0, 0.0144], [-0.00667, 0.01254], [-0.01106, 0.00774]],
+        "thickness": 0.0012,
+        "at": [0, 0.0035, 0],
+        "rot": [-90, 0, 0],
+        "color": "cream"},
+       {
+        "shape": "plate",
+        "outline": [[-0.00104, -0.0006], [-0.01224, 0.00571], [-0.01419, -0.0005], [-0.01247, -0.0072], [-0.00752, -0.01204], [-0.00118, -0.01345]],
+        "thickness": 0.0012,
+        "at": [0, 0.0035, 0],
+        "rot": [-90, 0, 0],
+        "color": "cream"},
+       {
+        "shape": "plate",
+        "outline": [[0.00104, -0.0006], [0.00118, -0.01345], [0.00752, -0.01204], [0.01247, -0.0072], [0.01419, -0.0005], [0.01224, 0.00571]],
+        "thickness": 0.0012,
+        "at": [0, 0.0035, 0],
+        "rot": [-90, 0, 0],
+        "color": "cream"}]}]},
+   "sources": [
+    {
+     "name": "Wikipedia, Artificial heart valve",
+     "url": "https://en.wikipedia.org/wiki/Artificial_heart_valve",
+     "quote": "Introduced in 1979, bileaflet valves are made of two semicircular leaflets that revolve around struts attached to the valve housing."},
+    {
+     "name": "Wikipedia, Artificial heart valve",
+     "url": "https://en.wikipedia.org/wiki/Artificial_heart_valve",
+     "quote": "Bovine (cow) tissue is most commonly used, but some are made from porcine (pig) tissue."}]},
+  {
+   "title": "Not every heart has four rooms",
+   "kind": "row",
+   "toScale": false,
+   "bookPicture": {"height": 84, "turn": 0, "tilt": 8},
+   "frames": [
+    {
+     "caption": "**Fish:** two rooms, one behind the other.",
+     "items": [
+      {
+       "prop": "made",
+       "solids": [
+        {"shape": "limb", "points": [[-0.034, 0.012, 0], [-0.022, 0.013, 0]], "radii": [0.004, 0.005], "color": "blue"},
+        {"shape": "limb", "points": [[-0.021, 0.014, 0], [-0.008, 0.02, 0]], "radii": [0.0105, 0.0115], "color": "sky"},
+        {"shape": "limb", "points": [[0.004, 0.014, 0], [0.018, 0.016, 0]], "radii": [0.0135, 0.0115], "color": "blue"},
+        {"shape": "limb", "points": [[0.024, 0.02, 0], [0.031, 0.026, 0], [0.04, 0.027, 0]], "radii": [0.0065, 0.005, 0.004], "color": "blue"}]}]},
+    {
+     "caption": "**Frog:** three. Used and fresh blood share one ventricle.",
+     "items": [
+      {
+       "prop": "made",
+       "solids": [
+        {"shape": "limb", "points": [[-0.013, 0.036, 0], [-0.01, 0.032, 0]], "radii": [0.0105, 0.0105], "color": "blue"},
+        {"shape": "limb", "points": [[0.013, 0.036, 0], [0.01, 0.032, 0]], "radii": [0.0095, 0.0095], "color": "red"},
+        {"shape": "limb", "points": [[0, 0.02, 0.002], [0.002, 0.006, 0.002]], "radii": [0.016, 0.008], "color": "purple"},
+        {"shape": "limb", "points": [[-0.002, 0.03, 0.012], [0, 0.046, 0.01], [0.01, 0.054, 0.006]], "radii": [0.005, 0.0045, 0.004], "color": "purple"}]}]},
+    {
+     "caption": "**You:** four, so the two never meet.",
+     "items": [
+      {
+       "prop": "made",
+       "solids": [
+        {"shape": "limb", "points": [[-0.017, 0.036, 0], [-0.015, 0.031, 0]], "radii": [0.0105, 0.0105], "color": "blue"},
+        {"shape": "limb", "points": [[0.014, 0.037, 0], [0.012, 0.033, 0]], "radii": [0.0098, 0.0098], "color": "red"},
+        {"shape": "limb", "points": [[-0.009, 0.022, 0.001], [0.001, 0.006, 0.001]], "radii": [0.0128, 0.0055], "color": "blue"},
+        {"shape": "limb", "points": [[0.012, 0.02, 0], [0.012, 0.004, 0]], "radii": [0.0138, 0.0068], "color": "red"},
+        {
+         "shape": "limb",
+         "points": [[0.004, 0.03, 0.008], [0, 0.047, 0.004], [0.01, 0.055, 0], [0.019, 0.049, -0.004]],
+         "radii": [0.0052, 0.005, 0.0046, 0.004],
+         "color": "red"},
+        {"shape": "limb", "points": [[-0.004, 0.03, 0.013], [0.003, 0.042, 0.012], [0.014, 0.046, 0.009]], "radii": [0.005, 0.0046, 0.004], "color": "blue"}]}]}],
+   "sources": [
+    {
+     "name": "Wikipedia, Heart",
+     "url": "https://en.wikipedia.org/wiki/Heart",
+     "quote": "Fish have what is often described as a two-chambered heart, consisting of one atrium to receive blood and one ventricle to pump it."},
+    {"name": "Wikipedia, Amphibian", "url": "https://en.wikipedia.org/wiki/Amphibian", "quote": "They have a heart that consists of a single ventricle and two atria."},
+    {
+     "name": "Wikipedia, Heart",
+     "url": "https://en.wikipedia.org/wiki/Heart",
+     "quote": "In humans, the heart is divided into four chambers: upper left and right atria and lower left and right ventricles."}]}],
+ "facts": [
+  {
+   "text": "The first stethoscope was a rolled-up sheet of paper, held between a chest and an ear.",
+   "bookPicture": {
+    "turn": -30,
+    "tilt": 16,
+    "items": [
+     {
+      "prop": "made",
+      "solids": [
+       {"shape": "turned", "profile": [[0.0245, -0.13], [0.0262, -0.13], [0.0262, 0.13], [0.0245, 0.13]], "at": [0, 0.03, 0], "rot": [0, 0, 82], "color": "cream"},
+       {"shape": "turned", "profile": [[0.0175, -0.126], [0.0192, -0.126], [0.0192, 0.134], [0.0175, 0.134]], "at": [0, 0.03, 0], "rot": [0, 0, 82], "color": "white"},
+       {"shape": "ring", "size": [0.0268, 0.0011], "at": [-0.05, 0.037, 0], "rot": [0, 90, 82], "color": "red"},
+       {"shape": "ring", "size": [0.0268, 0.0011], "at": [0.05, 0.023, 0], "rot": [0, 90, 82], "color": "red"}]}]},
+   "source": {
+    "name": "Wikipedia, Stethoscope",
+    "url": "https://en.wikipedia.org/wiki/Stethoscope",
+    "quote": "He observed that a rolled piece of paper, placed between the individual's chest and his ear, could amplify heart sounds without requiring physical contact."}},
+  {
+   "text": "The blood in your veins is not blue, as books draw it, but a darker red.",
+   "kind": "fun",
+   "bookPicture": {
+    "turn": -14,
+    "tilt": 12,
+    "notes": [{"text": "Fresh", "at": [14, 60], "to": [-0.028, 0.04, 0]}, {"text": "Used", "at": [168, 60], "to": [0.028, 0.04, 0]}],
+    "items": [
+     {
+      "prop": "made",
+      "solids": [
+       {"shape": "limb", "points": [[-0.02, 0.012, 0], [-0.02, 0.03, 0], [-0.02, 0.056, 0]], "radii": [0.0098, 0.0098, 0.0098], "color": "red"},
+       {
+        "shape": "turned",
+        "profile": [[0, 0], [0.007, 0.0025], [0.0112, 0.012], [0.0112, 0.084], [0.0128, 0.086], [0.0112, 0.088], [0.0102, 0.084], [0.0102, 0.012], [0.006, 0.0036], [0, 0.0012]],
+        "at": [-0.02, 0, 0],
+        "color": "glass"},
+       {"shape": "limb", "points": [[0.02, 0.012, 0], [0.02, 0.03, 0], [0.02, 0.056, 0]], "radii": [0.0098, 0.0098, 0.0098], "color": "brick"},
+       {
+        "shape": "turned",
+        "profile": [[0, 0], [0.007, 0.0025], [0.0112, 0.012], [0.0112, 0.084], [0.0128, 0.086], [0.0112, 0.088], [0.0102, 0.084], [0.0102, 0.012], [0.006, 0.0036], [0, 0.0012]],
+        "at": [0.02, 0, 0],
+        "color": "glass"}]}]},
+   "source": {
+    "name": "Wikipedia, Venous blood",
+    "url": "https://en.wikipedia.org/wiki/Venous_blood",
+    "quote": "Though veins might make it appear as such, human blood is never naturally blue."}}]}

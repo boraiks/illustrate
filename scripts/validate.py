@@ -33,6 +33,7 @@ import moves as MV  # noqa: E402
 import mech as MX  # noqa: E402
 import soft as SF  # noqa: E402
 import tissue as TI  # noqa: E402
+import body as BD  # noqa: E402
 import solids as SO  # noqa: E402
 import steam as ST  # noqa: E402
 import windows as WN  # noqa: E402
@@ -45,12 +46,12 @@ ROLES = ["paint", "paint-cowl", "paint-inner", "acoustic-panel", "casing", "fram
          "paint-white", "paint-green", "plastic-light", "hot-wire", "mica", "wire",
          "plastic-red", "plastic-blue", "plastic-white", "plastic-grey", "plastic-black", "plastic-yellow", "plastic-green",
          "metal-brushed", "brass", "ceramic", "wood", "plastic-clear", "forged", "hull-dark", "hull-plate", "hull-light", "room-ochre", "room-green", "room-blue", "bread", "toast", "oil",
-         "muscle", "tendon", "bone", "cartilage", "fat", "skin", "membrane", "tissue", "tissue-dark", "tissue-white", "gland", "nerve", "artery", "vein", "iris", "jelly", "clear-tissue",
+         "muscle", "tendon", "bone", "cartilage", "fat", "skin", "membrane", "tissue", "tissue-dark", "tissue-white", "gland", "nerve", "artery", "vein", "lining-blue", "lining-red", "leaflet", "iris", "jelly", "clear-tissue",
          "rock", "rock-dark", "soil", "lava", "water"]
 SHAPE_TYPES = ["revolve", "lathe", "blades", "array", "tube", "coil", "ring", "box", "cylinder", "cone", "sphere", "plate", "loft", "flame", "spray",
                "contents", "knife", "toothed", "knob", "spout", "handle", "housing", "stand", "port", "guard", "cam", "roller", "gear", "charge", "spark", "pool",
-               "coats", "vessels", "folds", "threads"]
-QTYPES = ["table", "lag", "sum", "pow", "abs", "pos", "mul", "latch", "state", "cycle", "port"]
+               "coats", "vessels", "folds", "threads", "body", "valve", "hollow"]
+QTYPES = ["table", "lag", "sum", "pow", "abs", "pos", "mul", "latch", "state", "clock", "cycle", "port"]
 MOVE_SHAPES = {"box", "cylinder", "cone", "sphere", "knob", "spout", "handle", "plate", "tube", "ring", "lathe", "array", "knife", "toothed"}
 FLOW_KINDS = ["cold", "gas", "hot", "liquid", "electric", "oil", "smoke", "powder", "steam", "blood-red", "blood-blue", "light"]
 ALWAYS = "always"        # the quantity that is 1 all the time: what flows by itself, on a page without a control
@@ -389,12 +390,13 @@ SHAPE_KEYS["pool"] = ({"type", "name", "outer", "inner", "from", "to", "by", "li
 SHAPE_KEYS["spark"] = ({"type", "name", "at", "size", "by"}, {"type", "at", "size", "by"})
 for k_ in MX.FRAMED[:12]:       # these may stand about another axis or ride a link
     SHAPE_KEYS[k_] = (SHAPE_KEYS[k_][0] | {"about", "rides"}, SHAPE_KEYS[k_][1])
-for k_, more_ in (("revolve", {"clip", "scallop"}), ("tube", {"bore", "bundles", "tendon", "ends", "roll", "hugs", "sheath"}), ("plate", {"holes"}), ("coil", {"squeeze", "at"})):
+for k_, more_ in (("revolve", {"clip", "scallop"}), ("tube", {"bore", "bundles", "tendon", "ends", "roll", "hugs", "sheath", "swells"}), ("plate", {"holes"}), ("coil", {"squeeze", "at"})):
     SHAPE_KEYS[k_] = (SHAPE_KEYS[k_][0] | more_, SHAPE_KEYS[k_][1])
-for k_, v_ in TI.NEW.items():
+for k_, v_ in (*TI.NEW.items(), *BD.NEW.items()):
     SHAPE_KEYS[k_] = v_
+SHAPE_KEYS["hollow"] = ({"type", "name", "of", "material", "clip"}, {"type", "name", "of", "material"})      # written out by the build (body.py)
 for k_ in SHAPE_KEYS:
-    if k_ not in ("contents", "flame", "spray", "charge", "spark", "pool", *TI.NEW):
+    if k_ not in ("contents", "flame", "spray", "charge", "spark", "pool", "hollow", *TI.NEW, *BD.NEW):
         SHAPE_KEYS[k_] = (SHAPE_KEYS[k_][0] | {"loose"}, SHAPE_KEYS[k_][1])
 LIQUID_LOOKS = ["water", "milk", "juice", "smoothie", "soup", "oil", "coffee", "blood", "blood-blue", "lava", "none"]
 MOTIONS = ["still", "vortex", "circulate", "boil", "drain"]
@@ -407,10 +409,19 @@ def check_shape(R, C, path, sh, pid, extents):
         return
     t = sh["type"]
     allowed, req = SHAPE_KEYS[t]
-    if t in TI.NEW:         # checked and worked out before (tissue.expand)
+    if t in TI.NEW or t in ("body", "valve", "hollow"):         # checked and worked out before (tissue.expand, body.expand)
         if isinstance(sh.get("name"), str):
             C.names.setdefault(sh["name"], []).append((t, sh))
         mat_ok(R, C, path + "/material", sh.get("material"))
+        for q in (sh.get("lining"), sh.get("skin"), sh.get("cords")):
+            if isinstance(q, dict) and "material" in q:
+                mat_ok(R, C, path + "/material", q["material"])
+        for k in sh.get("by") or [] if t == "body" else [sh.get("by")] if t == "valve" else []:
+            if k not in C.quantities:
+                R.err(path + ("/by" if t == "valve" else "/limbs"), "unknown quantity %r" % (k,), "Name a quantity from motion.quantities: at 0 a limb is as written and a valve shut, at 1 it has its second shape and stands open.")
+        if t == "body":
+            for l in BD.solid(C.d, sh).limbs:
+                extents += [(q[0][1] + e * max(q[1], q[3]), math.hypot(q[0][0], q[0][2]) + max(q[1], q[3])) for q in l.C for e in (-1, 1)]
         if isinstance(sh.get("swells"), dict) and sh["swells"].get("by") not in C.quantities:
             R.err(path + "/swells/by", "unknown quantity %r" % (sh["swells"].get("by"),), "Name the quantity of the shape they are tied to.")
         return
@@ -588,6 +599,8 @@ def check_shape(R, C, path, sh, pid, extents):
             R.err(path + "/path", "should be a list of points or {along, from, to, step, phi}", "See 'tube' in reference/spec.md.")
         if not SF.check_limb(R, path, sh):
             return
+        if "swells" in sh and sh["swells"]["by"] not in C.quantities:
+            R.err(path + "/swells/by", "unknown quantity %r" % (sh["swells"]["by"],), "Name a quantity: at 0 the limb has its `radius`, at 1 the second list.")
         num(R, path + "/radius", sh.get("radius"), 0.001)
         if "bore" in sh and num(R, path + "/bore", sh["bore"], 0.001) and is_num(sh.get("radius")) and "radii" not in sh and sh["bore"] >= 0.97 * sh["radius"]:
             R.err(path + "/bore", "the bore (radius %g) leaves no wall in a pipe of radius %g" % (sh["bore"], sh["radius"]), "Make it about %.2f." % (0.8 * sh["radius"]))
@@ -1294,7 +1307,7 @@ def _sample(d, ext, dist, fine):
     with MV.resting(d):
         parts = OL.sample_parts(d, step_len, n_round, sweep=True, outline=True) + NM.bevels(d, step_len, 4 / px)      # a rim of a few pixels is lost in the margin
     parts = parts + OL.moved(d, parts, 0.1 * max(ext[1] - ext[0], 2 * ext[2]))        # a lid that opens takes room when it stands open
-    if fine and any(sh.get("radii") for p in d["parts"] for sh in p["shapes"]):
+    if fine and any(sh.get("radii") or sh.get("type") == "body" for p in d["parts"] for sh in p["shapes"]):
         parts = TI.outside(d, parts, 0.35 * step_len)
     if not fine and len(parts) > 4000:   # the coarse search needs only one point per small cell of the outline
         cell = max(ext[1] - ext[0], 2 * ext[2]) / 85
@@ -2718,7 +2731,7 @@ class Sight:
                                         continue
                                 return False
                 continue
-            if n.sh["type"] == "loft" or OL.ORIENT["face"] or close:
+            if n.sh["type"] in ("loft", "body") or OL.ORIENT["face"] or close:
                 # step as far as the thing is away, so as not to step over a thin one (seen from an end, hoops, wires and thin
                 # discs stand in front of most of a machine; from the side a look at even steps has always been enough)
                 hair = 0.25 * n.sh.get("thickness", 0) if n.sh["type"] in ("loft", "ring") else 0.0
@@ -3019,6 +3032,10 @@ def route_lines(R, d, ext, center, dist, off, slots, scene=None, free=()):
                 routes[key]["hidden"] = gone       # out of sight here: nothing to point at
                 for i in gone if key[0] != "o" or key == "open" else []:
                     unseen.setdefault(titles[i], []).append("the opening page" if key == "open" else "step %d" % (int(key[1:]) + 1))
+        elif BD.KNOWN:      # a body shut again in this step hides the rooms in it
+            gone = [i for i, (P, J) in enumerate(zip(got["labels"], jobs)) if not P and not J["ends"]]
+            if gone and key not in ("open", "off"):
+                routes[key]["hidden"] = gone
         if d.get("_mech"):
             tied = [(P, next((e.get("a") for e in J["ends"] if e["p"] == P[-1]), None)) for P, J in zip(got["labels"] + [got["lens"]] + got["boxes"], jobs + [{"ends": []}] + bx) if P]
             MX.use(d, th)
@@ -3612,7 +3629,7 @@ def idle_control(R, d):
     seen += [x for f in d.get("flows") or [] for x in (f.get("rate"), (f.get("heat") or {}).get("by"))] + [(p.get("move") or {}).get("by") for p in d["parts"]]
     for p in d["parts"]:
         for sh in p["shapes"]:
-            seen += [sh.get(k) for k in ("by", "bubbles", "warm")] + [(sh.get(k) or {}).get(j) for k, j in (("level", "by"), ("pieces", "chop"), ("swells", "by")) if isinstance(sh.get(k), dict)]
+            seen += [sh.get(k) for k in ("by", "bubbles", "warm")] + [(sh.get(k) or {}).get(j) for k, j in (("level", "by"), ("pieces", "chop"), ("swells", "by")) if isinstance(sh.get(k), dict)] + (sh["by"] if isinstance(sh.get("by"), list) else [])
     if not any(isinstance(x, str) and x in moved for x in seen):
         R.err("motion/drive", "the control '%s' changes nothing a reader can see in the drawing" % (mo.get("drive") or {}).get("name"),
               "Let something follow it (a flow's `rate`, a part's `move`, a level, a `swells`, a material's `by`), or take `drive` out: a thing that stands still needs no control and no `motion`.")
@@ -3651,6 +3668,7 @@ def _validate(d):
     within = TI.coats(R, d, check_keys)
     TI.sheaths(R, d, check_keys)
     SF.curved(R, d)
+    BD.expand(R, d, check_keys)
     if R.errors or not EX.expand(R, d, check_keys) or not BL.expand(R, d, check_keys):
         return R, None
     if any(sh.get("type") in TI.NEW or "scallop" in sh for p in d["parts"] for sh in p.get("shapes") or [] if isinstance(sh, dict)):
@@ -3749,7 +3767,7 @@ def _validate(d):
             t = q["type"]
             keys = {"latch": ({"type", "of"}, {"of"}), "table": ({"type", "of", "points"}, {"of", "points"}), "lag": ({"type", "target", "up", "down", "off", "coast", "snap"}, {"target", "up", "down"}),
                     "sum": ({"type", "terms"}, {"terms"}), "pow": ({"type", "of", "exp", "scale"}, {"of", "exp"}), "abs": ({"type", "of", "scale"}, {"of"}),
-                    "pos": ({"type", "of", "scale"}, {"of"}), "mul": ({"type", "of"}, {"of"}), "state": ({"type", "start"}, set()), "cycle": ({"type", "points"}, {"points"}), "port": ({"type", "valve", "side", "shows"}, {"valve", "side", "shows"})}[t]
+                    "pos": ({"type", "of", "scale"}, {"of"}), "mul": ({"type", "of"}, {"of"}), "state": ({"type", "start"}, set()), "clock": ({"type", "seconds", "by", "start"}, {"seconds"}), "cycle": ({"type", "points"}, {"points"}), "port": ({"type", "valve", "side", "shows"}, {"valve", "side", "shows"})}[t]
             if t == "cycle":
                 if "cycle" not in d:
                     R.err(qp + "/type", "a cycle quantity follows a crank, and this machine has none", "Use a table over the drive, or add axes, links and a cycle.")
@@ -3760,6 +3778,12 @@ def _validate(d):
                 ST.quantity(R, qp, q, d.get("links"))
             if t == "state" and "start" in q:
                 num(R, qp + "/start", q["start"], -10, 10)
+            if t == "clock":
+                w = q.get("seconds")
+                if not (is_num(w) and 0.2 <= w <= 30 or isinstance(w, list) and len(w) == 2 and all(is_num(x) and 0.2 <= x <= 30 for x in w) and "by" in q):
+                    R.err(qp + "/seconds", "a clock goes round from 0 to 1 in so many seconds (0.2 to 30), or in [at 0, at 1] seconds by a quantity", "A heart: \"seconds\": [1.5, 0.6], \"by\": \"effort\".")
+                if "start" in q:
+                    num(R, qp + "/start", q["start"], 0, 1)
             check_keys(R, qp, q, keys[0], keys[1] | {"type"})
             refs = []
             if t in ("table", "pow", "abs", "pos"):
@@ -3776,6 +3800,8 @@ def _validate(d):
                     refs = [x[0] for x in q["terms"] if isinstance(x, list) and len(x) == 2]
             elif t == "mul":
                 refs = q.get("of") if isinstance(q.get("of"), list) else []
+            elif t == "clock" and "by" in q:
+                refs = [q["by"]]
             if t == "table":
                 table(R, qp + "/points", q.get("points"), "table")
             for r_ in refs:
@@ -4365,6 +4391,8 @@ def _validate(d):
     timed = ST.expand(out, mech) if mech else None
     if timed:
         R.notes.append(timed)
+    if any(sh.get("type") == "body" for p in out["parts"] for sh in p["shapes"]) and not mech:
+        out["_ext"] = ext_t
     if boxy and not mech:
         out["_ext"], out["_boxy"] = ext_t, True
     if mech:        # its size is taken from everything that is drawn, everywhere it goes

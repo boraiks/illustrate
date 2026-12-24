@@ -200,6 +200,14 @@ def check_limb(R, path, sh):
     if "hugs" in sh and sh["hugs"] is not True:
         R.err(path + "/hugs", "hugs is true: a flat limb that bends round the body it lies on", "Leave it out for a straight section.")
         return False
+    w = sh.get("swells")
+    if w is not None:
+        good = lambda v: isinstance(v, list) and len(v) == len(P or []) and all(is_num(x) and x > 0 or isinstance(x, list) and len(x) == 2 and all(is_num(y) and y > 0 for y in x) for x in v)
+        if not isinstance(sh.get("radius"), list) and "radii" not in sh or not isinstance(w, dict) or set(w) - {"by", "radius", "radii", "deeps"} or not isinstance(w.get("by"), str) or not good(w.get("radius")) or "sheath" in sh:
+            R.err(path + "/swells", "a limb swells to a second radius list: {\"by\": quantity, \"radius\": [one for each point of its path]}, and to a second \"bore\" list if it is hollow", "For example {\"by\": \"beat\", \"radius\": [2, 3.1, 1.4]}. A limb in a sheath does not swell.")
+            return False
+        w["deeps"] = [float(x[1] if isinstance(x, list) else x) for x in w["radius"]]
+        w["radii"] = [float(x[0] if isinstance(x, list) else x) for x in w["radius"]]
     for k, many in (("radius", "radii"), ("bore", "bores")):
         v = sh.get(k)
         if not isinstance(v, list):
