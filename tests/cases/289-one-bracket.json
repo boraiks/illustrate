@@ -1,0 +1,11 @@
+{
+ "about": "one forgotten text in brackets is refused, starter or not",
+ "base": "hair-dryer",
+ "expect": "1 text still says what belongs there",
+ "patch": [
+  {
+   "set": "steps/0/caption",
+   "value": "[What comes in first.]"
+  }
+ ]
+}

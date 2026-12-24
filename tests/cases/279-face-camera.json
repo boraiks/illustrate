@@ -1,0 +1,14 @@
+{
+ "about": "the camera of a step turns the other way when the right end faces the reader",
+ "base": "../tests/fixtures/desk-fan",
+ "expect": "[-22..12",
+ "patch": [
+  {
+   "set": "steps/0/camera",
+   "value": [
+    20,
+    0
+   ]
+  }
+ ]
+}

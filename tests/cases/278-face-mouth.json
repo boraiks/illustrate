@@ -1,0 +1,18 @@
+{
+ "about": "a dryer that shows its mouth",
+ "base": "hair-dryer",
+ "expect": "pass",
+ "patch": [
+  {
+   "set": "face",
+   "value": "end"
+  },
+  {
+   "set": "steps/4/camera",
+   "value": [
+    -10,
+    0
+   ]
+  }
+ ]
+}

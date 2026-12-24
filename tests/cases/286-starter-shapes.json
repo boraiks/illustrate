@@ -1,0 +1,11 @@
+{
+ "about": "nor most of its shapes",
+ "base": "../starters/open-blades",
+ "expect": "the machine is still the starter's",
+ "patch": [
+  {
+   "set": "meta/title",
+   "value": "Desk fan"
+  }
+ ]
+}

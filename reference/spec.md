@@ -4,7 +4,7 @@ One JSON object describes one machine. The runtime draws it; the validator (`scr
 
 ## Read this first
 
-This page is long because it is complete. You need not read all of it. Read the parts that your machine needs, and come back for a table when you use its key.
+This page is long because it is complete. `py scripts/start.py KIND subject.json` gathers what one kind of machine needs into one short guide, with a small file to begin from; read that instead of this page when your kind is among the eight. Otherwise you still need not read all of it. Read the parts that your machine needs, and come back for a table when you use its key.
 
 | your machine | read |
 |---|---|
@@ -25,6 +25,7 @@ Skip unless a message sends you there: the older scenes, a scene, scene.place, s
 - The machine has one main axis. `orientation` says how it is drawn: `horizontal` (the default) lays the axis left to right, as for an engine, a dryer or a pump; `upright` stands it up on a base, as for a blender, a kettle or a mixer, with its own page arrangement (labels in two columns either side, a contact shadow under the base).
 - Every point is `[r, s, phi]`: `r` the distance from the axis, `s` the position along it, `phi` the angle round it in degrees. `phi` 0 points at the reader. Horizontal: -90 is up, 90 down. Upright: -90 is left, 90 right; about -28 faces the reader squarely. Angles may be written in any turn; a tube path from 165 to -180 takes the short way round.
 - `s` = 0 at one end: for an upright machine its base (s is the height); for a horizontal one the end where things come in, or the front if nothing flows through.
+- **The face.** The page opens on a three-quarter view. A lying machine is seen from its side, a little from the left end; where a person looks at one end of it, write `"face": "start"` (the end at s = 0, at the left) or `"face": "end"` (the right one: a hair dryer's mouth, a lamp's glass), and the reader sees that end. Blades that stand free set it by themselves. An upright machine shows phi -28: put its slots, dial or door there, beside the cut. One that hangs is seen from below.
 - Units are your choice; keep them consistent. Make the whole machine about 10 to 40 units long; the validator refuses a machine over 500 long or 60 times longer than it is wide (usually one number typed far too large).
 - Cut wedges open toward the reader: horizontal about `[-130, 40]` (upper front), upright about `[-85, 30]` (front left).
 - Radii: wherever a radius is asked for you may write a number, `{"wall": "name", "add": 0.1}` (the wall's radius at that `s`, plus `add`), or `{"between": ["inner", "outer"], "f": 0.5}`.
@@ -33,7 +34,7 @@ Skip unless a message sends you there: the older scenes, a scene, scene.place, s
 
 Leave these out; the build fills them in and prints what it chose:
 
-- **Framing** (`view`): the largest drawing that keeps 16 px clear of every page block in every view (the opening page, the opening page turned to its limits, every step with its camera, cut, flows and red marks), trying centres along the axis and moving the drawing up, down, left or right. It reports how much of the stage the drawing fills and warns below 40%.
+- **Framing** (`view`): the largest drawing that keeps 16 px clear of every page block in every view (the opening page, the opening page turned to its limits, every step with its camera, cut, flows and red marks), trying centres along the axis and moving the drawing up, down, left or right. A tall or short machine stands in the middle of the free room, with labels on both sides. It reports how much of the stage the drawing fills and warns below 40%.
 - **Label slots**: chosen with the framing so that no leader crosses another or runs through text, and every label keeps 16 px from every block and mark.
 - **Automatic detail** (`detail`, on by default): seams and rivet rows on painted metal skins, seams on painted shells, ribs on large casings, bolt circles on flanges, vent slots (pressed into the wall itself) and screws on plastic housings, a rubber grip with screws on plastic plates (handles), clamps on pipes, a lip on a loft's mouth, stripes on turning shafts. Deterministic, never overriding what you wrote. `"detail": "off"` on the file or on one part removes it.
 - **Thumbnails**: steps without `thumb` get one drawn from the machine's own silhouette, with the step's parts in yellow and its key mark (air in, a turn, heat, a squeeze, air out).
@@ -234,12 +235,15 @@ A desk fan, a ceiling fan, a propeller and a wind turbine turn their blades in f
 
 - **How long**: measure the body, the longer of its length and its width. Blades of 0.6 to 0.8 of that read best; the build warns above 1.2 and refuses 2.5. Real ones that are longer are drawn short, and their label says so: "Drawn short here: real ones are far longer."
 - **A machine's size**, for framing, shading and limits, is taken from its turned shapes and its open blades. Rings, tubes, wires, guards, boxes, plates and ports do not count; no fake rim is needed.
+- **They face the reader.** The page opens on the end where the blades stand, and the build warns when a `face` you wrote shows their back. Cut the body as usual (`[-130, 40]`): the inside shows behind the blades. Buttons, a switch or a cord go where that view sees them, on the blades' side of the foot.
 - **Nothing may stand in their way.** The build turns the row and names the piece it strikes (a neck, a tower, a guard) and where the row would be free.
 - **A wire guard** is one shape, `guard`: the line that every wire follows, from the back ring out to the rim and in to the front ring. With a `layer` the wires toward the reader are left out and the rings stay. Its back ring has to touch the case, its front ring a badge or nothing.
 
 | | desk fan | wind turbine | ceiling fan |
 |---|---|---|---|
 | how it lies | lying, the air leaves at the right | lying, the wind comes from the left | `"orientation": "upright", "hangs": true` |
+| its face | the blades, at the right: found by the build | the blades, at the left: found by the build | the underside: `hangs` |
+| its air, a flow through a passage | `from` -2 `to` 16 | `from` -4 `to` 12 | `from` 7 `to` 1.5: downward |
 | body | motor case s 0 to 6, r 2.7; blade hub to 10.4 | nose s 0 to 3.9, r 1.7; nacelle s 4.4 to 17, r 3.5 | mount at s 16, rod, motor case s 5.6 to 9, r 3.2 |
 | row | as above, inside `"guard"` `[[2.6, 5.5], [7.4, 6], [8.5, 8.2], [7.6, 11], [1.6, 12]]` | at 2.4, 3 blades, tip 10.5, chord [2.4, 0.8], stagger [62, 84], thickness [0.5, 0.12] | at 5.3, 4 blades, tip 10, chord [1.8, 2.8], stagger [78, 78], `wood` |
 | held by | a neck: `port` on the case, `"phi": 90, "radius": 0.85, "reach": 10.6, "bore": false`; a round foot: `cylinder`, `"at": [10.8, 3.6, 90], "axis": "radial", "radius": [5, 4.6], "length": 0.9` | a tower: `port` on the nacelle, `"phi": 90, "radius": 1.7, "reach": 10.4`. Its label: "Only its top is drawn." | a `cylinder` rod between the mount and the case |
@@ -412,8 +416,10 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 | key | type and range | default | meaning |
 |---|---|---|---|
 | `format` | "illustrate/1" | required | the format version |
+| `starter` | kind | none | written by scripts/start.py: the starter this file began as. A finished page may keep neither its texts and pictures nor most of its shapes |
 | `orientation` | "horizontal" or "upright" | "horizontal" | upright: the axis stands up and s is the height from the base (a blender, a kettle); horizontal: the axis lies left to right |
-| `hangs` | true | none | an upright machine that hangs from above (a ceiling fan): no shadow under it |
+| `hangs` | true | none | an upright machine that hangs from above (a ceiling fan): seen from below, no shadow under it |
+| `face` | "start", "end" or "side" | the end of its open blades, else side | the end of a lying machine that a person looks at (a fan's blades, a dryer's mouth): start is s = 0, at the left. The page then opens with a three-quarter view of that end |
 | `detail` | "auto" or "off" | "auto" | automatic detailing (seams, bolts, vents, grips, clamps); off keeps only what you wrote |
 | `sidePictures` | "book" or "scene" | "book" | how the pictures in the boxes and on the fact card are drawn: pen and wash on bare paper, or the older little lit settings. ?side=scene or ?side=book after the page's address overrides it |
 | `outsideStep` | "faded" or "white" | "faded" | how a step draws the parts it is not about: in their colours, paler, or as white paper held by ink lines, so that colour is left only on the parts in the step's zone. See What a step is not about |
@@ -1724,8 +1730,8 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 | `id` | text | required |  |
 | `kind` | cold, gas, hot, liquid, electric, oil, smoke | required |  |
 | `rate` | quantity name | required | how many and how fast |
-| `from` | s | required |  |
-| `to` | s | required |  |
+| `from` | s | required | where it comes in |
+| `to` | s | required | where it leaves; lower than from for a flow that runs the other way, or down |
 | `count` | 16..400 | 120 | streaks |
 | `entry` | 0..1 | 1 | share that enters from outside |
 | `speed` | table [[s, v], ...] or one number 0.05..10 | 1 | bunching where slow |
@@ -1812,7 +1818,7 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 | `name` | 1 to 2 words | required | under the thumbnail |
 | `caption` | one sentence | required | follows from the step before |
 | `zone` | list of part ids | required | what the step is about; the rest ghosts |
-| `camera` | [turn -12..22, tilt -5..5] degrees | [0, 0] | a small nudge |
+| `camera` | [turn -12..22, tilt -5..5] degrees | [0, 0] | a small nudge (turn -22..12 with the face at the end) |
 | `pan` | s, up to a fifth of the length | 0 | move the view along the axis |
 | `cut` | {layer: [from, to]} | none | open a layer wider |
 | `flows` | list | none | flows shown in this step |
@@ -2269,6 +2275,7 @@ Every message names the place, what is wrong and what to do; most need no more. 
 
 | message | what to do |
 |---|---|
+| `face: the reader sees the blades from behind ...` | Leave `face` out, or name the end where the blades stand. |
 | `view: even drawn small, the drawing does not fit the page: ...` | The named part sticks out too far (a long cord, a tall handle) or a step's camera turns it into a block. Shorten it or turn the step less. |
 | `labels: no clean layout of the labels exists ...` | Shorten that label, drop one that the message names, or move its anchors toward the side of the part facing a free slot. |
 | `steps/1/lens: the close-up of step 2 hardly shows motor: part 'body' is in front of it` | Use `look`, add `hide`, or move the eye. |
@@ -2285,5 +2292,5 @@ Every message names the place, what is wrong and what to do; most need no more. 
 
 - Machines built round one main axis come out best. See What this skill can and cannot draw today for the rest.
 - A loft's section is a superellipse between round and slot; other sections cannot be expressed.
-- The camera's base angle and turning limits are fixed (a three-quarter view from the front left); the lens has one fixed place on the page.
+- The camera's base angle and turning limits are fixed (a three-quarter view, of the end named by `face` where there is one); the lens has one fixed place on the page.
 - One look only (the technical one).

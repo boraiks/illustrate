@@ -18,14 +18,26 @@ AZ0, EL0 = -25.0, 15.0
 TURN = [(-12, -5), (-12, 5), (22, -5), (22, 5)]   # the turning limits, degrees from the base view
 # an upright subject (the page's LOOK.viewUp): the axis is vertical, the drawing stands in the middle of the stage
 UPRIGHT = {"OX": -20.0, "OY": 70.0, "AZ0": -28.0, "EL0": 14.0, "TURN": [(-14, -4), (-14, 6), (18, -4), (18, 6)]}
-ORIENT = {"up": False}
+ORIENT = {"up": False, "face": None, "both": False, "close": False}
+# a machine with a face shows it: a lying one is seen from three quarters at that end ("start": s = 0, at the left; "end": at
+# the right), one that hangs is looked at from below. Each: the base view, and how far it turns (az from, to, el from, to)
+FACES = {"start": (-45.0, 13.0, -12, 22, -5, 5), "end": (45.0, 13.0, -22, 12, -5, 5), "below": (-28.0, -16.0, -14, 18, -6, 4)}
 
 
 def set_orientation(d):
     ORIENT["up"] = isinstance(d, dict) and d.get("orientation") == "upright"
+    v = d.get("view") if isinstance(d, dict) else None
+    ORIENT["both"] = isinstance(v, dict) and v.get("slots") == "both"
+    b = v.get("base") if isinstance(v, dict) else None
+    ORIENT["face"] = next((k for k, f in FACES.items() if isinstance(b, list) and list(f) == b), None)      # (a page that is built already)
 
 
 def P(name):
+    f = FACES.get(ORIENT["face"])
+    if f and name in ("AZ0", "EL0"):
+        return f[name == "EL0"]
+    if f and name == "TURN":
+        return [(a, e) for a in f[2:4] for e in f[4:]]
     return UPRIGHT[name] if ORIENT["up"] else {"OX": OX, "OY": OY, "AZ0": AZ0, "EL0": EL0, "TURN": TURN}[name]
 FIT = (0.011, 0.012, 0.06, 0.004, 20)             # the runtime eases a large drawing back when it is turned
 
@@ -556,7 +568,8 @@ class Camera:
     def __init__(self, center, dist, daz=0.0, del_=0.0, pan=0.0, off=(0.0, 0.0)):
         F = FIT
         self.off = off
-        self.dist = dist * (1 + F[0] * max(0, -3 - daz) + F[1] * max(0, del_) + F[2] * max(0, daz - F[4]) + F[3] * max(0, -del_))
+        near = -daz if P("AZ0") > 0 else daz        # (the same easing, mirrored, when the other end faces the reader)
+        self.dist = dist * (1 + F[0] * max(0, -3 - near) + F[1] * max(0, del_) + F[2] * max(0, near - F[4]) + F[3] * max(0, -del_))
         a, e = math.radians(P("AZ0") + daz), math.radians(P("EL0") + del_)
         self.center, self.pan, self.up = center, pan, ORIENT["up"]
         z = (math.cos(e) * math.sin(a), math.sin(e), math.cos(e) * math.cos(a))

@@ -380,7 +380,7 @@ const LENS = STEPS.every(S => S.lens) ? (function(){
   return {
     el:lensEl, box, captionOf:capOf,
     circle:[L.cx, L.cy, r], key:() => viewOf(cur) + '|' + cap.textContent, path:() => path,
-    target:() => ({only:VIEWS[viewOf(cur)].line === 'spot', spot:VIEWS[viewOf(cur)].spot, zone:STEPS[viewOf(cur)].zone, points:VIEWS[viewOf(cur)].points || []}), captionRect:() => textRect(cap),
+    target:() => ({only:VIEWS[viewOf(cur)].line === 'spot', spot:VIEWS[viewOf(cur)].spot, zone:VIEWS[viewOf(cur)].zone || STEPS[viewOf(cur)].zone, points:VIEWS[viewOf(cur)].points || []}), captionRect:() => textRect(cap),
     route(P){ path = P; line.setAttribute('d', P ? pathOf(P) : ''); line.style.display = P ? '' : 'none'; },
     ride:null, span:null, fader:{}, rideTo(p){ path[path.length-1] = p; line.setAttribute('d', pathOf(path)); }, fadeLine(v){ line.style.strokeOpacity = v; },
     step:() => cur, caption:() => cap.textContent, busy:() => phase === 'out' || fade < 1,

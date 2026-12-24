@@ -1,0 +1,11 @@
+{
+ "about": "with its title written, a starter may keep no text in brackets",
+ "base": "../starters/open-blades",
+ "expect": "still say what belongs there",
+ "patch": [
+  {
+   "set": "meta/title",
+   "value": "Desk fan"
+  }
+ ]
+}

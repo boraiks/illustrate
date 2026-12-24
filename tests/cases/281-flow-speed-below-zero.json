@@ -1,0 +1,20 @@
+{
+ "about": "a flow at a speed below zero would draw nothing",
+ "base": "../tests/fixtures/ceiling-fan",
+ "expect": "a flow cannot run at speed -1",
+ "patch": [
+  {
+   "set": "flows/0/speed",
+   "value": [
+    [
+     1.5,
+     -1
+    ],
+    [
+     7,
+     -0.8
+    ]
+   ]
+  }
+ ]
+}

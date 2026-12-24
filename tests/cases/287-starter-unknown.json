@@ -1,0 +1,11 @@
+{
+ "about": "a starter that does not exist",
+ "base": "hair-dryer",
+ "expect": "there is no starter",
+ "patch": [
+  {
+   "set": "starter",
+   "value": "teapot"
+  }
+ ]
+}

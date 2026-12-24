@@ -27,6 +27,7 @@ import names as NM  # noqa: E402
 import systems as SY  # noqa: E402
 import expand as EX  # noqa: E402
 import rotor as BL  # noqa: E402
+import start as SR  # noqa: E402
 import moves as MV  # noqa: E402
 import mech as MX  # noqa: E402
 import solids as SO  # noqa: E402
@@ -1114,11 +1115,11 @@ def frame_lines(bx, f, n):
 
 
 def slots_of(d):
-    return LAYOUT["slotsUpright"] if d.get("orientation") == "upright" else LAYOUT["slots"]
+    return LAYOUT["slotsUpright"] if d.get("orientation") == "upright" else LAYOUT["slotsBoth"] if OL.ORIENT["both"] else LAYOUT["slots"]
 
 
 def limits_of(d):
-    return LAYOUT["slotLimitsUpright"] if d.get("orientation") == "upright" else LAYOUT["slotLimits"]
+    return LAYOUT["slotLimitsUpright"] if d.get("orientation") == "upright" else LAYOUT["slotLimitsBoth"] if OL.ORIENT["both"] else LAYOUT["slotLimits"]
 
 
 def label_rect(d, l, slot):
@@ -1393,11 +1394,96 @@ def fill_of(scene):
     return max(0.0, w) * max(0.0, h) / ((st[2] - st[0]) * (st[3] - st[1]))
 
 
+def overhang(scene):
+    """a flow that keeps the drawing small: (step, which way it reaches out, by how much of the machine's own size), or None.
+    Only where the machine and its flow together take up the room"""
+    cam = OL.Camera(scene.center, scene.dist, off=scene.off)
+
+    def box(pts):
+        q = [p for p in cam.project(pts) if p]
+        return [min(p[0] for p in q), min(p[1] for p in q), max(p[0] for p in q), max(p[1] for p in q)] if q else None
+    a, st, worst = box(scene.parts), STAGE_UP if OL.ORIENT["up"] else STAGE, None
+    for i, s in enumerate(scene.d["steps"]):
+        b = box(scene.flows.get(id(s)) or [])
+        if not a or not b:
+            continue
+        for k, side in enumerate(("to the left of", "above", "to the right of", "below")):
+            j = k % 2
+            size, more = a[j + 2] - a[j], a[k] - b[k] if k < 2 else b[k] - a[k]
+            if more > 0.3 * size and size + more > 0.85 * (st[j + 2] - st[j]) and (worst is None or more / size > worst[2]):
+                worst = (i, side, more / size)
+    return worst
+
+
 def slots_found_later(R):
     return False
 
 
+ROOM = (300, 1030)          # the free room between the left column and the right one
+MIDDLE, OFF_MIDDLE = 658, 32        # its middle; a drawing this close to it stands in the middle
+BLANK = 60          # so much empty room beside the left column is a gap
+LINES = [0.0]       # how good the last layout with places on both sides was: the length of its lines, more when one side has most
+
+
 def frame_subject(R, C, d, ext):
+    """the framing (see _frame), and then its place in the room between the columns: a drawing that leaves a blank band beside
+    the left column is centred, with labels on both sides of it, as large as that allows"""
+    got = _frame(R, C, d, ext)
+    if not got or "distance" in (d.get("view") or {}) or any(l.get("slot") for l in d["labels"]):
+        return got
+    c, dist, off, sc, slots = got
+    base = OL.auto_distance(ext)
+    coarse = sample_cache(d, ext, base, fine=False)
+
+    def across(s):
+        xs = [q[0] for cell in s.views[0]["occ"].values() for q in cell]
+        return min(xs), max(xs)
+
+    def tried(dist_, off_):
+        """this very framing, if it fits and leaves a clean label layout"""
+        q = Scene(d, ext, c, dist_, off=off_, cache=coarse)
+        if q.problems(first_only=True) or not layout_labels(Report(), C, d, ext, c, dist_, q, off_):
+            return None
+        q = Scene(d, ext, c, dist_, fine=True, off=off_)
+        if q.problems(first_only=True):
+            return None
+        s_ = layout_labels(Report(), C, d, ext, c, dist_, q, off_)
+        return (c, round(dist_, 3), off_, q, s_) if s_ else None
+    x0, x1 = across(sc)
+    left = MIDDLE - (x0 + x1) / 2
+    if OL.ORIENT["up"]:         # its two columns of labels stand still: only the drawing moves
+        if abs(left) <= OFF_MIDDLE:
+            return got
+        for g in (1.0, 1.03, 1.06):
+            for k in (1.0, 0.7):
+                new = tried(dist * g, (round(off[0] + k * left, 1), off[1]))
+                if new:
+                    return new
+        return got
+    if min([x0] + [label_rect(d, d["labels"][i], s_)[0][0] for i, s_ in slots.items()]) - ROOM[0] <= BLANK:
+        return got
+    OL.ORIENT["both"] = True
+    best, first, hint = None, None, [0]
+    for g in [0.76 * 1.035 ** k for k in range(12)]:
+        if first and g > first * 1.12:      # a little smaller for shorter lines from both sides, not much smaller
+            break
+        a, b = across(Scene(d, ext, c, dist * g, off=off, cache=coarse))
+        for oy, shift in [(oy, x) for oy in sorted({off[1], 0.0, -30.0, -60.0, 30.0}, key=lambda v: abs(v - off[1])) for x in (0, -30, 30, -60, 60)]:
+            o = (round(off[0] + MIDDLE - (a + b) / 2 + shift, 1), oy)
+            new = tried(dist * g, o) if Scene(d, ext, c, dist * g, off=o, cache=coarse).fits(hint) else None
+            if new:
+                first = first or g
+                cost = LINES[0] + 1500 * (g / first - 1) + abs(shift)       # how long all the lines are, how even the two sides, how large the drawing
+                if best is None or cost < best[0]:
+                    best = cost, new
+                break
+    if best:
+        return best[1]
+    OL.ORIENT["both"] = False
+    return got
+
+
+def _frame(R, C, d, ext):
     """Choose the framing (distance, centre along the axis, page shift) and the label slots together: the largest
     drawing that keeps 16 px from every block in every view and leaves a clean label layout. With view.distance
     given, only check it. Returns (center, dist, off, scene, slots) or None."""
@@ -2094,7 +2180,8 @@ def layout_labels(R, C, d, ext, center, dist, scene, off=(0.0, 0.0)):
         res = None
         if rect[3] <= limits_of(d)[slot]["maxBottom"] + 0.5 and info[i]["anchors"] and all(gap(rect, b) >= 16 for b in all_blocks) \
                 and all(gap(rect, m) >= 16 for v in scene.views for m in v["marks"]):
-            if not any(touching(v["occ"], rect) is not None for v in scene.views):
+            wide = [rect[0] - 5, rect[1] - 5, rect[2] + 5, rect[3] + 5] if OL.ORIENT["both"] else rect        # (beside the machine the streaks of a flow come close)
+            if not any(touching(v["occ"], wide) is not None for v in scene.views):
                 a = info[i]["anchors"][0]
                 seg = (start[0], start[1], a[0], a[1])
                 if pad[0] is None or not any(seg_rect(seg, b, 0) for b in blocks):
@@ -2137,6 +2224,35 @@ def layout_labels(R, C, d, ext, center, dist, scene, off=(0.0, 0.0)):
                     cost += 400         # this pair needs a bent leader
         return cost
 
+    if OL.ORIENT["both"]:       # twice as many places: grown one label at a time, and balanced between the two sides
+        def pair(i, s_, j, t_):
+            k = (i, s_, j, t_)
+            if k not in pairs:
+                (ra, sa), (rb, sb) = ok_alone(i, s_), ok_alone(j, t_)
+                pairs[k] = gap(ra, rb) >= 16 and not (seg_cross(sa[:2], sa[2:], sb[:2], sb[2:]) or seg_rect(sa, rb, pad[0]) or seg_rect(sb, ra, pad[0]))
+            return pairs[k]
+        can = {i: sorted((s_ for s_ in slots if ok_alone(i, s_)), key=lambda s_, i=i: math.dist(ok_alone(i, s_)[1][:2], ok_alone(i, s_)[1][2:])) for i in range(len(labels))}
+        order, long_ = sorted(can, key=lambda i: len(can[i])), lambda i, s_: math.dist(ok_alone(i, s_)[1][:2], ok_alone(i, s_)[1][2:])
+        side = lambda asg: abs(sum(1 if slots[s_]["x"] + slots[s_]["w"] / 2 < MIDDLE else -1 for s_ in asg.values()))
+
+        def put(k, asg, cost):
+            if best[0] is not None and cost >= best[0]:
+                return
+            if k == len(order):
+                total = cost + 60 * max(0, side(asg) - 1)
+                if best[0] is None or total < best[0]:
+                    best[0], best[1] = total, dict(asg)
+                return
+            i = order[k]
+            for s_ in can[i]:
+                if s_ not in asg.values() and all(pair(i, s_, j, t_) for j, t_ in asg.items()):
+                    asg[i] = s_
+                    put(k + 1, asg, cost + long_(i, s_))
+                    del asg[i]
+        put(0, {}, 0.0)
+        LINES[0] = best[0] or 0.0
+        return best[1]
+
     def search(k, asg):
         c = compatible(asg)
         if c is None:
@@ -2176,7 +2292,7 @@ class Sight:
     def __init__(self, d, ext):
         self.L = max(ext[1] - ext[0], 2 * ext[2])
         m = d.get("_mech")
-        self.nodes = [n for n in SO.nodes_of(d, self.L / 30) if n.sh["type"] not in ("blades", "ring", "coil") and DT.role_of(d, (n.sh.get("materials") or [n.sh.get("material")])[0]) not in ("glass", "plastic-clear")]
+        self.nodes = [n for n in SO.nodes_of(d, self.L / 30) if n.sh["type"] not in (("blades", "coil") if OL.ORIENT["face"] else ("blades", "ring", "coil")) and not (OL.ORIENT["face"] and n.sh["type"] == "knife" and n.sh.get("spool")) and DT.role_of(d, (n.sh.get("materials") or [n.sh.get("material")])[0]) not in ("glass", "plastic-clear")]
 
         for n in self.nodes:        # one that moves between two positions: asked where it stands in the view at hand
             if n.sh.get("_move"):
@@ -2240,8 +2356,13 @@ class Sight:
         u, v, cells = plane
         return cells.get((int((p[0] * u[0] + p[1] * u[1] + p[2] * u[2]) // size), int((p[0] * v[0] + p[1] * v[1] + p[2] * v[2]) // size)), ())
 
-    def sees(self, p, pid, cam, cuts):
+    def sees(self, p, pid, cam, cuts, close=False):
+        """close: ask as carefully as the page itself does (for the points that lines are really drawn to)"""
         back = cam.z if cam.up else (-cam.z[1], cam.z[0], cam.z[2])      # toward the eye, in the machine's own frame
+        if close:       # the eye is a point, not a direction: a little off the middle of the page it looks past other things
+            to = [back[k] * cam.dist + (cam.center + cam.pan if k == 1 else 0.0) - p[k] for k in range(3)]
+            n_ = math.sqrt(to[0] * to[0] + to[1] * to[1] + to[2] * to[2])
+            back = (to[0] / n_, to[1] / n_, to[2] / n_)
         far = 1.2 * self.L
         q = [p[k] + back[k] * far for k in range(3)]
         (lo0, lo1, lo2), (hi0, hi1, hi2) = [min(p[k], q[k]) for k in range(3)], [max(p[k], q[k]) for k in range(3)]
@@ -2259,7 +2380,7 @@ class Sight:
                 a, b = sorted(((n.lo[k] - p[k]) / back[k], (n.hi[k] - p[k]) / back[k]))
                 t0, t1 = max(t0, a), min(t1, b)
             if t0 <= t1:
-                near.append((n, t0, t1))
+                near.append((n, t0, t1 + 0.004 * self.L if close else t1))      # (out through its very end is through it too)
         if not near:
             return True
         skip = 0.018 * self.L
@@ -2294,6 +2415,19 @@ class Sight:
                                     if WN.inside(n.sh, x[1], SO.deg(x)):
                                         continue
                                 return False
+                continue
+            if n.sh["type"] == "loft" or OL.ORIENT["face"] or close:
+                # step as far as the thing is away, so as not to step over a thin one (seen from an end, hoops, wires and thin
+                # discs stand in front of most of a machine; from the side a look at even steps has always been enough)
+                hair = 0.25 * n.sh.get("thickness", 0) if n.sh["type"] in ("loft", "ring") else 0.0
+                graze = 0.008 * self.L if n.sh["type"] == "ring" else 0.004 * self.L if n.sh["type"] == "tube" and OL.ORIENT["face"] else 0.0      # (a line that grazes a hoop or a wire is as good as hidden)
+                t = max(t0, skip)
+                while t <= t1:
+                    x = (p[0] + back[0] * t, p[1] + back[1] * t, p[2] + back[2] * t)
+                    far_ = n.dist(x) - graze
+                    if far_ <= hair and not (w and SO.in_wedge(SO.deg(x), w)):
+                        return False
+                    t += max(0.7 * far_, hair, 0.004 * self.L)
                 continue
             for i in range(m):
                 t = t0 + (t1 - t0) * (i + 0.5) / m
@@ -2431,10 +2565,26 @@ def route_lines(R, d, ext, center, dist, off, slots, scene=None, free=()):
     for b in d.get("boxes") or []:
         if b.get("part"):
             b["more"] = more[b["part"]]
+    drawn = base.project(OL.sample_parts(d, sight.L / 90, 48))
     for s in steps:
         if isinstance(s.get("lens"), dict):
-            s["lens"]["points"] = [q for z in s.get("zone") or [] for q in BL.inner(d, z, more[z])]
+            who = str((s["lens"].get("spot") or [0])[-1])[5:]       # a close-up of a part that moves: its line goes to that part, never to another one of the step
+            if who in (s.get("zone") or []) and any(z != who and z in (d["_move"].mv if d.get("_move") else ()) for z in s["zone"]):
+                s["lens"]["zone"] = [who]
+            else:
+                own_ = {sh["name"]: p["id"] for p in d["parts"] for sh in p["shapes"] if sh.get("name")}
+                look = [own_.get(x, x) for x in ((d.get("_lens_words") or {}).get(steps.index(s)) or {}).get("look") or []]
+                z_ = [z for z in s.get("zone") or [] if z in look]
+                if z_ and len(z_) < len(s["zone"]) and not who:       # (one that moves may leave the line to a part that stands still)
+                    s["lens"]["zone"] = z_
+            s["lens"]["points"] = [q for z in s["lens"].get("zone") or s.get("zone") or [] for q in BL.inner(d, z, more[z])]
             BL.spot(d, s)
+            if s["lens"].get("spot") and s["lens"]["points"]:
+                q0 = base.project([OL.spot(F, s["lens"]["spot"])])[0]
+                if any(abs(q[0] - q0[0]) < 14 and abs(q[1] - q0[1]) < 14 for q in drawn if q):
+                    continue
+                # nothing is drawn there: the middle of what the close-up shows is air. To the nearest piece
+                s["lens"]["spot"] = min(s["lens"]["points"], key=lambda q: math.dist(q0, base.project([OL.spot(F, q)])[0]))
     for key, where, vi, cap in line_states(d):
         st = steps[vi] if vi is not None else {}
         cam = OL.Camera(center, dist, *(st.get("camera") or [0, 0]), st.get("pan", 0), off)
@@ -2450,7 +2600,7 @@ def route_lines(R, d, ext, center, dist, off, slots, scene=None, free=()):
         def sees(part, a, th=th):
             k = (view, part, json.dumps(a), th) + ((tuple(sorted(mv.v.items())),) if mv else ())
             if k not in known:
-                known[k] = sight.sees(OL.spot(F, a), part, cam, cuts)
+                known[k] = sight.sees(OL.spot(F, a), part, cam, cuts, OL.ORIENT["close"])
             return known[k]
 
         def ends(part, anchors, base=0, extra=()):
@@ -2501,7 +2651,7 @@ def route_lines(R, d, ext, center, dist, off, slots, scene=None, free=()):
         jobs = [{"ends": near(ends(l["part"], l.get("anchors"), 0, l["more"])), "starts": own[i][1]} for i, l in enumerate(labels)]
         lens = None
         if L and L.get("spot"):
-            zone = steps[li].get("zone") or []
+            zone = L.get("zone") or steps[li].get("zone") or []
             e = [dict({"p": cam.project([OL.spot(F, L["spot"])])[0], "k": 0}, **({"a": L["spot"]} if len(L["spot"]) > 3 else {}))]
             if L.get("line") == "spot":
                 zone = []
@@ -2509,7 +2659,7 @@ def route_lines(R, d, ext, center, dist, off, slots, scene=None, free=()):
                 if l["part"] in zone:
                     e += ends(l["part"], l.get("anchors"), k_["otherAnchor"])
             for z in zone:
-                e += points(z, more[z], e[0]["p"])
+                e += points(z, BL.inner(d, z, more[z]), e[0]["p"])        # (the same points as the page has)
             if d.get("_mech"):      # the magnifier's line stands still: it never leads to a part that moves away
                 e = [x for x in e if len(x.get("a") or ()) < 4]
             lens = {"lens": LENS_CIRCLE, "ends": near([x for x in e if x["p"]]), "starts": RO.rim_starts(LENS_CIRCLE)}
@@ -2568,7 +2718,7 @@ def route_lines(R, d, ext, center, dist, off, slots, scene=None, free=()):
         if mv:
             at_ = lambda P, J: next((e.get("a") for e in J["ends"] if e["p"] == P[-1]), None)
             ride = [(P, at_(P, J)) for P, J in zip(got["labels"] + [got["lens"]] + got["boxes"], jobs + [lens or {"ends": []}] + bx) if P]
-        states[key] = {"ride": ride if mv else [], "stand": stand, "cam": cam, "cuts": cuts, "step": vi, "theta": th, "world": world, "lines": [P for P in got["labels"] + [got["lens"]] + got["boxes"] if P]}
+        states[key] = {"ride": ride if mv else [], "eye": got["lens"], "stand": stand, "cam": cam, "cuts": cuts, "step": vi, "theta": th, "world": world, "lines": [P for P in got["labels"] + [got["lens"]] + got["boxes"] if P]}
         if d.get("_mech"):
             states[key].update(tied=[q for q in tied if q[0] is not got["lens"]], lens=got["lens"])
         for i, P in enumerate(got["labels"]):
@@ -3092,7 +3242,7 @@ def _validate(d):
     if not isinstance(d, dict):
         R.err("", "the file should hold one JSON object", "See the example in reference/spec.md.")
         return R, None
-    top = {"format", "orientation", "hangs", "detail", "sidePictures", "outsideStep", "systems", "meta", "view", "walls", "cut", "materials", "spools", "motion", "parts", "flows", "labels", "names", "steps", "lens", "boxes", "facts", "axes", "links", "cycle"}
+    top = {"format", "starter", "orientation", "hangs", "face", "detail", "sidePictures", "outsideStep", "systems", "meta", "view", "walls", "cut", "materials", "spools", "motion", "parts", "flows", "labels", "names", "steps", "lens", "boxes", "facts", "axes", "links", "cycle"}
     check_keys(R, "", d, top, {"format", "meta", "parts", "motion", "labels", "steps"})
     if d.get("orientation", "horizontal") not in ("horizontal", "upright"):
         R.err("orientation", "orientation is \"horizontal\" (the default: the axis lies left to right) or \"upright\" (the axis stands up, on a base)",
@@ -3109,6 +3259,7 @@ def _validate(d):
         R.err("format", "format should be \"illustrate/1\"", "Write \"format\": \"illustrate/1\".")
     if not structure(R, d):
         return R, None
+    draft = SR.still(R, d)
     import copy
     d = copy.deepcopy(d)       # housings and stands become plain shapes; the author's data stays as it is
     if not EX.expand(R, d, check_keys) or not BL.expand(R, d, check_keys):
@@ -3347,6 +3498,9 @@ def _validate(d):
     MX.check_axes(R, C, d, num, check_keys, is_num)
     ext_t = (min(e[0] for e in ext), max(e[0] for e in ext), max(e[1] for e in ext)) if ext else (0, 10, 3)
     boxy, bare = False, [r for r in C.rows if r[4].get("open") is True and r[4].get("spool")]
+    if not R.errors:
+        OL.ORIENT["face"] = BL.face(R, d, C.rows, ext_t)
+        OL.ORIENT["close"] = bool(OL.ORIENT["face"] or d.get("starter"))     # files older than both keep the lines they were laid out with
     if bare:
         ext_t = BL.size(R, bare, ext_t)
         if not ext_t:
@@ -3422,6 +3576,11 @@ def _validate(d):
             continue
         if not (num(R, fp + "/from", f.get("from")) & num(R, fp + "/to", f.get("to"))):
             continue
+        if f["from"] == f["to"]:
+            R.err(fp + "/to", "the flow begins and ends at the same s", "Give the s where it comes in and the s where it leaves.")
+            continue
+        if f["from"] > f["to"]:         # it runs the other way (air pushed down by a fan that hangs)
+            f["from"], f["to"], f["back"] = f["to"], f["from"], True
         if f.get("kind") not in FLOW_KINDS:
             R.err(fp + "/kind", "unknown flow kind %r" % f.get("kind"), "Use one of: %s." % ", ".join(FLOW_KINDS))
         if f.get("rate") not in C.quantities:
@@ -3435,7 +3594,8 @@ def _validate(d):
                 R.err(fp + "/outer", "the flow reaches r = %g, far outside the machine (r up to %g)" % (max(q[1] for q in f["outer"]), ext_t[2]),
                       "Keep flows within about twice the machine's radius.")
         if "speed" in f and not is_num(f["speed"]):
-            table(R, fp + "/speed", f["speed"], "speed")
+            if table(R, fp + "/speed", f["speed"], "speed") and min(q[1] for q in f["speed"]) <= 0:
+                R.err(fp + "/speed", "a flow cannot run at speed %g" % min(q[1] for q in f["speed"]), "Keep every speed above 0. For the other way round, begin at the higher s: \"from\" where it comes in, \"to\" where it leaves.")
         elif "speed" in f:
             num(R, fp + "/speed", f["speed"], 0.05, 10)
         if "count" in f:
@@ -3526,8 +3686,9 @@ def _validate(d):
                 R.warn(sp + "/zone", "the step names every part, so nothing is left to turn white", "Name only the one or two parts the step is about.")
         if "camera" in s:
             if numlist(R, sp + "/camera", s["camera"], 2):
-                if not (-12 <= s["camera"][0] <= 22 and -5 <= s["camera"][1] <= 5):
-                    R.err(sp + "/camera", "the camera nudge %r is outside the turning range [-12..22, -5..5] degrees" % (s["camera"],), "Keep the nudge small.")
+                a0, a1 = (-22, 12) if OL.ORIENT["face"] == "end" else (-12, 22)
+                if not (a0 <= s["camera"][0] <= a1 and -5 <= s["camera"][1] <= 5):
+                    R.err(sp + "/camera", "the camera nudge %r is outside the turning range [%d..%d, -5..5] degrees" % (s["camera"], a0, a1), "Keep the nudge small.")
         if "pan" in s:
             num(R, sp + "/pan", s["pan"], -(ext_t[1] - ext_t[0]) * 0.2, (ext_t[1] - ext_t[0]) * 0.2)
         for k, v in (s.get("cut") or {}).items():
@@ -3721,7 +3882,8 @@ def _validate(d):
             R.err(bp + "/sources", "a box needs 1 to 3 sources", "Give the pages its captions come from.")
         else:
             for j, s in enumerate(srcs):
-                check_source(R, bp + "/sources/%d" % j, s)
+                if not (draft and SR.held(s)):
+                    check_source(R, bp + "/sources/%d" % j, s)
     # facts
     facts = d.get("facts")
     lo, hi = LIMITS["facts"]
@@ -3756,7 +3918,8 @@ def _validate(d):
                 R.err(fp + ("/bookPicture/height" if "bookPicture" in f else "/picture/height"), "the picture (%d high) does not fit under its text on the card" % h, "Write \"height\": %d or less, or shorten the text." % room)
         if "source" not in f:
             continue
-        check_source(R, fp + "/source", f["source"])
+        if not (draft and SR.held(f["source"])):
+            check_source(R, fp + "/source", f["source"])
         if isinstance(f["source"], dict) and isinstance(f["source"].get("name"), str) and text_width("Source: " + f["source"]["name"], 11.5) > 204:
             R.err(fp + "/source/name", "the source's name does not fit on one line of the card", "Name the site and the page in a few words: \"Wikipedia, Kettle\".")
     # then what the build decides: lens shorthand, the framing, the label slots
@@ -3769,6 +3932,7 @@ def _validate(d):
             return R, None
     EX.plan_cuts(R, d)
     out = copy.deepcopy(d)
+    out.pop("starter", None)
     if "systems" in out:
         SY.colour(out)
     mech = MX.attach(out) if "axes" in d else None
@@ -3841,6 +4005,10 @@ def _validate(d):
         return R, None
     out.pop("_lens_words", None); out.pop("_lens_metrics", None); out.pop("_touch", None)
     out["view"] = {"center": round(center, 4), "distance": dist}
+    if OL.ORIENT["both"]:
+        out["view"]["slots"] = "both"
+    if OL.ORIENT["face"]:
+        out["view"]["base"] = list(OL.FACES[OL.ORIENT["face"]])
     if off != (0, 0) and off != (0.0, 0.0):
         out["view"]["offset"] = [off[0], off[1]]
     held = what_holds(R, C, out, ext_t, center, dist, off, free) if fill_of(scene) < FILL_WARN else None
@@ -3858,6 +4026,10 @@ def _validate(d):
                                                            ", raised %d px" % -off[1] if off[1] < 0 else ", lowered %d px" % off[1] if off[1] > 0 else ""]), fill * 100))
     if fill < FILL_WARN:
         R.warn("view", "the drawing fills only %.0f%% of the stage: %s" % (fill * 100, held[0]), held[1])
+    far_ = overhang(scene) if "distance" not in (d.get("view") or {}) else None
+    if far_:
+        R.warn("steps/%d/flows" % far_[0], "the flow runs on %s the machine for %.0f%% of the machine's own size, and that keeps the drawing small and leaves a blank band" % (far_[1], far_[2] * 100),
+               "Shorten its path to about a quarter: which way it goes is seen from a short stretch.")
     summ = out.pop("_detail_summary", None)
     if summ:
         R.notes.append("automatic detail added: %s (\"detail\": \"off\" removes it)" % ", ".join("%s (%d)" % (k, n) for k, n in sorted(summ.items())))

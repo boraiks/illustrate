@@ -1,0 +1,11 @@
+{
+ "about": "air that runs on far past the machine keeps the drawing small",
+ "base": "../tests/fixtures/ceiling-fan",
+ "warn": "leaves a blank band",
+ "patch": [
+  {
+   "set": "flows/0/to",
+   "value": -3
+  }
+ ]
+}

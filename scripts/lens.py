@@ -572,6 +572,8 @@ def solve(d, target_ids, hints=None, prev=None, ext=None):
             for ax in (-0.3, 0.0, 0.3):
                 dirs.append(_n((out[0] + w * R0[0], ax + w * R0[1], out[2] + w * R0[2])))
     frm = hints.get("from")
+    if OL.ORIENT["face"] and not frm and any(sh.get("open") for _, sh in target):       # blades that face the reader do so close up too
+        dirs = [v for v in dirs if v[1] * R0[1] > 0.1] or dirs
     if frm in ("front", "back", "front-quarter", "back-quarter", "above", "below"):
         sign = -1 if frm in ("front", "front-quarter", "below") else 1
         want = 0.85 if frm in ("front", "back", "above", "below") else 0.55
@@ -966,6 +968,8 @@ def auto_marks(d, view, target_ids, step):
                 s = a + (b - a) * (0.1 + 0.8 * k / 3)
                 ri = OL.interp(f["inner"], s)
                 pts.append([round(ri + 0.5 * (OL.interp(f["outer"], s) - ri), 3), round(s, 3), round(phf, 1)])
+            if f.get("back"):
+                pts.reverse()
             kind = "hot" if f.get("kind") == "hot" or f.get("heat") else ("liquid" if f.get("kind") == "liquid" else "cold")
             marks.append({"type": "flow", "kind": kind, "points": pts, "dots": 4, "arrow": True, "rate": f["rate"]})
             break

@@ -98,6 +98,42 @@ def spot(d, step):
             L["spot"] = [round(h + 0.08 * (t - h), 3), round(at, 3), round(ph, 1)]
 
 
+def face(R, d, rows, body):
+    """which side the reader sees first: what the file says, else the end at which open blades stand. None: the usual view"""
+    if d.get("orientation") == "upright":
+        if "face" in d:
+            R.err("face", "a standing machine has no end that could face the reader", "Turn its front to phi -28, where the reader stands (\"at\": [r, s, -28]), and open the cut there. Leave face out.")
+        return "below" if d.get("hangs") else None
+    said = d.get("face")
+    if said is not None and said not in ("start", "end", "side"):
+        R.err("face", "face is \"start\" (the end at s = 0, drawn at the left), \"end\" (the other one, at the right) or \"side\"", "Name the end that a person looks at: a fan's blades, a dryer's mouth.")
+        return None
+    s0, s1, _ = body
+    turned = [x for p in d["parts"] for x in p.get("shapes") or [] if x.get("type") in ("revolve", "lathe") and not x.get("spool")]
+
+    def round_at(s):
+        """how far out the turned shapes reach there"""
+        return max((max(q[0], r[0]) for x in turned for q, r in zip(x["profile"], x["profile"][1:]) if min(q[1], r[1]) <= s <= max(q[1], r[1])), default=0.0)
+    trunk = sorted(round_at(s0 + (s1 - s0) * (i + 0.5) / 24) for i in range(24))[12]
+    ends = []       # where blades stand free: said to be open, or wider than the machine and with hardly a turned shape round them
+    knives = [([x["at"]], lambda s, x=x: x["length"], x) for p in d["parts"] for x in p.get("shapes") or [] if x.get("type") == "knife"]
+    for ats, tip, sh in [(r[1], r[3], r[4]) for r in rows] + knives:
+        if not sh.get("spool"):
+            continue
+        ch = sh["chord"] if isinstance(sh["chord"], list) else [sh["chord"]]
+        w = 0.5 * max(ch) * abs(math.cos(math.radians(sum(sh["stagger"]) / 2 if "stagger" in sh else 90 - abs(sh.get("pitch", 0)))))
+        for a in ats:
+            free = sh.get("open") or tip(a) > trunk and sum(round_at(a - w + w * k / 4) > tip(a) for k in range(9)) < 4       # (a ship's screw is not its face)
+            if free and (a < s0 + 0.4 * (s1 - s0) or a > s0 + 0.6 * (s1 - s0)):
+                ends.append("start" if a < (s0 + s1) / 2 else "end")
+    if "end" in ends and "start" not in ends and said in ("start", "side"):
+        R.warn("face", "the reader sees the blades from behind: they stand free at the right end, and the page shows the machine from the left", "Leave face out, or write \"face\": \"end\": the opening page then looks at their front.")
+    elif "start" in ends and "end" not in ends and said == "end":
+        R.warn("face", "the reader sees the blades from behind: they stand free at the left end, and the page shows the machine from the right", "Leave face out, or write \"face\": \"start\": the opening page then looks at their front.")
+    got = said or (ends[0] if ends else None)
+    return None if got == "side" else got
+
+
 def size(R, rows, body):
     """the machine's size with its open blades; None when they are out of all proportion"""
     s0, s1, r1 = body

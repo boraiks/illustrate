@@ -58,6 +58,13 @@ Then ask, for example:
 illustrate a water pump
 ```
 
+## How to ask
+
+- Name the kind of machine precisely: "a two-slot toaster", "a hand-held hair dryer".
+- Name a real example if you have one in mind; the proportions then come from it.
+- Say what you want to see ("how it switches itself off") and who it is for ("for a seven-year-old").
+- The layout and the colours are fixed. The machine, its steps and its words are yours to steer.
+
 ## How it works
 
 - The agent writes one data file about the machine: its parts, its steps, its labels, and facts with their sources.

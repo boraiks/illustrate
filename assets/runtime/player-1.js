@@ -22,6 +22,8 @@ const LOOK = {
 };
 const UP = DATA.orientation === 'upright';
 if (UP) LOOK.view = LOOK.viewUp;
+// a machine with a face is shown from there (scripts/outline.py, FACES): the base view and how far it turns
+if (DATA.view && DATA.view.base) LOOK.view = (([az, el, azMin, azMax, elMin, elMax]) => Object.assign({}, LOOK.view, {az, el, azMin, azMax, elMin, elMax}))(DATA.view.base);
 /* the material roles a subject may use. Shading: c tint over the palette; val/off scale and lift the value; env
    share of airbrushed chrome; gloss soft .. crisp bands; spec crisp highlight; ao [radius where the depth shadow
    starts to lift, radius where it is gone, darkest, inner-face darkening], radii for a machine of radius AO_REF
@@ -1203,7 +1205,7 @@ function buildShape(part, sh){
     const n = sh.count, dih = sh.dihedral || [0], geos = [], root = sh.hub ?? sh.length*0.12;
     for (let k=0;k<n;k++){ const g = knifeGeo(root, sh.length, sh.chord, sh.thickness);
       g.rotateX((sh.pitch || 0)*D2R); g.rotateZ(dih[k % dih.length]*D2R); g.rotateY((k/n*360 + (sh.phase || 0))*D2R); g.translate(0, sh.at, 0); geos.push(g); }
-    put(mergeGeos(geos), sh.material); return;
+    put(mergeGeos(geos), sh.material); if (sh.spool) pickables[pickables.length - 1].userData.turning = true; return;
   }
   if (sh.type === 'toothed'){ put(toothedGeo(sh), sh.material); return; }
   if (sh.type === 'revolve'){ put(revolveGeo([sh.profile].concat(sh.holes || []).map((l, i) => orient(l, i === 0)), 0, TAU, sh.segments || 64, null), (sh.materials || [sh.material])[0]); return; }   // whole, and cut by the flat of a layer
@@ -1462,11 +1464,12 @@ let CAM = {az:AZ0, el:EL0};
 let az = AZ0, el = EL0, pan = 0, viewAnim = null;   // pan: where the view centres along the axis
 function viewDist(){   // a large hero eases back a little when turned toward the angles where it would reach the text
   const F = LOOK.view.fit, V = LOOK.view;
-  let ao = (az - AZ0)/D2R, eo = (el - EL0)/D2R;
+  const m = V.az > 0 ? -1 : 1, V0 = m > 0 ? V.azMin : -V.azMax, V1 = m > 0 ? V.azMax : -V.azMin;      // (mirrored when the other end faces the reader)
+  let ao = m*(az - AZ0)/D2R, eo = (el - EL0)/D2R;
   if (ZM.home){      // turned freely: as far back as at the end of the page's own range, all the way round without a jump
-    const away = (((ao - V.azMax) % 360) + 360) % 360, gap = 360 - (V.azMax - V.azMin), over = away < gap ? away/gap : -1;
-    if (over >= 0) return CAM_D*(1 + F[1]*clamp(eo, 0, V.elMax) + F[3]*clamp(-eo, 0, -V.elMin) + lerp(F[2]*(V.azMax - (F[4] ?? 18)), F[0]*(-3 - V.azMin), smooth(over)));
-    ao = away - gap + V.azMin; eo = clamp(eo, V.elMin, V.elMax);
+    const away = (((ao - V1) % 360) + 360) % 360, gap = 360 - (V1 - V0), over = away < gap ? away/gap : -1;
+    if (over >= 0) return CAM_D*(1 + F[1]*clamp(eo, 0, V.elMax) + F[3]*clamp(-eo, 0, -V.elMin) + lerp(F[2]*(V1 - (F[4] ?? 18)), F[0]*(-3 - V0), smooth(over)));
+    ao = away - gap + V0; eo = clamp(eo, V.elMin, V.elMax);
   }
   return CAM_D*(1 + F[0]*Math.max(0, -3 - ao) + F[1]*Math.max(0, eo) + F[2]*Math.max(0, ao - (F[4] ?? 18)) + F[3]*Math.max(0, -eo));
 }

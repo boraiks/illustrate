@@ -11,8 +11,10 @@ Q = "quantity name"
 SECTIONS = [
  ("top", "The file", [
   ("format", "\"illustrate/1\"", "required", "the format version"),
+  ("starter", "kind", "none", "written by scripts/start.py: the starter this file began as. A finished page may keep neither its texts and pictures nor most of its shapes"),
   ("orientation", "\"horizontal\" or \"upright\"", "\"horizontal\"", "upright: the axis stands up and s is the height from the base (a blender, a kettle); horizontal: the axis lies left to right"),
-  ("hangs", "true", "none", "an upright machine that hangs from above (a ceiling fan): no shadow under it"),
+  ("hangs", "true", "none", "an upright machine that hangs from above (a ceiling fan): seen from below, no shadow under it"),
+  ("face", "\"start\", \"end\" or \"side\"", "the end of its open blades, else side", "the end of a lying machine that a person looks at (a fan's blades, a dryer's mouth): start is s = 0, at the left. The page then opens with a three-quarter view of that end"),
   ("detail", "\"auto\" or \"off\"", "\"auto\"", "automatic detailing (seams, bolts, vents, grips, clamps); off keeps only what you wrote"),
   ("sidePictures", "\"book\" or \"scene\"", "\"book\"", "how the pictures in the boxes and on the fact card are drawn: pen and wash on bare paper, or the older little lit settings. ?side=scene or ?side=book after the page's address overrides it"),
   ("outsideStep", "\"faded\" or \"white\"", "\"faded\"", "how a step draws the parts it is not about: in their colours, paler, or as white paper held by ink lines, so that colour is left only on the parts in the step's zone. See What a step is not about"),
@@ -449,7 +451,7 @@ SECTIONS = [
  ("radius-between", "radius as {between, f, add}", [("between", "[wall, wall]", "required", ""), ("f", "0..1", "required", "fraction of the way across"), ("add", N, "0", "")], '{"between": ["hub", "tip"], "f": 0.5}'),
  ("flow-band", "flows[] through a passage", [
   ("id", "text", "required", ""), ("kind", "cold, gas, hot, liquid, electric, oil, smoke", "required", ""), ("rate", Q, "required", "how many and how fast"),
-  ("from", "s", "required", ""), ("to", "s", "required", ""), ("count", "16..400", "120", "streaks"), ("entry", "0..1", "1", "share that enters from outside"),
+  ("from", "s", "required", "where it comes in"), ("to", "s", "required", "where it leaves; lower than from for a flow that runs the other way, or down"), ("count", "16..400", "120", "streaks"), ("entry", "0..1", "1", "share that enters from outside"),
   ("speed", "table [[s, v], ...] or one number 0.05..10", "1", "bunching where slow"), ("inner", "table", "required", "inner radius"), ("outer", "table", "required", "outer radius"),
   ("heat", "object", "none", "a gas warming along the way"), ("parts", "list", "none", "parts that own or strengthen it"),
  ], '{"id": "air", "kind": "gas", "rate": "flow", "from": -2.5, "to": 25.5, "inner": [[-4, 0.2], [28, 0.25]], "outer": [[-4, 4.3], [26, 1.6]]}'),
@@ -474,7 +476,7 @@ SECTIONS = [
  ], '{"part": "compressor", "shape": "compStators", "fork": 2, "name": "Stator vanes"}'),
  ("step", "steps[]", [
   ("name", "1 to 2 words", "required", "under the thumbnail"), ("caption", "one sentence", "required", "follows from the step before"),
-  ("zone", "list of part ids", "required", "what the step is about; the rest ghosts"), ("camera", "[turn -12..22, tilt -5..5] degrees", "[0, 0]", "a small nudge"),
+  ("zone", "list of part ids", "required", "what the step is about; the rest ghosts"), ("camera", "[turn -12..22, tilt -5..5] degrees", "[0, 0]", "a small nudge (turn -22..12 with the face at the end)"),
   ("pan", "s, up to a fifth of the length", "0", "move the view along the axis"), ("cut", "{layer: [from, to]}", "none", "open a layer wider"),
   ("flows", "list", "none", "flows shown in this step"), ("marks", "list", "none", "red force and motion marks"),
   ("mark", "in, squeeze, heat, turn, out", "inferred", "the key mark of the automatic thumbnail"),

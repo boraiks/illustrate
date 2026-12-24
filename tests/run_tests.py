@@ -154,6 +154,90 @@ def rod_tests():
     return int(bool(bad or len(boxes) < 3))
 
 
+def face_tests():
+    """a machine shows its face, stands in the middle of the free room with labels on both sides, and a close-up's line goes
+    to what the close-up shows"""
+    import lens as LN
+    import outline as OL
+    failed = 0
+
+    def say(ok, text, why=""):
+        nonlocal failed
+        failed += not ok
+        print(("PASS" if ok else "FAIL") + "  face: " + text + ("" if ok else ": " + str(why)))
+    load = lambda n: json.loads((HERE / ("fixtures/%s.json" % n if "/" not in n else "../%s.json" % n)).read_text(encoding="utf-8"))
+    kept, fill = {}, validate.fill_of
+    validate.fill_of = lambda sc: kept.update(sc=sc) or fill(sc)
+    try:
+        for name, front in (("desk-fan", (0, 1, 0)), ("ceiling-fan", (0, -1, 0)), ("hand-pump", None)):
+            R, out = validate.validate(load(name))
+            if R.errors:
+                say(False, name, R.errors[0])
+                continue
+            if front:
+                eye = LN.reader_dir()
+                say(sum(a * b for a, b in zip(eye, front)) > (0.6 if name == "desk-fan" else 0.2), "the %s looks at the reader" % name.replace("-", " "), eye)
+            xs = [q[0] for cell in kept["sc"].views[0]["occ"].values() for q in cell]
+            texts = [validate.label_rect(out, l, l["slot"])[0] for l in out["labels"]] + [n["box"] for n in out.get("names", [])]
+            mid = (min(xs) + max(xs)) / 2
+            sides = [sum(r[2] < 640 for r in texts), sum(r[0] > 640 for r in texts)]
+            say(abs(mid - validate.MIDDLE) <= 62 and min([min(xs)] + [r[0] for r in texts]) < validate.ROOM[0] + 100 and min(sides) >= 2,
+                "the %s stands in the middle of the free room, with words on both sides" % name.replace("-", " "), (round(mid), sides))
+        air = next(f for f in validate.validate(load("ceiling-fan"))[1]["flows"] if f["id"] == "air")
+        say(air["from"] < air["to"] and air.get("back") is True, "air that is pushed down runs from the higher end to the lower one", air)
+        out = validate.validate(load("hand-pump"))[1]
+        L = out["steps"][0]["lens"]
+        say({q[-1] for q in L["points"]} == {"move piston"}, "the line of a close-up of the piston never goes to the handle", {q[-1] for q in L["points"]})
+        out = validate.validate(load("examples/kettle"))[1]
+        say(out["steps"][0]["lens"].get("zone") == ["base"], "the close-up of the kettle's plug leads to the base, not to the switch", out["steps"][0]["lens"].get("zone"))
+        # a thin wall that is not turned hides what is behind it
+        d = dict(load("examples/hair-dryer"), face="end")
+        d["steps"][4]["camera"] = [-10, 0]
+        R, out = validate.validate(d)
+        v, p = out["view"], next(n for n in out["names"] if n["name"] == "Mica supports")["to"][0]
+        cam = OL.Camera(v["center"], v["distance"], off=tuple(v.get("offset") or (0, 0)))
+        S, F_ = validate.Sight(out, OL.extent(out)), OL.Frame(out)
+        hid = [q for q in p if not S.sees(OL.loc(*F_.point(q)), "heater", cam, out["cut"]["layers"])]
+        say(p and not hid and not S.sees(OL.loc(2.43, 15.35, -159), "heater", cam, out["cut"]["layers"]), "a dryer's nozzle hides the heater's end inside it, and no name points through it", hid)
+    finally:
+        validate.fill_of = fill
+    return failed
+
+
+def starter_tests():
+    """every starter builds untouched, with one warning (that it is a draft), and its guide holds what its kind needs"""
+    import fields
+    import start
+    failed = 0
+    if sorted(start.KINDS) != sorted(p.stem for p in start.STARTERS.glob("*.json")):
+        print("FAIL  starters: the kinds and the files differ")
+        failed += 1
+    for k in start.KINDS:
+        d = start.load(k)
+        R, out = validate.validate(d)
+        why = R.errors[:1] or [w for w in R.warnings if "THIS IS A DRAFT" not in w] or ([] if len(R.warnings) == 1 else ["no word that it is a draft"]) or ([] if d.get("starter") == k else ["it does not name itself"]) \
+            or ([] if "starter" not in out else ["the page's data still names the starter"])
+        text = start.guide(k, "fan.json")
+        have = {t for t in start.used(d) if "**%s**" % start.rows_of(t)[0] in text}
+        lost = [t for t in start.used(d) if t not in have] + [h for h in start.KINDS[k][1] if "## " + h not in text] + ([] if "Skip `reference/spec.md`" in text[:1500] and "`fan.json`" in text[:2500] else ["the reading list at its top"])
+        n = len(text.encode("utf-8"))
+        if n > 80000:       # one reading: an agent's tools show about this much of a file at once
+            lost.append("it is %d bytes long" % n)
+        failed += bool(why or lost)
+        print(("FAIL" if why or lost else "PASS") + "  starters: %s builds as it is, and its guide holds its tables" % k + (": %s" % (why or lost) if why or lost else ""))
+    # the command: two files, and never over something that is there
+    import contextlib
+    import io
+    import tempfile
+    with tempfile.TemporaryDirectory() as t, contextlib.redirect_stdout(io.StringIO()) as said:
+        to = pathlib.Path(t) / "new" / "my-fan.json"
+        a, b, c = start.main(["", "hanging", str(to)]), start.main(["", "hanging", str(to)]), start.main(["", "kettle", str(to)])
+        ok = (a, b, c) == (0, 2, 2) and sorted(p.name for p in to.parent.iterdir()) == ["my-fan-guide.md", "my-fan.json"] and "my-fan.html" in (to.parent / "my-fan-guide.md").read_text(encoding="utf-8")
+        ok = ok and start.main(["", "--table", "loft"]) == 0 and "`sections`" in said.getvalue()
+    print(("PASS" if ok else "FAIL") + "  starters: the command writes two files, and refuses to write over one")
+    return failed + (not ok)
+
+
 def main():
     from concurrent.futures import ProcessPoolExecutor
     failed, seen, t0 = 0, {}, time.time()
@@ -164,7 +248,7 @@ def main():
         n = sum(x.startswith("=") for x in names) + 40
         lines, bare = [ex.submit(one, x) for x in names[:n]], [ex.submit(build_one, (x, {"names": None})) for x in NAMED]
         ready = dict([(x[1:] + "{}", r.result()[3]) for x, r in zip(names, lines) if x.startswith("=")] + [r.result() for r in bare])
-        longer = [ex.submit(aside, (t, ready)) for t in ("word_tests", "rod_tests", "name_tests", "lens_gate_tests", "window_tests", "line_tests", "runtime_checks", "mech_tests", "change_tests", "follow_tests", "steam_tests", "closeup_tests", "surround_tests", "hidden_tests", "system_tests")]
+        longer = [ex.submit(aside, (t, ready)) for t in ("word_tests", "rod_tests", "face_tests", "starter_tests", "name_tests", "lens_gate_tests", "window_tests", "line_tests", "runtime_checks", "mech_tests", "change_tests", "follow_tests", "steam_tests", "closeup_tests", "surround_tests", "hidden_tests", "system_tests")]
         lines += [ex.submit(one, x) for x in names[n:]]
         for line, bad, sets, _ in (r.result() for r in lines):
             print(line, flush=True)

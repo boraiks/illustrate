@@ -284,14 +284,14 @@ function wallHit(S, o, d, far){   // how far along the ray (o + t*d, in the mach
 }
 function anchorVisible(id, wpt){
   const turnedWalls = shells.filter(S => S.loops);
-  if (!stillThings){ const own = new Set(); turnedWalls.forEach(S => { own.add(S.mesh); own.add(S.cap); }); stillThings = pickables.filter(o => !o.isInstancedMesh && !own.has(o)); }
+  if (!stillThings){ const own = new Set(); turnedWalls.forEach(S => { own.add(S.mesh); own.add(S.cap); }); stillThings = pickables.filter(o => !o.isInstancedMesh && !own.has(o) && !(DATA.view && DATA.view.base && o.userData.turning)); }      // (single blades that turn before a face hide nothing for long)
   const dir = wpt.clone().sub(camera.position), dist = dir.length(); dir.normalize(); let mine = Infinity, other = Infinity;
   sightM = (sightM || new T.Matrix4()).copy(engine.matrixWorld).invert(); const o = camera.position.clone().applyMatrix4(sightM), d = dir.clone().transformDirection(sightM);
   for (const S of turnedWalls){ const m0 = Array.isArray(S.mesh.material) ? S.mesh.material[0] : S.mesh.material, glass = !!(m0.userData && m0.userData.clear), seeThrough = glass || (S.outer && !shellPick);
     if (S.id !== id && seeThrough) continue; if (S.id === id && S.outer && !shellPick && !glass) continue; const t = wallHit(S, o, d, dist + 1); if (S.id === id) mine = Math.min(mine, t); else other = Math.min(other, t); if (other < dist - 0.5 && mine > other && S.id !== id && !turnedWalls.some(Q => Q.id === id)) return false; }
   ray.set(camera.position, dir); ray.near = 0; ray.far = dist + 1;
   for (const h of ray.intersectObjects(stillThings, false)){
-    if (cutAway(h)) continue;
+    if (!h.object.visible || cutAway(h)) continue;
     const m0 = Array.isArray(h.object.material) ? h.object.material[0] : h.object.material, glass = !!(m0 && m0.userData && m0.userData.clear);
     if (h.object.userData.part === id && (glass || blocks(h.object))){ mine = Math.min(mine, h.distance); break; }
     if (glass || !blocks(h.object)) continue;   // what stands behind glass can be seen
@@ -514,10 +514,10 @@ void main(){
   const colOf = {}; FLOWS.forEach(fl => { colOf[fl.id] = new T.Color(F.col[fl.kind] || F.col.cold); });
   return {
     mesh,
-    advance(dt){ P.forEach(p => { const L = lanes[p.ln]; p.s += dt*6*(Q[L.fl.rate] || 0)*interp(L.v, p.s); if (p.s > L.s1) p.s = L.s0 + (p.s - L.s1) % (L.s1 - L.s0); }); },
+    advance(dt){ P.forEach(p => { const L = lanes[p.ln]; p.s += dt*6*(Q[L.fl.rate] || 0)*interp(L.v, p.s)*(L.fl.back ? -1 : 1); if (p.s > L.s1) p.s = L.s0 + (p.s - L.s1) % (L.s1 - L.s0); else if (p.s < L.s0) p.s = L.s1 - (L.s0 - p.s) % (L.s1 - L.s0); }); },
     draw(){
       P.forEach((p, i) => {
-        const L = lanes[p.ln], fl = L.fl, v = interp(L.v, p.s), s1 = p.s, s0 = p.s - F.len*v, rate = Q[fl.rate] || 0;
+        const L = lanes[p.ln], fl = L.fl, v = interp(L.v, p.s), s1 = p.s, s0 = p.s - F.len*v*(fl.back ? -1 : 1), rate = Q[fl.rate] || 0;
         // spread: streaks side by side across a wide pipe, in the plane that faces the reader
         const pt = L.at && fl.spread ? s => { const q = L.at(s), e = L.at(Math.min(s + 0.1, L.s1)), b = L.at(Math.max(s - 0.1, L.s0)), x = e[0] - b[0], y = e[1] - b[1], l = Math.hypot(x, y) || 1, w = fl.spread*p.f; return [q[0] - y/l*w, q[1] + x/l*w, q[2]]; } : L.at ? L.at : s => { const b = L.band(s), r = b[0] + (b[1] - b[0])*p.f, w = LOFT_WARP(s, r/Math.max(b[1], 1e-6), p.ph);
           return w || [r*Math.sin(p.ph), s, r*Math.cos(p.ph)]; };

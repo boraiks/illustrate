@@ -1,0 +1,11 @@
+{
+ "about": "the same for the usual view from the side",
+ "base": "../tests/fixtures/desk-fan",
+ "warn": "the reader sees the blades from behind",
+ "patch": [
+  {
+   "set": "face",
+   "value": "side"
+  }
+ ]
+}

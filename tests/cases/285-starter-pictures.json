@@ -1,0 +1,11 @@
+{
+ "about": "nor its cardboard boxes",
+ "base": "../starters/open-blades",
+ "expect": "the picture is still the starter's cardboard box",
+ "patch": [
+  {
+   "set": "meta/title",
+   "value": "Desk fan"
+  }
+ ]
+}

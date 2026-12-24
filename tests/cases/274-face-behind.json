@@ -1,0 +1,11 @@
+{
+ "about": "a fan told to show its left end is seen from behind: warned about",
+ "base": "../tests/fixtures/desk-fan",
+ "warn": "the reader sees the blades from behind",
+ "patch": [
+  {
+   "set": "face",
+   "value": "start"
+  }
+ ]
+}

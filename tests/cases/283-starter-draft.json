@@ -1,0 +1,6 @@
+{
+ "about": "an untouched starter is a draft: it builds, and says loudly what it is",
+ "base": "../starters/open-blades",
+ "warn": "THIS IS A DRAFT, NOT A PAGE TO SHOW",
+ "patch": []
+}

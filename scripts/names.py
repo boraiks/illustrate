@@ -233,6 +233,27 @@ def swept(d, F, st, box):
     return False
 
 
+def met(d, F, st, paths, spans):
+    """does a line that goes with a moving part come across one of these lines of a name, anywhere it is shown?"""
+    m = d.get("_move")
+    ride = [(P, a) for P, a in st["ride"] if a and len(a) > 3 and str(a[3]).startswith("move ")] if m and st.get("stand") else []
+    sp = (spans or {}).get("lens")
+    if not ride:
+        return False
+    try:
+        for v in MV.whole(m, st["stand"][-1]):
+            MV.use(d, v)
+            for P, a in ride:
+                if P is st.get("eye") and sp and not sp[0] - 0.05 <= v[a[3][5:]] <= sp[1] + 0.05:      # (the magnifier's line fades out there)
+                    continue
+                Q = P[:-1] + [st["cam"].project([OL.spot(F, a)])[0] or P[-1]]
+                if any(RO.line_gap(Q, x) < 4 for x in paths):
+                    return True
+    finally:
+        MV.use(d, st["stand"][-1])
+    return False
+
+
 def span(V, d, F, st, world, box, P, a, ride, sees):
     """how far a name's line stays right as its part moves: None for all the way (or when it stands still), else [from, to]"""
     if not a or len(a) < 4 or not str(a[3]).startswith("move "):
@@ -256,7 +277,7 @@ def place(V, R, d, center, dist, off, scene, states, sight):
     if not names:
         d.pop("names", None)
         return
-    F, M = OL.Frame(d), SPEC["clear"]
+    F, M = OL.Frame(d), SPEC["clear"] + (4 if OL.ORIENT["both"] else 0)       # (beside the machine the streaks of a flow come close)
     cuts0 = (d.get("cut") or {}).get("layers") or {}
     sight, base = Eye(sight, d), OL.Camera(center, dist, off=off)
     title = {p["id"]: p.get("name", p["id"]) for p in d["parts"]}
@@ -438,6 +459,8 @@ def place(V, R, d, center, dist, off, scene, states, sight):
                     else:
                         riding += tied
                     MX.use(d, st.get("theta"))
+            if res and st.get("stand") and met(d, F, st, res[0], routes[key].get("spans")):
+                res = None
             if res and st.get("stand"):
                 end = [(P, next((e["a"] for g in E for e in g if e["p"] == P[-1]), None)) for P in res[0]]
                 w_ = [span(V, d, F, st, world, r, P, a, [q for q in end if q[0] is not P] + st["ride"], lambda b, j=j: (sight.at(pieces[j][0]) if pieces[j] and pieces[j][0] else sight).sees(OL.spot(F, b), names[j]["part"], st["cam"], st["cuts"])) for P, a in end]

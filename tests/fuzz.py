@@ -22,7 +22,7 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, str(ROOT / "scripts"))
 
 EXAMPLES = ["ducted-fan", "hair-dryer", "water-pump", "blender", "jet-engine", "kettle", "petrol-engine", "submarine", "../tests/fixtures/toaster", "../tests/fixtures/steam-engine", "../tests/fixtures/steam-both-sides",
-            "../tests/fixtures/desk-fan", "../tests/fixtures/ceiling-fan", "../tests/fixtures/hand-pump"]
+            "../tests/fixtures/desk-fan", "../tests/fixtures/ceiling-fan", "../tests/fixtures/hand-pump", "../starters/jar", "../starters/hanging"]
 OTHER = [None, True, False, 0, -1, 1e6, 0.5, -3.7, "", "x", "word " * 60, [], {}, [1, 2], [[0, 0]], [[0, 0, 0]], {"a": 1}, "\u2603\U0001F600", "<b>x</b>"]
 
 
@@ -465,7 +465,7 @@ def main(argv):
     per = int(argv[argv.index("--per") + 1]) if "--per" in argv else 150
     seed = int(argv[argv.index("--seed") + 1]) if "--seed" in argv else 1
     jobs = int(argv[argv.index("--jobs") + 1]) if "--jobs" in argv else max(2, (mp.cpu_count() or 4) - 2)
-    rnd = random.Random(seed)
+    rnd, turn = random.Random(seed), random.Random(seed + 1)
     tasks = []
     for name in EXAMPLES:
         base = json.loads((ROOT / "examples" / (name + ".json")).read_text(encoding="utf-8"))
@@ -477,6 +477,9 @@ def main(argv):
                 desc += " + outsideStep %s" % json.dumps(m["outsideStep"])
             if rnd.random() < 0.3 or desc.startswith("as it is"):
                 desc += system_variant(m, rnd)
+            if turn.random() < 0.15:        # the end that faces the reader
+                m["face"] = turn.choice(["start", "end", "end", "side", "front", True, None, ["end"]])
+                desc += " + face %s" % json.dumps(m["face"])
             tasks.append((name, i, m, desc))
     t0 = time.time()
     res = []

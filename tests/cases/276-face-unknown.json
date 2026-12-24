@@ -1,0 +1,11 @@
+{
+ "about": "a face is one of the two ends, or the side",
+ "base": "../tests/fixtures/desk-fan",
+ "expect": "face is \"start\"",
+ "patch": [
+  {
+   "set": "face",
+   "value": "front"
+  }
+ ]
+}

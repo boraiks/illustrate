@@ -1,0 +1,11 @@
+{
+ "about": "a flow that ends where it begins",
+ "base": "../tests/fixtures/ceiling-fan",
+ "expect": "begins and ends at the same s",
+ "patch": [
+  {
+   "set": "flows/0/to",
+   "value": 7
+  }
+ ]
+}

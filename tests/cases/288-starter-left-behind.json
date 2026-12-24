@@ -1,0 +1,11 @@
+{
+ "about": "a finished page of its own may name the starter it began as",
+ "base": "hair-dryer",
+ "expect": "pass",
+ "patch": [
+  {
+   "set": "starter",
+   "value": "round"
+  }
+ ]
+}
