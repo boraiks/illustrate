@@ -2252,8 +2252,8 @@ def check_words(R, d):
 def tie_of(sh):
     """the moving body a shape belongs to, as the fourth member of a point on it: (body,), or () when it stands still"""
     q = sh.get("_mech")
-    if not q or not q[0].moves(q[1]) or q[1].startswith("spool ") and sh["type"] in ("revolve", "lathe", "gear"):
-        return ()           # a wheel looks the same as it turns: a line to its rim may stand still
+    if not q or not q[0].moves(q[1]) or q[1].startswith("spool ") and sh["type"] in ("revolve", "lathe", "gear", "toothed", "coil"):
+        return ()           # a wheel looks the same as it turns, and so do a ring of teeth and a groove wound round the shaft: a line there may stand still
     return (q[1],)
 
 
@@ -2261,7 +2261,13 @@ def round_of(m, stretch):
     """the crank angles at which riding lines are looked at: every 5 degrees of a step's own stretch, every 10 of a whole cycle, at least"""
     a, b = stretch or (0, m.cyc)
     n = max(36, math.ceil((b - a) / (5 if stretch else 10)))
-    return [a + (b - a) * i / n for i in range(n + 1)]
+    if m.laps == 1:
+        return [a + (b - a) * i / n for i in range(n + 1)]
+    # a geared shaft stands elsewhere when the crank comes round again: through all the cycles until it is back (360 angles do)
+    if stretch:
+        return [a + (b - a) * i / n + m.cyc * k for k in range(min(m.laps, 12)) for i in range(n + 1)]
+    n = min(n * m.laps, 360)
+    return [a + (b - a) * m.laps * i / n for i in range(n + 1)]
 
 
 def swing(d, F, cam, tied, world, thetas, lens=None, titles=None, lens_at=None, seen=None, yields=False):
@@ -2930,7 +2936,7 @@ def route_lines(R, d, ext, center, dist, off, slots, scene=None, free=()):
                 MX.use(d, None)
                 if swap:
                     return swap
-                R.err("labels", "on %s, as the crank passes %d degrees, %s. The build tried other points of %s that the reader sees" % (where, round(r[0]), r[1], say), help_)
+                R.err("labels", "on %s, as the crank passes %d degrees, %s. The build tried other points of %s that the reader sees" % (where, round(r[0] % d["_mech"].cyc), r[1], say), help_)
                 return states, sight
         spans = None
         if mv:      # first a way that serves the whole travel, then one between the places where this view rests, then those places alone

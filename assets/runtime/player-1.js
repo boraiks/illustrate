@@ -1554,10 +1554,11 @@ function motionStep(dt){
 // the crank: at its own speed on the open page, by hand while the machine is off, and stroke by stroke in a step
 function crankOn(dt){
   const S = SPOOLS[MECH.driver], w = (Q[S.speed] || 0)*S.max, st = stepIdx >= 0 && !overview && !opening && eng.fuelOn ? STEPS[stepIdx] : null;
-  if (hand && HAND && SPOOLS[HAND.spool] === S) MECH.set(S.angle/D2R/S.dir);
+  const a = S.angle, byHand = hand && HAND && SPOOLS[HAND.spool] === S;
+  if (byHand) MECH.to(a/D2R/S.dir);
   else if (RM) MECH.set(MECH.ref(st));
   else MECH.advance(st && st.crank ? st.crank : null, dt, w, 0.75 + 0.9*Math.abs(Q[S.speed] || 0));
-  S.angle = MECH.theta()*D2R*S.dir;
+  S.angle = MECH.theta()*D2R*S.dir; if (byHand) hand.target += S.angle - a;      // (what the hand pulls to begins again with the cycle too)
 }
 function settleQuantities(){ QORDER.forEach(k => { Q[k] = HOLD && HOLD[k] !== undefined ? HOLD[k] : qTarget(QDEF[k]); }); }
 settleQuantities();

@@ -75,7 +75,7 @@
   {"id": "power", "kind": "electric", "rate": "run", "count": 46, "path": [[14.4, -2, 90], [14.6, -0.4, 90], [14.1, 1.1, 90], [12.315, 2, 87.21], [9.619, 3.1, 86.42], [7.841, 3.4, 84.14], [4.669, 2.7, 80.13], [3.667, 2.7, 79], [2.6, 3.1, 67.38], [0.854, 3.1, 69.44]], "parts": [{"part": "switch"}, {"part": "brushes"}]},
   {"id": "air", "kind": "cold", "rate": "run", "count": 80, "spread": 0.3, "path": [[4.952, -0.5, 46.64], [2.973, 1.4, 42.27], [2.341, 2.4, -19.98], [2.506, 6, -28.61], [2.6, 8.2, -22.62], [2.9, 9.4, 0], [4.46, 10.1, 19.65], [6.093, 10.6, 23.2]], "parts": [{"part": "fan"}]}],
 "labels": [
-  {"part": "bit", "text": "Its sharp tip cuts, and its grooves carry the shavings out.", "anchors": [[2.05, 20.7, -78], [2.05, 21.2, -78], [1.95, 20.4, -70]]},
+  {"part": "bit", "text": "Its sharp tip cuts, and its grooves carry the shavings out.", "anchors": [[2.065, 20.866, -101.3], [2.05, 20.7, -78], [1.95, 20.4, -70]]},
   {"part": "chuck", "text": "Three steel jaws close on the bit and hold it tight."},
   {"part": "gears", "text": "A small gear turns a big one: slower, but much stronger.", "anchors": [[3.05, 12, -88], [2.9, 12, -75]]},
   {"part": "fan", "text": "Draws air through the case to keep the motor cool.", "anchors": [[2.6, 8.88, -80], [2.6, 8.88, -65]]},

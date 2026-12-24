@@ -581,7 +581,7 @@ def main():
         n = sum(x.startswith("=") for x in names) + 40
         lines, bare = [ex.submit(one, x) for x in names[:n]], [ex.submit(build_one, (x, {"names": None})) for x in NAMED]
         ready = dict([(x[1:] + "{}", r.result()[3]) for x, r in zip(names, lines) if x.startswith("=")] + [r.result() for r in bare])
-        longer = [ex.submit(aside, (t, ready)) for t in ("word_tests", "rod_tests", "face_tests", "height_tests", "starter_tests", "quote_tests", "name_tests", "lens_gate_tests", "window_tests", "line_tests", "runtime_checks", "mech_tests", "change_tests", "follow_tests", "steam_tests", "closeup_tests", "surround_tests", "hidden_tests", "system_tests")]
+        longer = [ex.submit(aside, (t, ready)) for t in ("word_tests", "rod_tests", "face_tests", "height_tests", "starter_tests", "quote_tests", "name_tests", "lens_gate_tests", "window_tests", "line_tests", "runtime_checks", "mech_tests", "turning_tests", "change_tests", "follow_tests", "steam_tests", "closeup_tests", "surround_tests", "hidden_tests", "system_tests")]
         lines += [ex.submit(one, x) for x in names[n:]]
         for line, bad, sets, _ in (r.result() for r in lines):
             print(line, flush=True)
@@ -841,6 +841,49 @@ def mech_tests():
     bad += say(kept.exists() and json.loads(kept.read_text(encoding="utf-8")) == want, "tests/fixtures/engine-poses.json, by which the page is checked, is what the build works out today (else: run with --fixtures)")
     n = sum(1 for r in engine["routes"].values() for P in r["labels"] if P)
     bad += say(n >= 6 * 7, "nearly every label keeps its line in every view (%d lines in %d views)" % (n, len(engine["routes"])))
+    return bad
+
+
+def turning_tests():
+    """a shaft that the crank's cycle does not bring back to where it began (a small gear on a big one) still turns on and on"""
+    import copy
+    import math
+    import shutil
+    import subprocess
+    import mech as MX
+    bad = 0
+
+    def say(ok, what):
+        print(("PASS" if ok else "FAIL") + "  turning: " + what)
+        return not ok
+    load = lambda p: json.loads((ROOT / p).read_text(encoding="utf-8"))
+    drill, engine = load("examples/electric-drill.json"), load("examples/petrol-engine.json")
+    odd = copy.deepcopy(drill)
+    odd["links"]["reduction"]["teeth"] = [9, 31]
+    m = {k: MX.Mech(d) for k, d in (("drill", drill), ("engine", engine), ("odd", odd), ("starter", load("starters/hand-tool.json")))}
+    bad += say([m[k].laps for k in ("drill", "engine", "odd", "starter")] == [4, 1, 31, 4], "the cycles until every shaft is back are counted (%s)" % ", ".join("%s %d" % (k, v.laps) for k, v in m.items()))
+    # the checks look at every place such a shaft comes to, not at the first cycle's share of it
+    def widest(k, spool, angles):
+        at_ = sorted((m[k].rate[spool] * th) % 360 for th in angles)
+        return max(b - a for a, b in zip(at_, at_[1:] + [at_[0] + 360]))
+    gaps = {k: widest(k, "slow", validate.round_of(m[k], None)) for k in ("drill", "odd")}
+    bad += say(max(gaps.values()) <= 15 and len(validate.round_of(m["odd"], None)) <= 361, "lines are looked at all the way round the slow shaft (widest gap %.1f degrees)" % max(gaps.values()))
+    bad += say(widest("drill", "slow", validate.round_of(m["drill"], [0, 180])) <= 60, "in a step that shows a part of the turn, too")
+    way = lambda P: math.degrees(math.atan2(P[0][0][2], P[0][2][2])) % 360
+    seen = sorted(way(P) for P in m["drill"].poses("spool slow", True))
+    bad += say(max(b - a for a, b in zip(seen, seen[1:] + [seen[0] + 360])) <= 360 / MX.SWEEP + 1e-6, "and so is the room it takes")
+    if not shutil.which("node"):
+        print("PASS  turning: the page's own motion was not run (no node here)")
+        return bad
+    runs = {}
+    for k, p in (("drill", "examples/electric-drill.json"), ("engine", "examples/petrol-engine.json")):
+        r = subprocess.run(["node", str(HERE / "turning.mjs"), str(ROOT / p), "60"], capture_output=True, text=True, encoding="utf-8")
+        runs[k] = [json.loads(x) for x in r.stdout.splitlines()] if r.returncode == 0 else None
+        if not runs[k]:
+            print(r.stderr[-600:])
+    even = lambda o: all(abs(b - a) < 1e-3 and abs(t) > 1 for t, a, b in o.values())
+    bad += say(all(r and even(r[0]) for r in runs.values()), "on the page every shaft goes the same way by the same step in each frame of a minute (%s)" % ", ".join("%s %.1f turns" % (s, o[0]) for r in runs.values() if r for s, o in r[0].items()))
+    bad += say(all(r and all(max(abs(a), abs(b)) < 5 + 1e-3 for _, a, b in r[1].values()) for r in runs.values()), "turned on and back again, none of them jumps where the cycle ends")
     return bad
 
 

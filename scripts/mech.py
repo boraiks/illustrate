@@ -86,6 +86,7 @@ def scope(R, d):
 
 STATES = ("none", "air", "mixture", "squeezed", "fire", "burnt", "steam", "spent")
 SWEEP = 24          # poses that stand for a whole cycle when the room it takes is measured
+LAPS = 40           # a geared shaft that is not back where it began after so many cycles counts as never back
 
 
 def cross(a, b):
@@ -228,6 +229,11 @@ class Mech:
                     else:
                         self.rate[b] = k.get("dir", 1) * abs(self.rate[a]) * k["ratio"]
                     self.off[b] = 0.0
+        # a geared shaft need not be back where it began when the crank's cycle ends (8 teeth on 32: a quarter turn). over: those
+        # that are not; laps: after so many cycles every shaft is back at once. The page counts the cycles in the same way
+        turns = {s: r * self.cyc / 360.0 for s, r in self.rate.items()}
+        self.over = {s for s, t in turns.items() if abs(t - round(t)) > 1e-6}
+        self.laps = next((n for n in range(1, LAPS) if all(abs(n * turns[s] - round(n * turns[s])) < 1e-6 for s in self.over)), LAPS)
 
     def __deepcopy__(self, memo):
         return self
@@ -327,7 +333,9 @@ class Mech:
     def poses(self, key, sweep):
         if not sweep or not self.moves(key):
             return [self.pose(key)]
-        return [self.pose(key, self.start + self.cyc * i / SWEEP) for i in range(SWEEP)]
+        s = key[6:] if key.startswith("spool ") else None
+        w = 360.0 / abs(self.rate[s]) if s in self.over else self.cyc         # a shaft that the cycle leaves elsewhere: a whole turn of its own
+        return [self.pose(key, self.start + w * i / SWEEP) for i in range(SWEEP)]
 
 
 def attach(d):
@@ -780,8 +788,9 @@ def _collisions(R, d, m, nodes, size):
     # the crank, its rod and the piston stand the same way again after one turn; only what the cams move needs the second
     once = {k for x, y in slid for k in (x, x + ".rod", "spool " + y["crank"])}
     same = {id(n) for n in nodes if n.key in once or not m.moves(n.key)}
-    for i in range(N):
-        th = m.start + m.cyc * i / N
+    late = min(N * (m.laps - 1), 168)       # geared shafts that are not back after one cycle: on through the cycles that follow
+    for i in range(N + late):
+        th = m.start + (m.cyc * i / N if i < N else m.cyc + m.cyc * (m.laps - 1) * (i - N) / late)
         cache = {}
 
         def placed(n):

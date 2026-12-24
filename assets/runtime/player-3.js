@@ -519,8 +519,8 @@ function sweepLines(turned){
   const travel = name => { const v0 = Object.values(MOVERS).map(M0 => M0.v), put = f => { Object.values(MOVERS).forEach((M0, i) => { M0.v = f(M0, i); M0.g.matrix.copy(moverPose(M0.mv, M0.v)); M0.each.forEach(g => g(M0.v)); }); engine.updateMatrixWorld(true); rideLines(); };
     [...new Set(Object.values(MOVERS).map(M0 => M0.mv.by))].forEach(by => { for (let u=0;u<=20;u++){ put((M0, i) => M0.mv.by === by ? u/20 : v0[i]); out.travel = (out.travel || 0) + 1; lineProblems().forEach(p => out.problems.push(name + ', ' + by + ' at ' + (u/20).toFixed(2) + ': ' + p)); } }); put((M0, i) => v0[i]); };
   // the lines that go with moving parts, all the way through the turn that this state shows
-  const round = name => { const t0 = MECH.theta(), S = !opening && !overview && stepIdx >= 0 && eng.fuelOn ? STEPS[stepIdx] : null, R = S && S.crank || [0, MECH.cyc], to = th => { MECH.set(th); updateModel(0); engine.updateMatrixWorld(true); rideLines(); };
-    for (let i=0;i<36;i++){ to(R[0] + (R[1] - R[0])*i/36); out.crank = (out.crank || 0) + 1; lineProblems().forEach(p => out.problems.push(name + ', crank at ' + Math.round(MECH.theta()) + ': ' + p)); } to(t0); };
+  const round = name => { const t0 = MECH.theta(), n0 = MECH.gone(), S = !opening && !overview && stepIdx >= 0 && eng.fuelOn ? STEPS[stepIdx] : null, R = S && S.crank || [0, MECH.cyc], to = (th, n) => { MECH.set(th, n); updateModel(0); engine.updateMatrixWorld(true); rideLines(); };
+    for (let n=0;n<Math.min(MECH.laps, 8);n++) for (let i=0;i<36;i++){ to(R[0] + (R[1] - R[0])*i/36, n); out.crank = (out.crank || 0) + 1; lineProblems().forEach(p => out.problems.push(name + ', crank at ' + Math.round(MECH.theta()) + ': ' + p)); } to(t0, n0); };
   // hidden: the part cannot be seen in that state, so there is nothing to point at; dropped: it can, but no clean way leads there
   const count = (name, id, P, seen) => { if (!seen){ out.hidden++; return; } const plain = !/turned|cutaway/.test(name); [out].concat(plain ? [out.plain] : []).forEach(o => { if (!P) o.dropped.push(name + ': ' + id); else o[['straight', 'one', 'two'][P.length - 2]]++; }); };
   const base = () => { az = CAM.az; el = CAM.el; pan = 0; };
@@ -537,8 +537,8 @@ function sweepLines(turned){
     overview = false; settle(0); setStepCut(-1, true); if (LENS) LENS.jump(-1); applyCut(c); go('off', stepView(-1)); });
   pinned = pin0; restore(saved); placeLines(); return out;
 }
-function snapshot(){ return {lever:eng.lever, fuelOn:eng.fuelOn, q:Object.assign({}, Q), step:stepIdx, cut:cutS, az, el, pan, opening, overview, crank:MECH ? MECH.theta() : 0, movers:Object.values(MOVERS).map(M0 => M0.v)}; }
-function restore(s){ if (MECH){ MECH.set(s.crank); SPOOLS[MECH.driver].angle = s.crank*D2R*SPOOLS[MECH.driver].dir; } opening = s.opening; overview = s.overview; eng.lever = s.lever; eng.fuelOn = s.fuelOn; Object.assign(Q, s.q); az = s.az; el = s.el; pan = s.pan; cutS = s.cut; $('cut').value = s.cut*1000; setStepUI(s.step); setStepCut(s.overview ? -1 : s.step, true); if (LENS) LENS.jump(s.step); applyCut(s.cut); drawLever(); bump(); if (RIDERS){ Object.values(MOVERS).forEach((M0, i) => { M0.v = s.movers[i]; }); updateMovers(0); } }
+function snapshot(){ return {lever:eng.lever, fuelOn:eng.fuelOn, q:Object.assign({}, Q), step:stepIdx, cut:cutS, az, el, pan, opening, overview, crank:MECH ? MECH.theta() : 0, gone:MECH ? MECH.gone() : 0, movers:Object.values(MOVERS).map(M0 => M0.v)}; }
+function restore(s){ if (MECH){ MECH.set(s.crank, s.gone); SPOOLS[MECH.driver].angle = s.crank*D2R*SPOOLS[MECH.driver].dir; } opening = s.opening; overview = s.overview; eng.lever = s.lever; eng.fuelOn = s.fuelOn; Object.assign(Q, s.q); az = s.az; el = s.el; pan = s.pan; cutS = s.cut; $('cut').value = s.cut*1000; setStepUI(s.step); setStepCut(s.overview ? -1 : s.step, true); if (LENS) LENS.jump(s.step); applyCut(s.cut); drawLever(); bump(); if (RIDERS){ Object.values(MOVERS).forEach((M0, i) => { M0.v = s.movers[i]; }); updateMovers(0); } }
 function settle(lever){ eng.leverAnim = null; setLever(lever, true); settleQuantities(); if (RIDERS){ Object.values(MOVERS).forEach(M0 => { M0.v = -1; }); updateMovers(0); engine.updateMatrixWorld(true); } }
 function checkAll(noLines){
   const saved = snapshot(), out = [];
