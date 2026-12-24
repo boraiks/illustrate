@@ -206,8 +206,8 @@ def face_tests():
 
 
 def height_tests():
-    """a drawing as wide as the page allows stands in the middle of the room between the labels above it and the step
-    thumbnails, not at the highest place it fits; one that does not stand high is left where it is"""
+    """the machine stands in the middle of the free stage, across and up and down, as near as it fits, and is drawn hardly
+    smaller for it; a cord or a mast does not count as its middle; a framing that is given is kept"""
     failed, kept, settle = 0, [], validate.settle
 
     def say(ok, text, why=""):
@@ -235,8 +235,25 @@ def height_tests():
         say(old[4] == new[4], "and its labels stay in their places", (old[4], new[4]))
         out = built("vacuum-cleaner")
         say(out["view"]["distance"] == 155.221 and out["view"]["offset"][1] > 0, "the vacuum cleaner comes down too, as large as it was", out["view"])
-        out = built("ducted-fan")
-        say((out["view"].get("offset") or [0, 0])[1] == -30, "a drawing near the middle stays where it is", out["view"])
+        for n, across, down in (("ducted-fan", 24, 10), ("blender", 10, 16), ("kettle", 10, 10), ("submarine", 10, 10), ("electric-drill", 10, 10)):
+            out = BUILT[n + "{}"] = validate.validate(json.loads((ROOT / "examples" / (n + ".json")).read_text(encoding="utf-8")))[1]
+            old, new = kept[-1]
+            dx, dy = validate.off_middle(out, new[3], new[4])
+            say(abs(dx) <= across and abs(dy) <= down and new[1] <= old[1] * 1.0501, "%s stands in the middle of the free stage" % n, (round(dx), round(dy), old[1], new[1]))
+            say(math.hypot(dx, dy) <= math.hypot(*validate.off_middle(out, old[3], old[4])) + 0.01, "%s is no further from the middle than the first search left it" % n)
+        # a body of 40 x 20 cells, and what hangs on it
+        page = lambda cells: {q: [(q[0] * 8 + 4, q[1] * 8 + 4, "case")] for q in cells}
+        body = {(x, y) for x in range(40, 80) for y in range(30, 50)}
+        at = lambda more: validate.heart(page(body | more))
+        bare, cord = at(set()), at({(60, y) for y in range(50, 80)})
+        say(math.dist(bare, (480, 320)) < 1e-6, "the middle of a plain body is its middle", bare)
+        say(abs(cord[0] - bare[0]) < 4 and cord[1] - bare[1] < 12, "a long cord hardly moves it", cord)
+        grip = at({(x, y) for x in range(46, 56) for y in range(50, 74)})
+        say(20 < grip[1] - bare[1] < 72, "a grip moves it a part of the way to the middle of the outline (96 px)", grip)
+        say(len(validate.silhouette(page({(x, y) for x, y in body if x in (40, 79) or y in (30, 49)}))) == len(body), "what an outline encloses counts as the machine")
+        far = page(body)
+        far[(5, 5)] = [(44, 44, "flow air")]
+        say(validate.heart(far) == bare, "and what flows past it does not count", validate.heart(far))
         out = built("jet-engine")
         say(out["view"] == {"center": 19.4, "distance": 156.7}, "a framing that is given is kept", out["view"])
     finally:
@@ -1325,7 +1342,7 @@ def name_tests():
     points = next(x for x in built("blender")["names"] if x["name"] == "Lid")["to"][0][:3]
     pair, first = [{"part": "lid", "name": "Lid", "anchors": points}, {"part": "lid", "name": "Rim", "anchors": points}], []
     for q in (pair, pair[::-1]):
-        NM.SPEC = dict(keep, area=[738, 770, 60, 84])
+        NM.SPEC = dict(keep, area=[768, 800, 60, 84])
         try:
             out = validate.validate(dict(load("blender"), names=q))[1]
         finally:

@@ -1444,7 +1444,12 @@ def slots_found_later(R):
 
 
 ROOM = (300, 1030)          # the free room between the left column and the right one
-MIDDLE, OFF_MIDDLE = 658, 32        # its middle; a drawing this close to it stands in the middle
+MIDDLE = 660        # its middle
+NEAR = 10           # so few px from the middle, across or up and down, is in the middle: for less, nothing moves that way
+TRIM = 0.05         # so much of a machine's silhouette, on each side, is not counted in its outline: a cord, a mast, a tip
+SHRINK = (1.0, 1.01, 1.02, 1.03, 1.04, 1.05)        # how much smaller a machine may be drawn to stand nearer the middle
+LONGER = 1.25       # how much longer the labels' lines may get for it, all together; what runs over the machine counts twice
+PRICE, STEPS = 8, 12        # px nearer the middle that a hundredth of its size is worth; places tried along each way there
 BLANK = 60          # so much empty room beside the left column is a gap
 BENT = [0]          # how freely the last layout's lines run: 0 clear of all text, 1 close to some, 2 one has to be led round something
 LINES = [0.0]       # how good the last layout with places on both sides was: the length of its lines, more when one side has most
@@ -1454,15 +1459,16 @@ def frame_subject(R, C, d, ext):
     """the framing (see _frame), and then its place in the room between the columns: a drawing that leaves a blank band beside
     the left column is centred, with labels on both sides of it, as large as that allows"""
     got = _frame(R, C, d, ext)
-    if not got or "distance" in (d.get("view") or {}) or any(l.get("slot") for l in d["labels"]):
+    if not got or "distance" in (d.get("view") or {}) or any(l.get("slot") for l in d["labels"]) or OL.ORIENT["up"]:      # (a standing machine has labels on both sides as it is)
         return got
     c, dist, off, sc, slots = got
     base = OL.auto_distance(ext)
     coarse = sample_cache(d, ext, base, fine=False)
 
     def across(s):
-        xs = [q[0] for cell in s.views[0]["occ"].values() for q in cell]
-        return min(xs), max(xs)
+        """where the drawing begins on the left, and where its middle is (see heart)"""
+        occ = s.views[0]["occ"]
+        return min(q[0] for cell in occ.values() for q in cell), heart(occ)[0]
 
     def tried(dist_, off_):
         """this very framing, if it fits and leaves a clean label layout"""
@@ -1474,17 +1480,7 @@ def frame_subject(R, C, d, ext):
             return None
         s_ = layout_labels(Report(), C, d, ext, c, dist_, q, off_)
         return (c, round(dist_, 3), off_, q, s_) if s_ else None
-    x0, x1 = across(sc)
-    left = MIDDLE - (x0 + x1) / 2
-    if OL.ORIENT["up"]:         # its two columns of labels stand still: only the drawing moves
-        if abs(left) <= OFF_MIDDLE:
-            return got
-        for g in (1.0, 1.03, 1.06):
-            for k in (1.0, 0.7):
-                new = tried(dist * g, (round(off[0] + k * left, 1), off[1]))
-                if new:
-                    return new
-        return got
+    x0, at = across(sc)
     if min([x0] + [label_rect(d, d["labels"][i], s_)[0][0] for i, s_ in slots.items()]) - ROOM[0] <= BLANK:
         return got
     OL.ORIENT["both"] = True
@@ -1492,13 +1488,13 @@ def frame_subject(R, C, d, ext):
     for g in [0.76 * 1.035 ** k for k in range(12)]:
         if first and g > first * 1.12:      # a little smaller for shorter lines from both sides, not much smaller
             break
-        a, b = across(Scene(d, ext, c, dist * g, off=off, cache=coarse))
-        for oy, shift in [(oy, x) for oy in sorted({off[1], 0.0, -30.0, -60.0, 30.0}, key=lambda v: abs(v - off[1])) for x in (0, -30, 30, -60, 60)]:
-            o = (round(off[0] + MIDDLE - (a + b) / 2 + shift, 1), oy)
+        at = across(Scene(d, ext, c, dist * g, off=off, cache=coarse))[1]
+        for oy, shift in sorted([(oy, x) for oy in {off[1], 0.0, -30.0, -45.0, -60.0, 30.0} for x in (0, -30, 30, -60, 60, -90, 90)], key=lambda q: (3 * abs(q[1]) + abs(q[0] - off[1]), q)):
+            o = (round(off[0] + MIDDLE - at + shift, 1), oy)
             new = tried(dist * g, o) if Scene(d, ext, c, dist * g, off=o, cache=coarse).fits(hint) else None
             if new:
                 first = first or g
-                cost = LINES[0] + 1500 * (g / first - 1) + abs(shift)       # how long all the lines are, how even the two sides, how large the drawing
+                cost = LINES[0] + 3000 * (g / first - 1) + 5 * abs(shift)       # how long all the lines are, how even the two sides, how large the drawing, how far from the middle
                 if best is None or cost < best[0]:
                     best = cost, new
                 break
@@ -1508,45 +1504,143 @@ def frame_subject(R, C, d, ext):
     return got
 
 
+def silhouette(occ):
+    """the page cells the machine itself covers in one view (flows left out), with what its outline encloses filled in"""
+    ink = {k for k, cell in occ.items() if any(not q[2].startswith("flow ") for q in cell)}
+    if not ink:
+        return ink
+    x0, x1 = min(k[0] for k in ink) - 1, max(k[0] for k in ink) + 1
+    y0, y1 = min(k[1] for k in ink) - 1, max(k[1] for k in ink) + 1
+    out, todo = {(x0, y0)}, [(x0, y0)]
+    while todo:
+        x, y = todo.pop()
+        for q in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)):
+            if x0 <= q[0] <= x1 and y0 <= q[1] <= y1 and q not in ink and q not in out:
+                out.add(q)
+                todo.append(q)
+    return {(x, y) for x in range(x0, x1 + 1) for y in range(y0, y1 + 1)} - out
+
+
+def heart(occ):
+    """the point the eye takes for the middle of a machine, on the page: half-way between the middle of its outline and the
+    point where its silhouette would balance. The outline is measured without the outermost twentieth of the silhouette on
+    each side, so that a cord, a mast or the tip of a hose does not count; a grip or a wand counts for no more than its area"""
+    cells, at = silhouette(occ), []
+    if not cells:
+        return None
+    for k in (0, 1):
+        v = sorted(q[k] for q in cells)
+        n = len(v)
+        cut = int(n * TRIM)
+        at.append(CELL * ((v[cut] + v[n - 1 - cut] + 1) / 2 + sum(v) / n + 0.5) / 2)
+    return at
+
+
+def room_middle(d, slots):
+    """the middle of the free stage: across, between the columns; up and down, between the labels above the machine (or
+    the top of the page) and the step thumbnails"""
+    st, table = STAGE_UP if OL.ORIENT["up"] else STAGE, slots_of(d)
+    top = max([label_rect(d, d["labels"][i], s_)[0][3] for i, s_ in slots.items() if table[s_]["side"] == "T"] or [st[1]])
+    return MIDDLE, (top + st[3]) / 2
+
+
+def off_middle(d, scene, slots):
+    """how far the machine stands from the middle of the free stage, in page px: (to the right, down)"""
+    at, mid = heart(scene.views[0]["occ"]), room_middle(d, slots)
+    return (at[0] - mid[0], at[1] - mid[1]) if at else (0.0, 0.0)
+
+
 def settle(C, d, ext, got):
-    """a drawing as wide as the page allows is equally large at many heights, and the search may end at the highest of them.
-    One that stands high, with a blank band under it, comes down to the middle of the free room: between the labels above
-    it (or the top of the page) and the step thumbnails, or as near to that as it fits. Every other framing stays"""
+    """The search above finds how large the machine can be drawn; this finds where it stands. The machine belongs in the
+    middle of the free stage, and the labels, the boxes and the close-up are ranged round it. Of all the places where it
+    fits at this size, or up to SHRINK smaller, it takes the one nearest the middle, where each hundredth of its size
+    weighs as much as PRICE px. The labels stay in their places if they can, and their lines get hardly longer (LONGER)"""
     if not got or "distance" in (d.get("view") or {}):
         return got
     c, dist, off, sc, slots = got
-    solid = {k: ys for k, ys in ((k, [q[1] for q in cell if not q[2].startswith("flow ")]) for k, cell in sc.views[0]["occ"].items()) if ys}
-    ends = [y for ys in solid.values() for y in ys]
-    # where it stands: the middle of its outline, or of its mass when that is lower (a mast or a rod on top weighs little)
-    now = max((min(ends) + max(ends)) / 2, sum((k[1] + 0.5) * CELL for k in solid) / len(solid))
-    st, table = STAGE_UP if OL.ORIENT["up"] else STAGE, slots_of(d)
-    top = max([label_rect(d, d["labels"][i], s_)[0][3] for i, s_ in slots.items() if table[s_]["side"] == "T"] or [st[1]])
-    down = (top + st[3]) / 2 - now
-    if down <= OFF_MIDDLE or not layout_labels(Report(), C, d, ext, c, dist, sc, off):
+    dx, dy = off_middle(d, sc, slots)
+    if math.hypot(dx, dy) <= NEAR or not layout_labels(Report(), C, d, ext, c, dist, sc, off):
         return got
-    lines, kept = BENT[0], dict(d, labels=[dict(l, slot=slots[i]) for i, l in enumerate(d["labels"])])
-    coarse = sample_cache(d, ext, OL.auto_distance(ext), fine=False)
-    for g in (1.0, 1.03, 1.06):         # as large as it was; a little smaller only if it cannot come down otherwise
-        for k in range(12):
-            o = (off[0], round(off[1] + down * (1 - k / 12), 1))
-            if g > 1 and down * k / 12 > OFF_MIDDLE:
+    table, here = slots_of(d), off
+
+    def lines(asg, dist_, off_):
+        """the length of the labels' lines, straight from their places to their parts; what runs over the machine counts twice"""
+        cam, F, out = OL.Camera(c, dist_, off=off_), OL.Frame(d), 0.0
+        mx, my = off_[0] - here[0], off_[1] - here[1]
+        for i, s_ in asg.items():
+            r, S = label_rect(d, d["labels"][i], s_)[0], table[s_]
+            x = r[0] + S["w"] * S.get("lx", 0.3) if S["side"] in "TB" else r[2] if S["side"] == "L" else r[0]
+            y = r[3] if S["side"] == "T" else r[1] if S["side"] == "B" else r[1] + 10
+            q = [p for p in cam.project([OL.spot(F, a) for a in d["labels"][i].get("anchors") or []]) if p]
+            if q:
+                p = min(q, key=lambda p: math.dist((x, y), p))
+                n = max(1, round(math.dist((x, y), p) / CELL))
+                over = sum((int((x + (p[0] - x) * k / n - mx) // CELL), int((y + (p[1] - y) * k / n - my) // CELL)) in body for k in range(n))
+                out += math.dist((x, y), p) * (1 + over / n)
+        return out
+    body = silhouette(sc.views[0]["occ"])
+    bent, long_ = BENT[0], lines(slots, dist, off)
+    kept = dict(d, labels=[dict(l, slot=slots[i]) for i, l in enumerate(d["labels"])])
+    coarse, hint = sample_cache(d, ext, OL.auto_distance(ext), fine=False), [0]
+    ax, ay = 0.5 * OL.W - OL.P("OX") + off[0], 0.5 * OL.H - OL.P("OY") + off[1]       # drawn smaller, it shrinks towards this point
+    at = heart(sc.views[0]["occ"])
+    tries = []
+    for g in SHRINK:
+        x, y = dx + (ax - at[0]) * (1 - 1 / g), dy + (ay - at[1]) * (1 - 1 / g)
+        x, y = x if abs(dx) > NEAR else 0.0, y if abs(dy) > NEAR else 0.0
+        nx, ny = [min(STEPS, math.ceil(abs(w) / (NEAR / 2))) or 1 for w in (x, y)]
+        for i in range(nx + nx // 3 + 1):       # all the way there, and a little beyond it if there is no room there
+            for j in range(ny + ny // 3 + 1):
+                u, v = x * i / nx, y * j / ny
+                cost = math.hypot((x or dx) - u, (y or dy) - v) + PRICE * 100 * (g - 1)
+                if cost < math.hypot(dx, dy) - NEAR:
+                    tries.append((cost, g, (round(off[0] - u, 1), round(off[1] - v, 1))))
+    tries.sort()
+    fit = {}
+
+    def stands(g, o, e):
+        """this framing with the labels of e (in their places, or free to change them), or None"""
+        if (g, o) not in fit:
+            fit[(g, o)] = Scene(d, ext, c, dist * g, off=o, cache=coarse).fits(hint)
+        if not fit[(g, o)]:
+            return None
+        q = Scene(d, ext, c, dist * g, off=o, cache=coarse)
+        for fine in (False, True):          # the quick outline first
+            if fine:
+                q = Scene(d, ext, c, dist * g, fine=True, off=o)
+                if q.problems(first_only=True):
+                    return None
+            s_ = layout_labels(Report(), C, e, ext, c, dist * g, q, o, bent)
+            if not s_ or lines(s_, dist * g, o) > long_ * LONGER + 20:
+                return None
+        return (c, round(dist * g, 3), o, q, s_) if math.hypot(*off_middle(d, q, s_)) < math.hypot(dx, dy) - NEAR else None
+    best = None
+    for cost, g, o in tries[::3 if OL.ORIENT["both"] else 1]:       # (there every try weighs all the labels' places anew)
+        new = stands(g, o, kept)
+        if new:
+            best = cost, new
+            break
+    if not OL.ORIENT["both"]:       # other places for the labels, where that brings the machine clearly nearer; a few tries, as this is slow
+        for cost, g, o in tries[::3][:60 if bent < 2 else 12]:
+            if best and cost > best[0] - NEAR:
                 break
-            if not Scene(d, ext, c, dist * g, off=o, cache=coarse).fits([0]):
-                continue
-            q = Scene(d, ext, c, dist * g, fine=True, off=o)
-            if q.problems(first_only=True):
-                continue
-            for e in (kept, d):         # the labels stay in their places if they can; their lines run no worse than they did
-                s_ = layout_labels(Report(), C, e, ext, c, dist * g, q, o)
-                if s_ and BENT[0] <= lines:
-                    return c, round(dist * g, 3), o, q, s_
-    return got
+            new = stands(g, o, d)
+            if new:
+                return new
+    if not best:
+        return got
+    c, dist, off, sc, slots = best[1]
+    again = layout_labels(Report(), C, d, ext, c, dist, sc, off, bent)      # where it stands now, other places may be much nearer to the parts
+    if again and lines(again, dist, off) < 0.75 * lines(slots, dist, off):
+        slots = again
+    return c, dist, off, sc, slots
 
 
 def _frame(R, C, d, ext):
     """Choose the framing (distance, centre along the axis, page shift) and the label slots together: the largest
     drawing that keeps 16 px from every block in every view and leaves a clean label layout. With view.distance
-    given, only check it. Returns (center, dist, off, scene, slots) or None."""
+    given, only check it. Returns (center, dist, off, scene, slots) or None. The page shifts tried here are few and coarse:
+    they serve to find the size, and settle() then finds the place."""
     v = d.get("view") or {}
     mid = (ext[0] + ext[1]) / 2
     base = OL.auto_distance(ext)
@@ -2272,10 +2366,10 @@ def seg_rect(seg, r, pad):
     return RO.hits(seg[:2], seg[2:], r, pad)
 
 
-def layout_labels(R, C, d, ext, center, dist, scene, off=(0.0, 0.0)):
+def layout_labels(R, C, d, ext, center, dist, scene, off=(0.0, 0.0), bent=2):
     """Give each label a slot (the ones named in the data stay where they are) so that no leader crosses another or
     passes through another text block, no text grows past its slot, and in every view the drawing keeps 16 px from
-    every label. Returns {label index: slot}, or None when no clean layout exists."""
+    every label. Returns {label index: slot}, or None when no clean layout exists (`bent`: how freely the lines may run, see BENT)."""
     labels = d.get("labels") or []
     slots = slots_of(d)
     T = LAYOUT["text"]
@@ -2423,7 +2517,7 @@ def layout_labels(R, C, d, ext, center, dist, scene, off=(0.0, 0.0)):
             del asg[i]
 
     search(0, dict(fixed))
-    for p_ in (2, None):        # then closer to the text; then any, for the router to lead round what is in the way
+    for p_ in (2, None)[:bent]:        # then closer to the text; then any, for the router to lead round what is in the way
         if best[1] is None:
             pad[0] = p_
             memo.clear()
