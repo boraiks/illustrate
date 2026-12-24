@@ -443,7 +443,7 @@ function tick(now){
   if (viewAnim){
     const k = clamp((now - viewAnim.t0)/viewAnim.dur, 0, 1), e = ease(k);
     az = viewAnim.az0 + (viewAnim.az1 - viewAnim.az0)*e; el = viewAnim.el0 + (viewAnim.el1 - viewAnim.el0)*e;
-    pan = viewAnim.p0 + (viewAnim.p1 - viewAnim.p0)*e;
+    pan = viewAnim.p0 + (viewAnim.p1 - viewAnim.p0)*e; ZM.dist = viewAnim.d0 + (viewAnim.d1 - viewAnim.d0)*e;
     bump(); if (k >= 1) viewAnim = null;
   }
   stepCut(now); stepZoom(dt);
@@ -612,7 +612,7 @@ function agree(){   // compare the page with the model
     const want = stepCutTarget(overview ? -1 : stepIdx);
     Object.keys(want).forEach(k => { if (Math.abs(want[k][0] - LAYER[k][0]) > 1e-6 || Math.abs(want[k][1] - LAYER[k][1]) > 1e-6) bad.push('cut layer '+k); });
   }
-  if (ZM.on !== (close() || ZM.z > ZOOM_ON || !!ZM.home) || stage.classList.contains('inspect') !== ZM.on || VR.all !== ZM.on) bad.push('inspect state');
+  if (ZM.on !== upClose() || stage.classList.contains('inspect') !== ZM.on || VR.all !== ZM.on) bad.push('inspect state');
   if (!ZM.on && (az < AZ_MIN - 1e-6 || az > AZ_MAX + 1e-6 || el < EL_MIN - 1e-6 || el > EL_MAX + 1e-6)) bad.push('the page is shown from a side it was not laid out for');
   if (emphId() !== pinned || cardSel() !== pinned) bad.push('hover changes the drawing or the card');
   if (!emphId()){
@@ -698,7 +698,9 @@ window.__illustrate = {
   overview:()=>overview, pinned:()=>pinned, lens:()=>LENS ? LENS.state() : null,
   // the enlarged view: turned to an angle round the upright axis and a tilt, in degrees from the base view; what the canvas covers; whether it waits for the page's view
   turnTo:(a, e)=>{ if (close()){ viewAnim = null; turnTo(CAM.az + a*D2R, CAM.el + (e||0)*D2R); } }, cover:()=>[VR.x, VR.y, VR.w, VR.h], away:()=>!!ZM.home, freeTilt:()=>FREE_EL.map(e => (e - CAM.el)/D2R),
-  zm:()=>({z:+ZM.z.toFixed(3), tz:+ZM.tz.toFixed(3), fx:+ZM.fx.toFixed(1), fy:+ZM.fy.toFixed(1), on:ZM.on}), zoomAt:(x, y, z)=>zoomAt(x, y, z), leaveInspect:(v)=>leaveInspect(!!v),
+  zm:()=>({z:+ZM.z.toFixed(3), tz:+ZM.tz.toFixed(3), x:+ZM.x.toFixed(1), y:+ZM.y.toFixed(1), on:ZM.on}),
+  // the piece it turns about and how far that is from the eye; the machine's outline where it is on the page now: left, top, right, bottom
+  turnsAbout:()=>pivot ? {at:pivot.P.toArray(), page:projW(pivot.P), depth:ZM.dist - nearer(pivot.P)} : null, outline:()=>{ const O = outlineNow(), a = i => O.map(p => (p[i] - (i ? ZM.y : ZM.x))*ZM.z); return [Math.min(...a(0)), Math.min(...a(1)), Math.max(...a(0)), Math.max(...a(1))]; }, zoomAt:(x, y, z)=>zoomAt(x, y, z), leaveInspect:(v)=>leaveInspect(!!v),
   zoom:(x,y,k)=>{ if(!k){ fit(); return; } stage.style.transform='translate('+(-x*k)+'px,'+(-y*k)+'px) scale('+k+')'; scale=k; renderer.setPixelRatio((window.devicePixelRatio||1)*k); renderer.setSize(W,H,false); PXR.value = renderer.getPixelRatio(); },
   paintPictures:()=>{ if (!picT0) picT0 = performance.now(); PICQ.forEach(q => { if (!q.shown) paintPic(q, true); }); return PICQ.length; },
   side:()=>SIDE, notes:()=>PICQ.filter(q => q.notes).map(q => [q.name, q.notes.map(o => [o.n.text, o.r.map(v => +v.toFixed(1)), o.path && o.path.map(p => p.map(v => +v.toFixed(1)))])]),

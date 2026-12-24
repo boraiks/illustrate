@@ -623,6 +623,11 @@ def runtime_checks():
     p2 = (rt / "player-2.js").read_text(encoding="utf-8")
     cut_ = re.search(r"^function cutAway\(.*", p2, re.M).group(0)
     bad += say("clippingPlanes" in cut_ and "if (!MECH && !DATA.extent) return" in cut_, "page: what the cut has taken away hides nothing in a boxy machine (else a cut box loses its label lines)")
+    # up close: tests/parity-harness.html turns and moves the real page; here only that nothing goes round the two rules
+    turn = re.search(r"function turnTo\(.*?\n\}", p2, re.S).group(0)
+    bad += say(turn.count("viewDist(") == 1 and "ZM.home ? ZM.dist : viewDist(az, el)" in (rt / "player-1.js").read_text(encoding="utf-8"), "page: up close the distance is the turn's own, not the page's, which depends on the side shown")
+    move = re.search(r"function moveTo\(.*?\n\}", p2, re.S).group(0)
+    bad += say(len(re.findall(r"ZM\.t[xy] = ", p2)) == len(re.findall(r"ZM\.t[xy] = ", move)) + 2, "page: the enlarged view is moved in one place only, which keeps the machine in sight")
     # the examples in the text are the real thing: the fixtures are built from them
     spec = (ROOT / "reference" / "spec.md").read_text(encoding="utf-8")
     shown = lambda head: json.loads(re.search(r"```json\n(.*?)```", spec[spec.index(head):], re.S).group(1))

@@ -103,6 +103,14 @@ async function checkClose(url, w, h){
     const due = 360 - 260/(stage.getBoundingClientRect().width/1280)*0.0065*180/Math.PI; drag(260, 0); say(Math.abs(turned() - due) < 1, 'a drag of 260 px turned it by ' + turned().toFixed(0) + ' degrees, not ' + due.toFixed(0)); covers('turned'); { const b = A.agree().bad; say(!b.length, 'turned: ' + b[0]); }
     drag(0, 900); const top = A.view()[1]; drag(0, -1200); const low = A.view()[1]; say(Math.abs(top - 70) < 0.6 && Math.abs(low + 25) < 0.6, 'the tilt goes from ' + low + ' to ' + top); drag(100, 40);
     A.zoomAt(640, 350, 1); A.advance(120); say(A.away() && stage.classList.contains('inspect'), 'the labels came back before the machine did'); back('turned, then zoomed out');
+    // turning changes the side and nothing else: what it turns about keeps its place and its distance, at every zoom
+    for (const z of [1.2, 1.8, 2.6]){ A.zoomAt(640, 400, z); A.advance(900); let P = null, far = 0, off = 0; const eye = p => { const v = A.dbg.camera.position.clone().set(...p); return [-v.clone().applyMatrix4(A.dbg.camera.matrixWorld.clone().invert()).z, v.project(A.dbg.camera)]; };
+      for (let a=0;a<=360;a+=10){ A.turnTo(a, a % 40 ? 10 : 0); A.advance(32); const t = A.turnsAbout(), q = eye(t.at); P = P || q; far = Math.max(far, Math.abs(q[0]/P[0] - 1)); off = Math.max(off, Math.abs(q[1].x - P[1].x), Math.abs(q[1].y - P[1].y)); }
+      say(far < 0.005, 'turning at ' + z + ' changes the distance by ' + (far*100).toFixed(1) + ' percent'); say(off < 0.02, 'turning at ' + z + ' moves the drawing on the page'); }
+    // every edge of the machine can be brought to the middle, from every side, and never so far that the machine is gone
+    for (const z of [1.2, 2.6]) for (const a of [0, 90, 200]){ A.zoomAt(640, 400, z); A.advance(600); A.turnTo(a, 0); A.advance(64);
+      for (const [dx, dy, i] of [[0, 1, 1], [0, -1, 3], [1, 0, 0], [-1, 0, 2]]){ for (let n=0;n<8;n++) drag(dx*w*0.45, dy*h*0.45, false, {button:2, buttons:2}); const r = A.outline(), v = (r[i] - (i % 2 ? 400 : 640))*(i < 2 ? 1 : -1);
+        say(v >= -1, 'at ' + z + ', turned ' + a + ', the ' + ['left', 'top', 'right', 'bottom'][i] + ' edge stops ' + (-v).toFixed(0) + ' px before the middle'); say(v <= 162, 'at ' + z + ', turned ' + a + ', the drawing can be moved off the page'); } }
     // with a part picked and the cut half open, all the way round
     const id = A.data().labels[0].part; A.zoomAt(640, 350, 2.6); A.pin(id); A.advance(600); A.setCut(0.5); for (let a=0;a<360;a+=45){ A.turnTo(a, a % 90 ? 40 : -20); A.advance(64); } A.setCut(1); for (let a=0;a<=360;a+=45){ A.turnTo(a, 0); A.advance(64); } say(A.pinned() === id, 'turning lets go of the picked part'); { const b = A.agree().bad; say(!b.length, 'picked and turned: ' + b[0]); } A.pin(null);
     // a step, Pause and the button bring it home too

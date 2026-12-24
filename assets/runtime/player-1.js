@@ -173,18 +173,18 @@ let CAM_D = VIEW_D; const TARGET = new T.Vector3(0, 0, 0);
 const VIEW_OFF = (DATA.view && DATA.view.offset) || [0, 0];
 let VOFF_X = LOOK.view.ox - VIEW_OFF[0], VOFF_Y = LOOK.view.oy - VIEW_OFF[1];
 camera.setViewOffset(W, H, VOFF_X, VOFF_Y, W, H);
-// inspect: a bounded zoom into the picture about a page point that always stays inside the hero's area
+// inspect: a bounded zoom into the picture. x and y: the point of the page, not enlarged, that stands at the page's top left corner; tz, tx, ty: where z, x and y are going
 const ZOOM_MAX = 2.6, ZOOM_ON = 1.02;
-const ZM = {z:1, fx:640, fy:400, tz:1, tfx:640, tfy:400, on:false, home:null};   // home: the view the page is waiting for, once the reader has turned the enlarged machine
+const ZM = {z:1, x:0, y:0, tz:1, tx:0, ty:0, on:false, home:null, dist:0, dist0:0};   // home: the view the page is waiting for, once the reader has turned the enlarged machine; dist: how far off the camera then is
 const ZB = UP ? {x0:420, x1:900, y0:110, y1:580} : {x0:330, x1:1000, y0:150, y1:560};
 // the piece of the page that the canvas covers, in page px: the page itself or, while the reader inspects, the whole window,
 // so that the enlarged drawing ends at the window's edge and nowhere before it
 const CLOSE_PX = [3.2e6, 6e6];
 const VR = {x:0, y:0, w:W, h:H, all:false, still:true}, RES = {value:new T.Vector2(W, H)};
 function applyZoomView(){
-  const z = ZM.z, k = 1 - 1/z;
+  const z = ZM.z;
   if (z === 1 && !VR.all) camera.setViewOffset(W, H, VOFF_X, VOFF_Y, W, H);
-  else camera.setViewOffset(W, H, VOFF_X + ZM.fx*k + VR.x/z, VOFF_Y + ZM.fy*k + VR.y/z, VR.w/z, VR.h/z);
+  else camera.setViewOffset(W, H, VOFF_X + ZM.x + VR.x/z, VOFF_Y + ZM.y + VR.y/z, VR.w/z, VR.h/z);
 }
 const engine = new T.Group(); scene.add(engine); if (MECH) MECH.mount(engine);
 if (UP) engine.position.y = -S_MID;   // the axis stands up: s is height
@@ -1462,20 +1462,14 @@ function applyCut(s){
 /* ---------------- camera ---------------- */
 let CAM = {az:AZ0, el:EL0};
 let az = AZ0, el = EL0, pan = 0, viewAnim = null;   // pan: where the view centres along the axis
-function viewDist(){   // a large hero eases back a little when turned toward the angles where it would reach the text
+function viewDist(a, e){   // on the page, a large hero eases back a little when turned toward the angles where it would reach the text (never up close: see turnTo)
   const F = LOOK.view.fit, V = LOOK.view;
-  const m = V.az > 0 ? -1 : 1, V0 = m > 0 ? V.azMin : -V.azMax, V1 = m > 0 ? V.azMax : -V.azMin;      // (mirrored when the other end faces the reader)
-  let ao = m*(az - AZ0)/D2R, eo = (el - EL0)/D2R;
-  if (ZM.home){      // turned freely: as far back as at the end of the page's own range, all the way round without a jump
-    const away = (((ao - V1) % 360) + 360) % 360, gap = 360 - (V1 - V0), over = away < gap ? away/gap : -1;
-    if (over >= 0) return CAM_D*(1 + F[1]*clamp(eo, 0, V.elMax) + F[3]*clamp(-eo, 0, -V.elMin) + lerp(F[2]*(V1 - (F[4] ?? 18)), F[0]*(-3 - V0), smooth(over)));
-    ao = away - gap + V0; eo = clamp(eo, V.elMin, V.elMax);
-  }
+  const m = V.az > 0 ? -1 : 1, ao = m*(a - AZ0)/D2R, eo = (e - EL0)/D2R;      // (mirrored when the other end faces the reader)
   return CAM_D*(1 + F[0]*Math.max(0, -3 - ao) + F[1]*Math.max(0, eo) + F[2]*Math.max(0, ao - (F[4] ?? 18)) + F[3]*Math.max(0, -eo));
 }
 function updateCamera(){
   if (UP) TARGET.y = pan; else TARGET.x = pan;
-  const c = Math.cos(el), D = viewDist();
+  const c = Math.cos(el), D = ZM.home ? ZM.dist : viewDist(az, el);
   camera.position.set(TARGET.x + D*c*Math.sin(az), TARGET.y + D*Math.sin(el), TARGET.z + D*c*Math.cos(az));
   camera.lookAt(TARGET); camera.updateMatrixWorld();
   if (ZM.z !== 1 || ZM.applied !== 1 || VR.all){ applyZoomView(); ZM.applied = ZM.z; }

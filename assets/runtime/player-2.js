@@ -99,8 +99,9 @@ function stepView(i){
 function camTo(a, e, dur, p){
   if (p === undefined) p = pan;
   if (ZM.home){ ZM.home = {az:a, el:e, pan:p}; az -= TAU*Math.round((az - a)/TAU); }   // from wherever the reader has turned it, the short way round
-  if (RM || !dur){ az = a; el = e; pan = p; bump(); viewAnim = null; return; }
-  viewAnim = {az0:az, el0:el, az1:a, el1:e, p0:pan, p1:p, t0:clock(), dur}; bump();
+  const d1 = viewDist(a, e);
+  if (RM || !dur){ az = a; el = e; pan = p; ZM.dist = d1; bump(); viewAnim = null; return; }
+  viewAnim = {az0:az, el0:el, az1:a, el1:e, p0:pan, p1:p, d0:ZM.dist, d1, t0:clock(), dur}; bump();
 }
 
 /* ---------------- labels in fixed slots ----------------
@@ -551,7 +552,7 @@ function fineArrow(pts, col, op, w, hl, hw){
 // where a window crosses the outline of the hull, that outline stays as one thin line: the edge of the skin taken away
 let goneKey = '', goneNow = '';
 function goneLines(){
-  const key = [az, el, pan, ZM.z, ZM.fx, ZM.fy, WINDOWED.map(S => S.win.open.value.x), overview || opening || stepIdx < 0].join(); if (key === goneKey) return goneNow; goneKey = key;
+  const key = [az, el, pan, ZM.z, ZM.x, ZM.y, ZM.dist, WINDOWED.map(S => S.win.open.value.x), overview || opening || stepIdx < 0].join(); if (key === goneKey) return goneNow; goneKey = key;
   let out = ''; const inv = engine.matrixWorld.clone().invert(), e = camera.position.clone().applyMatrix4(inv), A = Math.hypot(e.x, e.z), pe = Math.atan2(e.x, e.z), near = pickables.filter(o => !o.isInstancedMesh && !shells.some(S => S.mesh === o || S.cap === o) && !(o.material.userData && o.material.userData.clear));
   const free = p => { const w = p.clone().applyMatrix4(engine.matrixWorld), d = w.clone().sub(camera.position), L = d.length(); ray.set(camera.position, d.normalize()); ray.near = 0; ray.far = L - 0.02; return !ray.intersectObjects(near, false).length; };
   WINDOWED.forEach(S => { const W = S.win, f = W.open.value.x, op = smooth((f - 0.5)/0.5)*(overview || opening || stepIdx < 0 ? 0.8 : 0.5); if (op < 0.02 || S.inner) return;
@@ -797,7 +798,7 @@ function goStep(i){
   hand = null;
   const back = overview; overview = false;
   if (opening){ opening = false; if (LENS) LENS.openingDone(i); anew(i); }
-  ZM.tz = 1;   // a step brings the page back
+  home1();   // a step brings the page back
   setStepUI(i);
   if (back && uiReady) setStepCut(i);
   const v = stepView(i); camTo(v.az, v.el, 1050, v.pan);
@@ -807,7 +808,7 @@ const PLAY_SVG = '<path d="M5,2.5 L15.5,9 L5,15.5 Z" fill="currentColor"/>', PAU
 function stopPlay(){ playing = false; clearInterval(playTimer); $('playIcon').innerHTML = PLAY_SVG; $('play').setAttribute('aria-label','Play'); }
 // Pause opens the whole model again: nothing picked, no step spotlight, the base cut and the base view
 function showAll(){
-  overview = true; pinned = null; pinnedSpool = null; hover = null; hoverSpool = null; ZM.tz = 1;
+  overview = true; pinned = null; pinnedSpool = null; hover = null; hoverSpool = null; home1();
   setStepCut(-1); const v = stepView(-1); camTo(v.az, v.el, 900, v.pan); bump();
 }
 function togglePlay(){
@@ -867,27 +868,61 @@ function handAngle(px, py){   // where the pointer meets the plane of the hand-t
 }
 const handPart = id => HAND && HAND.parts.includes(id);
 /* Up close the machine turns all the way round its upright axis, and tips from a little below to well above (never over
-   the top, where left and right would change places). It turns about the piece of it that stood in the middle of the view
-   when the reader last zoomed or moved it, so what is looked at stays there and a whole turn ends where it began. ZM.home keeps the view the page is waiting for: zooming out, a step or Pause brings the
+   the top, where left and right would change places). It turns about its own middle or, when the reader has moved that out of
+   the middle of the view, about the piece that stands there instead: that piece keeps its place and its distance from the eye, so turning never enlarges
+   or shrinks it, and a whole turn ends where it began. ZM.home keeps the view the page is waiting for: zooming out, a step or Pause brings the
    machine back to it by the short way, and only then do labels, lines and close-ups return. */
 const FREE_EL = [LOOK.view.free[0]*D2R, LOOK.view.free[1]*D2R];
 let pivot = null;
-function middle(){      // the point on the main axis beside what stands in the middle of the view
+function middle(){      // the point on the main axis to turn about: the machine's own middle while that is well within the view, else the nearest to it that is (or is clearly nearer to being so)
   const c = [VR.x + VR.w/2, VR.y + VR.h/2]; aim(c[0], c[1]); ray.near = 0; ray.far = Infinity;
   const hit = ray.intersectObjects(pickables, false).find(h => !h.object.userData.air && !cutAway(h)); invE.copy(engine.matrixWorld).invert(); let s;
   if (hit) s = hit.point.clone().applyMatrix4(invE).y;
   else { const o = ray.ray.origin.clone().applyMatrix4(invE), d = ray.ray.direction.clone().transformDirection(invE), q = 1 - d.y*d.y; s = q > 1e-3 ? o.y - d.y*(o.x*d.x + o.z*d.z)/q : S_MID; }
-  return eLocal(0, clamp(s, EXTENT.s0, EXTENT.s1), 0).applyMatrix4(engine.matrixWorld);
+  const s1 = clamp(s, EXTENT.s0, EXTENT.s1); let P, best = Infinity;
+  for (let i=0;i<=40;i++){ const q = eWorld(0, S_MID + (s1 - S_MID)*i/40, 0), p = projW(q), out = Math.max(1, Math.abs(p[0] - c[0])/360) + Math.max(1, Math.abs(p[1] - c[1])/240); if (out < best - 0.15 || out === 2 && best > 2){ best = out; P = q; } }
+  return P;
 }
-const flatAt = P => { updateCamera(); const p = projW(P), k = 1 - 1/ZM.z; return [ZM.fx*k + p[0]/ZM.z, ZM.fy*k + p[1]/ZM.z]; };   // where a point would be on the page, not enlarged
+const flatAt = P => { const p = projW(P); return [ZM.x + p[0]/ZM.z, ZM.y + p[1]/ZM.z]; };   // where a point would be on the page, not enlarged
 function turnTo(a, e, from){
-  if (!ZM.home){ ZM.home = from || {az, el, pan}; marksKey = ''; STEPS.forEach(S => (S.marks || []).forEach(mk => { mk.__seen = mk.__want = 1; })); }
-  const k = 1 - 1/ZM.tz;
-  if (!pivot || pivot.k !== k){ const P = middle(), q = flatAt(P); pivot = {P, k, off:[q[0] - ZM.tfx*k, q[1] - ZM.tfy*k]}; }
-  az = a; el = clamp(e, FREE_EL[0], FREE_EL[1]); const q = flatAt(pivot.P);
-  ZM.tfx = ZM.fx = clamp((q[0] - pivot.off[0])/k, ZB.x0, ZB.x1); ZM.tfy = ZM.fy = clamp((q[1] - pivot.off[1])/k, ZB.y0, ZB.y1); bump();
+  if (!ZM.home){ ZM.home = from || {az, el, pan}; ZM.dist = ZM.dist0 = viewDist(az, el); marksKey = ''; STEPS.forEach(S => (S.marks || []).forEach(mk => { mk.__seen = mk.__want = 1; })); }
+  if (!pivot){ updateCamera(); const P = middle(), q = flatAt(P), d = ZM.dist - nearer(P), half = (EXTENT.s1 - EXTENT.s0)/2; pivot = {P, d, d1:clamp(d, ZM.dist0 - half, ZM.dist0 + half), az, el, gone:0, off:[q[0] - ZM.tx, q[1] - ZM.ty]}; }
+  az = a; el = clamp(e, FREE_EL[0], FREE_EL[1]);
+  // (d1 is d, but for a reader who turned one end near, moved to the other and turned that near too, and so on: each time a
+  // little closer. Only then the distance goes back, by the first quarter of the turn, to what a single turn can give)
+  pivot.gone = Math.max(pivot.gone, Math.min(1, (Math.abs(az - pivot.az) + Math.abs(el - pivot.el))/(Math.PI/2)));
+  ZM.dist = lerp(pivot.d, pivot.d1, smooth(pivot.gone)) + nearer(pivot.P); updateCamera();
+  const q = flatAt(pivot.P); moveTo(q[0] - pivot.off[0], q[1] - pivot.off[1], true); bump();
 }
-const close = () => ZM.tz > ZOOM_ON;
+const nearer = P => { const c = Math.cos(el); return (P.x - TARGET.x)*c*Math.sin(az) + (P.y - TARGET.y)*Math.sin(el) + (P.z - TARGET.z)*c*Math.cos(az); };   // how much nearer to the eye than the point the camera looks at
+/* How far the enlarged machine can be moved: the middle of the page stays within the machine's outline as it is seen now, or at
+   most LOOSE page px outside it. So every edge of it can be brought to the middle, at any zoom and from any side, and it is
+   never lost. The outline is the convex one round the machine's outermost points, so it changes smoothly as the machine turns. */
+const LOOSE = 160;
+let FAR = null;
+function farPoints(){     // the machine's outermost points in some 160 directions, once
+  const N = 160, D = [...Array(N).keys()].map(i => { const y = 1 - 2*(i + 0.5)/N, r = Math.sqrt(1 - y*y), t = i*2.39996; return [r*Math.cos(t), y, r*Math.sin(t)]; }), best = D.map(() => -Infinity), at = D.map(() => null), v = new T.Vector3(), M = new T.Matrix4(), one = new T.Matrix4();
+  engine.updateMatrixWorld(true);
+  pickables.filter(o => !o.userData.air && o.geometry.attributes.position).forEach(o => { const p = o.geometry.attributes.position, im = o.isInstancedMesh ? o.count : 1, ball = new T.Box3().setFromBufferAttribute(p).getBoundingSphere(new T.Sphere()), b = new T.Sphere();
+    for (let k=0;k<im;k++){ M.copy(o.matrixWorld); if (o.isInstancedMesh){ o.getMatrixAt(k, one); M.multiply(one); }
+      b.copy(ball).applyMatrix4(M); const J = []; for (let j=0;j<N;j++) if (!(D[j][0]*b.center.x + D[j][1]*b.center.y + D[j][2]*b.center.z + b.radius <= best[j])) J.push(j);      // (only the directions in which this piece may reach furthest)
+      if (J.length) for (let i=0;i<p.count;i++){ v.fromBufferAttribute(p, i).applyMatrix4(M); if (v.x !== v.x) continue; for (const j of J){ const d = D[j][0]*v.x + D[j][1]*v.y + D[j][2]*v.z; if (d > best[j]){ best[j] = d; at[j] = [v.x, v.y, v.z]; } } } } });
+  return [...new Set(at.filter(Boolean).map(p => p.join()))].map(p => new T.Vector3(...p.split(',').map(Number)));
+}
+function outlineNow(){     // on the page, not enlarged; the middle of the page belongs to it, so the opening view is always allowed
+  if (!FAR) FAR = farPoints(); updateCamera();
+  const P = FAR.map(flatAt).concat([[W/2, H/2]]).sort((a, b) => a[0] - b[0] || a[1] - b[1]), side = L => { const h = []; L.forEach(p => { while (h.length > 1 && (h[h.length-1][0] - h[h.length-2][0])*(p[1] - h[h.length-2][1]) - (h[h.length-1][1] - h[h.length-2][1])*(p[0] - h[h.length-2][0]) <= 0) h.pop(); h.push(p); }); h.pop(); return h; };
+  return side(P).concat(side(P.slice().reverse()));
+}
+function moveTo(x, y, now){     // the enlarged view goes to (x, y), as far as it may; now: at once, not eased
+  const z = ZM.tz, c = [x + W/2/z, y + H/2/z], O = outlineNow(); let inside = true, d = Infinity, n = c;
+  O.forEach((a, i) => { const b = O[(i + 1) % O.length], u = [b[0] - a[0], b[1] - a[1]], w = [c[0] - a[0], c[1] - a[1]]; if (u[0]*w[1] - u[1]*w[0] < 0) inside = false;
+    const t = clamp((u[0]*w[0] + u[1]*w[1])/(u[0]*u[0] + u[1]*u[1] || 1), 0, 1), q = [a[0] + u[0]*t, a[1] + u[1]*t], e = Math.hypot(c[0] - q[0], c[1] - q[1]); if (e < d){ d = e; n = q; } });
+  if (!inside && d > LOOSE/z){ const k = 1 - LOOSE/z/d; x += (n[0] - c[0])*k; y += (n[1] - c[1])*k; }
+  if (now){ ZM.x += x - ZM.tx; ZM.y += y - ZM.ty; }
+  ZM.tx = x; ZM.ty = y;
+}
+const close = () => ZM.tz > ZOOM_ON, upClose = () => close() || ZM.z > ZOOM_ON || Math.hypot(ZM.x, ZM.y) > 30 || !!ZM.home;
 let drag = null, byTouch = !!window.matchMedia && matchMedia('(pointer:coarse) and (hover:none)').matches;
 // a finger is less steady than a mouse and a phone shows the page small: both are reckoned in screen px, not page px
 const slack = () => byTouch ? 10/scale : 4, turnRate = () => byTouch ? Math.min(1, scale/0.64) : 1;
@@ -943,31 +978,30 @@ document.addEventListener('click', e => { if (e.target === document.body || e.ta
    moves the enlarged view. On a touch screen one finger turns, two zoom and move. Back to the page: wheel or pinch
    out, Back to page, Escape, a step, Play or Pause. */
 let panDrag = null, lastPtr = [0, 0];
+const home1 = () => { ZM.tz = 1; ZM.tx = ZM.ty = 0; };
 function zoomAt(px, py, z1){
-  z1 = clamp(z1, 1, ZOOM_MAX); const z0 = ZM.tz; pivot = null;
+  z1 = clamp(z1, 1, ZOOM_MAX); const z0 = ZM.tz; if (z1 === z0) return; pivot = null;
   if (z1 > 1.0005){
-    const k0 = 1 - 1/z0, k1 = 1 - 1/z1;
-    ZM.tfx = clamp((ZM.tfx*k0 + px/z0 - px/z1)/k1, ZB.x0, ZB.x1);
-    ZM.tfy = clamp((ZM.tfy*k0 + py/z0 - py/z1)/k1, ZB.y0, ZB.y1);
-    if (z0 === 1){ ZM.fx = ZM.tfx; ZM.fy = ZM.tfy; }
-    ZM.tz = z1;
-  } else ZM.tz = 1;
+    let x = ZM.tx + px/z0 - px/z1, y = ZM.ty + py/z0 - py/z1;      // what is under the pointer stays there
+    if (z1 < z0){ const k = 1 - 1/z1, f = Math.max(0, z1 - 1.35)*1e4 + 1700*(z1 - 1); x = clamp(x, ZB.x0*k - f, ZB.x1*k + f); y = clamp(y, ZB.y0*k - f, ZB.y1*k + f); }      // nearly out again: back toward the page's own place
+    ZM.tz = z1; moveTo(x, y);
+  } else home1();
   if (ZM.home && !close() && !viewAnim){      // out again: the machine goes back to the page's view
-    const h = ZM.home, t = Math.abs(az - h.az - TAU*Math.round((az - h.az)/TAU))/D2R; ZM.tz = 1; drag = null; canvas.classList.remove('grabbing'); camTo(h.az, h.el, 420 + 4*t, h.pan); }
+    const h = ZM.home, t = Math.abs(az - h.az - TAU*Math.round((az - h.az)/TAU))/D2R; home1(); drag = null; canvas.classList.remove('grabbing'); camTo(h.az, h.el, 420 + 4*t, h.pan); }
   bump();
 }
 function leaveInspect(view){
-  ZM.tz = 1;
+  home1();
   if (view){ const v = stepView(overview ? -1 : stepIdx); camTo(v.az, v.el, 900, v.pan); }
   bump();
 }
 function stepZoom(dt){
   const k = RM ? 1 : 1 - Math.exp(-dt*14), z0 = ZM.z;
-  ZM.z += (ZM.tz - ZM.z)*k; ZM.fx += (ZM.tfx - ZM.fx)*k; ZM.fy += (ZM.tfy - ZM.fy)*k;
-  if (Math.abs(ZM.z - ZM.tz) < 0.0008){ ZM.z = ZM.tz; ZM.fx = ZM.tfx; ZM.fy = ZM.tfy; }
-  if (ZM.z !== z0) bump();
+  ZM.z = 1/(1/ZM.z + (1/ZM.tz - 1/ZM.z)*k); const x0 = ZM.x, y0 = ZM.y; ZM.x += (ZM.tx - ZM.x)*k; ZM.y += (ZM.ty - ZM.y)*k;      // (1/z, x and y go together: the point zoomed at stands still all the while)
+  if (Math.abs(ZM.z - ZM.tz) < 0.0008 && Math.hypot(ZM.x - ZM.tx, ZM.y - ZM.ty) < 0.1){ ZM.z = ZM.tz; ZM.x = ZM.tx; ZM.y = ZM.ty; }
+  if (ZM.z !== z0 || ZM.x !== x0 || ZM.y !== y0) bump();
   if (ZM.home && !close() && !viewAnim){ const h = ZM.home; az = h.az; el = h.el; pan = h.pan; ZM.home = null; bump(); }
-  const on = close() || ZM.z > ZOOM_ON || !!ZM.home, still = clock() - lastMotion > 260;
+  const on = upClose(), still = clock() - lastMotion > 260;
   if (on !== ZM.on){ ZM.on = on; VR.still = still; cover(on); playOn(); stage.classList.toggle('inspect', on); $('reset').textContent = on ? 'Back to page' : 'Reset view'; lastPinShown = undefined; }
   if (on && still !== VR.still){ VR.still = still; cover(true); }
   INNER.forEach(([m, src]) => { m.visible = on && src.visible; });
@@ -990,16 +1024,14 @@ canvas.addEventListener('contextmenu', e => { if (ZM.on) e.preventDefault(); });
 canvas.addEventListener('mousedown', e => { if (e.button === 1) e.preventDefault(); });
 canvas.addEventListener('pointerdown', e => {
   if (!ZM.on || !(e.button === 1 || e.button === 2 || e.shiftKey)) return;
-  const p = stagePt(e); panDrag = {x:p[0], y:p[1], fx:ZM.tfx, fy:ZM.tfy};
+  const p = stagePt(e); panDrag = {x:p[0], y:p[1]};
   try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
   canvas.classList.add('grabbing'); e.stopImmediatePropagation();
 }, true);
 canvas.addEventListener('pointermove', e => {
   lastPtr = stagePt(e);
   if (!panDrag) return;
-  const z = Math.max(ZM.tz, 1.05), p = lastPtr; pivot = null;
-  ZM.tfx = ZM.fx = clamp(panDrag.fx - (p[0] - panDrag.x)/(z - 1), ZB.x0, ZB.x1);
-  ZM.tfy = ZM.fy = clamp(panDrag.fy - (p[1] - panDrag.y)/(z - 1), ZB.y0, ZB.y1);
+  if (close()){ const p = lastPtr; pivot = null; moveTo(ZM.tx - (p[0] - panDrag.x)/ZM.tz, ZM.ty - (p[1] - panDrag.y)/ZM.tz, true); panDrag = {x:p[0], y:p[1]}; }
   bump(); e.stopImmediatePropagation();
 }, true);
 // two fingers: apart and together zooms about the point between them, and moving them moves the enlarged view. One of them may
@@ -1016,7 +1048,7 @@ stage.addEventListener('pointerdown', e => {
 }, true);
 stage.addEventListener('pointermove', e => {
   if (!fingers.has(e.pointerId)) return; fingers.set(e.pointerId, stagePt(e)); if (!pinch || fingers.size !== 2) return;
-  const q = between(); if (ZM.tz > 1.05){ ZM.tfx = clamp(ZM.tfx - (q.m[0] - pinch.m[0])/(ZM.tz - 1), ZB.x0, ZB.x1); ZM.tfy = clamp(ZM.tfy - (q.m[1] - pinch.m[1])/(ZM.tz - 1), ZB.y0, ZB.y1); }
+  const q = between(); if (close()){ pivot = null; moveTo(ZM.tx - (q.m[0] - pinch.m[0])/ZM.tz, ZM.ty - (q.m[1] - pinch.m[1])/ZM.tz); }
   pinch.m = q.m; zoomAt(q.m[0], q.m[1], pinch.z*q.d/pinch.d); e.stopImmediatePropagation();
 }, true);
 const liftFinger = e => { if (!fingers.delete(e.pointerId) || !pinch) return; if (!fingers.size) pinch = null; e.stopImmediatePropagation(); };   // the finger that stays down after a pinch turns nothing
