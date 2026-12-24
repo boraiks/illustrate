@@ -235,7 +235,120 @@ def starter_tests():
         ok = (a, b, c) == (0, 2, 2) and sorted(p.name for p in to.parent.iterdir()) == ["my-fan-guide.md", "my-fan.json"] and "my-fan.html" in (to.parent / "my-fan-guide.md").read_text(encoding="utf-8")
         ok = ok and start.main(["", "--table", "loft"]) == 0 and "`sections`" in said.getvalue()
     print(("PASS" if ok else "FAIL") + "  starters: the command writes two files, and refuses to write over one")
-    return failed + (not ok)
+    failed += not ok
+
+    def say(ok, text, why=""):
+        nonlocal failed
+        failed += not ok
+        print(("PASS" if ok else "FAIL") + "  starters: " + text + ("" if ok else ": %s" % (why,)))
+
+    def told(*a):
+        with contextlib.redirect_stdout(io.StringIO()) as t:
+            start.main([""] + list(a))
+        return t.getvalue()
+    # a machine asked for by its name
+    want = {"canister vacuum cleaner": "round", "cordless drill": "round", "An electric motor": "round", "stand mixer": "jar", "ceiling fan": "hanging", "desk fan": "open-blades", "the fan of a hair dryer": "open-blades", "hair dryer": "round", "bicycle pump": "hand-pump",
+            "water pump": "round", "piston pump": "crank", "diesel engine": "crank", "submarine": "rooms", "two-slot toaster": "box", "popcorn maker": None, "stapler": None}
+    bad = {t: start.named(t) for t, k in want.items() if start.named(t) != k}
+    lists = {k: re.split(r",? or |, ", v[0].split(": ")[-1].split(". ")[0]) for k, v in start.KINDS.items()}
+    bad.update({w: k for k, L in lists.items() for w in L if w.startswith(("a ", "an ")) and w != "a petrol" and not start.named(w, k)})
+    say(not bad, "each request leads to its kind, and every machine a kind lists is known to it", bad)
+    bad = [t for t in ("sewing machine", "washing machine", "bicycle", "wall clock", "V8 engine", "padlock", "laser printer") if "NOT DRAWN" not in told(t)] + [t for t in ("vacuum cleaner", "stapler", "electric motor") if "NOT DRAWN" in told(t)]
+    say(not bad and "`round`" in told("vacuum cleaner") and "No kind names" in told("popcorn maker"), "a machine that cannot be drawn is said to be so before anything is written", bad)
+    say("**shape: box**" in told("--table", "box") and "**boxes[]**" in told("--table", "box") and "array.shapes[]" in told("--table", "array.shapes") and "**shape: cylinder and cone**" in told("--table", "cone") and "There is no table" in told("--table", "nonsense"), "a table is found by the word an author uses")
+    # another machine made from a starter's pieces under new names
+    d = start.load("jar")
+    for p in d["parts"]:
+        for i, sh in enumerate(p["shapes"]):
+            sh["name"] = "%s-%d" % (p["id"], i)
+            sh.update({"outline": [[1.07 * q[0]] + q[1:] for q in sh["outline"]]} if "outline" in sh else {"radius": 1.07 * sh["radius"]} if isinstance(sh.get("radius"), (int, float)) else {})
+    got = {}
+    for t in ("Vacuum cleaner", "Popcorn maker", "Hand blender", "[Name of the machine]"):
+        R = validate.Report()
+        d["meta"]["title"] = t
+        start.another(R, d)
+        got[t] = (len(R.errors), len(R.warnings))
+    d["meta"]["title"] = "Vacuum cleaner"
+    kind, R = d.pop("starter"), validate.Report()
+    start.another(R, d)
+    got["no starter named"] = (len(R.errors), len(R.warnings))
+    R = validate.Report()
+    start.another(R, dict(start.load("round"), starter="jar", meta={"title": "Vacuum cleaner"}))
+    got["reshaped"] = (len(R.errors), len(R.warnings))
+    want = {"Vacuum cleaner": (1, 0), "Popcorn maker": (0, 1), "Hand blender": (0, 0), "[Name of the machine]": (0, 0), "no starter named": (0, 1), "reshaped": (0, 0)}
+    say(got == want, "a vacuum cleaner made from a blender's pieces is refused (warned about when no starter is named), an unlisted machine warned about, a reshaped one accepted", got)
+    # what is unchanged is named, and how many more to change
+    d = json.loads(re.sub(r"\[([^\[\]\"]*[A-Za-z][^\[\]\"]*)\]", r"\1", json.dumps(start.load("jar"))))
+    d["meta"]["title"], R = "Blender", validate.Report()
+    start.still(R, d)
+    e = next((e for e in R.errors if "still the starter's" in e and "shapes" in e), "")
+    say("cutter" in e and "at least" in e, "the refusal of an unchanged machine names its shapes", e or R.errors[:1])
+    # the guide's own gears, set into the lying starter as they stand there
+    d = start.load("round")
+    snip = json.loads(re.search(r"```json\n(.*?)```", start.sections("spec.md")["Gears in a machine that lies down"], re.S).group(1))
+    d["parts"] = [p for p in d["parts"] if p["id"] != "wheel"] + [{"id": "gears", "name": "Gears", "shapes": snip.pop("shapes")}]
+    case, shaft = (next(p for p in d["parts"] if p["id"] == k) for k in ("case", "shaft"))
+    case["shapes"].append({"type": "revolve", "name": "front", "profile": [[0, -0.3], [3.4, -0.3], [3.4, 0.1], [0, 0.1]], "whole": True, "material": "casing"})
+    shaft["shapes"][0]["profile"][0][1] = 1
+    d.update(snip, flows=[])
+    d["names"] = [n for n in d["names"] if n["part"] != "wheel"] + [{"part": "gears", "shape": "spindle", "name": "Spindle"}]
+    d["labels"] = [dict(q, part="gears" if q["part"] == "wheel" else q["part"]) for q in d["labels"]]
+    for q in d["steps"]:
+        q.pop("flows", None)
+        if q["zone"] == ["wheel"]:
+            q.update(zone=["gears"], lens={"caption": "The gears [what to see]", "look": ["big-gear", "pinion"]})
+    R, out = validate.validate(d)
+    say(not R.errors and out, "a motor with one pair of gears may lie down, written as the guide has it", R.errors[:1])
+    k = json.loads(json.dumps(d))
+    k["axes"]["tool"]["toward"] = 180
+    say(any("stands upright" in e for e in validate.validate(k)[0].errors), "a lying machine with a shaft across it is still refused")
+    k = json.loads(json.dumps(d))
+    next(p for p in k["parts"] if p["id"] == "gears")["shapes"][2]["about"] = "tool"
+    say(any("not about and spool" in e for e in validate.validate(k)[0].errors), "a shape with an axis and a turning spool is refused")
+    # a shelf that is too narrow under what stands on it; vents where the motor is; pictures without a height
+    d = start.load("jar")
+    next(s for p in d["parts"] for s in p["shapes"] if s["type"] == "housing")["shelves"][0]["inner"] = 2.2
+    e = (validate.validate(d)[0].errors or [""])[0]
+    say("`inner` is the radius" in e, "a piece above a shelf that does not reach it is told about the shelf", e)
+    import detail
+    at = {}
+    for s in (4, 26):
+        d = {"parts": [{"id": "shell", "name": "Shell", "shapes": [{"type": "revolve", "outer": True, "layer": "a", "material": "plastic-red", "profile": [[4, 0], [4, 30], [3.7, 30], [3.7, 0]]}]},
+                       {"id": "motor", "name": "Motor", "shapes": [{"type": "cylinder", "at": [0, s, 0], "radius": 1, "length": 3, "material": "casing"}]}]}
+        detail.apply(d, 4)
+        at[s] = d["parts"][0]["shapes"][0]["vents"]["s"]
+    say(at[4][1] < 10 and at[26][0] > 20 and at[26][1] < 30, "the vents of a lying machine are at the motor's end", at)
+    d = start.load("round")
+    d["boxes"][0]["captions"] = ["Caption of about fourteen words, which are rather long ones, filling many short lines"] * 2
+    R, out = validate.validate(d)
+    say(not R.errors and out["boxes"][0]["bookPicture"]["height"] < 108, "a side picture without a height takes what its place has room for", R.errors[:1])
+    return failed
+
+
+def quote_tests():
+    """quotes are looked up in what a reader sees of a page, word for word; a page out of reach is no error"""
+    import contextlib
+    import io
+    import quotes as Q
+    page = "<html><head><title>T</title><style>p{}</style></head><body><p>The first <a href='x'>kettle</a> had a <b>\u201cwhistle\u201d</b>,<sup class='reference'>[3]</sup> of&nbsp;brass &ndash; a loud one.<br>It was sold in 1923.</p><script>var a = 'It never sang';</script><ul><li>Steam bends the strip and opens the switch.</li></ul></body></html>"
+    text, failed = Q.seen(page), 0
+    wiki = Q.wikitext("The '''kettle''' boils [[water (molecule)|water]] in a [[Jug]].<ref>{{cite web|title=X}}</ref> {{Infobox|a={{b}}}}It [https://x.org whistles].")
+
+    def get(url):
+        if "gone" in url:
+            raise OSError("no network")
+        return text
+    src = lambda q, u="https://a.org/k": {"name": "A", "url": u, "quote": q}
+    d = {"boxes": [{"sources": [src(['The first kettle had a "whistle", of brass - a loud one.', "steam bends the strip"])]}, {"sources": [src("It never sang")]}],
+         "facts": [{"source": src("The first kettle had a loud whistle of brass")}, {"source": src("anything at all here", "https://gone.org/k")}]}
+    with contextlib.redirect_stdout(io.StringIO()) as said:
+        n = Q.check(d, get)
+    for ok, what, why in ((n == (2, 2, 1) and "The nearest sentence there: \"The first kettle" in said.getvalue(), "found word for word, missed when reworded or only in the page's code, and not an error without a network", (n, said.getvalue())),
+                          (wiki == "The kettle boils water in a Jug. It whistles.", "a wiki page's source is read without its marks", wiki),
+                          (Q.sentences(text)[:1] == ["The first kettle had a \u201cwhistle\u201d, of brass \u2013 a loud one."], "a page's sentences come out as they stand there", Q.sentences(text))):
+        failed += not ok
+        print(("PASS" if ok else "FAIL") + "  quotes: " + what + ("" if ok else ": %s" % (why,)))
+    return failed
 
 
 def main():
@@ -248,7 +361,7 @@ def main():
         n = sum(x.startswith("=") for x in names) + 40
         lines, bare = [ex.submit(one, x) for x in names[:n]], [ex.submit(build_one, (x, {"names": None})) for x in NAMED]
         ready = dict([(x[1:] + "{}", r.result()[3]) for x, r in zip(names, lines) if x.startswith("=")] + [r.result() for r in bare])
-        longer = [ex.submit(aside, (t, ready)) for t in ("word_tests", "rod_tests", "face_tests", "starter_tests", "name_tests", "lens_gate_tests", "window_tests", "line_tests", "runtime_checks", "mech_tests", "change_tests", "follow_tests", "steam_tests", "closeup_tests", "surround_tests", "hidden_tests", "system_tests")]
+        longer = [ex.submit(aside, (t, ready)) for t in ("word_tests", "rod_tests", "face_tests", "starter_tests", "quote_tests", "name_tests", "lens_gate_tests", "window_tests", "line_tests", "runtime_checks", "mech_tests", "change_tests", "follow_tests", "steam_tests", "closeup_tests", "surround_tests", "hidden_tests", "system_tests")]
         lines += [ex.submit(one, x) for x in names[n:]]
         for line, bad, sets, _ in (r.result() for r in lines):
             print(line, flush=True)

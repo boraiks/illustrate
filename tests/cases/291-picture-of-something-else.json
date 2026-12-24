@@ -1,0 +1,17 @@
+{
+ "about": "a wind turbine beside words about kettles",
+ "base": "kettle",
+ "patch": [
+  {
+   "set": "facts/0/bookPicture",
+   "value": {
+    "items": [
+     {
+      "prop": "windTurbine"
+     }
+    ]
+   }
+  }
+ ],
+ "warn": "the words do not speak of one"
+}

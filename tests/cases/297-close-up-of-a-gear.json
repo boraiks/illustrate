@@ -1,0 +1,22 @@
+{
+ "about": "a close-up of a gear by its name",
+ "base": "petrol-engine",
+ "expect": "pass",
+ "patch": [
+  {
+   "set": "steps/1/lens",
+   "value": {
+    "look": [
+     "inletGear"
+    ],
+    "caption": "The gear that turns the cam"
+   }
+  },
+  {
+   "set": "steps/1/zone",
+   "value": [
+    "cams"
+   ]
+  }
+ ]
+}

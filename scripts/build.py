@@ -19,6 +19,7 @@ ROOT = HERE.parent
 RUNTIME = ROOT / "assets" / "runtime"
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(HERE))
+import quotes  # noqa: E402
 import validate  # noqa: E402
 
 RUNTIME_FILES = ["base.js", "pictures-base.js", "pictures-more.js", "pictures.js", "book.js", "scenes.js", "props.js", "props-book.js", "props-states.js", "routes.js", "mech.js", "player-1.js", "strips.js", "player-2.js", "player-3.js"]
@@ -72,6 +73,9 @@ def build(src_path, out_path):
     page = assemble(resolved)   # with label slots, framing, lens views, detail and thumbnails filled in
     out = pathlib.Path(out_path)
     out.write_text(page, encoding="utf-8", newline="\n")
+    n = sum(1 for _ in quotes.sources(data))
+    if n:
+        print("NOTE sources: %d; whether each quote stands on its page is not checked here: py scripts/quotes.py %s" % (n, src_path))
     print("OK: built %s (%d bytes, %d labels placed) in %.2f s" % (out, len(page.encode("utf-8")), len(resolved["labels"]), time.time() - t0))
     return 0
 

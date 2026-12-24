@@ -185,7 +185,7 @@ SECTIONS = [
  ], '{"id": "fan", "name": "Fan", "shapes": [...]}'),
  ("move", "parts[].move", [
   ("by", Q + " or drive", "required", "0 one position, 1 the other (a state set by an event, or the drive)"),
-  ("turn", "degrees -180..180", "none", "turns this far at 1"), ("axis", "round, axial or radial", "round", "round tips along the axis; axial turns round the main axis; radial spins about its own outward line"),
+  ("turn", "degrees -180..180", "none", "turns this far at 1. Above 0: round tips the end at larger s outward, away from the axis; axial turns toward growing phi; radial turns the end at larger s toward smaller phi"), ("axis", "round, axial or radial", "round", "round tips along the axis; axial turns round the main axis; radial spins about its own outward line"),
   ("pivot", "[r, s, phi]", "[0, 0, 0]", "the point it turns about"), ("shift", "[out, along]", "none", "moves this far outward and along the axis at 1"),
  ], '{"by": "drive", "turn": 28, "pivot": [7.2, 5.2, 90]}'),
  ("air", "parts[].air", [
@@ -213,7 +213,7 @@ SECTIONS = [
   ("thickness", N, "required", "of the wall, floor, top; about 0.07 of the radius"),
   ("floor", "true or false", "true", "closes the first end"), ("top", "true or false", "false", "closes the last end"),
   ("hole", N, "0", "radius of the opening in the top (for a shaft)"), ("floorHole", N, "0", "radius of the opening in the floor"),
-  ("shelves", "list of {s, inner, thick}", "none", "ledges from the wall inward that carry a motor, a coil, a bearing"),
+  ("shelves", "list of {s, inner, thick}", "none", "ledges from the wall inward that carry a motor, a coil, a bearing. s: the underside; inner: the radius of the ledge's inner edge, where its opening begins, so smaller than the radius of what stands on it"),
   ("feet", "object", "none", "feet under the floor; they go with the cut"), ("vents", "object", "none", "slots pressed into the wall"),
   ("material", "role or material", "required", ""), ("layer", "cut layer", "required", "the wedge that opens it"), ("outer", "true or false", "true", "turns see-through with the cutaway slider"),
   ("segments", "whole number 8..360", "120", "smoothness"),
@@ -300,7 +300,7 @@ SECTIONS = [
  ("shape:plate", "shape: plate", [
   ("type", "\"plate\"", "required", ""), ("name", "text", "partid-N", ""),
   ("outline", "[[u, v], ...] traced once round, 3 or more", "required", "side plane: u is s, v is r"),
-  ("thickness", N, "required", ""), ("plane", "\"side\" or \"cross\"", "\"side\"", "side: through the axis at phi; cross: across the axis at s"),
+  ("thickness", N, "required", ""), ("plane", "\"side\" or \"cross\"", "\"side\"", "side: through the axis at phi; cross: across the axis at s. In a cross plate [0, 0] is the axis, v points to `phi` and u to phi + 90: with phi 0 v comes toward the reader and u goes right (standing) or down (lying); lying with phi -90, u comes toward the reader and v is up"),
   ("phi", "degrees", "0", "which way it points (90 is down)"), ("s", N, "0", "for plane cross"), ("bevel", "0..thickness/2", "0", "rounded edges"),
   ("material", "material or role", "required", ""), ("clip", "cut layer", "none", ""), ("spool", "spool name", "none", ""),
   ("with", "layer", "none", "taken away whole when that layer's cut reaches it (it sits on that wall)"),
@@ -318,10 +318,10 @@ SECTIONS = [
   ("shape", "\"box\", \"cylinder\", \"cone\" or \"sphere\"", "required", ""), ("at", "[r, s] or [r, s, phi]", "required", ""),
   ("size", "[round, along, out] (box)", "required for box", ""), ("radius", "number or [bottom, top]", "required otherwise", ""),
   ("length", N, "required for cylinder, cone", ""), ("sides", "3..", "16", ""), ("axis", "\"axial\", \"radial\" or \"round\"", "\"axial\"", ""),
-  ("tilt", "-180..180", "0", "lean along the axis: above 0 its outer side goes toward growing s"), ("turn", "-180..180", "0", "turn about its radial line: above 0 the end at larger s goes toward smaller phi"), ("anchor", "\"centre\" or \"base\"", "\"centre\"", "centre: `at` is the middle of the shape; base: the shape starts at `at` and runs along its axis (feet, posts)"), ("offset", N, "0", "moved out along that line"),
+  ("tilt", "-180..180", "0", "lean along the axis: above 0 its outer side goes toward growing s"), ("turn", "-180..180", "0", "turn about its radial line: above 0 the end at larger s goes toward smaller phi"), ("anchor", "\"centre\" or \"base\"", "\"centre\"", "centre: `at` is the middle of the shape; base: the shape starts at `at` and runs along its axis (feet, posts)"), ("offset", N, "0", "moved out, away from the axis, after its tilt and turn; below 0 inward"),
  ], '{"shape": "box", "size": [0.14, 0.14, 3.3], "at": [1.95, 0.05]}'),
  ("shape:tube", "shape: tube", [
-  ("type", "\"tube\"", "required", ""), ("name", "text", "partid-N", ""), ("path", "list of points, or {along, ...}", "required", "the pipe's line"),
+  ("type", "\"tube\"", "required", ""), ("name", "text", "partid-N", ""), ("path", "list of points, or {along, ...}", "required", "the pipe's line. A flow inside it is seen only when the pipe is plastic-clear or cut open"),
   ("radius", N, "required", ""), ("segments", "8..360", "about 6 per point", ""), ("sides", "3..", "8", ""),
   ("material", "material or role", "required", ""), ("clip", "cut layer", "none", ""), ("clamps", "object", "auto on pipes", "clamps along it"),
   ("with", "layer", "none", "taken away whole when that layer's cut reaches it (it sits on that wall)"),
@@ -368,21 +368,21 @@ SECTIONS = [
  ], '{"type": "ring", "r": 3.45, "s": 0.05, "thickness": 0.14, "material": "plastic-black"}'),
  ("shape:box", "shape: box", [
   ("type", "\"box\"", "required", ""), ("name", "text", "partid-N", ""), ("at", P3, "required", ""), ("size", "[round, along, out]", "required", ""),
-  ("tilt", "-180..180", "0", ""), ("turn", "-180..180", "0", ""), ("offset", N, "0", ""), ("material", "material or role", "required", ""), ("clip", "cut layer", "none", ""), ("anchor", "\"centre\" or \"base\"", "\"centre\"", "centre: `at` is the middle of the shape; base: the shape starts at `at` and runs along its axis (feet, posts)"), ("spool", "spool name", "none", "turns with that spool"),
+  ("tilt", "-180..180", "0", ""), ("turn", "-180..180", "0", ""), ("offset", N, "0", "moved out, away from the axis, after its tilt and turn; below 0 inward"), ("material", "material or role", "required", ""), ("clip", "cut layer", "none", ""), ("anchor", "\"centre\" or \"base\"", "\"centre\"", "centre: `at` is the middle of the shape; base: the shape starts at `at` and runs along its axis (feet, posts)"), ("spool", "spool name", "none", "turns with that spool"),
   ("with", "layer", "none", "taken away whole when that layer's cut reaches it (it sits on that wall)"),
   ("loose", "a reason in words", "none", "only for a thing that really is apart (a lid shown lifted off); everything else must touch the machine"),
  ], '{"type": "box", "at": [7.2, 6.3, 79], "size": [0.6, 1.4, 1.9], "tilt": -6, "material": "plastic-white"}'),
  ("shape:cylinder", "shape: cylinder and cone", [
   ("type", "\"cylinder\" or \"cone\"", "required", ""), ("name", "text", "partid-N", ""), ("at", P3, "required", ""),
   ("radius", "number or [bottom, top]", "required", ""), ("length", N, "required", ""), ("sides", "3..", "16", ""),
-  ("axis", "\"axial\", \"radial\" or \"round\"", "\"axial\"", ""), ("tilt", "-180..180", "0", ""), ("turn", "-180..180", "0", ""), ("offset", N, "0", ""),
+  ("axis", "\"axial\", \"radial\" or \"round\"", "\"axial\"", "round: along the circle round the axis. A short one at phi 60 to 90, or -90, is a disc whose face looks at the reader: a dial, a wheel, a battery seen end on"), ("tilt", "-180..180", "0", ""), ("turn", "-180..180", "0", ""), ("offset", N, "0", "moved out, away from the axis, after its tilt and turn; below 0 inward"),
   ("material", "material or role", "required", ""), ("clip", "cut layer", "none", ""), ("anchor", "\"centre\" or \"base\"", "\"centre\"", "centre: `at` is the middle of the shape; base: the shape starts at `at` and runs along its axis (feet, posts)"), ("spool", "spool name", "none", "turns with that spool"),
   ("with", "layer", "none", "taken away whole when that layer's cut reaches it (it sits on that wall)"),
   ("loose", "a reason in words", "none", "only for a thing that really is apart (a lid shown lifted off); everything else must touch the machine"),
  ], '{"type": "cylinder", "at": [9.6, 2.9, -90], "radius": 1.9, "length": 0.5, "axis": "radial", "material": "casing"}'),
  ("shape:sphere", "shape: sphere", [
   ("type", "\"sphere\"", "required", ""), ("name", "text", "partid-N", ""), ("at", P3, "required", ""), ("radius", N, "required", ""),
-  ("sides", "3..", "12", ""), ("tilt", "-180..180", "0", ""), ("turn", "-180..180", "0", ""), ("offset", N, "0", ""),
+  ("sides", "3..", "12", ""), ("tilt", "-180..180", "0", ""), ("turn", "-180..180", "0", ""), ("offset", N, "0", "moved out, away from the axis, after its tilt and turn; below 0 inward"),
   ("material", "material or role", "required", ""), ("clip", "cut layer", "none", ""), ("spool", "spool name", "none", "turns with that spool"),
   ("with", "layer", "none", "taken away whole when that layer's cut reaches it (it sits on that wall)"),
   ("loose", "a reason in words", "none", "only for a thing that really is apart (a lid shown lifted off); everything else must touch the machine"),
@@ -428,16 +428,16 @@ SECTIONS = [
   ("loose", "a reason in words", "none", "only for a thing that really is apart (a lid shown lifted off); everything else must touch the machine"),
  ], '{"type": "toothed", "s": 10.7, "r": 1.15, "inner": 0.25, "teeth": 8, "depth": 0.35, "thickness": 0.55, "material": "plastic-black", "spool": "rotor"}'),
  ("shape:knob", "shape: knob", [
-  ("type", "\"knob\"", "required", ""), ("name", "text", "partid-N", ""), ("at", P3, "required", "where it sits"), ("radius", N, "required", ""), ("length", N, "required", ""),
+  ("type", "\"knob\"", "required", ""), ("name", "text", "partid-N", ""), ("at", P3, "required", "its centre: half of its length lies on each side of it, so r = the wall's radius + half the length, less a little"), ("radius", N, "required", ""), ("length", N, "required", ""),
   ("notches", "0..60", "0", "grip notches round its side"), ("axis", "\"radial\", \"axial\" or \"round\"", "\"radial\"", "radial: sticks straight out of the body"),
-  ("pointer", "false", "true", "the ridge that shows its setting"), ("tilt", "-180..180", "0", ""), ("turn", "-180..180", "0", ""), ("offset", N, "0", ""),
+  ("pointer", "false", "true", "the ridge that shows its setting"), ("tilt", "-180..180", "0", ""), ("turn", "-180..180", "0", ""), ("offset", N, "0", "moved out, away from the axis, after its tilt and turn; below 0 inward"),
   ("material", "material or role", "required", ""), ("clip", "cut layer", "none", ""), ("spool", "spool name", "none", ""),
   ("with", "layer", "none", "taken away whole when that layer's cut reaches it (it sits on that wall)"),
   ("loose", "a reason in words", "none", "only for a thing that really is apart (a lid shown lifted off); everything else must touch the machine"),
  ], '{"type": "knob", "at": [5.15, 4.6, -28], "radius": 1.05, "length": 0.8, "notches": 12, "material": "plastic-white"}'),
  ("shape:spout", "shape: spout (a pouring lip)", [
   ("type", "\"spout\"", "required", ""), ("name", "text", "partid-N", ""), ("at", P3, "required", "on the rim"), ("length", N, "required", "how far it sticks out"), ("width", N, "required", ""),
-  ("tilt", "-180..180", "0", "lift it up"), ("turn", "-180..180", "0", ""), ("offset", N, "0", ""), ("material", "material or role", "required", ""), ("clip", "cut layer", "none", ""),
+  ("tilt", "-180..180", "0", "lift it up"), ("turn", "-180..180", "0", ""), ("offset", N, "0", "moved out, away from the axis, after its tilt and turn; below 0 inward"), ("material", "material or role", "required", ""), ("clip", "cut layer", "none", ""),
   ("with", "layer", "none", "taken away whole when that layer's cut reaches it (it sits on that wall)"),
   ("loose", "a reason in words", "none", "only for a thing that really is apart (a lid shown lifted off); everything else must touch the machine"),
  ], '{"type": "spout", "at": [5.5, 31, -110], "length": 1.3, "width": 1.6, "tilt": 25, "material": "glass"}'),
@@ -475,7 +475,7 @@ SECTIONS = [
   ("fork", "2 or 3 with a shape (a row of blades, an array); or a list of 2 or 3 points or shape names", "one line", "a line to each of so many like pieces, from one point at the text"),
  ], '{"part": "compressor", "shape": "compStators", "fork": 2, "name": "Stator vanes"}'),
  ("step", "steps[]", [
-  ("name", "1 to 2 words", "required", "under the thumbnail"), ("caption", "one sentence", "required", "follows from the step before"),
+  ("name", "1 to 2 words", "required", "under the thumbnail; with six steps beside a strip or a row only one short word fits (about 8 letters)"), ("caption", "one sentence", "required", "follows from the step before"),
   ("zone", "list of part ids", "required", "what the step is about; the rest ghosts"), ("camera", "[turn -12..22, tilt -5..5] degrees", "[0, 0]", "a small nudge (turn -22..12 with the face at the end)"),
   ("pan", "s, up to a fifth of the length", "0", "move the view along the axis"), ("cut", "{layer: [from, to]}", "none", "open a layer wider"),
   ("flows", "list", "none", "flows shown in this step"), ("marks", "list", "none", "red force and motion marks"),
@@ -544,7 +544,7 @@ SECTIONS = [
   '{"caption": "**Turboprop:** its turbine turns a propeller.", "items": [{"prop": "turboprop"}]}'),
  ("source", "a source", [("name", "text", "required", "site and page"), ("url", "https address", "required", ""), ("quote", "text, or a list of separate excerpts; up to 80 words in all", "required", "the words on that page that support yours, each one unbroken stretch (no ellipsis joins)")], '{"name": "Wikipedia, Heat gun", "url": "https://en.wikipedia.org/wiki/Heat_gun", "quote": "A heat gun is a device used to emit a stream of hot air"}'),
  ("book-scene", "a book picture (pen and wash, on bare paper)", [
-  ("items", "list of props", "required", "one thing, or a tight group; no setting: nothing stands behind it"), ("height", "60..150 px", "108 in a box, 112 on the card", "the width is the box's own: 214 or 242 px"),
+  ("items", "list of props", "required", "one thing, or a tight group; no setting: nothing stands behind it"), ("height", "60..150 px", "the largest that fits, up to 108 in a box, 112 on the card", "leave it out unless something else must fit; the width is the box's own: 214 or 242 px"),
   ("turn", "-90..90 degrees", "-30", ""), ("tilt", "3..45 degrees", "15", ""), ("fov", "8..45 degrees", "18", ""), ("fit", "0.4..1", "0.955", "how much of the picture the things fill"), ("zoom", "0.5..3", "1", ""), ("shift", "[right, up]", "[0, 0]", "in half pictures; makes room for a caption"),
   ("ground", "shadow or none", "shadow", "a soft wash where things touch the ground; none for things in the air"), ("shade", "0..1", "0.42", "its strength"),
   ("patch", "{color, size: [across, deep], at: [x, z], water}", "none", "a patch of ground painted under the things, in metres"),
@@ -572,7 +572,7 @@ SECTIONS = [
 FRAMED = ("revolve", "lathe", "plate", "box", "cylinder", "sphere", "ring", "tube", "coil", "array", "toothed")
 for sid_, title_, rows_, snip_ in SECTIONS:
     if sid_.startswith("shape:") and sid_[6:] in FRAMED:
-        rows_ += [("about", "axis name", "the main axis", "stands on this axis: every r, s and phi is then measured about it"),
+        rows_ += [("about", "axis name", "the main axis", "stands still on this axis: every r, s and phi is then measured about it. Never together with a `spool` that has an axis (that shape turns, and its place comes with the spool) or with `rides`"),
                   ("rides", "slider link, its \".rod\", or follower link", "none", "moves with the piston (s = 0 is its pin), the rod (its axis is the crank's, r and phi from the crankpin, phi 0 toward the piston) or the valve (as it stands when shut)")]
         rows_ += {"revolve": [("clip", "cut layer", "none", "with whole: cut flat through, for a shape about another axis or a piston")], "tube": [("bore", "number below radius", "solid", "a pipe with a wall, open inside, so that a flow and a valve can be seen in it")],
                   "plate": [("holes", "list of outlines", "none", "openings, each traced once round; an outline or a hole may hold [\"arc\", u, v, radius, from, to] (degrees, 0 up, 90 right)")],

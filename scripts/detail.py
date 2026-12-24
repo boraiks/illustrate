@@ -78,6 +78,13 @@ def flanges(prof, R):
     return out[:2]
 
 
+def motor_at(d):
+    """how far along the axis the middle of the motor is; far to the left when nothing here is called one"""
+    s = [q[1] for p in d.get("parts", []) if "motor" in (p["id"] + " " + p.get("name", "")).lower()
+         for sh in p["shapes"] for q in (sh.get("profile") or [[0, sh["at"][1]]] if isinstance(sh.get("at"), list) and len(sh["at"]) > 1 else sh.get("profile") or [])]
+    return (min(s) + max(s)) / 2 if s else -math.inf
+
+
 def apply(d, R_ext):
     """add the automatic detail to the data d (in place); R_ext is the subject's largest radius"""
     if d.get("detail", "auto") == "off":
@@ -126,9 +133,13 @@ def apply(d, R_ext):
                         added += 1
                         note("bolt rings")
                 if sh.get("outer") and role in PLASTIC and L > rmax:
-                    # vent slots near the back end and two screws, on the lower front face the reader sees past the cut
+                    # vent slots and two screws, on the lower front face the reader sees past the cut. The slots cool the motor: in a
+                    # lying machine they are at the end where it is (a dryer's inlet, a vacuum cleaner's back), else near s = 0
                     # (the slots are pressed into the wall itself, so they are cut with it and never come loose)
-                    sh.setdefault("vents", {"phi": [57, 75], "s": [r2(s0 + 0.12 * L), r2(s0 + 0.12 * L + 0.55 * rmax)], "count": 5, "open": 0.42})
+                    v0 = s0 + 0.12 * L
+                    if d.get("orientation") != "upright" and motor_at(d) > s0 + 0.6 * L:
+                        v0 = s1 - 0.12 * L - 0.55 * rmax
+                    sh.setdefault("vents", {"phi": [57, 75], "s": [r2(v0), r2(v0 + 0.55 * rmax)], "count": 5, "open": 0.42})
                     for j, s in enumerate((s0 + 0.06 * L, s1 - 0.06 * L)):
                         r = shell_r(sh["profile"], s)
                         if r is None:

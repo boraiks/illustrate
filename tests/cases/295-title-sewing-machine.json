@@ -1,0 +1,11 @@
+{
+ "about": "levers and linkages are refused by the title",
+ "base": "jet-engine",
+ "patch": [
+  {
+   "set": "meta/title",
+   "value": "Sewing machine"
+  }
+ ],
+ "expect": "not supported yet"
+}

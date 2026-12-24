@@ -402,9 +402,13 @@ def check_shape(R, C, path, sh, pid, extents):
     if any(k in sh for k in ("about", "rides")) or isinstance(sh.get("spool"), str) and isinstance(C.d.get("spools"), dict) and isinstance(C.d["spools"].get(sh["spool"]), dict) and "axis" in C.d["spools"][sh["spool"]]:
         extents = []        # measured about its own axis: the machine's size is taken when everything stands in its place
     if t == "pool":
+        if isinstance(sh.get("name"), str):
+            C.names.setdefault(sh["name"], []).append((t, sh))
         pool(R, C, path, sh)
         return
     if t in ("cam", "gear", "roller", "charge", "spark"):
+        if isinstance(sh.get("name"), str):
+            C.names.setdefault(sh["name"], []).append((t, sh))
         off_axis(R, C, path, sh, t)
         return
     if "name" in sh:
@@ -969,14 +973,14 @@ def check_items(R, path, items, depth):
 
 
 # sentences that state only that a thing exists or is used, and the words that give a reason or a contrast all the same
-DULL_RE = re.compile(r"\b(?:is|are|was|were|has been|have been) (?:\w+ly |often |also |still )?(?:used|found|seen|sold|popular|common|important|useful)\b|\b(?:people|many|most|some|farmers|cooks|engineers|workers|homes|factories|shops|ships|cars|we|they|you)\b[^.]{0,40}\buses? |\bcomes? in (?:many|all|different|various)\b|\bthere are (?:many|several|different|various|lots)\b|\bhelps? (?:people|us|you)\b|^(?:(?:many|most|some) )?(?:people|farmers|cooks|cafes|restaurants|kitchens|bakers|builders|engineers|workers|schools|hospitals|offices|homes|factories|shops) (?:use|blend|brew|boil|make|carry|clean|dry|cook|mix|heat|cool|move|pump|cut|like|love|enjoy)\b", re.I)
+DULL_RE = re.compile(r"\b(?:is|are|was|were|has been|have been) (?:\w+ly |often |also |still )?(?:used|found|seen|sold|popular|common|important|useful)\b|^(?:most|many|some|all|modern|today's) [^.,]{0,40}\b(?:are|have|use) (?:powered|driven|run|made|electric|an electric|a motor|motors)\b|\b(?:people|many|most|some|farmers|cooks|engineers|workers|homes|factories|shops|ships|cars|we|they|you)\b[^.]{0,40}\buses? |\bcomes? in (?:many|all|different|various)\b|\bthere are (?:many|several|different|various|lots)\b|\bhelps? (?:people|us|you)\b|^(?:(?:many|most|some) )?(?:people|farmers|cooks|cafes|restaurants|kitchens|bakers|builders|engineers|workers|schools|hospitals|offices|homes|factories|shops) (?:use|blend|brew|boil|make|carry|clean|dry|cook|mix|heat|cool|move|pump|cut|like|love|enjoy)\b", re.I)
 TEACH_RE = re.compile(r"\b(because|instead|without|until|unless|only|never|not|nobody|nothing|cannot|can't|why|but|than|before|after|first|no|so that|so \w+ (?:that|it|they))\b", re.I)
 
 
 def dull(R, path, t):
     t = t.replace("**", "")
     m = DULL_RE.search(t)
-    if m and not TEACH_RE.search(t):
+    if m and not TEACH_RE.search(re.sub(r"\bbut (?:also|other|others|some)\b.*", "", t)):
         R.warn(path, "\"%s\": this seems to say only that something exists or is used, which most readers know" % m.group(0).strip(),
                "If so, teach one thing an adult would not know: how it works differently, why it is that way, where the idea came from, or what happens at the extreme. "
                "Not 'Cafes blend ice cream and milk into milkshakes' but 'A blender needs some liquid, so the whirlpool can pull food onto the blades'.")
@@ -1107,6 +1111,28 @@ def page_blocks(d, step_index=None):
     if d.get("facts"):
         b["the fun-fact card"] = [40, 446, 284, 688]
     return b
+
+
+def fit_pictures(d):
+    """a side picture without a height of its own gets the largest that its place has room for: the first box above the fact
+    card, the second above the foot of the page, a fact's under its text"""
+    for i, b in enumerate(d["boxes"] if isinstance(d.get("boxes"), list) else []):
+        p = b.get("bookPicture") if isinstance(b, dict) else None
+        if i < 2 and isinstance(p, dict) and "height" not in p and not SC.is_wide(b) and isinstance(b.get("captions"), list) and all(isinstance(c, str) for c in b["captions"]):
+            w = (244, 272)[i] - 30
+            n = max(1, len(b["captions"]))
+            col = (w - (12 if n == 2 else 16 if n == 3 else 0)) / n
+            size = 11.5 if n == 3 else 12
+            lines = max([wrap_lines(c.replace("**", ""), col * 0.94, size) for c in b["captions"]] or [0])
+            room = (446 - 16 - 200, 786 - 584)[i] - (9 + 23.1 + 6 + lines * size * 1.28 + 5 + 10 + 2)
+            if room < 108:
+                p["height"] = max(72, math.floor(room))
+    for f in d["facts"] if isinstance(d.get("facts"), list) else []:
+        p = f.get("bookPicture") if isinstance(f, dict) else None
+        if isinstance(p, dict) and "height" not in p and isinstance(f.get("text"), str):
+            room = int(198 - 5 - wrap_lines(f["text"], 214 * 0.96, 13) * 17.2 - 18 - 6)
+            if room < 112:
+                p["height"] = max(72, room)
 
 
 def frame_lines(bx, f, n):
@@ -1654,7 +1680,7 @@ def check_blocks(R, d, slots):
                     if "side box" in names[x] + names[y]:   # say how much to cut
                         need = 16 - g
                         ln = math.ceil(need / 15.4)
-                        fix = "Cut about %d words from that box's caption (%d line%s), or make its picture's \"height\" about %d less." % (ln * 6, ln, "" if ln == 1 else "s", math.ceil(need))
+                        fix = "Cut about %d words from that box's caption (%d line%s), or make its picture's \"height\" about %d less (left out, the build takes the largest that fits)." % (ln * 6, ln, "" if ln == 1 else "s", math.ceil(need))
                     R.err("layout", "in %s, %s and %s are %.0f px apart (16 needed)" % (where, names[x], names[y], g), fix)
 
 
@@ -1838,7 +1864,7 @@ MAGNITUDE_RE = re.compile(r"\b(hundreds|thousands|millions|billions|dozens|tens 
 
 UPRIGHT_WORDS = ("blender", "kettle", "mixer", "coffee maker", "coffee machine", "grinder", "juicer", "food processor", "water heater", "boiler",
                  "lamp", "lighthouse", "water tower", "toothbrush", "drill press", "cocktail shaker")
-OUT_OF_SCOPE = ("lock", "padlock", "printer", "sewing machine", "washing machine", "typewriter", "camera", "phone", "computer", "robot")
+OUT_OF_SCOPE = ("camera", "phone", "computer", "robot")        # (what is refused outright is in mech.SUBJECTS)
 
 
 def check_open(R, d, ext):
@@ -1944,6 +1970,28 @@ def check_names(R, C, d):
             R.err(p + "/fork", "should be 2, 3 or a list", "2 with a shape, or two or three points or shape names.")
 
 
+def hidden_flows(R, d):
+    """a stream inside an opaque pipe is not seen on the big drawing, only as dots in a close-up of that pipe, and nothing on the page would say so"""
+    F = OL.Frame(d)
+    pipes = [(p["id"], sh.get("name") or p["name"], sh["radius"], [OL.loc(*F.point(q)) for q in sh["path"]]) for p in d["parts"] for sh in p["shapes"]
+             if sh.get("type") == "tube" and isinstance(sh.get("path"), list) and not sh.get("clip") and DT.role_of(d, sh.get("material")) not in ("glass", "plastic-clear")]
+    for i, f in enumerate(d.get("flows") or []):
+        if not f.get("path") or f.get("spread"):
+            continue
+        P = [OL.loc(*F.point(q)) for q in f["path"]]
+        P = [tuple(a[j] + (b[j] - a[j]) * k / 8 for j in range(3)) for a, b in zip(P, P[1:]) for k in range(8)] + P[-1:]
+        inside, who = 0, {}
+        for q in P:
+            n = next(((k, n) for k, n, r, L in pipes if min(SO.rod(q, a, b, 0.9 * r) for a, b in zip(L, L[1:])) == 0), None)
+            if n:
+                inside += 1
+                who[n] = who.get(n, 0) + 1
+        close = [(s["lens"].get("look") if isinstance(s.get("lens"), dict) else None) or s["zone"] for s in d["steps"] if any(x["flow"] == f["id"] for x in s.get("flows") or [])]
+        if inside >= 0.6 * len(P) and not any({k for k, _ in who} >= set(z) for z in close):
+            R.warn("flows/%d/path" % i, "the flow '%s' runs inside %s, which is not see-through, so the reader never sees it" % (f["id"], " and ".join("'%s'" % n for _, n in who)),
+                   "Make the pipe of plastic-clear, cut it open (\"bore\" and \"clip\"), or give the flow a step whose zone is that pipe alone: its close-up then shows the stream.")
+
+
 def few_names(R, C, d, labels):
     """a page on which hardly anything is named teaches little: labels and small labels together, by the number of parts"""
     names = [n for n in d.get("names") or [] if isinstance(n, dict)] if isinstance(d.get("names"), list) else []
@@ -1971,7 +2019,7 @@ def check_scope(R, d):
     MX.scope(R, d)
     hit = [w for w in OUT_OF_SCOPE if re.search(r"\b%ss?$" % w, MX.heads(t))]
     if hit:
-        R.warn("meta/title", "a %s is mostly %s, which this skill cannot draw today" % (t, "levers and linkages" if hit[0] in ("lock", "padlock", "sewing machine", "typewriter") else "parts that do not stand round an axis"),
+        R.warn("meta/title", "a %s is mostly parts that do not stand round an axis, which this skill cannot draw today" % t,
                "Tell the user in one sentence and offer the closest subject it does well (see SKILL.md, What it can draw).")
 
 
@@ -3264,6 +3312,7 @@ def _validate(d):
     d = copy.deepcopy(d)       # housings and stands become plain shapes; the author's data stays as it is
     if not EX.expand(R, d, check_keys) or not BL.expand(R, d, check_keys):
         return R, None
+    shelves = {(i, j): sh.pop("_shelves") for i, p in enumerate(d["parts"]) for j, sh in enumerate(p["shapes"]) if "_shelves" in sh}      # only for a message
     C = Ctx(d)
     C.rows = []
     meta = d.get("meta") or {}
@@ -3675,7 +3724,10 @@ def _validate(d):
         if len(steps) > 5 and SC.is_wide(((d.get("boxes") if isinstance(d.get("boxes"), list) else None) or [0])[-1]) and text_width("%d  %s" % (i + 1, s.get("name")), 12) > 66:
             R.err(sp + "/name", "beside a strip or a row six steps stand close, and this name is too wide for its thumbnail", "Use one short word.")
         if isinstance(s.get("caption"), str) and text_width(s["caption"], 15) > 600:
-            R.err(sp + "/caption", "the caption is wider than the space under the drawing", "Shorten it to about 18 words.")
+            over, w = text_width(s["caption"], 15) - 600, s["caption"].split()
+            n = next((k for k in range(1, len(w)) if text_width(" ".join(w[k:]), 15) <= 600), len(w))
+            R.err(sp + "/caption", "the caption is one line, and it is %d px wider than the 600 there are" % math.ceil(over),
+                  "Cut about %d letters (it has %d), some %s; a few long words fill the line as many short ones do." % (math.ceil(over / (text_width(s["caption"], 15) / len(s["caption"]))), len(s["caption"]), "one word" if n == 1 else "%d words" % n))
         if not isinstance(s.get("zone"), list) or not s["zone"]:
             R.err(sp + "/zone", "a step names the parts it is about", "List one or two part ids.")
         else:
@@ -3829,6 +3881,7 @@ def _validate(d):
                 if "caption" in lens[k]:
                     check_text(R, "lens/%s/caption" % k, lens[k]["caption"], LIMITS["lensCaption"], name="lens caption")
     # boxes
+    fit_pictures(d)
     boxes = d.get("boxes") or []
     long_, wide_ = ext_t[1] - ext_t[0], 2 * ext_t[2]
     side = [wide_, long_, wide_] if d.get("orientation") == "upright" else [long_, wide_, wide_]
@@ -3924,6 +3977,12 @@ def _validate(d):
             R.err(fp + "/source/name", "the source's name does not fit on one line of the card", "Name the site and the page in a few words: \"Wikipedia, Kettle\".")
     # then what the build decides: lens shorthand, the framing, the label slots
     check_scope(R, d)
+    if not R.errors and not draft:
+        SR.another(R, d)
+        if d.get("sidePictures") != "scene":
+            SC.look_through(R, d)
+    if not any(e.startswith(("parts/", "flows/", "steps/", "walls/", "materials/")) for e in R.errors):
+        hidden_flows(R, d)
     if R.errors:
         return R, None
     if "axes" in d:
@@ -3946,9 +4005,13 @@ def _validate(d):
         ext_t = out["_ext"] = (min(p[1] for p in q), max(p[1] for p in q), max(math.hypot(p[0], p[2]) for p in q))
     if not isinstance(out.get("facts"), list):
         out["facts"] = []
+    for (i, j), v in shelves.items():
+        out["parts"][i]["shapes"][j]["_shelves"] = v
     for q in SO.check(R, out, ext_t):       # one body first: a close-up of a loose part is no use
         if q["node"].sh.get("loose"):
             R.notes.append("left apart on purpose: %s (%s)" % (SO.label(q["node"]), q["node"].sh["loose"]))
+    for i, j in shelves:
+        out["parts"][i]["shapes"][j].pop("_shelves")
     if mech and not R.errors:
         size = max(ext_t[1] - ext_t[0], 2 * ext_t[2])
         nodes = SO.nodes_of(out, size / 60)

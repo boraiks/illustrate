@@ -1,0 +1,15 @@
+{
+ "about": "most kettles are powered by electricity, but others may be",
+ "base": "kettle",
+ "patch": [
+  {
+   "set": "facts/0/text",
+   "value": "Most kettles are powered by electricity, but other sources of heat may be used."
+  },
+  {
+   "set": "facts/0/kind",
+   "value": "info"
+  }
+ ],
+ "warn": "only that something exists or is used"
+}

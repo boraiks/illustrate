@@ -1,0 +1,11 @@
+{
+ "about": "a lock on a canal is no door lock",
+ "base": "jet-engine",
+ "patch": [
+  {
+   "set": "meta/title",
+   "value": "Canal lock"
+  }
+ ],
+ "expect": "pass"
+}

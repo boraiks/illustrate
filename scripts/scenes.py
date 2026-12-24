@@ -200,6 +200,45 @@ def like(text):
     return best if score(best) > 1 else None
 
 
+def told(text):
+    """the words of a text, or of a prop's name, without plurals"""
+    return {w.lower().rstrip("s") for w in re.findall(r"[A-Za-z]?[a-z]{2,}", re.sub(r"([A-Z])", r" \1", str(text)))}
+
+
+def things(pic):
+    """what a picture shows, whatever its view and its colours; a prop in another state, or cut, is another picture"""
+    out = []
+    for i in pic.get("items") or []:
+        if i["prop"] not in HELPERS:
+            own = {k: v for k, v in i.items() if k not in ("id", "at", "turn", "tip", "scale", "floor") and "color" not in k}
+            if i["prop"] == "made":
+                own["solids"] = [{k: v for k, v in s.items() if "color" not in k} for s in i["solids"]]
+            out.append(json.dumps(own, sort_keys=True))
+    return sorted(out)
+
+
+def look_through(R, d):
+    """the pictures of a page side by side: no picture stands there twice, and none shows a thing the words do not speak of"""
+    title, seen = str((d.get("meta") or {}).get("title", "")), []
+    todo = [("boxes/%d" % i, b, " ".join([str(b.get("title"))] + [str(c) for c in b.get("captions") or []])) for i, b in enumerate(d.get("boxes") or [])]
+    todo += [("facts/%d" % i, f, str(f.get("text"))) for i, f in enumerate(d["facts"] if isinstance(d.get("facts"), list) else [])]
+    for path, o, words in todo:
+        pics = frame_pics(o) if is_wide(o) else [o["bookPicture"]] if "bookPicture" in o else []
+        own = [things(p) for p in pics]
+        for where, q in seen:
+            if q and q in own:
+                R.err(path + ("" if is_wide(o) else "/bookPicture"), "this is the same picture as in %s (%s)" % (where, ", ".join(sorted({json.loads(x)["prop"] for x in q}))),
+                      "Every picture on the page shows another thing: draw what these words tell of, or the same thing in the state they describe (open, cut, blocked), not once more as it is.")
+                break
+        seen += [(path, q) for q in own]
+        props = {json.loads(x)["prop"] for q in own for x in q}
+        if not is_wide(o) and len(props) == 1:
+            k = next(iter(props))
+            if k not in HOLDS | {"made", "machine"} and not (told(k) | told(PROPS[k]["about"])) - {"the", "and", "with", "for", "one", "its", "from", "early", "plain", "left"} & told(words + " " + title):
+                R.warn(path + "/bookPicture", "the picture shows %s, and the words do not speak of one" % PROPS[k]["about"].split(",")[0],
+                       "Draw the thing they tell of. If the library lacks it, put it together with \"made\", or choose a fact that can be drawn; a thing that is only like it misleads.")
+
+
 # ---------------- strips and rows ----------------
 VIEW_KEYS = BOOK_KEYS - {"items", "notes"}
 FRAME_KEYS = {"strip": {"caption", "change", "add", "remove", "notes", "step", "drive"}, "row": {"caption", "items", "notes"}}

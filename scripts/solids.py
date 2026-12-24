@@ -609,6 +609,12 @@ def fix_for(p):
     near = label(p["near"]) if p["near"] else "the machine"
     if p["state"] is None:
         g = "%.2f" % p["gap"]
+        shelf = p["near"].sh.get("_shelves") if p["near"] else None
+        if shelf and t in ("box", "cylinder", "cone", "revolve", "lathe", "array", "coil", "ring"):
+            low, wide = min(q[1] for q in n.pts), max(math.hypot(q[0], q[2]) for q in n.pts if q[1] <= min(q[1] for q in n.pts) + 0.05 * (max(q[1] for q in n.pts) - min(q[1] for q in n.pts)) + 1e-6)
+            s, th, inner = min(shelf, key=lambda q: abs(q[0] + q[1] - low))
+            if inner >= wide - p["tol"] and abs(s + th - low) <= max(4 * p["tol"], p["gap"]):
+                return "The shelf at s = %g does not reach under it: its `inner` is the radius of the shelf's inner edge (%g), and this piece is only %.2f wide from the axis. Write \"inner\": %.2f or less." % (s, inner, wide, 0.8 * wide)
         if t in ("tube", "handle"):
             return "Start its path %s further in, so that it runs into %s. A pipe or stub that leaves a casing is a \"port\": it grows out of the wall with a proper joint and is cut open with it." % (g, near)
         if t in ("box", "cylinder", "cone", "sphere", "array", "knob", "spout"):

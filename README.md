@@ -74,7 +74,7 @@ illustrate a water pump
 
 ## What it can draw today
 
-Machines built round one axis, fans and wind turbines with open blades, hand pumps, upright engines with one cylinder, and a submarine come out well; boxy machines are plainer. Engines with several cylinders, belts, clockwork and car bodies are refused for now. [`reference/spec.md`](reference/spec.md) has the full list.
+Machines built round one axis, fans and wind turbines with open blades, hand pumps, upright engines with one cylinder, and a submarine come out well; boxy machines are plainer. Engines with several cylinders, belts, clockwork, locks, sewing machines and car bodies are refused for now. [`reference/spec.md`](reference/spec.md) has the full list.
 
 ## Roadmap
 

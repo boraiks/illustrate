@@ -115,6 +115,8 @@ def housing(R, path, sh, check_keys):
         if k in sh:
             out[k] = sh[k]
     out["outer"] = sh.get("outer", True)
+    if marks:
+        out["_shelves"] = [list(m) for m in marks]
     res = [out]
     ft = sh.get("feet")
     if ft is not None:

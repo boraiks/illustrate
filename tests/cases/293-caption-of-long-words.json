@@ -1,0 +1,11 @@
+{
+ "about": "a caption with few but long words is told how much to cut",
+ "base": "ducted-fan",
+ "patch": [
+  {
+   "set": "steps/0/caption",
+   "value": "Electricity streams through interconnected underground transmission cables straight towards the kettle's heating element."
+  }
+ ],
+ "expect": "px wider than the 600 there are"
+}

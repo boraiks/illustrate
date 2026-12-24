@@ -1,0 +1,39 @@
+{
+ "about": "two facts of a page with one picture",
+ "base": "kettle",
+ "patch": [
+  {
+   "set": "facts/1/bookPicture",
+   "value": {
+    "height": 112,
+    "turn": 20,
+    "tilt": 13,
+    "items": [
+     {
+      "prop": "kettle",
+      "at": [
+       -0.12,
+       0
+      ],
+      "steam": true
+     },
+     {
+      "prop": "mug",
+      "at": [
+       0.075,
+       0.06
+      ]
+     },
+     {
+      "prop": "teapot",
+      "at": [
+       0.24,
+       -0.06
+      ]
+     }
+    ]
+   }
+  }
+ ],
+ "expect": "the same picture as in facts/0"
+}

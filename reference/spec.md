@@ -13,6 +13,7 @@ This page is long because it is complete. `py scripts/start.py KIND subject.json
 | a box-shaped case (a toaster, a radio, a door chime) | Machines that are not round; the table plate |
 | liquid in it | What a liquid's motion looks like; the table contents |
 | a crank that drives something, gears, a cam | Machines with more than one axis; the tables axes, links, cycle |
+| a motor and one pair of gears, lying down (a drill) | Gears in a machine that lies down; the tables axes, links gears, cycle, gear |
 | blades with no casing round them (a desk fan, a ceiling fan, a propeller, a wind turbine) | Blades in the open; the tables blades, guard, port |
 | a piston pushed to and fro by hand (a bicycle pump, a soap pump, a syringe) | A piston moved by hand; the tables parts[].move, motion.events, charge |
 | a hull or a body with rooms | Windows; the tables revolve.windows and pool |
@@ -201,7 +202,7 @@ A wedge takes one slice out of a whole layer, so everything inside shows along i
 
 ## Machines that are not round
 
-A machine need not have a turned shape in it. A toaster, a radio, a sewing machine's case or a steam engine's frame is made of `plate`s, `box`es, cylinders and tubes, and the build takes its size from all of them. What to know:
+A machine need not have a turned shape in it. A toaster, a radio, a door chime or a steam engine's frame is made of `plate`s, `box`es, cylinders and tubes, and the build takes its size from all of them. What to know:
 
 - **Stand it up** (`"orientation": "upright"`) when it is about as tall as it is wide. The two columns of labels leave a tall, narrow room: a machine up to three quarters as wide as it is tall fills it well, one as wide as it is tall still does, one twice as wide comes out small, and lies down better if it has a long side to lie along.
 - **A `plate` with `"plane": "cross"` in a machine that stands up is a plan**: you draw what you would see from above, `[u, v]` with u to the right and v toward the reader, and `thickness` is its height, half of it above and half below `s`. A whole case is one such plan pulled up. (In a machine that lies down the same plate is a slice across it: a bulkhead, a flange.)
@@ -233,7 +234,7 @@ A desk fan, a ceiling fan, a propeller and a wind turbine turn their blades in f
 {"type": "blades", "at": 8.7, "count": 4, "open": true, "chord": [2.2, 5.6], "stagger": [38, 66], "thickness": [0.16, 0.08], "camber": 0.14, "foil": true, "hub": 1.35, "tip": 7.4, "material": "brass", "spool": "fan"}
 ```
 
-- **How long**: measure the body, the longer of its length and its width. Blades of 0.6 to 0.8 of that read best; the build warns above 1.2 and refuses 2.5. Real ones that are longer are drawn short, and their label says so: "Drawn short here: real ones are far longer."
+- **How long**: measure the body, the longer of its length and its width (its diameter). A blade's length here is `tip`, the distance from the axis to its tip, not the diameter of the whole wheel. A `tip` of 0.6 to 0.8 of the body reads best; the build warns above 1.2 and refuses 2.5. Real ones that are longer are drawn short, and their label says so: "Drawn short here: real ones are far longer."
 - **A machine's size**, for framing, shading and limits, is taken from its turned shapes and its open blades. Rings, tubes, wires, guards, boxes, plates and ports do not count; no fake rim is needed.
 - **They face the reader.** The page opens on the end where the blades stand, and the build warns when a `face` you wrote shows their back. Cut the body as usual (`[-130, 40]`): the inside shows behind the blades. Buttons, a switch or a cord go where that view sees them, on the blades' side of the foot.
 - **Nothing may stand in their way.** The build turns the row and names the piece it strikes (a neck, a tower, a guard) and where the row would be free.
@@ -278,18 +279,18 @@ A bicycle pump, a soap pump or a syringe has no crank: the piston goes to and fr
 Kept current each round.
 
 - Draws well: machines built round one axis, lying down (engines, turbines, fans, pumps, motors, dryers, drills), standing (blenders, kettles, mixers, grinders) or hanging (a ceiling fan), with blades in a casing or in the open; see-through jars and tanks with liquid and loose pieces inside; round hulls with rooms, opened by windows (a submarine).
-- Draws with `axes` and `links` (see Machines with more than one axis): one crank, rod and piston in one upright cylinder; cams with valves that slide along the cylinder, and an eccentric that moves a slide valve with steam on both sides of the piston; pairs of plain gears on parallel shafts; a belt or chain only when it is hidden behind a cover. So: a petrol, diesel or gas engine with one cylinder, a steam engine with one upright cylinder and a slide valve, a piston pump. A piston that a hand moves needs no `axes`.
+- Draws with `axes` and `links` (see Machines with more than one axis): one crank, rod and piston in one upright cylinder; cams with valves that slide along the cylinder, and an eccentric that moves a slide valve with steam on both sides of the piston; pairs of plain gears on parallel shafts, also in a machine that lies down (see Gears in a machine that lies down); a belt or chain only when it is hidden behind a cover. So: a petrol, diesel or gas engine with one cylinder, a steam engine with one upright cylinder and a slide valve, a piston pump. A piston that a hand moves needs no `axes`.
 - Draws boxy machines (see Machines that are not round) from plates: a toaster, a radio, a door chime. Their edges are plain; there is no automatic detail for them beyond screws and grips.
 - Draws roughly: parts off the axis (handles, feet, knobs, spouts, brackets) as plates, paths and small shapes; flattened nozzles; a lever or a latch as one piece that shifts or tips between two positions (`move`), not as a linkage that passes motion on.
-- Not supported yet, and refused by the build: several cylinders; engines with a swinging rotor; belts and chains in view; bevel, worm, planetary and shifting gears; clockwork (escapements, pendulums, balance wheels); the bodies of cars and other vehicles.
-- Cannot draw: linkages (rods and levers that move one another, other than crank, rod and piston), rocker arms, a spring that bends or stands across the machine, shafts at a slant, locks, printers, washing machines (a drum on a horizontal axis with water at the bottom), anything soft or living, and motion other than turning round an axis, what the links above drive, liquids moving and pieces carried by them.
+- Not supported yet, and refused by the build: several cylinders; engines with a swinging rotor; belts and chains in view; bevel, worm, planetary and shifting gears; clockwork (escapements, pendulums, balance wheels); the bodies of cars and other vehicles; locks, sewing machines and typewriters (levers and linkages); printers, washing machines and dishwashers.
+- Cannot draw: linkages (rods and levers that move one another, other than crank, rod and piston), rocker arms, a spring that bends or stands across the machine, shafts at a slant, a drum on a horizontal axis with water at the bottom, anything soft or living, and motion other than turning round an axis, what the links above drive, liquids moving and pieces carried by them.
 - At the edge: say so to the user in one sentence, offer the closest subject it does well (one cylinder instead of a V8, a ceiling fan instead of a clock), and never fake a shape. The validator refuses a title or a part that names something from the "not supported yet" list, an engine with a piston but no links, and warns about the rest.
 
 ## Machines with more than one axis
 
 An engine is not built round one line: its crank lies across the cylinder and its cams lie beside it. Such a machine names further `axes`, says with `links` how one thing moves another, and names in `cycle` the crank that everything is timed by. You give sizes and timing; the build works out every motion, the outline of every cam and tooth, and turns the crank through a whole cycle to see that nothing runs through anything else. `examples/petrol-engine.json` is the worked example.
 
-- The machine stands upright (`"orientation": "upright"`, required with `axes`). The main axis is the cylinder's; the crank's axis crosses it lower down.
+- The machine stands upright (`"orientation": "upright"`, required with `axes`; the one exception is the next section). The main axis is the cylinder's; the crank's axis crosses it lower down.
 - **Angles** are the crank's, in degrees: 0 is the piston at the top at the start of the cycle. A four-stroke engine sucks from 0 to 180, squeezes to 360, burns to 540 and blows out to 720. The page shows the crank from its end, turning clockwise with `"toward": 180` and `"dir": 1`.
 - **`axes`**: `{"at": [r, s, phi], "toward": 180}` is a shaft seen end on, its own s growing away from the reader; `"toward": "along"` is a line up the machine beside the main axis, for a valve. Seen end on, a shape's phi runs like a clock: 0 up, 90 right.
 - **Where a shape belongs**: `about` an axis (it stands still: a bearing, a valve seat), a `spool` whose own `axis` is that shaft (it turns: crank, cam, gear, flywheel), or `rides` a link (it goes with the piston, the rod, or the valve). A shape has only one of them; without any it stands on the main axis as always.
@@ -343,6 +344,34 @@ One cylinder on top, the crank below it, a crosshead between them (a block that 
 
 A piston pump is the same without the valve's drive: the same `slider`, driven by a motor's shaft, and the liquid as flows.
 
+## Gears in a machine that lies down
+
+A drill or an electric screwdriver has a fast motor and a slow shaft, with gears between them. There are two honest ways to show it, and one that is refused:
+
+- **A closed gear case.** The real ones are mostly planetary, and those cannot be drawn. Draw the case whole (a `revolve` with `"whole": true`), a thin shaft going in and a thick one coming out on a slower `spool`, and let the label say what is hidden: "Gear case. Hidden gears swap the motor's speed for turning strength." No `axes`, nothing else to add.
+- **One pair of plain gears**, for a machine that has them: a small gear on the motor's shaft beside a big one on the tool's. It needs a second shaft, so the file names `axes`, `links` and a `cycle`:
+
+```json
+{"axes": {"main": {"at": [0, 0, 0], "toward": "along"}, "tool": {"at": [1.52, 0, -90], "toward": "along"}},
+ "spools": {"rotor": {"speed": "spin", "max": 0.9, "dir": 1, "axis": "main"}, "slow": {"axis": "tool"}},
+ "links": {"reduction": {"type": "gears", "from": "rotor", "to": "slow", "teeth": [8, 30], "module": 0.08}},
+ "cycle": {"crank": "rotor", "kind": "turn"},
+ "shapes": [
+  {"type": "gear", "name": "pinion", "link": "reduction", "end": "from", "s": 1.4, "thickness": 0.9, "material": "polished"},
+  {"type": "gear", "name": "big-gear", "link": "reduction", "end": "to", "s": 1.4, "thickness": 0.7, "inner": 0.3, "material": "brass"},
+  {"type": "lathe", "name": "spindle", "profile": [[0, -3], [0.33, -2.9], [0.33, 2]], "spool": "slow", "material": "shaft-light"},
+  {"type": "revolve", "name": "bush", "profile": [[0.38, -0.4], [0.8, -0.4], [0.8, 0.2], [0.38, 0.2]], "whole": true, "about": "tool", "material": "fitting-brass"}]}
+```
+
+(These `shapes` go into a part. The bush is the bearing: it sits in the closed front of the case, here a disc at s = 0 that is drawn whole (`"whole": true`, so that the cut does not take away what holds the bush), opens it for the spindle and holds it. Without one the build says that the spindle runs through the wall.)
+
+- The distance between the shafts is module x (sum of the teeth) / 2: here 0.08 x 38 / 2 = 1.52, the `r` of the second axis. The build gives the right number when it is off.
+- The `rotor` needs its `axis` too, though that is the main one. The second spool has no speed: the gears give it.
+- **What turns names its `spool` and nothing else**; its r, s and phi are then measured from that spool's shaft (a chuck and a bit at r = 0 stand on the slow shaft). **What stands still round the second shaft** (the bush) names the axis with `about`. A shape with both is refused.
+- What drives what in `cycle`: `crank` is the motor's spool, though it is no crank; `"kind": "turn"`.
+- A machine lies down with `axes` only when every one is `"toward": "along"` and every link is `gears`. With a crank, a cam or a hidden belt it has to stand.
+- Labels of turning parts far from the axis (jaws, a chuck) may find no line that stays clear all the way round: make them small labels under `names`.
+
 ## Pictures
 
 The pictures of the two side boxes and the fact card are drawn like the small pictures of the reference books: pen and wash. A firm dark line, a thin colour that leaves the paper white where light falls, and **the thing itself, not the place**: it floats on the page with no room, sky or landscape behind it. Each box and each fact describes its own, `bookPicture`:
@@ -359,8 +388,9 @@ You write which props there are and where they stand, in metres; the page draws 
 - Every box and every fact has one, and it shows the thing the words are about. One thing, or a tight group that touches or nearly touches, as large as the frame allows. No `set`, `place` or `sky`.
 - `at` is `[x, z]` or `[x, height, z]`: x to the right, z toward the reader. Turn things a little (`turn`), so that two sides show.
 - `flowArrow` is the books' fat shaded arrow. One colour, one meaning: `blue` for air and cold water, `orange` for hot gas, `red` for a push, a pull or a turn, `yellow` for the way a whole thing travels, `green` for a third stream (waste gas).
-- `notes` are a few words in the white of the picture, each with a hairline that the page routes like its own lines. Name what the words under the picture talk about. Open the page with `#check`: it says when a caption lies over the drawing or its line has no clean way.
+- `notes` are a few words in the white of the picture, each with a hairline that the page routes like its own lines. Name what the words under the picture talk about. The build knows only that the words fit into the picture; whether they lie over the drawing is seen in the page itself, opened with `#check`. When you cannot open it, put the words into a corner that the things leave free (the props are framed in the middle, so the top left and the bottom right corner are the safest), use at most one, or none.
 - A row to compare (kinds side by side, or one thing in two or three states) stands level: all seen from the same side, all at one distance. With `turn` t, a thing d metres along the row stands at `[d cos t, height, -d sin t]`; choose the heights so that their middles line up, and write `"ground": "none"`.
+- One picture, one thing: a picture that is on the page already is refused, and a picture of a thing the words do not speak of is warned about. The same thing in another state (cut open, blocked, bent) is another picture.
 - Things stand on a soft shadow; `"ground": "none"` for things in the air or hung up as a diagram, `patch` for a patch of grass, earth or water under them.
 - Leave people out where the picture works without them; hands doing the thing (`sleeveHands`, `handsDown`) say more. A person has joints: choose a `pose`, and send a hand to a point with `right` or `left` (metres from the person's own feet).
 - A prop that hangs in the air is refused, and one that would be a few pixels large is warned about.
@@ -846,7 +876,7 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 | key | type and range | default | meaning |
 |---|---|---|---|
 | `by` | quantity name or drive | required | 0 one position, 1 the other (a state set by an event, or the drive) |
-| `turn` | degrees -180..180 | none | turns this far at 1 |
+| `turn` | degrees -180..180 | none | turns this far at 1. Above 0: round tips the end at larger s outward, away from the axis; axial turns toward growing phi; radial turns the end at larger s toward smaller phi |
 | `axis` | round, axial or radial | round | round tips along the axis; axial turns round the main axis; radial spins about its own outward line |
 | `pivot` | [r, s, phi] | [0, 0, 0] | the point it turns about |
 | `shift` | [out, along] | none | moves this far outward and along the axis at 1 |
@@ -891,7 +921,7 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 | `windows` | list of 1 to 6 | none | openings with an outline, instead of layer: the skin stays whole round them |
 | `inner` | true | false | a skin inside another (a pressure hull): its missing pieces leave no hair line |
 | `loose` | a reason in words | none | only for a thing that really is apart (a lid shown lifted off); everything else must touch the machine |
-| `about` | axis name | the main axis | stands on this axis: every r, s and phi is then measured about it |
+| `about` | axis name | the main axis | stands still on this axis: every r, s and phi is then measured about it. Never together with a `spool` that has an axis (that shape turns, and its place comes with the spool) or with `rides` |
 | `rides` | slider link, its ".rod", or follower link | none | moves with the piston (s = 0 is its pin), the rod (its axis is the crank's, r and phi from the crankpin, phi 0 toward the piston) or the valve (as it stands when shut) |
 | `clip` | cut layer | none | with whole: cut flat through, for a shape about another axis or a piston |
 
@@ -911,7 +941,7 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 | `top` | true or false | false | closes the last end |
 | `hole` | number | 0 | radius of the opening in the top (for a shaft) |
 | `floorHole` | number | 0 | radius of the opening in the floor |
-| `shelves` | list of {s, inner, thick} | none | ledges from the wall inward that carry a motor, a coil, a bearing |
+| `shelves` | list of {s, inner, thick} | none | ledges from the wall inward that carry a motor, a coil, a bearing. s: the underside; inner: the radius of the ledge's inner edge, where its opening begins, so smaller than the radius of what stands on it |
 | `feet` | object | none | feet under the floor; they go with the cut |
 | `vents` | object | none | slots pressed into the wall |
 | `material` | role or material | required |  |
@@ -1040,7 +1070,7 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 | `paint` | object | stripes when it turns (auto) | a pattern in a second material |
 | `spool` | spool name | none | makes it turn |
 | `loose` | a reason in words | none | only for a thing that really is apart (a lid shown lifted off); everything else must touch the machine |
-| `about` | axis name | the main axis | stands on this axis: every r, s and phi is then measured about it |
+| `about` | axis name | the main axis | stands still on this axis: every r, s and phi is then measured about it. Never together with a `spool` that has an axis (that shape turns, and its place comes with the spool) or with `rides` |
 | `rides` | slider link, its ".rod", or follower link | none | moves with the piston (s = 0 is its pin), the rod (its axis is the crank's, r and phi from the crankpin, phi 0 toward the piston) or the valve (as it stands when shut) |
 
 ```json
@@ -1162,7 +1192,7 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 | `spool` | spool name | none |  |
 | `with` | layer | none | taken away whole when that layer's cut reaches it (it sits on that wall) |
 | `loose` | a reason in words | none | only for a thing that really is apart (a lid shown lifted off); everything else must touch the machine |
-| `about` | axis name | the main axis | stands on this axis: every r, s and phi is then measured about it |
+| `about` | axis name | the main axis | stands still on this axis: every r, s and phi is then measured about it. Never together with a `spool` that has an axis (that shape turns, and its place comes with the spool) or with `rides` |
 | `rides` | slider link, its ".rod", or follower link | none | moves with the piston (s = 0 is its pin), the rod (its axis is the crank's, r and phi from the crankpin, phi 0 toward the piston) or the valve (as it stands when shut) |
 | `squeeze` | follower link, or a part with move | none | what holds one of its ends: a valve that shortens it, or a part that goes straight along s (`shift`: [0, how far]); the other end stays |
 | `at` | [r, phi] | the main axis | wound round a line beside the axis, parallel to it |
@@ -1192,7 +1222,7 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 | `name` | text | partid-N |  |
 | `outline` | [[u, v], ...] traced once round, 3 or more | required | side plane: u is s, v is r |
 | `thickness` | number | required |  |
-| `plane` | "side" or "cross" | "side" | side: through the axis at phi; cross: across the axis at s |
+| `plane` | "side" or "cross" | "side" | side: through the axis at phi; cross: across the axis at s. In a cross plate [0, 0] is the axis, v points to `phi` and u to phi + 90: with phi 0 v comes toward the reader and u goes right (standing) or down (lying); lying with phi -90, u comes toward the reader and v is up |
 | `phi` | degrees | 0 | which way it points (90 is down) |
 | `s` | number | 0 | for plane cross |
 | `bevel` | 0..thickness/2 | 0 | rounded edges |
@@ -1201,7 +1231,7 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 | `spool` | spool name | none |  |
 | `with` | layer | none | taken away whole when that layer's cut reaches it (it sits on that wall) |
 | `loose` | a reason in words | none | only for a thing that really is apart (a lid shown lifted off); everything else must touch the machine |
-| `about` | axis name | the main axis | stands on this axis: every r, s and phi is then measured about it |
+| `about` | axis name | the main axis | stands still on this axis: every r, s and phi is then measured about it. Never together with a `spool` that has an axis (that shape turns, and its place comes with the spool) or with `rides` |
 | `rides` | slider link, its ".rod", or follower link | none | moves with the piston (s = 0 is its pin), the rod (its axis is the crank's, r and phi from the crankpin, phi 0 toward the piston) or the valve (as it stands when shut) |
 | `holes` | list of outlines | none | openings, each traced once round; an outline or a hole may hold ["arc", u, v, radius, from, to] (degrees, 0 up, 90 right) |
 
@@ -1226,7 +1256,7 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 | `merge` | true | false | one mesh (needed for lens subsets) |
 | `with` | layer | none | taken away whole when that layer's cut reaches it (it sits on that wall) |
 | `loose` | a reason in words | none | only for a thing that really is apart (a lid shown lifted off); everything else must touch the machine |
-| `about` | axis name | the main axis | stands on this axis: every r, s and phi is then measured about it |
+| `about` | axis name | the main axis | stands still on this axis: every r, s and phi is then measured about it. Never together with a `spool` that has an axis (that shape turns, and its place comes with the spool) or with `rides` |
 | `rides` | slider link, its ".rod", or follower link | none | moves with the piston (s = 0 is its pin), the rod (its axis is the crank's, r and phi from the crankpin, phi 0 toward the piston) or the valve (as it stands when shut) |
 
 ```json
@@ -1247,7 +1277,7 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 | `tilt` | -180..180 | 0 | lean along the axis: above 0 its outer side goes toward growing s |
 | `turn` | -180..180 | 0 | turn about its radial line: above 0 the end at larger s goes toward smaller phi |
 | `anchor` | "centre" or "base" | "centre" | centre: `at` is the middle of the shape; base: the shape starts at `at` and runs along its axis (feet, posts) |
-| `offset` | number | 0 | moved out along that line |
+| `offset` | number | 0 | moved out, away from the axis, after its tilt and turn; below 0 inward |
 
 ```json
 {"shape": "box", "size": [0.14, 0.14, 3.3], "at": [1.95, 0.05]}
@@ -1259,7 +1289,7 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 |---|---|---|---|
 | `type` | "tube" | required |  |
 | `name` | text | partid-N |  |
-| `path` | list of points, or {along, ...} | required | the pipe's line |
+| `path` | list of points, or {along, ...} | required | the pipe's line. A flow inside it is seen only when the pipe is plastic-clear or cut open |
 | `radius` | number | required |  |
 | `segments` | 8..360 | about 6 per point |  |
 | `sides` | 3.. | 8 |  |
@@ -1268,7 +1298,7 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 | `clamps` | object | auto on pipes | clamps along it |
 | `with` | layer | none | taken away whole when that layer's cut reaches it (it sits on that wall) |
 | `loose` | a reason in words | none | only for a thing that really is apart (a lid shown lifted off); everything else must touch the machine |
-| `about` | axis name | the main axis | stands on this axis: every r, s and phi is then measured about it |
+| `about` | axis name | the main axis | stands still on this axis: every r, s and phi is then measured about it. Never together with a `spool` that has an axis (that shape turns, and its place comes with the spool) or with `rides` |
 | `rides` | slider link, its ".rod", or follower link | none | moves with the piston (s = 0 is its pin), the rod (its axis is the crank's, r and phi from the crankpin, phi 0 toward the piston) or the valve (as it stands when shut) |
 | `bore` | number below radius | solid | a pipe with a wall, open inside, so that a flow and a valve can be seen in it |
 
@@ -1420,7 +1450,7 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 | `clip` | cut layer | none |  |
 | `with` | layer | none | taken away whole when that layer's cut reaches it (it sits on that wall) |
 | `loose` | a reason in words | none | only for a thing that really is apart (a lid shown lifted off); everything else must touch the machine |
-| `about` | axis name | the main axis | stands on this axis: every r, s and phi is then measured about it |
+| `about` | axis name | the main axis | stands still on this axis: every r, s and phi is then measured about it. Never together with a `spool` that has an axis (that shape turns, and its place comes with the spool) or with `rides` |
 | `rides` | slider link, its ".rod", or follower link | none | moves with the piston (s = 0 is its pin), the rod (its axis is the crank's, r and phi from the crankpin, phi 0 toward the piston) or the valve (as it stands when shut) |
 
 ```json
@@ -1437,14 +1467,14 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 | `size` | [round, along, out] | required |  |
 | `tilt` | -180..180 | 0 |  |
 | `turn` | -180..180 | 0 |  |
-| `offset` | number | 0 |  |
+| `offset` | number | 0 | moved out, away from the axis, after its tilt and turn; below 0 inward |
 | `material` | material or role | required |  |
 | `clip` | cut layer | none |  |
 | `anchor` | "centre" or "base" | "centre" | centre: `at` is the middle of the shape; base: the shape starts at `at` and runs along its axis (feet, posts) |
 | `spool` | spool name | none | turns with that spool |
 | `with` | layer | none | taken away whole when that layer's cut reaches it (it sits on that wall) |
 | `loose` | a reason in words | none | only for a thing that really is apart (a lid shown lifted off); everything else must touch the machine |
-| `about` | axis name | the main axis | stands on this axis: every r, s and phi is then measured about it |
+| `about` | axis name | the main axis | stands still on this axis: every r, s and phi is then measured about it. Never together with a `spool` that has an axis (that shape turns, and its place comes with the spool) or with `rides` |
 | `rides` | slider link, its ".rod", or follower link | none | moves with the piston (s = 0 is its pin), the rod (its axis is the crank's, r and phi from the crankpin, phi 0 toward the piston) or the valve (as it stands when shut) |
 
 ```json
@@ -1461,17 +1491,17 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 | `radius` | number or [bottom, top] | required |  |
 | `length` | number | required |  |
 | `sides` | 3.. | 16 |  |
-| `axis` | "axial", "radial" or "round" | "axial" |  |
+| `axis` | "axial", "radial" or "round" | "axial" | round: along the circle round the axis. A short one at phi 60 to 90, or -90, is a disc whose face looks at the reader: a dial, a wheel, a battery seen end on |
 | `tilt` | -180..180 | 0 |  |
 | `turn` | -180..180 | 0 |  |
-| `offset` | number | 0 |  |
+| `offset` | number | 0 | moved out, away from the axis, after its tilt and turn; below 0 inward |
 | `material` | material or role | required |  |
 | `clip` | cut layer | none |  |
 | `anchor` | "centre" or "base" | "centre" | centre: `at` is the middle of the shape; base: the shape starts at `at` and runs along its axis (feet, posts) |
 | `spool` | spool name | none | turns with that spool |
 | `with` | layer | none | taken away whole when that layer's cut reaches it (it sits on that wall) |
 | `loose` | a reason in words | none | only for a thing that really is apart (a lid shown lifted off); everything else must touch the machine |
-| `about` | axis name | the main axis | stands on this axis: every r, s and phi is then measured about it |
+| `about` | axis name | the main axis | stands still on this axis: every r, s and phi is then measured about it. Never together with a `spool` that has an axis (that shape turns, and its place comes with the spool) or with `rides` |
 | `rides` | slider link, its ".rod", or follower link | none | moves with the piston (s = 0 is its pin), the rod (its axis is the crank's, r and phi from the crankpin, phi 0 toward the piston) or the valve (as it stands when shut) |
 
 ```json
@@ -1489,13 +1519,13 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 | `sides` | 3.. | 12 |  |
 | `tilt` | -180..180 | 0 |  |
 | `turn` | -180..180 | 0 |  |
-| `offset` | number | 0 |  |
+| `offset` | number | 0 | moved out, away from the axis, after its tilt and turn; below 0 inward |
 | `material` | material or role | required |  |
 | `clip` | cut layer | none |  |
 | `spool` | spool name | none | turns with that spool |
 | `with` | layer | none | taken away whole when that layer's cut reaches it (it sits on that wall) |
 | `loose` | a reason in words | none | only for a thing that really is apart (a lid shown lifted off); everything else must touch the machine |
-| `about` | axis name | the main axis | stands on this axis: every r, s and phi is then measured about it |
+| `about` | axis name | the main axis | stands still on this axis: every r, s and phi is then measured about it. Never together with a `spool` that has an axis (that shape turns, and its place comes with the spool) or with `rides` |
 | `rides` | slider link, its ".rod", or follower link | none | moves with the piston (s = 0 is its pin), the rod (its axis is the crank's, r and phi from the crankpin, phi 0 toward the piston) or the valve (as it stands when shut) |
 
 ```json
@@ -1629,7 +1659,7 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 | `clip` | cut layer | none |  |
 | `with` | layer | none | taken away whole when that layer's cut reaches it (it sits on that wall) |
 | `loose` | a reason in words | none | only for a thing that really is apart (a lid shown lifted off); everything else must touch the machine |
-| `about` | axis name | the main axis | stands on this axis: every r, s and phi is then measured about it |
+| `about` | axis name | the main axis | stands still on this axis: every r, s and phi is then measured about it. Never together with a `spool` that has an axis (that shape turns, and its place comes with the spool) or with `rides` |
 | `rides` | slider link, its ".rod", or follower link | none | moves with the piston (s = 0 is its pin), the rod (its axis is the crank's, r and phi from the crankpin, phi 0 toward the piston) or the valve (as it stands when shut) |
 
 ```json
@@ -1642,7 +1672,7 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 |---|---|---|---|
 | `type` | "knob" | required |  |
 | `name` | text | partid-N |  |
-| `at` | point [r, s, phi]; r may be a radius spec | required | where it sits |
+| `at` | point [r, s, phi]; r may be a radius spec | required | its centre: half of its length lies on each side of it, so r = the wall's radius + half the length, less a little |
 | `radius` | number | required |  |
 | `length` | number | required |  |
 | `notches` | 0..60 | 0 | grip notches round its side |
@@ -1650,7 +1680,7 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 | `pointer` | false | true | the ridge that shows its setting |
 | `tilt` | -180..180 | 0 |  |
 | `turn` | -180..180 | 0 |  |
-| `offset` | number | 0 |  |
+| `offset` | number | 0 | moved out, away from the axis, after its tilt and turn; below 0 inward |
 | `material` | material or role | required |  |
 | `clip` | cut layer | none |  |
 | `spool` | spool name | none |  |
@@ -1672,7 +1702,7 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 | `width` | number | required |  |
 | `tilt` | -180..180 | 0 | lift it up |
 | `turn` | -180..180 | 0 |  |
-| `offset` | number | 0 |  |
+| `offset` | number | 0 | moved out, away from the axis, after its tilt and turn; below 0 inward |
 | `material` | material or role | required |  |
 | `clip` | cut layer | none |  |
 | `with` | layer | none | taken away whole when that layer's cut reaches it (it sits on that wall) |
@@ -1815,7 +1845,7 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 
 | key | type and range | default | meaning |
 |---|---|---|---|
-| `name` | 1 to 2 words | required | under the thumbnail |
+| `name` | 1 to 2 words | required | under the thumbnail; with six steps beside a strip or a row only one short word fits (about 8 letters) |
 | `caption` | one sentence | required | follows from the step before |
 | `zone` | list of part ids | required | what the step is about; the rest ghosts |
 | `camera` | [turn -12..22, tilt -5..5] degrees | [0, 0] | a small nudge (turn -22..12 with the face at the end) |
@@ -2112,7 +2142,7 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 | key | type and range | default | meaning |
 |---|---|---|---|
 | `items` | list of props | required | one thing, or a tight group; no setting: nothing stands behind it |
-| `height` | 60..150 px | 108 in a box, 112 on the card | the width is the box's own: 214 or 242 px |
+| `height` | 60..150 px | the largest that fits, up to 108 in a box, 112 on the card | leave it out unless something else must fit; the width is the box's own: 214 or 242 px |
 | `turn` | -90..90 degrees | -30 |  |
 | `tilt` | 3..45 degrees | 15 |  |
 | `fov` | 8..45 degrees | 18 |  |
@@ -2261,13 +2291,13 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 
 ## Limits in one place
 
-Labels 7, label words 16, intro four lines at the page's width (35 words at most), title 6 words on one line, steps 4 to 6, step caption one sentence, lens caption 6 words, boxes 0 or 2, box caption 14 words, facts 1 to 3, fact words 18, props in a picture 40, parts 16, gauges 2, quote words 80.
+Labels 7, label words 16, intro four lines at the page's width (35 words at most), title 6 words on one line, steps 4 to 6, step name 1 or 2 words (one short word, about 8 letters, with six steps beside a strip or a row), step caption one sentence on one line (about 85 letters), lens caption 6 words, boxes 0 or 2, box caption 14 words, facts 1 to 3, fact words 18, props in a picture 40, parts 16, gauges 2, quote words 80.
 
 ## What the build checks, and what needs a browser
 
 The build is the gate. It checks every key and value, then projects every shape (all primitives, the automatic detail, flows within each step's range, red marks) in every view at the page's camera, and keeps the page's 16 px rule between the drawing, the marks, every label and every block, and between the blocks themselves (the measured title, intro, boxes, captions and labels). It checks every lens with a small depth buffer. It also routes every thin line (label leaders, the magnifier's hairline, a side box's line) in every plain view, with the page's own router: no line within 6 px of any text, through the magnifier, or touching another line. A line runs straight when it can; otherwise it leaves the text by a short 45 degree leg and runs level or upright to the part, as in the reference books. The routes go into the page, which draws them, and finds its own by the same rule once the reader turns the model or moves the cutaway. With `#check` after its address the page repeats the check on the rendered image, over every step, cut and control setting, and shows the result in a banner. Without it no check runs and a reader never sees one. Gaps are measured in the page's own 1280 by 800 pixels, whatever size the window is.
 
-Only a browser can show: whether an anchor point is hidden behind another part (the runtime then uses the next anchor), how a close-up and a picture read, and the silhouette within a few pixels of the build's estimate.
+Only a browser can show: whether an anchor point is hidden behind another part (the runtime then uses the next anchor), how a close-up and a picture read, whether a caption inside a side picture lies over its drawing, and the silhouette within a few pixels of the build's estimate.
 
 ## Common validator messages
 

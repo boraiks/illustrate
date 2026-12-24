@@ -92,6 +92,17 @@ Think in plans, as an architect does: the case is one floor plan pulled up, the 
 4. **What moves** is one part with `move`; draw its rack, its handle and its guide in that part.
 5. **Turn the interesting side to the front left**, where the wedge opens. A thing at the far right or behind a card will not be seen, and a label for it is refused.
 
+## 5f. Handles, hoses and tools of a lying machine
+
+A drill, a vacuum cleaner or a leaf blower is the round case of a dryer with something at its front and something to hold it by.
+
+- **A vacuum cleaner** in the order the air takes: the hose's cuff at s = 0, a dust bag (a thin `revolve` on its own cut layer, with loose dust in it), a filter, a wide fan, the motor, the grille where the air leaves. Two wheels and a castor below, a `handle` on top. It has no jar and no blade wheel under a bin.
+- **A hose** is a `tube` in `rubber` with six to ten points. Let it rise and bend back over the machine: a hose that runs straight ahead makes everything small. It starts inside a cuff or a `port`, so that it is held. A flow inside it is not seen: use `plastic-clear`, or let the flow show at the hose's mouth and in the bag.
+- **A drill** from the back to the front: a cooling fan, the motor with its coils, the gears (spec, Gears in a machine that lies down), the chuck with three jaws, the bit (a cylinder with one or two `coil`s of wire on the same spool for its grooves). The handle is a `plate` at `phi` 90, the trigger another in front of it.
+- **A handle or a battery pack that shows its inside**: give it a cut layer of its own (`"pack": [30, 90]`) and let the plate name it as `clip`: it is cut open with a pale face, and the round cells inside are `cylinder`s with `"axis": "round"`, joined by thin strips that touch them.
+- **A dial or a wheel** is a short `cylinder` with `"axis": "round"` at phi 60 to 90, or at -90: its face looks at the reader. A white one a little longer than the black one around it makes a dial; its needle is a thin plate.
+- **What the machine works on** (a block of wood, a carpet, a pile of leaves) may stand apart when the story needs it: one plain piece with `"loose": "the wood is what is being drilled, not a part of the drill"`. Keep it small and close: it counts for the framing.
+
 ## 6. Motion
 
 One control (`drive`), a target from a table, a `lag` toward it, a few derived quantities (`pos` for running forward, `pow` for something that rises with speed squared), and the spools reading them. A heavy rotor gets a slow lag and a long `coast`. Gauges show percent of full.
@@ -159,7 +170,7 @@ Rules behind the table:
 - Boxes are neighbouring topics (another use, a related object, kinds side by side). **Each must teach something a curious adult did not know**: how a related thing works differently (a blender needs liquid, a food processor does not), why something is the way it is (deep wells push because suction only lifts a few metres), where the idea came from (the hovercraft was tried out with two tins and a hair dryer), or what happens at the extreme (tea on a mountain). "People use it for X" is not information. If the first sentence you find only says that a thing exists, keep reading until the page tells you why or how.
 - Where the books find their neighbouring topics: the first ones ever made; today's most extreme one; another way to do the same job; how it is tested or built; what goes wrong and how it is kept safe; what happens to it when it is worn out; the same idea in a very different thing; something to try with hands and a ruler, a book or a glass of water.
 - A box title is short and may be a question or a small joke ("Wet or dry?").
-- The card under the first box is never empty. First look for a fun fact: a small, true story with a reason or a surprise. If there is none after a real search, give a fact that is useful to know and mark it `"kind": "info"`; the card then says "Good to know". Both are sourced, with the quote that supports them, and both have a picture. The quote is copied from the page itself, never from a summary of it that a tool gave you.
+- The card under the first box is never empty. First look for a fun fact: a small, true story with a reason or a surprise. If there is none after a real search, give a fact that is useful to know and mark it `"kind": "info"`; the card then says "Good to know". Both are sourced, with the quote that supports them, and both have a picture. The quote is copied from the page itself, never from a summary of it or a search result (`py scripts/quotes.py ADDRESS word` prints the page's own sentences).
 - Explain any hard word where it appears, or use a plain one.
 
 ## 10. Side pictures
@@ -178,6 +189,7 @@ Boxes and facts are pictures first: the reader looks, then reads. Each is a smal
 - Things of like size in one picture. A mug beside a water tower disappears; a pump made large (`scale`) reads as the foreground.
 - Plain, strong colours: one main colour for the thing (red, blue, yellow, green), steel and white for the rest. A cut edge is red.
 - The subject of the page can appear in its own side pictures (the library has blenders, kettles, pumps, dryers, engines).
+- Every picture on the page is another one. The build refuses the same prop drawn twice in the same state, and warns when a picture shows a thing the words do not name: a wind turbine is no picture of a fan.
 - A thing the library lacks is `made` from solids until its outline is known at once: a fan is a foot, a neck, a ring and four blades, not a box. One bare solid is refused.
 - Never invent how a historical thing looked. Draw what the source describes ("a two-bladed propeller on the shaft of an electric motor"), or a plain one of its kind.
 - One or two captions of two words name what the words under the picture talk about; the sentence itself stays under the picture.
@@ -201,6 +213,7 @@ Boxes and facts are pictures first: the reader looks, then reads. Each is a smal
 
 ## Pitfalls
 
+- A machine made from another's pieces under new names (a blender's jar called a dust bin): refused. Begin from the kind that is built like it.
 - An engine drawn with a still piston: wrong, and refused. A piston always comes with its `slider`.
 - A moving part that meets another: the message gives the crank angle and the place. Shorten or thin one of them there; do not take a check away by calling the part something else.
 - A profile or plate outline that crosses itself, or is traced as a line: rejected.

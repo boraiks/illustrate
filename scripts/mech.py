@@ -36,6 +36,8 @@ SUBJECTS = [
     (r"(?:[a-z-]+ )?(?:clock|watch)|wristwatch|stopwatch|metronome|music box|escapement|clockwork(?: [a-z-]+)?|kitchen timer", "clockwork (escapements, pendulums, balance wheels) is", "Offer a subject from SKILL.md, What it can draw."),
     (r"(?:[a-z-]+ ){0,2}(?:car|automobile|lorry|truck|van|bus|tractor|motor ?bike|motorcycle|moped|scooter|bicycle|bike|train|locomotive|tram|digger|excavator|bulldozer|forklift|aeroplane|airplane|aircraft|plane|airliner|helicopter)",
      "the bodies of cars and other vehicles are", "Offer the machine inside it: its engine, a fan, a pump."),
+    (r"(?:[a-z0-9-]+ ){0,3}(?<!air )(?<!canal )(?:lock|padlock|sewing machine|knitting machine|typewriter)", "machines that work by levers and linkages (locks, sewing machines, typewriters) are", "Offer an electric motor, or another subject from SKILL.md, What it can draw."),
+    (r"(?:[a-z0-9-]+ ){0,3}(?:printer|washing machine|dishwasher)", "printers, washing machines and dishwashers are", "Offer the pump or the motor inside it."),
 ]
 PARTS = [(r"\b(?:drive|timing|fan|cam|conveyor|v)[ -]?(?:belt|chain)s?\b", "belts and chains are", "Leave it out, or hide the drive behind a cover with a timing link."),
          (r"\b(?:bevel|worm|planetary|sun|planet) (?:gear|wheel)s?\b", "bevel, worm and planetary gears are", "Only pairs of plain gears on parallel shafts can be drawn."),
@@ -407,6 +409,11 @@ def frozen(sh, th=None):
 
 
 # ---------------- what the author wrote: is it a machine that can move? ----------------
+def lies(ax, links):
+    """may a machine with further axes lie down? Only one whose shafts all run along it, side by side, joined by gears"""
+    return isinstance(ax, dict) and isinstance(links, dict) and all(isinstance(a, dict) and a.get("toward") == "along" for a in ax.values()) and all(isinstance(k, dict) and k.get("type") == "gears" for k in links.values())
+
+
 def check_axes(R, C, d, num, check_keys, is_num):
     """the new members' own form; geometry is judged later, when every number is known to be one"""
     ax = d.get("axes")
@@ -418,8 +425,8 @@ def check_axes(R, C, d, num, check_keys, is_num):
             if isinstance(s, dict) and "axis" in s:
                 R.err("spools/%s/axis" % k, "unknown axis '%s'" % s["axis"], "Define it under axes.")
         return
-    if d.get("orientation") != "upright":
-        R.err("orientation", "a machine with more axes stands upright: its main axis is the cylinder's", "Write \"orientation\": \"upright\".")
+    if d.get("orientation") != "upright" and not lies(ax, d.get("links")):
+        R.err("orientation", "a machine with more axes stands upright: its main axis is the cylinder's", "Write \"orientation\": \"upright\". Only a machine whose shafts all run along it (\"toward\": \"along\") and are joined by nothing but plain gears may lie down.")
     if not isinstance(ax, dict) or not 1 <= len(ax) <= 12:
         R.err("axes", "axes is an object of 1 to 12 named axes", "Write \"axes\": {\"crank\": {\"at\": [r, s, phi], \"toward\": 180}}.")
         return

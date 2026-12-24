@@ -1,0 +1,18 @@
+{
+ "about": "steam in a white pipe, in a step that is about something else",
+ "base": "kettle",
+ "warn": "which is not see-through",
+ "patch": [
+  {
+   "delete": "steps/4/flows"
+  },
+  {
+   "set": "steps/3/flows",
+   "value": [
+    {
+     "flow": "steam"
+    }
+   ]
+  }
+ ]
+}
