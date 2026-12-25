@@ -2,6 +2,15 @@
 
 Thanks for wanting to add to illustrate. The aim of the project is one thing: name a thing, and get a page that shows it cut open and working, in the manner of an illustrated reference book. A change that serves that aim is welcome.
 
+## Where help is wanted
+
+The project has one author so far, and these are the parts that would gain most from more hands. If one interests you, open an issue or say so on an open one, and we can talk it through before you start.
+
+- **Joints.** A knee or an elbow still looks crude when it is shut.
+- **Fewer builds per page.** A model needs 8 to 20 builds to finish a page. Finding where it gets stuck, and a message or a starter that would have saved a build, is real progress.
+- **Shapes it cannot draw yet.** Bevel gears are the first; an angle grinder would be their example.
+- **Touch screens and phones.** The slider, the transport and the turning of the drawing are barely tested there.
+
 ## Good things to send
 
 - **A page that came out wrong.** Open an issue with what you asked for, the model you used, the subject file (`.json`) and a screenshot. This is the most useful report there is.
