@@ -67,6 +67,7 @@ illustrate a water pump
 - Name the thing precisely: "a two-slot toaster", "a hand-held hair dryer", "the human eye".
 - Name a real example if you have one in mind; the proportions then come from it.
 - Say what you want to see ("how it switches itself off") and who it is for ("for a seven-year-old").
+- You can give a photograph as a hint for the outside: what the thing is, its shape, its proportions and its own colours. Nothing is traced or reconstructed from it; the inside comes from knowledge and sources.
 - The layout and the colours are fixed. The machine, its steps and its words are yours to steer.
 
 ## How it works
@@ -76,6 +77,12 @@ illustrate a water pump
 - A fixed runtime draws the page. The agent writes no drawing code.
 - The result is one HTML file of about 1.6 MB that works offline.
 
+### Where the facts come from
+
+- **What the build demands.** Every fact, side box and measured proportion names a page, its web address and a quote from it. The build refuses one without them, but does not open the page.
+- **What a second script checks.** `py scripts/quotes.py subject.json` opens each address and looks for the quote there, word for word. It reports a quote that is missing and a page it could not read.
+- **What no script checks.** Whether the quote really supports the sentence is left to you. A fact has its link on the page; the sources of the side boxes and proportions are in the subject file. The labels and steps carry no source.
+
 ## What it can draw today
 
 Any thing you can name, cut open: it needs no finished example to copy.
@@ -84,6 +91,8 @@ Any thing you can name, cut open: it needs no finished example to copy.
 - **Moving parts that drive one another.** Gears that mesh, belts, cranks and rods, springs, an escapement, a worm, pins that pluck; the build works out the timing.
 - **Organs and joints.** The eye and the heart come as finished examples; a kidney, a lung, a tooth, a knee or an elbow is drawn from its starter. Joints are the weakest kind so far.
 - **Things you set by hand.** A throttle on an engine, a pace on the heart, a slider that bends a knee or pushes a key into a lock.
+
+A page holds one machine or one organ, with about ten to fifteen named parts, in the manner of a book cutaway and not of an engineering model. A jet engine fits well; a very large thing, such as a space station or a whole car, comes out coarse, so ask for one part or one system of it at a time.
 
 It draws things, not ideas, and no whole people or animals. A page takes a capable model several builds, usually ten to twenty-five minutes. [`reference/spec.md`](reference/spec.md) has the full list.
 
