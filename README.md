@@ -88,6 +88,10 @@ Machines built round one axis, drills, vacuum cleaners, fans and wind turbines w
 - Support for agents other than Claude Code.
 - Spoken narration for the steps.
 
+## Contributing
+
+Issues and pull requests are welcome; a page that came out wrong is the most useful report. See [CONTRIBUTING.md](CONTRIBUTING.md).
+
 ## Licence
 
 [MIT](LICENSE). Bundled: three.js ([MIT](assets/three/LICENSE)) and the Cabin typeface ([OFL 1.1](assets/fonts/OFL.txt)).
