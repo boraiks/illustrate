@@ -4,6 +4,7 @@ by exact distance (a profile, a box, a pipe), sampled only on one side of each p
 """
 import json
 import math
+import re
 
 import body as BD
 import expand as EX
@@ -526,8 +527,10 @@ def on_legs(legs, p, tol):
 
 def label(n):
     nm = n.sh.get("name")
+    same = re.search(r"--(\d+)$", nm) if n.sh["type"] == "solid" and isinstance(nm, str) else None        # (one of several of this name: free.expand)
+    nm = nm[:same.start()] if same else nm
     kind = {"revolve": "turned shape", "lathe": "turned shape"}.get(n.sh["type"], n.sh["type"])
-    one = " (piece %d of %d)" % (n.k + 1, n.sh["count"] if n.sh["type"] == "array" else len(n.sh["places"])) if n.sh["type"] == "array" or n.k is not None and n.sh["type"] == "solid" else ""
+    one = " (piece %d of %d)" % (n.k + 1, n.sh["count"] if n.sh["type"] == "array" else len(n.sh["places"])) if n.sh["type"] == "array" or n.k is not None and n.sh["type"] == "solid" else " (number %s of this name)" % same.group(1) if same else ""
     twin = n.sh["type"] == "solid" and str(nm).endswith("-far")        # (free.expand gives it this name)
     return "the %s%s%s of part '%s'" % (n.sh.get("form", kind), " '%s'%s" % (nm[:-4] if twin else nm, " (its copy made by `mirror`, on the other side of 0)" if twin else "") if nm and "/" not in str(nm) else "", one, n.pid)
 
@@ -729,6 +732,10 @@ def fix_for(p):
         return "It sits on skin that a window takes away. Move it, or draw the window's outline round it."
     w = p["cuts"].get((p["near"].layer or p["near"].clip) if p["near"] else None)
     if isinstance(w, dict):
+        lo, hi, z = min(q[2] for q in n.pts), max(q[2] for q in n.pts), w["lo"][2]
+        if all(v is None for v in w["lo"][:2] + w["hi"]) and lo >= z - 1e-6 and not (n.layer or n.clip):
+            return "All of it lies before the cut (from %.2g to %.2g in front of it), where '%s' has taken the rest away. Move it back by %.2g, so that it reaches behind the cut face and into what stays, or write \"cut\": \"%s\"%s." % (
+                lo - z, hi - z, p["near"].clip, lo - z + 2 * p["tol"], p["near"].clip, " and let it reach through" if n.sh["type"] in ("solid", "tube") else "")
         return "The box '%s' takes away what holds it. Let it reach something that stays (a rail, the far wall), end the box beside it, or write \"with\": \"%s\" so that it is taken away with the wall." % (p["near"].clip, p["near"].clip)
     where = " (%g to %g)" % tuple(w) if w else ""
     if t == "array":

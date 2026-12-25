@@ -37,16 +37,40 @@ function buildInlay(sh, X){
 function onFace(m){ vaneSets.push({build(cf){ m.visible = cf > 0.97; }}); }
 /* ---------------- limbs tied to moving parts ----------------
    every place along the limb goes a share of the way of the part that holds either end (joint.py is the twin) */
+// one that passes a single hinge is drawn taut: a string from bone to bone round the joint; a muscle grows thick as it shortens
+// (joint.relaid is the twin). turned: how many degrees the joint has gone; gives the matrix of each place
+function tautLimb(t, C){
+  const q = t.taut, W = t.share, n = C.length, x = V3(...q.x), o = V3(...q.o), e1 = Math.abs(q.x[0]) < 0.7 ? V3(1, 0, 0) : V3(0, 1, 0); e1.addScaledVector(x, -e1.dot(x)).normalize(); const e2 = x.clone().cross(e1), PI = Math.PI, norm = v => ((v + PI) % TAU + TAU) % TAU - PI, far = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+  const Q = C.map(c => { const d = c.clone().sub(o); return [d.dot(e1), d.dot(e2), d.dot(x)]; }), go = q.go || [0, 0, 0], rot = (p, w) => [p[0]*Math.cos(w) - p[1]*Math.sin(w) + go[0]*w/D2R, p[0]*Math.sin(w) + p[1]*Math.cos(w) + go[1]*w/D2R], ia = q.ia, ib = q.ib, sum = (L, a, b) => { let s = 0; for (let i=a;i<b;i++) s += L[i]; return s; };
+  let swept = 0; for (let i=ia;i<ib;i++) swept += norm(Math.atan2(Q[i+1][1], Q[i+1][0]) - Math.atan2(Q[i][1], Q[i][0]));
+  const ds = C.slice(1).map((c, i) => c.distanceTo(C[i])), end2 = sum(Q.slice(1).map((p, i) => far(p, Q[i])), ib, n - 1), all = sum(ds, 0, n - 1);
+  const string = (a, b, turned) => { const da = Math.hypot(...a), db = Math.hypot(...b), r = Math.min(q.rho, 0.98*da, 0.98*db), ta = Math.acos(Math.min(1, r/Math.max(da, 1e-9))), tb = Math.acos(Math.min(1, r/Math.max(db, 1e-9))), arc = q.sg*turned - ta - tb; if (arc <= 0) return [a, b];
+    const t0 = Math.atan2(a[1], a[0]) + q.sg*ta, m = Math.max(2, Math.floor(arc/0.12)), out = [a]; for (let k=0;k<=m;k++) out.push([r*Math.cos(t0 + q.sg*arc*k/m), r*Math.sin(t0 + q.sg*arc*k/m)]); out.push(b); return out; };
+  const way = (P, i) => { const a = P[Math.min(i + 1, n - 1)], b = P[Math.max(i - 1, 0)]; return Math.atan2(a[1] - b[1], a[0] - b[0]); };
+  return turned => {
+    const a = turned*D2R, G = Q.slice(0, ia).map(p => [p[0], p[1]]).concat(string([Q[ia][0], Q[ia][1]], rot(Q[ib], a), swept + a), Q.slice(ib + 1).map(p => rot(p, a))), L = [0]; for (let i=1;i<G.length;i++) L.push(L[i-1] + far(G[i], G[i-1])); const len = L[L.length - 1];
+    let part, fat;
+    if (q.give){ const g = q.give.slice(1).map((v, i) => (v + q.give[i])/2); let k = (all - len)/(g.reduce((s, v, i) => s + v*ds[i], 0) || 1); k = Math.min(k, 0.72/Math.max(...g)); part = ds.map((s, i) => s*(1 - k*g[i])); const h = g.map(v => clamp(Math.pow(1 - k*v, -0.5), 0.85, 1.45)); fat = [h[0]].concat(h.slice(1).map((v, i) => (v + h[i])/2), [h[h.length - 1]]); }
+    else { const head = L[ia], to = len - end2, A = sum(ds, 0, ia) || 1, B = sum(ds, ia, ib) || 1, Z = sum(ds, ib, n - 1) || 1; part = ds.map((s, i) => i < ia ? s*head/A : i < ib ? s*(to - head)/B : s*end2/Z); fat = C.map(() => 1); }
+    const f = len/(sum(part, 0, n - 1) || 1); let at = [], s = 0, j = 0;
+    for (let i=0;i<n;i++){ while (j < L.length - 2 && L[j+1] < s) j++; const u = clamp((s - L[j])/((L[j+1] - L[j]) || 1), 0, 1); at.push([G[j][0] + (G[j+1][0] - G[j][0])*u, G[j][1] + (G[j+1][1] - G[j][1])*u]); if (i < n - 1) s += part[i]*f; }
+    let b = Math.min(1, Math.abs(turned)/30); b = b*b*(3 - 2*b); at = at.map((u, i) => { const r = rot(Q[i], a*W[i]); return [u[0]*b + r[0]*(1 - b), u[1]*b + r[1]*(1 - b)]; });
+    for (let k=0;k<6;k++) at = at.map((c, i) => i === 0 || i === n - 1 ? c : [(at[i-1][0] + 2*c[0] + at[i+1][0])/4, (at[i-1][1] + 2*c[1] + at[i+1][1])/4]);
+    let was = 0; return at.map((p, i) => { const v = way(at, i), g = was + norm(v - way(Q, i) - was), h = 1 + (fat[i] - 1)*b; was = g; let [X, Y] = p; if (q.give){ let m = [-Math.sin(v), Math.cos(v)]; if (m[0]*X + m[1]*Y <= 0) m = [-m[0], -m[1]]; const k = 0.8*(h - 1)*q.thick[i]*Math.min(1, i/12, (n - 1 - i)/12); X += m[0]*k; Y += m[1]*k; }
+      const to = o.clone().addScaledVector(e1, X).addScaledVector(e2, Y).addScaledVector(x, Q[i][2] + go[2]*turned*W[i]); return new T.Matrix4().makeTranslation(to.x, to.y, to.z).multiply(new T.Matrix4().makeRotationAxis(x, g)).multiply(new T.Matrix4().makeScale(h, h, h)).multiply(new T.Matrix4().makeTranslation(-C[i].x, -C[i].y, -C[i].z)); });
+  };
+}
 function tieLimb(sh, meshes){
   const t = sh.tied, W = t.share, K = W.length - 1, curve = pathCurve(sh), n = sh.path.length - 1, straight = t.straight, C = W.map((_, i) => { if (!straight) return curve.getPoint(i/K); const a = curve.getPoint(0); return a.lerp(curve.getPoint(1), i/K); });
   const rows = k => k ? (M0 => M0.mv.each || [M0.mv])(MOVERS[k]) : [], A = rows(t.from), Z = rows(t.to); let c = 0; while (c < Math.min(A.length, Z.length) && JSON.stringify(A[c]) === JSON.stringify(Z[c])) c++;
   const partly = (E, v, w) => { const m = new T.Matrix4(); E.forEach(e => { if (!e.turns) m.multiply(moverPose({turn:e.turn, line:e.line, way:e.way || [0, 0, 0]}, partWay(e, v)*w)); }); return m; };
   const S = meshes.map(m => { const q = m.geometry.attributes.position, P = q.array.slice(), n0 = m.geometry.attributes.normal, R = n0 ? n0.array.slice() : null, at = new Uint8Array(q.count), f = new Float32Array(q.count), p = V3(), d = V3(); m.frustumCulled = false; m.userData.flex = true;
     for (let i=0;i<q.count;i++){ p.set(P[3*i], P[3*i+1], P[3*i+2]); let best = 1e9; for (let k=0;k<K;k++){ d.copy(C[k+1]).sub(C[k]); const u = clamp(p.clone().sub(C[k]).dot(d)/(d.lengthSq() || 1), 0, 1), e = p.distanceTo(d.multiplyScalar(u).add(C[k])); if (e < best - 1e-9){ best = e; at[i] = k; f[i] = u; } } } return {m, P, R, at, f}; });
-  let was = null; const a0 = C[0], b0 = C[K], w0 = b0.clone().sub(a0), p = V3(), q = V3(), nm = V3();
+  const laid = t.taut ? tautLimb(t, C) : null; let was = null; const a0 = C[0], b0 = C[K], w0 = b0.clone().sub(a0), p = V3(), q = V3(), nm = V3();
   const set = () => { const va = t.from ? Math.max(0, MOVERS[t.from].v) : 0, vb = t.to ? Math.max(0, MOVERS[t.to].v) : 0, key = va.toFixed(4) + vb.toFixed(4); if (key === was) return; was = key; let M;
     if (straight){ const a = a0.clone().applyMatrix4(partly(A, va, 1)), b = b0.clone().applyMatrix4(partly(Z, vb, 1)), w = b.clone().sub(a), r = new T.Matrix4().makeRotationFromQuaternion(new T.Quaternion().setFromUnitVectors(w0.clone().normalize(), w.clone().normalize()));
       M = W.map((x, i) => { const c0 = C[i]; return new T.Matrix4().makeTranslation(a.x + w.x*i/K, a.y + w.y*i/K, a.z + w.z*i/K).multiply(r).multiply(new T.Matrix4().makeTranslation(-c0.x, -c0.y, -c0.z)); }); }
+    else if (laid){ const mineZ = Z.length > c, e = (mineZ ? Z : A).slice(c).find(q => q.turn); const base = partly(A.slice(0, c), va, 1).multiply(partly(A.slice(c), va, 1)); M = laid(e.turn*partWay(e, mineZ ? vb : va)*(mineZ ? 1 : -1)).map(m => base.clone().multiply(m)); }
     else { const base = partly(A.slice(0, c), va, 1); M = W.map(x => base.clone().multiply(partly(A.slice(c), va, 1 - x)).multiply(partly(Z.slice(c), vb, x))); }
     S.forEach(s => { const g = s.m.geometry, X = g.attributes.position.array, Y = s.R ? g.attributes.normal.array : null; for (let i=0;i<s.at.length;i++){ const k = s.at[i], u = s.f[i], j = 3*i; p.set(s.P[j], s.P[j+1], s.P[j+2]); q.copy(p).applyMatrix4(M[k+1]); p.applyMatrix4(M[k]).lerp(q, u); X[j] = p.x; X[j+1] = p.y; X[j+2] = p.z; if (Y){ nm.set(s.R[j], s.R[j+1], s.R[j+2]).transformDirection(M[u > 0.5 ? k+1 : k]); Y[j] = nm.x; Y[j+1] = nm.y; Y[j+2] = nm.z; } } g.attributes.position.needsUpdate = true; if (Y) g.attributes.normal.needsUpdate = true; g.boundingSphere = g.boundingBox = null; }); };
   [t.from, t.to].filter((k, i, L) => k && L.indexOf(k) === i).forEach(k => MOVERS[k].each.push(set));

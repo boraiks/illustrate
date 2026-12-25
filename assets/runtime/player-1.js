@@ -128,6 +128,7 @@ const ROLES = {
   'tissue':{c:'#f0b3a8', val:0.98, off:0.15, env:0.06, gloss:0.45, spec:0.22, cap:'#f4c6bd'},
   'tissue-dark':{c:'#a4524a', val:0.95, off:0.14, env:0.06, gloss:0.45, spec:0.2, cap:'#8f3f39'},
   'tissue-white':{c:'#f7f4ee', val:1.0, off:0.12, env:0.1, gloss:0.5, spec:0.28, cap:'#efe9dc'},
+  'pulp':{c:'#e5806f', val:0.97, off:0.16, env:0.06, gloss:0.45, spec:0.22, cap:'#ee8f7d'},      // the soft middle of a tooth
   'gland':{c:'#c98468', val:0.96, off:0.15, env:0.05, gloss:0.4, spec:0.2, cap:'#dca58c'},
   'nerve':{c:'#f7da62', val:0.98, off:0.15, env:0.05, gloss:0.45, spec:0.22, cap:'#f3d774'},
   'artery':{c:'#e44a3c', val:0.98, off:0.15, env:0.08, gloss:0.55, spec:0.3, cap:'#ea8074'},
@@ -1336,7 +1337,8 @@ function buildShape(part, sh){
   if (sh.type === 'solid'){ const m = put(SOLID.geo(sh), sh.material); if (sh.clip) m.userData.box = sh.clip;
     const hot = ROLES[roleOf(sh.material)], haze = hot && hot.emit && SOLID.haze(sh);
     if (haze){ const A = {type:'aura', sh:{by:GLOW.by}, m:glowMat('#ff2a08', '#ff5a1c', 0.5)}; A.mesh = new T.Mesh(haze, A.m); A.mesh.userData.part = id; A.mesh.userData.noInk = true; A.mesh.renderOrder = 1; parent.add(A.mesh); glows.push(A); N.glows.push(A); }      // a soft red haze round a glowing wire
-    if (sh.ends){ const set = SOLID.stretch(sh, m, k => MOVERS[k].g.matrix); new Set(Object.values(sh.ends)).forEach(k => MOVERS[k].each.push(set)); }
+    if (sh.plucks) PLUCKS.push(SOLID.pluck(sh, m));
+    if (sh.ends){ const set = sh.winds ? SOLID.wind(sh, m, goneRound) : SOLID.stretch(sh, m, k => MOVERS[k].g.matrix); new Set(Object.values(sh.ends)).forEach(k => MOVERS[k].each.push(set)); }
     if (sh.riders){ const set = SOLID.thread(sh, m, k => MOVERS[k].g.matrix); new Set(Object.values(sh.riders)).forEach(k => MOVERS[k].each.push(set)); }
     if (sh.runs){ const r = put(SOLID.ribs(sh), sh.material), set = SOLID.running(sh, r, () => MOVERS[sh.runs.on].g.matrix); if (sh.clip) r.userData.box = sh.clip; MOVERS[sh.runs.on].each.push(set); set(); }
     if (sh.with){ const q = m.geometry.attributes.position, c = V3(); let hit = false; for (let i=0;i<q.count && !hit;i++) hit = inBox(CUT_BOX[sh.with], c.fromBufferAttribute(q, i)); m.userData.gone = hit; if (hit) vaneSets.push({build(cf){ m.visible = cf < 0.02; }}); }
@@ -1573,6 +1575,7 @@ function glowMat(hex, coreHex, op){
   m.color = u.color.value; return m;
 }
 const FLAME_PTS = []; for (let i=0;i<=16;i++){ const t = i/16; FLAME_PTS.push(new T.Vector2(Math.pow(Math.sin(Math.PI*Math.pow(t, 0.55)), 0.8)*(1-0.35*t), t)); }
+const PLUCKS = [];   // rows of pieces that the pins of a drum pluck
 const MOVERS = {};   // parts that move between two positions with a quantity (0 one position, 1 the other)
 DATA.parts.forEach(p => { if (p.move){ const g = new T.Group(); g.matrixAutoUpdate = false; engine.add(g); MOVERS[p.id] = {g, mv:p.move, v:-1, each:[]}; } });
 function updateMovers(dt){
@@ -1581,16 +1584,21 @@ function updateMovers(dt){
     const v0 = M0.v, K = QDEF[mv.by], own = !!K && (!!mv.each && K.type === 'clock' || K.type === 'table' && K.of === 'play');      // (timed by the clock itself: nothing runs back through the round when it begins again, and parts that touch stay together)
     if (mv.each && !SWEEP && !HOLD && v0 - t > 0.5) mv.each.forEach(e => { if (e.on) e.base = ((e.base || 0) + partWay(e, 1) - partWay(e, 0)) % (360/Math.abs(e.turn)); });      // (a wheel goes on from where it stood when the round begins again)
     M0.v = M0.v < 0 || RM || own ? t : M0.v + (t - M0.v)*(1 - Math.exp(-dt/0.07)); M0.calm = v0 < 0 || dt <= 0 || apart(mv, M0.v, v0)/dt < 0.15;
-    if (mv.each && !RM && dt > 0) mv.each.forEach(e => { if (e.turns) e.gone = AT !== null && AT > 0 && !e.when && QDEF.play ? (e.turns*QDEF.play.seconds*AT) % 1 : ((e.gone || 0) + (AT !== null ? 0 : e.turns*partWay(e, M0.v)*dt)) % 1; });      // (a picture of one moment shows it as far round as it would be then)
+    if (mv.each && !RM && dt > 0) mv.each.forEach(e => { if (e.turns) e.gone = AT !== null && AT > 0 && mv.by === 'play' && QDEF.play ? (e.turns*QDEF.play.seconds*soFar(e.when, AT)) % 1 : ((e.gone || 0) + (AT !== null ? 0 : e.turns*partWay(e, M0.v)*dt)) % 1; });      // (a picture of one moment shows it as far round as it would be then)
     M0.g.matrix.copy(moverPose(mv, M0.v)); M0.g.matrixWorldNeedsUpdate = true; M0.each.forEach(f => f(M0.v));
   });
+  PLUCKS.forEach(f => f(clamp(Q.play || 0, 0, 1)));
 }
+// how much of its full speed a part that turns on and on has had by a moment of the round: the room under its moments
+function soFar(W, t){ if (!W) return t; let a = 0, x0 = 0, y0 = interp(W, 0); W.concat([[1, W[W.length - 1][1]]]).forEach(([x]) => { const x1 = Math.min(x, t); if (x1 <= x0) return; const y1 = interp(W, x1); a += (x1 - x0)*(y0 + y1)/2; x0 = x1; y0 = y1; }); return a; }
+// how many degrees a part has turned about this line, whole turns counted
+function goneRound(id, ax){ const M0 = MOVERS[id], v = Math.max(0, M0.v); return (M0.mv.each || [M0.mv]).reduce((a, e) => { if (!e.turn) return a; const l = e.line[1], c = l[0]*ax[0] + l[1]*ax[1] + l[2]*ax[2]; return Math.abs(c) > 0.99 ? a + Math.sign(c)*e.turn*partWay(e, v) : a; }, 0); }
 // a part that fades away in the course of the round (parts[].fade: [moment, how much of it shows])
 const FADES = DATA.parts.filter(p => p.fade).map(p => ({id:p.id, T:p.fade, was:1, list:null})), fadedOut = id => FADES.some(F => F.id === id && F.was < 0.5);
 function fadeParts(){ FADES.forEach(F => {
   const a = clamp(interp(F.T, Q.play || 0), 0, 1); if (Math.abs(a - F.was) < 0.004) return; F.was = a;
   if (!F.list){ F.list = []; engine.traverse(o => { if (o.isMesh && o.userData.part === F.id && !o.userData.outer && !o.userData.gone) F.list.push(o); }); }
-  const off = a < 0.5; if (F.off !== off){ F.off = off; NAMES.forEach(N => { if (N.id === F.id) N.el.style.visibility = off ? 'hidden' : ''; }); LABELS.forEach(L => { if (L.id === F.id) L.el.style.opacity = off ? '0.35' : ''; }); }
+  const off = a < 0.5; if (F.off !== off){ F.off = off; NAMES.forEach(N => { if (N.id === F.id) [N.el].concat(N.lines).forEach(q => { q.style.visibility = off ? 'hidden' : ''; }); }); LABELS.forEach(L => { if (L.id === F.id) L.el.style.opacity = off ? '0.35' : ''; }); }
   F.list.forEach(o => { o.visible = a > 0.02; (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => { if (m.userData.clear) return; m.opacity = a; m.transparent = true; m.depthWrite = a > 0.4; }); }); }); }
 // how far one motion of a part has gone when what it follows stands at v; and how far apart a part is at two such values
 function partWay(e, v){ return e.when ? interp(e.when, v) : v; }

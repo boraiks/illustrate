@@ -212,7 +212,7 @@ def nearest(text, n=3, but=(), used=(), strict=False):
     score = {}
     for k in PROPS:
         q = 0 if k in HELPERS | HOLDS | {"made", "machine", "box", "pipe", "hose"} or k in used else fit(k, W)
-        if q >= 2 and (not strict or W & (told(k) | told(PROPS[k].get("words", "")) | told(re.split(r"[:,;]| with | in | of | for | on ", PROPS[k]["about"])[0].split()[-1]))):      # (strict: the words name the thing itself, not only something said of it)
+        if q >= 2 and (not strict or W & (told(re.sub(r"[A-Z]", lambda m: " " + m.group(0), k).split()[-1]) | told(PROPS[k].get("words", "")) | told(re.split(r"[:,;]| with | in | of | for | on ", PROPS[k]["about"])[0].split()[-1]))):      # (strict: the words name the thing itself, not only something said of it: wind players are no wind turbine)
             score[k] = q / 2 if PROPS[k].get("needs") and len(W) > 1 and not told(PROPS[k]["needs"]) & W else q
     return [k for k in sorted(score, key=lambda k: -score[k]) if score[k] >= 0.5 * max(score.values())][:n]
 

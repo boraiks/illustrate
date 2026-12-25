@@ -88,9 +88,11 @@ WORDS = {
 # things without a kind that need a word: what to watch when they are put together from solids
 ADVICE = {
     "(?:[a-z0-9-]+ )*(?:car|automobile|lorry|truck|van|bus|tractor|motor ?bike|motorcycle|moped|scooter|bicycle|bike|train|locomotive|tram|digger|excavator|bulldozer|forklift|aeroplane|airplane|aircraft|plane|airliner|helicopter|ship|boat|rocket)": "It is large: show its eight to twelve main parts and leave the rest out, and say so. Its skin is one hollow `plan` or `box`, cut at the front.",
-    "(?:[a-z0-9-]+ )*(?:clock|watch|stopwatch|metronome|music box|kitchen timer)": "Show three or four of its wheels, the part that lets them go one tooth at a time, and what drives them; say that there are more. The wheels drive each other by `meshes`, the escapement by `sways` and `steps`: no angles to work out.",
+    "(?:[a-z0-9-]+ )*(?:music box|musical box|barrel organ|carillon|player piano)": "The pins of its drum are one solid of the form `pins` with a `tune`, the teeth or hammers they catch one solid with `pluck`; its spring is a `spiral` between the key and the barrel, its brake a `worm` beside a wheel. The wheels drive each other by `meshes`.",
+    "(?:[a-z0-9-]+ )*(?:egg ?beater|rotary (?:whisk|beater))": "Its large wheel has teeth on its face (`crown`), and the small ones that turn round a corner run on them by `meshes`. Write it square to the axes, the wheel facing the front, and turn it as a whole with \"seen\": 40.",
+    "(?:[a-z0-9-]+ )*(?:clock|watch|stopwatch|metronome|kitchen timer)": "Show three or four of its wheels, the part that lets them go one tooth at a time, and what drives them; say that there are more. The wheels drive each other by `meshes`, the escapement by `sways` and `steps`: no angles to work out.",
     "(?:[a-z0-9-]+ )*(?:lock|padlock)": "Lay the way of the key from left to right and cut the lock through the middle of its pins: a `repeat` cannot move each pin its own way, so every pin that moves by itself is a part, and `rests` on the key. Its chambers are `holes` drilled through shell and plug.",
-    "(?:[a-z0-9-]+ )*(?:angle grinder|(?:right[ -]angle|angle) (?:drill|driver|wrench|impact driver|polisher)|stand mixer|garage door opener)": "Its motor is that of a drill; what is its own is the pair of slanting wheels that lead the turning round a corner. Draw them as two short cones with teeth (`turned`, and small boxes in a ring).",
+    "(?:[a-z0-9-]+ )*(?:angle grinder|(?:right[ -]angle|angle) (?:drill|driver|wrench|impact driver|polisher)|stand mixer|garage door opener)": "Its motor is that of a drill; what is its own is the pair of slanting wheels that lead the turning round a corner. Draw them as a `crown` and a `gear` that `meshes` with it; a worm and its wheel (a garage door opener, a mixer) as a `worm` and a `gear`.",
     "(?:[a-z0-9-]+ )*toaster": "Cut it from the side: the rack with its bread goes down against a spring, a magnet holds it; the wires glow (`hot-wire`) and the bread `becomes` toast.",
     "(?:[a-z0-9-]+ )*(?:camera)": "Lay it on its side view with the lens to the left; the light's way is the story. A reflex camera has a mirror that moves, a compact one or a telephone has not.",
     "(?:[a-z0-9-]+ )*(?:loudspeaker|speaker|headphones?|microphone)": "Cut it through its axis: cone, coil and magnet are `turned` shapes about one line; cone and coil are one part that goes to and fro.",
@@ -128,6 +130,18 @@ SPEC = ["Frame and units", "What the build does for you", "Materials and roles",
 AUTHORING = ["1.", "2.", "6.", "7.", "8.", "10.", "Pitfalls"]       # (section 9, on writing, is in SKILL.md)
 TABLES = ["top", "meta", "cut", "material", "spool", "motion", "drive", "q-table", "q-lag", "q-sum", "q-mul", "q-abs", "gauge", "part", "radius-wall", "flow-band", "flow-path", "flow-part", "label", "name",
           "step", "step-flow", "mark-turn", "mark-push", "lens-look", "lens-top", "box", "box-wide", "frame-strip", "frame-row", "source", "book-scene", "book-note", "solid", "fact"]
+
+
+def whole(t):
+    """the commands in a text with the full path of the scripts, so that they work from any folder"""
+    at = HERE.as_posix()
+    at = '"%s/' % at if " " in at else at + "/"
+    return re.sub(r"\b(py|python3|python) scripts/(\w+\.py)", lambda m: "%s %s%s%s" % (m.group(1), at, m.group(2), '"' if at[0] == '"' else ""), t)
+
+
+def say(t):
+    """print, with commands that work from where the reader stands"""
+    print(t if pathlib.Path.cwd() == ROOT else whole(t))
 
 
 def load(kind):
@@ -516,6 +530,7 @@ For %s.
 
 
 FREE_TABLES = ["top", "meta", "cut", "cut-box", "material", "motion", "drive", "q-table", "q-lag", "gauge", "part", "move-free", "glow", "flow-path", "label", "name", "step", "step-flow", "mark-push", "lens-look", "lens-top", "likeness"]
+SELDOM = {"iris", "belt", "lens", "crown", "worm", "spiral", "pins"}, {"drive", "q-lag", "gauge"}          # forms and tables that few things need: the guide names them, --table prints them
 WORD_TABLES = ["box", "box-wide", "frame-strip", "frame-row", "source", "book-scene", "book-note", "solid", "fact"]
 
 
@@ -558,8 +573,8 @@ def free_guide(subject="subject.json", kind="free"):
     F = re.sub(r"(?m)^### ", "## ", F[F.index("### "):])
     S, name = sections("spec.md", "free"), pathlib.PurePath(subject)
     forms = [(k[6:], title, rows) for k, title, rows, _ in fields.SECTIONS if k.startswith("solid:")]
-    every = forms[0][2][-8:]        # (the keys that all forms take)
-    solids = "**Every solid**\n" + "\n".join(line(r) for r in every) + "\n\n" + "\n\n".join("**%s**\n" % title + "\n".join(line(r) for r in rows[3:-8]) for _, title, rows in forms)
+    every = forms[0][2][-9:]        # (the keys that all forms take)
+    solids = "**Every solid**\n" + "\n".join(line(r) for r in every) + "\n\n" + "\n\n".join("**%s**\n" % title + "\n".join(line(r) for r in rows[3:-9]) for k, title, rows in forms if k not in SELDOM[0]) + "\n\nThe others: `py scripts/start.py --table %s`. For a page with a control: `--table %s`." % (" ".join(sorted(SELDOM[0])), " ".join(sorted(SELDOM[1])))
     top = """# Guide: free
 
 For %s.
@@ -567,7 +582,7 @@ For %s.
 **Make a first build before you read on.** `%s` is a complete, valid file, a box with a lever that means nothing by itself:
 
 1. `py scripts/build.py %s -o %s` (`python3` elsewhere), then `py scripts/look.py %s` for a picture of all its views.
-2. Read on as far as `## Field tables` (about 23 KB); the tables are for looking up: search this file for a key.
+2. Read on as far as `## Field tables` (about @@ KB); the tables are for looking up: search this file for a key.
 3. Write your own thing in place of the lever and its box. None of the starter's pieces may stay.
 
 **Build after every change.** While the title stands in [square brackets] each build makes a draft. When a change makes the picture worse, take it back. Write the file by hand: no script of your own is needed, places are plain [x, y, z].
@@ -575,8 +590,9 @@ For %s.
 **`%s` is for later**: texts, side boxes, facts and their pictures. Open it when the drawing stands. Leave `reference/`, `examples/` and the code closed until a build message names a section. Delete both guides when the page is done.
 """ % (KINDS["free"][0], subject, subject, name.with_suffix(".html").name, name.with_suffix(".html").name, name.stem + "-words.md")
     limits = "## Limits\n\nTitle 6 words on one line; intro four lines, about 28 words; 4 to 6 steps, step name 1 or 2 words, step caption one sentence of about 85 letters; labels 7, each 16 words with its name; names 8, each 3 words; close-up caption 6 words; parts 32."
-    text = "\n\n".join([top, F, S["Materials and roles"], limits, "## Field tables\n\nEach line: the key, its type or range, required or its default, what it does.\n\n" + solids] + [table(k, (), False, "free") for k in FREE_TABLES])
-    return re.sub(r"\n{3,}", "\n\n", text) + "\n"
+    text = "\n\n".join([top, F, S["Materials and roles"], limits, "## Field tables\n\nEach line: the key, its type or range, required or its default, what it does.\n\n" + solids] + [table(k, (), False, "free") for k in FREE_TABLES if k not in SELDOM[1]])
+    text = re.sub(r"\n{3,}", "\n\n", text) + "\n"
+    return text.replace("(about @@ KB)", "(about %d KB)" % round(len(text[:text.index("\n## Field tables")].encode("utf-8")) / 1000), 1)
 
 
 def words_guide(subject="subject.json", kind="free"):
@@ -601,32 +617,32 @@ def find(title):
     import mech
     t, hard = mech.heads(title), mech.hard(title)
     if hard and hard[1]:
-        print("NOT DRAWN: %s: %s not drawn. Tell the user so in one sentence, and offer one organ of it, cut open: an eye, a heart, a tooth, a knee joint." % (title, hard[0]))
+        say("NOT DRAWN: %s: %s not drawn. Tell the user so in one sentence, and offer one organ of it, cut open: an eye, a heart, a tooth, a knee joint." % (title, hard[0]))
         return 1
     if hard:
-        print(free(title, t))
+        say(free(title, t))
         return 0
     k = named(title)
     if k == "box":
-        print(free(title, t))
-        print("(For a plain case with little in it that moves there is a smaller starter, `box`: py scripts/start.py box subject.json. With much inside or parts that swing and slide, `free`.)")
+        say(free(title, t))
+        say("(For a plain case with little in it that moves there is a smaller starter, `box`: py scripts/start.py box subject.json. With much inside or parts that swing and slide, `free`.)")
         library(title)
         return 0
     if k:
         import validate
         up = validate.stands_up(title) and load(k).get("orientation") != "upright"
-        print("%s: begin from `%s`.%s%s\nThen: py scripts/start.py %s subject.json" % (title, k, "".join(" " + h for w, h in list(HINTS.items()) if re.search(r"\b(?:%s)\b" % w, t))[:600],
+        say("%s: begin from `%s`.%s%s\nThen: py scripts/start.py %s subject.json" % (title, k, "".join(" " + h for w, h in list(HINTS.items()) if re.search(r"\b(?:%s)\b" % w, t))[:600],
                                                                    " It stands up, and the starter lies: write \"orientation\": \"upright\" (guide, A slender machine that stands)." if up else "", k))
         if k not in ORGANS:
-            print("This kind is for %s. If yours is built otherwise, or its parts hang on levers and hinges, begin from `free`, which takes any solids." % KINDS[k][0].split(": ")[0])
+            say("This kind is for %s. If yours is built otherwise, or its parts hang on levers and hinges, begin from `free`, which takes any solids." % KINDS[k][0].split(": ")[0])
         library(title)
         return 0
     if idea(title)[0]:
         thing = idea(title)[1]
-        print("NOT A THING: %s is an idea, and this skill draws things, not ideas. Tell the user so in one sentence, and offer to draw a named object in which the idea is at work%s. Begin only when the user names one or agrees to one; then ask again with the object's name."
+        say("NOT A THING: %s is an idea, and this skill draws things, not ideas. Tell the user so in one sentence, and offer to draw a named object in which the idea is at work%s. Begin only when the user names one or agrees to one; then ask again with the object's name."
               % (title, ": %s, for example" % thing if thing else " (ask which one; choose none for them)"))
         return 1
-    print(free(title, t))
+    say(free(title, t))
     return 0
 
 
@@ -634,7 +650,7 @@ def library(title):
     import scenes
     got = scenes.nearest(title, 6)
     if got:
-        print("\nFor the side pictures the library has, near these words: %s. More: py scripts/start.py --props word word" % ", ".join("`%s` (%s)" % (p, re.split(r"[:,;]", scenes.PROPS[p]["about"])[0]) for p in got))
+        say("\nFor the side pictures the library has, near these words: %s. More: py scripts/start.py --props word word" % ", ".join("`%s` (%s)" % (p, re.split(r"[:,;]", scenes.PROPS[p]["about"])[0]) for p in got))
 
 
 def free(title, t):
@@ -678,10 +694,10 @@ def tables(k):
 
 def main(argv):
     if len(argv) == 1:
-        print("What to begin from? Ask by its name first: py scripts/start.py \"vacuum cleaner\"\n\nThe kinds:\n")
+        say("What to begin from? Ask by its name first: py scripts/start.py \"vacuum cleaner\"\n\nThe kinds:\n")
         for k, v in KINDS.items():
-            print("  %-12s %s" % (k, v[0]))
-        print("\nWhen yours is not named, choose by how it is built, not by a part they share:\n%s\n\nThen: py scripts/start.py KIND subject.json" % CHOOSE)
+            say("  %-12s %s" % (k, v[0]))
+        say("\nWhen yours is not named, choose by how it is built, not by a part they share:\n%s\n\nThen: py scripts/start.py KIND subject.json" % CHOOSE)
         return 0
     if argv[1] == "--table" and len(argv) > 2:
         import fields
@@ -689,38 +705,38 @@ def main(argv):
         for k in argv[2:]:
             got = sorted(tables(k), key=lambda q: not q.startswith("shape:"))
             inside = [] if got else [(title, r) for key, title, rows, _ in fields.SECTIONS for r in rows if r[0].lower() == k.lower() and not key.startswith("solid:")]
-            print("\n".join(table(q) + "\nExample: %s\n" % rows_of(q)[2] for q in got) if got else "`%s` is a key in these tables (py scripts/start.py --table prints each by its name):\n%s\n" % (k, "\n".join("**%s**\n%s" % (t_, line(r)) for t_, r in inside)) if inside else "There is no table %s. There are: %s\n" % (k, ", ".join(h.replace("shape:", "") for h in have)))
+            say("\n".join(table(q) + "\nExample: %s\n" % rows_of(q)[2] for q in got) if got else "`%s` is a key in these tables (py scripts/start.py --table prints each by its name):\n%s\n" % (k, "\n".join("**%s**\n%s" % (t_, line(r)) for t_, r in inside)) if inside else "There is no table %s. There are: %s\n" % (k, ", ".join(h.replace("shape:", "") for h in have)))
         return 0
     if argv[1] == "--props" and len(argv) > 2:
         import scenes
         got = scenes.nearest(" ".join(argv[2:]), 8)
-        print("\n".join("%s: %s%s" % (k, scenes.PROPS[k]["about"], " [%s]" % ", ".join(scenes.PROPS[k]["params"]) if scenes.PROPS[k]["params"] else "") for k in got) if got else "The library has nothing for these words. Try others for the same thing, choose a fact that a prop shows, or put the thing together with \"made\" (guide, Side pictures).")
+        say("\n".join("%s: %s%s" % (k, scenes.PROPS[k]["about"], " [%s]" % ", ".join(scenes.PROPS[k]["params"]) if scenes.PROPS[k]["params"] else "") for k in got) if got else "The library has nothing for these words. Try others for the same thing, choose a fact that a prop shows, or put the thing together with \"made\" (guide, Side pictures).")
         return 0
     if argv[1] == "--section" and len(argv) > 2:
         got = section(" ".join(argv[2:]))
-        print(got or "No heading of the references begins with these words.")
+        say(got or "No heading of the references begins with these words.")
         return 0 if got else 2
     if len(argv) == 2 and argv[1] not in KINDS and not argv[1].startswith("-") and not argv[1].endswith(".json"):
         return find(argv[1])
     if len(argv) != 3 or argv[1] not in KINDS or not argv[2].endswith(".json"):
-        print("ERROR: say which kind and where, for example: py scripts/start.py round subject.json (kinds: %s)" % ", ".join(KINDS))
+        say("ERROR: say which kind and where, for example: py scripts/start.py round subject.json (kinds: %s)" % ", ".join(KINDS))
         return 2
     to = pathlib.Path(argv[2])
     g = to.with_name(to.stem + "-guide.md")
     w = to.with_name(to.stem + "-words.md") if argv[1] in SPLIT else None
     for p in (to, g) + ((w,) if w else ()):
         if p.exists():
-            print("ERROR: %s is there already; nothing was written" % p)
+            say("ERROR: %s is there already; nothing was written" % p)
             return 2
     to.parent.mkdir(parents=True, exist_ok=True)
     to.write_text((STARTERS / (argv[1] + ".json")).read_text(encoding="utf-8"), encoding="utf-8", newline="\n")
-    text = guide(argv[1], to.name)
+    text = whole(guide(argv[1], to.name))
     g.write_text(text, encoding="utf-8", newline="\n")
     if w:
-        w.write_text(words_guide(to.name, argv[1]), encoding="utf-8", newline="\n")
-        print("OK: wrote %s (the starter), %s (%d KB: how to draw; read it as far as its field tables) and %s (%d KB: texts, boxes and pictures, for when the drawing stands). They are yours to delete when the page is done" % (to, g, round(len(text.encode("utf-8")) / 1000), w, round(w.stat().st_size / 1000)))
+        w.write_text(whole(words_guide(to.name, argv[1])), encoding="utf-8", newline="\n")
+        say("OK: wrote %s (the starter), %s (%d KB: how to draw; read it as far as its field tables) and %s (%d KB: texts, boxes and pictures, for when the drawing stands). They are yours to delete when the page is done" % (to, g, round(len(text.encode("utf-8")) / 1000), w, round(w.stat().st_size / 1000)))
         return 0
-    print("OK: wrote %s (the starter) and %s (%d KB: its first page is enough for a first build; then read as far as its field tables and look the rest up; it is yours to delete when the page is done)" % (to, g, round(len(text.encode("utf-8")) / 1000)))
+    say("OK: wrote %s (the starter) and %s (%d KB: its first page is enough for a first build; then read as far as its field tables and look the rest up; it is yours to delete when the page is done)" % (to, g, round(len(text.encode("utf-8")) / 1000)))
     return 0
 
 

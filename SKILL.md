@@ -7,9 +7,9 @@ description: Make one self-contained, offline HTML page that explains how a phys
 
 **What it draws: cutaways of physical things** - machines, machine parts, and organs of the body; other still things with an inside (a thermos, a volcano) come along. Whole people, animals and figures are not drawn. **An idea is not a thing** (pressure, inflation, a derivative): say in one honest sentence that this skill draws things, not ideas, and offer to draw a named object in which the idea is at work. Begin only when the user names one or agrees to one; never pick an object for them and call the page by the idea.
 
-You produce one HTML file that works offline and reads like a spread from a children's reference book: a big cutaway drawing in the middle, plain labels round it, a short story in steps, and side boxes and facts with small pen and wash drawings. You never write drawing or page code: you write a subject file (JSON), and `scripts/build.py` checks it and assembles the page from the fixed runtime in `assets/`. The build also frames the drawing, places the labels, adds the small detail that makes a machine look real, draws the step thumbnails and aims the close-ups.
+You produce one HTML file that works offline and reads like a spread from a children's reference book: a big cutaway drawing in the middle, plain labels round it, a short story in steps, and side boxes and facts with small pen and wash drawings. You write only a subject file (JSON), and `scripts/build.py` checks it and assembles the page from the fixed runtime in `assets/`. The build also frames the drawing, places the labels, adds small detail, draws the step thumbnails and aims the close-ups.
 
-**First ask what to begin from**: `py scripts/start.py "vacuum cleaner"` (`python3` elsewhere) with the name of your thing. Its first words say what to do:
+**First ask what to begin from**: `py scripts/start.py "vacuum cleaner"` (`python3` elsewhere; from another folder, the script's full path) with the name of your thing. Its first words say what to do:
 
 | it says | do |
 |---|---|
@@ -36,7 +36,7 @@ Leave the references closed; a build message names the section you need, and `py
 - One pair of plain gears between a motor and a slower shaft, in a machine that lies down (a drill). Planetary gears are not drawn: a closed gear case, named as such, is the honest way (guide, Gears in a machine that lies down).
 - Two beaters side by side that turn opposite ways (a hand mixer): `py scripts/start.py --section "Two beaters"` prints the pieces.
 - **Organs and joints**, cut open: bodies blended from limbs, with rooms, valves and inner tissues (pyramids of a kidney, marrow), fine units and branching vessels in number, muscles, bones and nerves, in the colours of anatomy books; what beats, breathes or bends moves, with its ligaments and muscles. Starters `organ` (round about a line, or beating rooms; finished: `examples/eye.json`, `examples/heart.json`), `solid-organ` (any other: a kidney, a brain, a tooth) and `joint`.
-- **Things that stand still**, cut open: a thermos, a light bulb, a volcano. No control and no `motion` are needed; a control, if there is one, must change something the reader sees. Starter `still`.
+- **Things that stand still**, cut open: a thermos, a light bulb, a volcano. No control and no `motion` are needed. Starter `still`.
 - Round bodies with rooms (a submarine), opened by stepped windows. Starter `rooms`; `examples/submarine.json` is a finished one.
 
 - **Any other physical thing**, from solids placed in space: boxes and cases, outlines with a depth, turned shapes, rods, tubes, springs, lenses, wheels, each where it really is; cut flat through the middle so that the outline stays whole; parts that swing on a hinge or slide, each at its moment; light, current, air and water along their way. A camera, a lock, a stapler, a loudspeaker, a sewing machine. Starter `free`.
@@ -50,7 +50,7 @@ Leave the references closed; a build message names the section you need, and `py
 **Does not draw**
 
 - Whole people, animals and figures; maps, timelines, ideas.
-- In a file described round one axis (every kind but `free`) the build also refuses what it could only fake: engines with several cylinders, belts and chains in view, bevel, worm and planetary gears, clockwork, vehicles, locks, sewing machines. Its message leads to `free`.
+- In a file described round one axis (every kind but `free`) the build also refuses what it could only fake: engines with several cylinders, belts and chains in view, bevel, worm and planetary gears, clockwork, vehicles, locks, sewing machines. Its message leads to `free`, which draws them: teeth round a corner, a worm, a clock spring, a pinned drum.
 
 Say in one sentence what the page leaves out, and never fake a shape. A stage that is hidden in the real thing too (the worm in a hand mixer, the planetary gears in a cordless drill) is best a closed gear case that touches what it joins, with a label that says what is hidden ("Gear case. Hidden gears turn the two beaters opposite ways.").
 
@@ -64,7 +64,7 @@ Say in one sentence what the page leaves out, and never fake a shape. A stage th
 6. **Run the writing checklist** below.
 7. **Build.** `py scripts/build.py subject.json -o subject.html` on Windows, `python3 scripts/build.py subject.json -o subject.html` elsewhere. It validates first and writes nothing when a check fails. It prints the framing it chose, how much of the stage the drawing fills, the detail and thumbnails it added, and warnings. When it has built the page, run `py scripts/quotes.py subject.json`: it looks up every source and finds each quote on its page. Mend every quote it calls NOT THERE; one it could not check (no network, a page that refuses) you look up yourself, or name at hand-over.
 8. **Fix what it reports.** Each message gives the place (a JSON path), what is wrong and what to do; `reference/spec.md` ends with the common ones. Treat warnings as things to fix. Do not work round a limit by squeezing text.
-9. **Hold it beside a real section drawing.** Search the web for the thing's name with "cross section" or "exploded view"; open its encyclopedia article or a maker's manual, and read the drawing itself as an image. Go down this list; mend what differs, then build again:
+9. **Hold it beside a real section drawing.** Search the web for the thing's name with "cross section" or "exploded view"; open its encyclopedia article or a maker's manual, and read the drawing itself as an image (where a tool gives only text, take the parts, their order and their sizes from the words). Go down this list; mend what differs, then build again:
    - **outline**: the same silhouette, seen from the same side?
    - **proportions**: the three or four main parts as long and as wide beside each other as there? Write the ones a source gives under `likeness`: the build measures them.
    - **hollow or solid**: is every hollow there a hollow here, and a dent a dent, not a bump?
@@ -73,7 +73,7 @@ Say in one sentence what the page leaves out, and never fake a shape. A stage th
    - **what is missing**: name what you left out, in the intro, a label or at hand-over.
 
    `likeness` (required for an organ) lists what the thing is known by, and the build refuses the page when one of these cannot be seen on the opening page or a proportion is off. It cannot see a wrong shape, a wrong colour, a wrong order or a part you never thought of: only this look can.
-10. **Look at it.** `py scripts/look.py subject.html` puts the shut thing, the opening page and every step into one picture by an installed Chrome or Edge, and prints the page's own check; look, mend, and look again. With a browser tool you can do more: open the page with `#check` after its address (the page checks every step, cut and throttle on the real image and shows the result in a banner, which a reader never sees), then step through, look at each close-up, each side picture and each fact, turn the drawing to both limits and zoom in on the cut. The banner speaks of the layout only, of texts, lines and edges, not of what the drawing shows. So look yourself: is it plainly the thing that was asked for? And does the banner say "no problems"? Does each circle show what its caption names? If neither is possible, put no captions inside the side pictures (whether they lie over the drawing is seen only there), and say at hand-over that the page was not looked at.
+10. **Look at it.** `py scripts/look.py subject.html` puts the shut thing, the opening page and every step into one picture by an installed Chrome or Edge, and prints the page's own check; look, mend, and look again. With a browser tool you can do more: open the page with `#check` after its address (a banner, for you only, shows its findings), then step through, look at each close-up, each side picture and each fact, turn the drawing to both limits and zoom in on the cut. The banner speaks of the layout only, of texts, lines and edges, not of what the drawing shows. So look yourself: is it plainly the thing that was asked for? And does the banner say "no problems"? Does each circle show what its caption names? If neither is possible, put no captions inside the side pictures (whether they lie over the drawing is seen only there), and say at hand-over that the page was not looked at.
 11. **Hand over** the HTML file (without `#check`), saying in a sentence or two what it shows, anything left out, and which quotes were not checked against the page itself.
 
 ## Writing like the book

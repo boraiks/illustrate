@@ -5,9 +5,11 @@ place of its own, and all other points of the file are written in the machine's 
 and the checks work on them as on any other shape. The page draws the same pieces (assets/runtime/solid.js, the twin of what is
 measured here). Python standard library only."""
 import math
+import re
 import sys
 
 import expand as EX
+import forms as FM
 import gearing as GE
 import joint as JT
 import moves as MV
@@ -25,9 +27,13 @@ FORMS = {"box": ({"at", "size", "round", "wall", "open", "holes"}, {"at", "size"
          "ball": ({"at", "radius", "holes"}, {"at", "radius"}),
          "belt": ({"around", "width", "thick"}, {"around", "width"}),
          "iris": ({"at", "radius", "opening", "blades", "depth"}, {"at", "radius", "opening", "blades"}),
-         "gear": ({"at", "teeth", "radius", "tooth", "depth", "bore"}, {"at", "teeth", "radius", "depth"})}
-SHARED = {"type", "form", "name", "material", "toward", "spin", "cut", "with", "repeat", "mirror", "loose"}
-FACES_ON = {"box": "front", "plan": "front", "turned": "up", "lens": "left", "gear": "front", "ball": "up", "iris": "left", "belt": "front"}      # toward, when it is not said
+         "gear": ({"at", "teeth", "radius", "tooth", "depth", "bore"}, {"at", "teeth", "radius", "depth"}),
+         "crown": ({"at", "teeth", "radius", "tooth", "width", "depth", "bore", "both"}, {"at", "teeth", "radius", "depth"}),
+         "worm": ({"from", "to", "radius", "turns", "tooth"}, {"from", "to", "radius", "turns"}),
+         "spiral": ({"at", "inner", "radius", "turns", "depth", "thick", "ends"}, {"at", "inner", "radius", "turns", "depth"}),
+         "pins": ({"at", "radius", "tall", "wire", "rows", "step", "tune"}, {"at", "radius", "tall", "wire", "rows", "step"})}
+SHARED = {"type", "form", "name", "material", "toward", "spin", "cut", "with", "repeat", "mirror", "loose", "pluck"}
+FACES_ON = {"box": "front", "plan": "front", "turned": "up", "lens": "left", "gear": "front", "ball": "up", "iris": "left", "belt": "front", "crown": "front", "spiral": "front", "pins": "right"}      # toward, when it is not said
 MOST = 400          # copies of one solid
 
 
@@ -37,6 +43,11 @@ def is_num(v):
 
 def triple(v):
     return isinstance(v, list) and len(v) == 3 and all(is_num(x) for x in v)
+
+
+def plain_name(n):
+    """the name as the file writes it: several solids of one part may have the same, and are told apart by a number behind it"""
+    return re.sub(r"--\d+$", "", n) if isinstance(n, str) else n
 
 
 def dot(a, b):
@@ -431,8 +442,8 @@ def pieces(R, path, sh):
     for k in ("wall", "round", "bevel", "bore", "bend", "tooth"):
         if k in sh and not (is_num(sh[k]) and sh[k] >= 0):
             R.err(path + "/" + k, "should be a number, 0 or more", "Leave it out for none.")
-    for k in ("depth", "edge", "wire", "turns") + (("radius",) if form in ("tube", "lens", "spring", "gear", "iris") else ()):
-        if k in sh and not (is_num(sh[k]) and sh[k] > 0):
+    for k in ("depth", "edge", "wire", "turns") + (("radius",) if form in ("tube", "lens", "spring", "gear", "iris", "crown", "worm", "spiral", "pins") else ()):
+        if k in sh and not (is_num(sh[k]) and (sh[k] > 0 or form == "spiral" and k == "turns" and sh[k])):
             R.err(path + "/" + k, "should be a number above 0", "Measure it on the real thing.")
     for k in ("at", "from", "to"):
         if k in sh and not triple(sh[k]):
@@ -485,6 +496,18 @@ def pieces(R, path, sh):
             if form == "plan" and meeting(holes):
                 R.warn(path + "/holes", "two holes run into each other, and the plate is drawn wrong there: %s" % meeting(holes), "Leave a bar between them, or trace them as one outline.")
             got = [slab(O, -h, h, holes, min(sh.get("bevel", 0), 0.45 * sh["depth"]))]
+    elif form == "crown":
+        got = FM.crown(R, path, sh, slab)
+    elif form == "worm":
+        d = tuple(sh["to"][k] - sh["from"][k] for k in range(3))
+        L = math.sqrt(dot(d, d))
+        at, w = sh["from"], unit(d) if L > 1e-6 else w
+        got = FM.worm(R, path, sh, L)
+    elif form == "spiral":
+        got = FM.spiral(R, path, sh, slab)
+    elif form == "pins":
+        sh["_pins"] = FM.pins(R, path, sh, w, basis)
+        got = [{"k": "turned", "loop": [[0, 0.0], [sh["wire"], 0.0], [sh["wire"], sh["tall"] + 0.04 * sh["radius"]], [0, sh["tall"] + 0.04 * sh["radius"]]]}] if sh["_pins"] else []
     elif form == "iris":
         n, r, a = sh["blades"], sh["radius"], sh["opening"]
         if not (isinstance(n, int) and 5 <= n <= 12) or not is_num(a) or not 0 < a < 0.9 * r:
@@ -592,6 +615,14 @@ def copies(R, path, v, at, B):
     """the places of a repeated solid: a row by `step`, or a ring by `round`, or both one after the other"""
     out = [(at, B)]
     for i, q in enumerate(v if isinstance(v, list) else [v]):
+        if isinstance(q, dict) and "scatter" in q:
+            got = FM.strewn(R, path, q, at, B, way, about) if len(out) == 1 else None
+            if not got:
+                if len(out) > 1:
+                    R.err(path, "a row or a ring is not strewn about as well", "Write {\"scatter\": 40, \"in\": [x, y, z]} alone.")
+                return None
+            out = got
+            continue
         n, w = (q.get("count"), way(q.get("round", "up"))) if isinstance(q, dict) else (None, None)
         if not (isinstance(n, int) and not isinstance(n, bool) and 1 <= n <= MOST) or set(q) - {"count", "step", "round", "about", "angle"} or ("step" in q) == ("round" in q) or "step" in q and not triple(q["step"]) or w is None or not triple(q.get("about", [0, 0, 0])) or not is_num(q.get("angle", 360)):
             R.err(path, "repeat is {\"count\": 5, \"step\": [2, 0, 0]} for a row or {\"count\": 8, \"round\": \"right\", \"about\": [x, y, z]} for a ring, or a list of two of them", "angle: how far round, 360 when it is left out.")
@@ -606,6 +637,22 @@ def copies(R, path, v, at, B):
         R.err(path, "%d copies of one solid; at most %d" % (len(out), MOST), "Draw fewer, a little larger: the reader sees a row, not a number.")
         return None
     return out
+
+
+def seen_at(v):
+    """where the reader stands, in degrees: (how far round, above 0 to the right; how high), or None"""
+    v = v if isinstance(v, list) else [v, 14]
+    return tuple(map(float, v)) if len(v) == 2 and is_num(v[0]) and is_num(v[1]) and abs(v[0]) <= 85 and 0 <= v[1] <= 50 else None
+
+
+def alike(d, called):
+    """a close-up that names one of several like pieces means all of them"""
+    more = {k: ["%s--%d" % (k, n) for n in range(2, c + 1)] for k, (_, c) in called.items() if c > 1}
+    for s in d.get("steps") or [] if more and isinstance(d.get("steps"), list) else []:
+        L = s.get("lens") if isinstance(s, dict) else None
+        for key in ("look", "hide"):
+            if isinstance(L, dict) and isinstance(L.get(key), list):
+                L[key] = [x for k in L[key] for x in [k] + (more.get(k, []) if isinstance(k, str) else [])]
 
 
 # ---------------- the file in the machine's own places ----------------
@@ -654,13 +701,13 @@ def expand(R, d, check_keys):
         if isinstance(d.get("motion"), dict) and "play" in d["motion"] or any(isinstance(s, dict) and "play" in s for s in (d.get("steps") if isinstance(d.get("steps"), list) else [])):
             R.err("motion/play", "play belongs to a file whose places are x, y and z", "Write a quantity of type \"clock\", and let a step `sweep` it.")
         return not R.errors
-    if "seen" in d and d["seen"] not in ("left", "right", "front", "above"):
-        R.err("seen", "seen is \"left\" (the usual), \"right\", \"front\" or \"above\": where the reader stands", "Choose the side on which the cut lies open: with the near right corner taken away, \"right\".")
+    if "seen" in d and not (isinstance(d["seen"], str) and d["seen"] in ("left", "right", "front", "above") or seen_at(d["seen"])):
+        R.err("seen", "seen is \"left\" (the usual), \"right\", \"front\", \"above\", or how many degrees the reader walks round the thing, -85 to 85", "Choose the side on which the cut lies open: with the near right corner taken away, \"right\". 45 looks from halfway round to the right; [45, 25] from higher up as well (0 to 50).")
         return False
     if d["space"] != "xyz":
         R.err("space", "space is \"xyz\"", "x to the right, y up, z toward the reader. Leave it out for a machine described round its axis.")
         return False
-    solids, called, n0 = [], {}, len(R.errors)
+    solids, called, twice, n0 = [], {}, {}, len(R.errors)
     GE.shift(R, d)
     GE.mesh(R, d, sys.modules[__name__])
     for i, p in enumerate(d["parts"]):
@@ -669,9 +716,14 @@ def expand(R, d, check_keys):
             if not isinstance(sh, dict) or sh.get("type") != "solid":
                 continue
             if isinstance(sh.get("name"), str):
-                if sh["name"] in called:
-                    R.err(path + "/name", "two solids are called '%s' (the other: %s)" % (sh["name"], called[sh["name"]]), "Give each its own name: labels and close-ups find a piece by it. Many like pieces are one solid with `repeat`.")
-                called.setdefault(sh["name"], path)
+                k = sh["name"]
+                was = called.setdefault(k, [i, 0])
+                if was[0] != i:
+                    twice.setdefault(k, set()).update("part '%s'" % d["parts"][q].get("id", q) for q in (was[0], i))
+                else:
+                    was[1] += 1
+                    if was[1] > 1:          # like pieces of one part under one name: a label or a close-up means all of them
+                        sh["name"] = "%s--%d" % (k, was[1])
             if sh.get("form") not in FORMS:
                 R.err(path + "/form", "unknown form %r" % (sh.get("form"),), "Use one of: %s." % ", ".join(FORMS))
                 continue
@@ -687,14 +739,21 @@ def expand(R, d, check_keys):
             got = pieces(R, path, sh)
             if not got:
                 continue
-            all_ = copies(R, path + "/repeat", sh["repeat"], got[1], got[2]) if "repeat" in sh else [got[1:]]
+            all_ = sh.pop("_pins") if sh["form"] == "pins" else copies(R, path + "/repeat", sh["repeat"], got[1], got[2]) if "repeat" in sh else [got[1:]]
+            if sh["form"] == "pins" and "repeat" in sh:
+                R.err(path + "/repeat", "pins are set by their `tune`, not by `repeat`", "Say how many `rows` there are and which of them each pin stands in.")
+            if "pluck" in sh and not FM.pluck_ok(R, path, sh):
+                sh.pop("pluck")
             m = sh.get("mirror")
             if m is not None and m not in ("x", "y", "z"):
                 R.err(path + "/mirror", "mirror is \"x\", \"y\" or \"z\": the same again on the other side of 0", "\"mirror\": \"z\" makes the far wall of a pair.")
             if all_:
                 solids.append((p, sh, got[0], all_, m))
+    if twice:
+        R.err("parts", "%s in more than one part: %s" % ("one name is used" if len(twice) == 1 else "%d names are used" % len(twice), "; ".join("'%s' (%s)" % (k, ", ".join(sorted(v))) for k, v in sorted(twice.items())[:6]) + ("; and more" if len(twice) > 6 else "")), "Give the pieces of each part names of their own: labels and close-ups find a piece by its name. Like pieces of one part may share a name.")
     if len(R.errors) > n0:
         return False
+    alike(d, called)
     if not solids and not any(sh for p in P for sh in p["shapes"]):
         return True
     # where the thing lies, so that the main axis can run through its middle
@@ -727,7 +786,7 @@ def expand(R, d, check_keys):
         d["_lean"] = lean
     for p, sh, got, all_, m in solids:
         twin = [tuple(tuple(-v[k] if k == "xyz".index(m) else v[k] for k in range(3)) for v in (at, *B)) for at, B in all_] if m else []
-        keep = {k: sh[k] for k in ("name", "material", "with", "loose", "ends", "riders", "line", "runs") if k in sh}
+        keep = {k: sh[k] for k in ("name", "material", "with", "loose", "ends", "riders", "line", "runs", "winds", "pluck") if k in sh}
         if "_voids" in sh:
             if len(all_) > 1 or m or sh.get("spin"):
                 R.err("parts", "the box '%s' has holes in sides that do not face each other, and is repeated, mirrored or turned" % sh.get("name", ""), "Write such a box out by itself, without `repeat`, `mirror` and `spin`.")
@@ -842,7 +901,11 @@ def points(R, d, S, check_keys):
         if "play" in s:
             v = s.pop("play")
             if play is None:
-                R.err("steps/%d/play" % i, "there is no clock to follow", "Write \"motion\": {\"play\": {\"seconds\": 6}}.")
+                own = next(((k, q) for k, q in ((mo or {}).get("quantities") or {}).items() if isinstance(q, dict) and q.get("type") == "clock"), None) if isinstance(mo, dict) and isinstance(mo.get("quantities"), dict) else None
+                if own:
+                    R.err("steps/%d/play" % i, "a step follows the clock `play`, and this file has a clock of its own, '%s'" % own[0], "Take '%s' out of motion.quantities, write \"motion\": {\"play\": {\"seconds\": %s}} in its place, and let what goes by it say \"of\": \"play\"." % (own[0], own[1].get("seconds") if is_num(own[1].get("seconds")) else 6))
+                else:
+                    R.err("steps/%d/play" % i, "there is no clock to follow", "Write \"motion\": {\"play\": {\"seconds\": 6}}.")
             elif is_num(v) and 0 <= v <= 1:
                 s.setdefault("hold", {})["play"] = v
             elif isinstance(v, list) and len(v) == 2 and all(is_num(x) and 0 <= x <= 1 for x in v) and v[0] < v[1] and "sweep" not in s:
@@ -934,6 +997,7 @@ def ways(R, d, S, check_keys):
     JT.together(R, d)
     P = {p["id"]: (i, p) for i, p in enumerate(d["parts"]) if isinstance(p, dict) and isinstance(p.get("id"), str)}
     GE.tie(R, d, P)
+    hidden = []
     for i, p in P.values():
         if "fade" in p:
             T = p["fade"]
@@ -941,7 +1005,10 @@ def ways(R, d, S, check_keys):
                 R.err("parts/%d/fade" % i, "fade lists [moment, how much of the part shows], both 0 to 1, along the clock `play`", "A key that is drawn out and gone: [[0.8, 1], [0.95, 0], [1, 0]]. What is driven out and starts anew: the same, so that it does not jump back.")
                 p.pop("fade")
             elif MV.shows(p, 0.0) < 0.3:
-                R.warn("parts/%d/fade" % i, "'%s' does not show at the moment 0, where the page opens" % p["id"], "Turn the round so that it opens with everything there: begin at another moment.")
+                hidden.append(p["id"])
+    if hidden:          # what builds up, or takes another's place, has every right to: say only what it means for the opening page
+        R.notes.append("%s not show at the moment 0, where the page opens. That is right for what builds up in the round, or takes another's place; `likeness.knownBy` cannot name it then. If it should be there from the first, begin the round at another moment" % (
+            " and ".join("'%s'" % k for k in hidden) + (" does" if len(hidden) == 1 else " do")))
     done, asked, open_ = {}, set(), []
 
     def own_of(pid):
@@ -1027,6 +1094,12 @@ def ways(R, d, S, check_keys):
             p.pop("move", None)
     for i, p in P.values():
         for j, sh in enumerate(p["shapes"]):
+            if isinstance(sh, dict) and sh.get("type") == "solid" and "pluck" in sh:
+                if p.get("move"):
+                    R.err("parts/%d/shapes/%d/pluck" % (i, j), "'%s' is plucked, and its own part '%s' moves too" % (sh.get("name", "it"), p["id"]), "Put the row into a part that stands still.")
+                    sh.pop("pluck")
+                else:
+                    FM.plucked(R, "parts/%d/shapes/%d" % (i, j), sh, S, sys.modules[__name__], P, done, d["motion"]["quantities"]["play"]["seconds"] if clock else 6)
             if isinstance(sh, dict) and sh.get("type") == "solid" and "ends" in sh:
                 stretches(R, "parts/%d/shapes/%d" % (i, j), p, sh, done)
             elif isinstance(sh, dict) and sh.get("type") == "solid" and ("riders" in sh or "runs" in sh):
@@ -1086,6 +1159,8 @@ def stretched(sh, pose):
 def now(sh):
     """a solid as it is in the view at hand: one whose ends go with moving parts is longer or shorter there"""
     m = sh.get("_ends")
+    if m and sh.get("winds"):
+        return FM.wound_now(sh, m)
     if m and sh.get("riders"):
         M, P = sh["places"][0], [list(q) for q in sh["line"]["points"]]
         for i, k in sh["riders"].items():
@@ -1107,6 +1182,10 @@ def stretches(R, path, p, sh, rows):
         return
     if len(sh["places"]) > 1:
         R.err(path + "/ends", "'%s' is repeated, and `ends` needs a solid that is drawn once" % name, "Write each one out by itself.")
+        return
+    if "winds" in sh:
+        if not FM.wound(R, path, sh, rows):
+            sh.pop("ends")
         return
     rounds, L0 = {rows[k][0] for k in e.values()}, length_of(sh)
     T = sorted({0.0, 1.0} | {q[0] for k in e.values() for m in rows[k][1] for q in m.get("when") or []})

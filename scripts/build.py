@@ -59,29 +59,29 @@ def build(src_path, out_path):
     try:
         data = json.loads(pathlib.Path(src_path).read_text(encoding="utf-8"))
     except json.JSONDecodeError as e:
-        print("ERROR: %s is not valid JSON: %s (line %d, column %d)" % (src_path, e.msg, e.lineno, e.colno))
+        validate.SR.say("ERROR: %s is not valid JSON: %s (line %d, column %d)" % (src_path, e.msg, e.lineno, e.colno))
         return 1
     R, resolved = validate.validate(data)
     for w in R.warnings:
-        print("WARNING " + w)
+        validate.SR.say("WARNING " + w)
     if R.errors:
         for e in R.errors:
-            print("ERROR " + e)
-        print("%d problem%s; nothing was built." % (len(R.errors), "" if len(R.errors) == 1 else "s"))
+            validate.SR.say("ERROR " + e)
+        validate.SR.say("%d problem%s; nothing was built." % (len(R.errors), "" if len(R.errors) == 1 else "s"))
         return 1
     for n in R.notes:
-        print("NOTE " + n)
+        validate.SR.say("NOTE " + n)
     if validate.DRAFT[0]:
-        print("NOTE built as a draft: the drawing may stand larger and nearer the middle without --draft")
+        validate.SR.say("NOTE built as a draft: the drawing may stand larger and nearer the middle without --draft")
     page = assemble(resolved)   # with label slots, framing, lens views, detail and thumbnails filled in
     out = pathlib.Path(out_path)
     out.write_text(page, encoding="utf-8", newline="\n")
     n = sum(1 for _ in quotes.sources(data))
     if n:
-        print("NOTE sources: %d; whether each quote stands on its page is not checked here: py scripts/quotes.py %s" % (n, src_path))
-    print("OK: built %s (%d bytes, %d labels placed) in %.2f s" % (out, len(page.encode("utf-8")), len(resolved["labels"]), time.time() - t0))
+        validate.SR.say("NOTE sources: %d; whether each quote stands on its page is not checked here: py scripts/quotes.py %s" % (n, src_path))
+    validate.SR.say("OK: built %s (%d bytes, %d labels placed) in %.2f s" % (out, len(page.encode("utf-8")), len(resolved["labels"]), time.time() - t0))
     if data.get("space"):
-        print("NEXT: py scripts/look.py %s, then look at the picture and read what the page's own check says of it: lines that cross once parts have moved show only there" % out_path)
+        validate.SR.say("NEXT: py scripts/look.py %s, then look at the picture and read what the page's own check says of it: lines that cross once parts have moved show only there" % out_path)
     return 0
 
 

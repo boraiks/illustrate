@@ -13,7 +13,7 @@ SECTIONS = [
   ("format", "\"illustrate/1\"", "required", "the format version"),
   ("starter", "kind", "none", "written by scripts/start.py: the starter this file began as. A finished page may keep neither its texts and pictures nor most of its shapes"),
   ("space", "\"xyz\"", "none", "every place in the file is [x, y, z]: right, up, toward the reader. For solids placed freely, see Solids in space"),
-  ("seen", "\"left\", \"right\", \"front\" or \"above\"", "\"left\"", "with `space`: where the reader stands. Choose the side on which a cut corner lies open; front looks nearly straight at it"),
+  ("seen", "\"left\", \"right\", \"front\", \"above\", degrees -85..85, or [degrees, how high 0..50]", "\"left\"", "with `space`: where the reader stands. Choose the side on which a cut corner lies open; front looks nearly straight at it; 50 is that far round to the right, below 0 to the left"),
   ("lean", "degrees -45..45", "0", "with `space`: draws a long thin thing slanting, its right end up (below 0: down), so that it fills the stage. Places stay as they are written; cut it with `front` only"),
   ("orientation", "\"horizontal\" or \"upright\"", "\"horizontal\"", "upright: the axis stands up and s is the height from the base (a blender, a kettle); horizontal: the axis lies left to right"),
   ("hangs", "true", "none", "an upright machine that hangs from above (a ceiling fan): seen from below, no shadow under it"),
@@ -212,7 +212,7 @@ SECTIONS = [
   ("slide", "[x, y, z]", "none", "moves this far"), ("turns", "turns a second, -5..5", "none", "goes round and round about the hinge, without a jump; a motion of its own, beside others in a list"),
   ("on", "true", "false", "with swing and when: goes on from where it stands when the round begins again"),
   ("sways", "1..12", "none", "to and fro so many times a round, `swing` or `slide` to each side"),
-  ("meshes", "part id", "none", "driven by the teeth of that part's gear; stands alone"), ("belt", "name of a belt", "none", "driven by that belt; stands alone"),
+  ("meshes", "part id", "none", "driven by the teeth of that part's gear, crown or worm; stands alone"), ("belt", "name of a belt", "none", "driven by that belt; stands alone"),
   ("follows", "part id", "none", "turns with it, `ratio` times as fast; `radius` when that part is a rack; `slide` so far for each of its turns"), ("ratio", N, "1", "with follows; below 0 the other way round"), ("radius", N, "none", "with follows: of a wheel on a rack"),
   ("steps", "part id", "none", "let on by that part's going to and fro: half a tooth at each swing"), ("teeth", "3..200", "its gear's", "with steps"), ("stroke", "both, out or back", "both", "with steps: a whole tooth on the way out, or back"),
   ("rests", "part or shape, or a list of up to 4", "none", "lies on its outline and is pushed along `slide`, or by `swing` about the hinge, as far as that at most"),
@@ -269,7 +269,8 @@ SECTIONS = [
  ("shape:units", "shape: units (small pieces in number on a cut face)", [
   ("type", "\"units\"", "required", ""), ("name", "identifier", "required", "another name strews them otherwise"),
   ("in", "name of a body that is cut, or of an inlay", "required", "the tissue in which they lie: the wall of a body without its hollows and inlays, or one inlay"),
-  ("kind", "\"knots\", \"tubes\", \"sacs\", \"cells\" or \"dots\"", "required", "little tangles of a vessel; tubes that wind, run down and come back; bunches of bubbles; fields with a dot; balls"),
+  ("kind", "\"knots\", \"tubes\", \"sacs\", \"cells\", \"dots\" or \"rods\"", "required", "little tangles of a vessel; tubes that wind, run down and come back; bunches of bubbles; fields with a dot; balls; fine lines side by side through a layer from its outer side in"),
+  ("slant", "degrees -75..75", "0", "rods: off the straight way in"), ("long", N, "through the layer", "rods: how far in at most"),
   ("count", "1..160", "24", "how many, spread evenly"), ("size", N, "an eighth of the body's radius", "how far one reaches from its middle"),
   ("at", "list of points", "none", "the places themselves, for one or a few drawn larger"),
   ("from", "name of units before this", "none", "they begin where those stand (tubes that leave knots)"), ("into", "name of an inlay", "none", "tubes: they run down along its nearest limb"),
@@ -299,7 +300,7 @@ SECTIONS = [
   ("clip", "cut layer", "none", "cut open by this layer, with the grain of its tissue along the wall; whole without it"),
   ("lining", "{thickness, material}", "none", "a thin coat inside, on the cut face and on the rims of cut ends"),
   ("skin", "{thickness, material}", "none", "the same outside: the fat under a heart's own skin"),
-  ("over", "name of another body", "none", "lies on that one and ends where it begins: fat in a groove"),
+  ("over", "name of another body", "none", "lies on that one, which itself lies over none, ends where it begins, and swells with it: fat in a groove"),
   ("loose", "a reason in words", "none", "only for a thing that really is apart")
  ], '{"type": "body", "name": "heart-wall", "material": "muscle", "clip": "front", "limbs": [{"name": "left-wall", "path": [[4, 12, 90], [5, 9, 90], [7, 3, 90]], "radius": [3.5, 4, 1.7]}, {"path": [[3, 7, -90], [2, 5, 70], [4, 3, 88]], "radius": [3.1, 3.2, 1.6]}], "hollows": [{"name": "left-room", "limbs": [{"path": [[4, 12, 90], [6, 5, 90]], "radius": [2, 0.9]}]}, {"name": "right-room", "beside": "left-wall", "limbs": [{"path": [[3, 7, -90], [3.6, 3.4, 88]], "radius": [2.6, 1]}]}]}'),
  ("body-limb", "body.limbs[], hollows[].limbs[] and pillars[]", [
@@ -565,7 +566,7 @@ SECTIONS = [
   ("motion", "still, vortex, circulate, boil, drain, or a list of them", "still", "vortex: stirred round, only it dips the surface; circulate: streaks up the wall and down the middle, the surface flat; boil: bubbles form on the bottom, rise and grow, the surface roughens, steam above"),
   ("by", Q, "required unless still or drain", "how hard it moves (0..1)"), ("reverse", "true", "false", "circulate the other way: up the middle (heated from below)"),
   ("bubbles", Q, "by", "how hard it boils, when that differs from by (a kettle simmers before it boils)"), ("warm", Q, "none", "how warm it is: the liquid takes a warm tint"),
-  ("layer", "cut layer", "none", "the jar's layer, so the cut opens the liquid too"), ("gap", N, "2% of the radius", "kept off the wall"),
+  ("layer", "cut layer", "none", "the jar's layer, so the cut opens the liquid too"), ("gap", N, "2% of the radius", "kept off the wall"), ("loose", "a reason in words", "none", "allowed, and needed by none: a liquid lies in its vessel"),
   ("pieces", "object", "none", "loose pieces carried by the motion"),
  ], '{"type": "contents", "wall": "jarIn", "from": 12.25, "level": 24.5, "liquid": "smoothie", "motion": "vortex", "by": "speed", "layer": "jar", "pieces": {"kind": "fruit", "count": 26, "chop": "chop"}}'),
  ("contents-level", "contents.level that moves", [("by", Q, "required", "0 empty .. 1 full"), ("from", "s", "required", "level at 0"), ("to", "s", "required", "level at 1")], '{"by": "fill", "from": 2, "to": 8}'),
@@ -733,8 +734,8 @@ SECTIONS = [
 # the forms of a solid in a file with "space": each with its own keys, then those that every solid takes
 _SHARED = [("toward", "right, left, up, down, front, back or [x, y, z]", "by its form", "the way its depth, its turning axis or its lens points"), ("spin", "degrees", "0", "turned about `toward`, anticlockwise as seen with it pointing at you"),
            ("cut", "a box of cut.boxes", "none", "cut through where that box is taken away"), ("with", "a box of cut.boxes", "none", "taken away whole when its middle lies in that box"), ("material", "material or role", "required", ""),
-           ("repeat", "{count, step} or {count, round, about, angle}, or a list of two", "none", "the same again in a row, or in a ring round a line through `about`"), ("mirror", "\"x\", \"y\" or \"z\"", "none", "the same again on the other side of 0"),
-           ("loose", "a reason in words", "none", "only for a thing that really lies apart")]
+           ("repeat", "{count, step} or {count, round, about, angle}, or a list of two; or {scatter, in, round, seed, tumbled}", "none", "the same again in a row, or in a ring round a line through `about`; or strewn about, `scatter` of them in a room of the size `in` [x, y, z] round the first, `round` when that room is, `tumbled` each its own way"), ("mirror", "\"x\", \"y\" or \"z\"", "none", "the same again on the other side of 0"),
+           ("loose", "a reason in words", "none", "only for a thing that really lies apart"), ("pluck", "{by, swing, hinge, soft}", "none", "each piece of a `repeat` gives way when a pin of `by` comes to it, and springs back; soft: is lifted and let down")]
 _FORMS = [
  ("box", "a box, hollow with a wall", [("at", "[x, y, z]", "required", "its middle"), ("size", "[x, y, z]", "required", "how wide, how high, how deep, before `spin`"), ("round", N, "0", "radius of the edges that run along `toward`"), ("wall", N, "solid", "thickness of its walls: hollow then"),
    ("open", "a side, or a list", "none", "sides without a wall: \"up\" for a box without a lid"), ("holes", "list of {side, at, radius} or {side, at, size}", "none", "with a wall: holes in its sides; `at` is a point in space, `size` two numbers along the other two directions. Solid: drilled ones, {from, to, radius}")],
@@ -761,7 +762,16 @@ _FORMS = [
  ("iris", "overlapping blades that leave a round opening", [("at", "[x, y, z]", "required", "its middle"), ("radius", N, "required", "of the whole ring"), ("opening", N, "required", "from the middle to a blade's edge"), ("blades", "5..12", "required", ""), ("depth", N, "an eighth of its radius", "of the whole stack")],
   '{"type": "solid", "form": "iris", "name": "iris", "at": [0, 0, 0], "radius": 2.4, "opening": 0.8, "blades": 7, "material": "graphite"}'),
  ("gear", "a toothed wheel", [("at", "[x, y, z]", "required", "its middle"), ("teeth", "6..200", "required", ""), ("radius", N, "required", "to the middle of the teeth"), ("tooth", N, "by the teeth", "how high a tooth is"), ("depth", N, "required", "how thick the wheel is"), ("bore", N, "none", "radius of the hole in it")],
-  '{"type": "solid", "form": "gear", "name": "wheel", "at": [0, 0, 0], "teeth": 24, "radius": 3, "depth": 0.6, "bore": 0.4, "material": "brass"}')]
+  '{"type": "solid", "form": "gear", "name": "wheel", "at": [0, 0, 0], "teeth": 24, "radius": 3, "depth": 0.6, "bore": 0.4, "material": "brass"}'),
+ ("crown", "a wheel with teeth on its face", [("at", "[x, y, z]", "required", "the middle of its disc"), ("teeth", "8..200", "required", ""), ("radius", N, "required", "to the middle of the ring of teeth, which stand on the side it points to"), ("depth", N, "required", "of the disc"), ("tooth", N, "by the teeth", "how high a tooth is"), ("width", N, "by the teeth", "of the ring of teeth"), ("bore", N, "none", "radius of the hole: a large one leaves a rim"), ("both", "true", "false", "teeth on both faces")],
+  '{"type": "solid", "form": "crown", "name": "big-wheel", "at": [0, 6, 0], "teeth": 40, "radius": 4, "depth": 0.4, "bore": 3.3, "both": true, "material": "steel"}'),
+ ("worm", "a screw that drives a wheel", [("from", "[x, y, z]", "required", "one end of its thread"), ("to", "[x, y, z]", "required", "the other"), ("radius", N, "required", "to the middle of the thread"), ("turns", N, "required", "one turn is as long as a tooth of its wheel is wide; the build says how many"), ("tooth", N, "a third of the radius", "how high the thread is")],
+  '{"type": "solid", "form": "worm", "name": "worm", "from": [2, -1, 0], "to": [2, 1, 0], "radius": 0.4, "turns": 4, "material": "shaft-light"}'),
+ ("spiral", "a clock spring", [("at", "[x, y, z]", "required", "its middle"), ("inner", N, "required", "radius of its shaft"), ("radius", N, "required", "out to its wall"), ("turns", "1.5..24", "required", "as you write it; below 0 wound the other way"), ("depth", N, "required", "how broad the strip is, along `toward`"), ("thick", N, "by the turns", "of the strip"),
+   ("ends", "{from: part id, to: part id}, one or both", "none", "from: the shaft that winds it, to: what its outer end pulls round; it winds tighter and looser as they turn. Its own part has no move")],
+  '{"type": "solid", "form": "spiral", "name": "mainspring", "at": [0, 0, 0], "toward": "right", "inner": 0.3, "radius": 1.5, "turns": 5, "depth": 2.6, "material": "steel"}'),
+ ("pins", "the pins of a drum, set by a tune", [("at", "[x, y, z]", "required", "on the drum's line, at the first row"), ("radius", N, "required", "of the drum"), ("tall", N, "required", "how far a pin stands out"), ("wire", N, "required", "radius of a pin"), ("rows", "1..80", "required", "side by side along the drum"), ("step", N, "required", "from row to row, along `toward`"), ("tune", "list of rows, 0 to rows - 1", "strewn", "which row each pin stands in, evenly round the drum; a list in it: together, null: a rest")],
+  '{"type": "solid", "form": "pins", "name": "pins", "at": [-3, 0, 0], "toward": "right", "radius": 1.2, "tall": 0.25, "wire": 0.05, "rows": 9, "step": 0.7, "tune": [0, 4, 2, null, [5, 7], 3], "material": "steel"}')]
 for f_, say_, rows_, snip_ in _FORMS:
     SECTIONS.append(("solid:" + f_, "solid: %s (%s)" % (f_, say_), [("type", "\"solid\"", "required", ""), ("form", "\"%s\"" % f_, "required", ""), ("name", "text", "partid-N", "")] + rows_ + _SHARED, snip_))
 

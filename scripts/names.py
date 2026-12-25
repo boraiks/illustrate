@@ -6,6 +6,7 @@ Python standard library only."""
 import copy
 import math
 
+import free as FR
 import lens as LN
 import mech as MX
 import moves as MV
@@ -89,7 +90,7 @@ class Eye:
         self.fine.nodes = []
         for n in sight.nodes:
             m = copy.copy(n)
-            m.pid = "%s/%s" % (n.pid, n.sh.get("name") or "")
+            m.pid = "%s/%s" % (n.pid, FR.plain_name(n.sh.get("name")) or "")
             self.fine.nodes.append(m)
         for p in d["parts"]:
             for sh in p.get("shapes", []):
@@ -180,13 +181,13 @@ def targets(V, d, n, sight, base, cuts0):
     see = lambda a: sight.sees(OL.spot(F, a), pid, base, cuts0)
 
     def of(shapes):
-        eye = sight.at(shapes[0]["name"]) if len(shapes) == 1 and shapes[0].get("name") else sight
+        eye = sight.at(FR.plain_name(shapes[0]["name"])) if shapes and shapes[0].get("name") and len({FR.plain_name(q.get("name")) for q in shapes}) == 1 else sight
         if len(shapes) == 1 and shapes[0].get("type") == "spout":       # half a thin tube, painted on one side only: point at its root
             at = shapes[0]["at"]
             q = [at[0], at[1], at[2] if len(at) > 2 else 0]
             return [q] if eye.sees(OL.loc(*F.point(q)), pid, base, cuts0) else []
         return V.more_points(dict(d, parts=[dict(p, shapes=shapes) if p["id"] == pid else p for p in d["parts"]]), pid, base, eye, cuts0)
-    named = lambda k: [sh for sh in part["shapes"] if sh.get("name") == k]
+    named = lambda k: [sh for sh in part["shapes"] if sh.get("name") == k or sh["type"] == "solid" and FR.plain_name(sh.get("name")) == k]
     if isinstance(n.get("fork"), list):
         out = [[a] if isinstance(a, list) else of(named(a)) for a in n["fork"]]
         return out, [bool(g) and (see(g[0]) if isinstance(a, list) else True) for g, a in zip(out, n["fork"])], [None if isinstance(a, list) else a for a in n["fork"]], []

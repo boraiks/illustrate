@@ -10,9 +10,9 @@ import soft as SF
 
 INLAY = {"name", "part", "material", "limbs", "inset", "pattern"}
 PATTERNS = {"fibres": "fibre", "lines": "strands", "lobes": "lobes", "sponge": "sponge", "cords": "bundles", "dots": "dots", "plain": None}
-UNITS = {"type", "name", "in", "kind", "count", "size", "at", "from", "into", "width", "seed", "material", "clip"}
+UNITS = {"type", "name", "in", "kind", "count", "size", "at", "from", "into", "width", "seed", "material", "clip", "slant", "long"}
 MUST = {"type", "name", "in", "kind", "material"}
-KINDS = {"knots": "little tangles of a fine vessel", "sacs": "bunches of small bubbles on a stalk", "tubes": "a tube that winds and then runs down and back", "cells": "small fields side by side, each with a dot in its middle", "dots": "little balls"}
+KINDS = {"knots": "little tangles of a fine vessel", "sacs": "bunches of small bubbles on a stalk", "tubes": "a tube that winds and then runs down and back", "cells": "small fields side by side, each with a dot in its middle", "rods": "fine straight lines that run through a layer from its outer side to its inner one", "dots": "little balls"}
 is_num = SF.is_num
 
 
@@ -221,6 +221,11 @@ def units(R, d, path, sh, byname):
     if "from" in sh and not (isinstance(other, dict) and other.get("type") == "units" and other.get("_places")):
         R.err(path + "/from", "no units called %r stand before this in the file" % (sh["from"],), "Name the units at whose places these begin (tubes that leave little knots), written before them.")
         return None
+    if sh["kind"] == "rods":
+        got = rods(R, path, sh, S, FS, f, n, rnd)
+        if got:
+            sh["_places"], got = got
+        return got
     if at is not None:
         P = [BD.loc_of(q) for q in at] if isinstance(at, list) and at and all(isinstance(q, list) and len(q) == 3 and all(is_num(v) for v in q) for q in at) else None
         if not P or "from" in sh:
@@ -275,6 +280,59 @@ def units(R, d, path, sh, byname):
         lines.append(one)
     sh["_places"] = spots
     return lines
+
+
+def rods(R, path, sh, S, FS, f, n, rnd):
+    """lines that run side by side across a layer, square to its outer side (or slanting by so many degrees): the rods of enamel, the
+    tubules of dentin, the fibres that tie a root to its bone. (their middles, their lines), or None"""
+    slant, most = sh.get("slant", 0), sh.get("long", 4 * S.size)
+    if {"at", "from", "into"} & set(sh) or not (is_num(slant) and abs(slant) <= 75) or not (is_num(most) and most > 0):
+        R.err(path, "rods run through the whole layer that `in` names: they have a count, a width, a `slant` of -75 to 75 degrees, and `long`, how far they go in at most", "{\"type\": \"units\", \"kind\": \"rods\", \"in\": \"enamel\", \"count\": 90, \"width\": 0.05, ...}. They begin at the outer side of that layer.")
+        return None
+    h, r, cand = S.size / 45, sh.get("width", 0.035 * S.size) / 2, []
+    t = math.radians(slant)
+
+    def out(F, a, b):
+        """the way out of the body from a place of the face, along the face"""
+        g = [S.out(F.at(a + h / 3, b)) - S.out(F.at(a - h / 3, b)), S.out(F.at(a, b + h / 3)) - S.out(F.at(a, b - h / 3))]
+        L = math.hypot(*g)
+        return (g[0] / L, g[1] / L) if L > 1e-9 else None
+    for F in FS:
+        for a, b, p in grid(F, S, h):
+            if -2.5 * h < f(p) < 0:
+                g = out(F, a, b)
+                if g and f(F.at(a + 1.6 * h * g[0], b + 1.6 * h * g[1])) >= 0:       # one step further out is another tissue
+                    cand.append((F, (a, b), p))
+    lines, mids, deep = [], [], sorted(S.out(p) for _, _, p in cand)
+    if deep and deep[len(deep) // 2] > -0.1 * S.size:            # a layer that reaches the outside: none begins at a hollow or an inlay further in
+        cand = [q for q in cand if S.out(q[2]) > -0.25 * S.size]
+    for F, (a, b), _ in spread(cand, n, rnd):
+        g = out(F, a, b)
+        P, was = [(a + 0.8 * h * g[0], b + 0.8 * h * g[1]), (a, b)], None
+        for _ in range(400):
+            g = out(F, a, b)
+            if not g:
+                break
+            v = (-(g[0] * math.cos(t) - g[1] * math.sin(t)), -(g[0] * math.sin(t) + g[1] * math.cos(t)))
+            if was and v[0] * was[0] + v[1] * was[1] < 0.8:        # past the middle of a limb the way out is on the other side
+                break
+            was = v
+            a, b = a + 0.5 * h * v[0], b + 0.5 * h * v[1]
+            if f(F.at(a, b)) > 0 or math.dist((a, b), P[0]) > most or not F.has(a, b):
+                break
+            P.append((a, b))
+        if math.dist(P[0], P[-1]) > 2.2 * h:
+            Q = [P[round(k * (len(P) - 1) / 6)] for k in range(7)] if len(P) > 7 else P
+            G = F.lifted(LIFT * S.size)
+            lines.append([[(G.at(*q), r) for q in Q]])
+            m = P[len(P) // 2]
+            mids.append((F, m, F.at(*m)))
+    if not lines:
+        R.err(path + "/in", "no line finds its way through '%s' on its cut face" % sh["in"], "It is a layer with an outer side: an inlay by `inset` or by limbs, the body itself round its inlays, or a body `over` another.")
+        return None
+    if len(lines) < 0.7 * n:
+        R.warn(path + "/count", "only %d of the %d rods find room" % (len(lines), n), "Ask for fewer.")
+    return mids, lines
 
 
 def tube(F, S, ways, o, size, r, rnd, f, leaves):
@@ -341,7 +399,7 @@ def expand(R, d, check_keys):
             done.append(sh)
     for sh in done:
         sh.pop("_places", None)
-        for k in ("at", "from", "into", "seed", "clip"):
+        for k in ("at", "from", "into", "seed", "clip", "slant", "long"):
             sh.pop(k, None)
 
 

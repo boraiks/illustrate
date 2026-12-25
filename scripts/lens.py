@@ -207,6 +207,9 @@ def _soft(d, pid, sh, size, box):
     key = (id(d), id(sh), "soft", round(size, 3), MX.token(sh))
     if key not in _DENSE:
         pts = [q[:3] + ("", size / 30) for q in dense(d, pid, sh, size) if not (box and SO.taken(q, box))]
+        if sh["type"] == "units":          # as thick as they are drawn: a bunch of bubbles is no row of points
+            fat = [(OL.loc(*q[:3]), 0.8 * q[3]) for l in sh.get("lines") or [] for q in l if q[3] > size / 60]
+            pts += [tuple(p[k] + w * v[k] for k in range(3)) + ("", max(size / 30, 0.7 * w)) for p, w in fat for v in ((1, 0, 0), (-1, 0, 0), (0, 1, 0), (0, -1, 0), (0.7, 0.7, 0), (-0.7, 0.7, 0), (0.7, -0.7, 0), (-0.7, -0.7, 0), (0, 0, 1))]
         if sh["type"] in ("units", "inlay") or sh.get("_face"):      # they stand a hair before the face they lie on
             n = IN.nearest(None, IN.cut_of(BD.KNOWN[sh.get("of") or sh["on"]]), pts[0][:3]).n if pts else (0, 0, 0)
             pts = [tuple(q[k] + n[k] * size / 50 for k in range(3)) + q[3:] for q in pts]
@@ -583,12 +586,14 @@ def _glass(d, target, hints, L, order=(), least=1.0, piece=None):
     subject is left out when that helps. (view, metrics, what fails) of the best one, or None when the subject draws nothing"""
     hide, m = set(hints.get("hide") or []), d.get("_move")
     asked = {n for _, sh in target for n in (sh["name"], sh.get("of"), sh.get("on"), sh.get("over")) if n}
+    asked |= {n for _, names in said_in(d, hints.get("caption")).values() for n in names}         # (and all that its caption speaks of)
     asked |= {sh["name"] for _, sh in _shapes(d) if sh.get("name") and (sh.get("of") in asked or sh["type"] == "units" and sh.get("on") in asked)}        # all that the close-up was asked to show stays in it
+    first_only = None
     first = [(pid, sh) for pid, sh in target if order and order[0] in (pid, sh.get("name"))]       # what the caption names comes first: a small thing beside a large one is not lost in it
     if first and len(first) < len(target):
         (a0, b0), (a1, b1) = [_bbox(_extent(d, q, L / 60) or [(0, 0, 0)]) for q in (first, target)]
         if max(b1[k] - a1[k] for k in range(3)) > 1.4 * max(b0[k] - a0[k] for k in range(3)):
-            target = first
+            target, first_only = first, order[0]
     whole = {sh["name"] for _, sh in target if sh.get("type") == "body"}
     target = target + [(pid, sh) for pid, sh in _shapes(d) if sh.get("type") == "inlay" and sh["of"] in whole and all(sh is not x for _, x in target)]        # the inner tissues are part of the cut face that it shows
     ids = {id(sh) for _, sh in target}
@@ -662,6 +667,8 @@ def _glass(d, target, hints, L, order=(), least=1.0, piece=None):
             q["caps"] = 0
         q["left"] = sorted({it[1]["name"] for it in items} - {it[1]["name"] for it in its})
         f = gate_fails(q)
+        if first_only:          # (say what was measured: only what the caption names first)
+            f = [(k, t.replace("the subject", "'%s', which the caption names first," % first_only)) for k, t in f]
         first = first or (view, q, f)
         if not f:
             return view, q, f
@@ -1651,6 +1658,43 @@ def caption_check(d, step, look, cap):
         return ("its caption names the %s, which has no shape of its own: the circle shows all of %s" % (feat, ", ".join(look)),
                 "Give that shape a name (\"name\": \"%s\") and look at it alone: \"look\": [\"%s\"]." % (feat, feat))
     return None
+
+
+def said_in(d, cap):
+    """the parts and shapes that a caption speaks of by the last word of their names, wherever it stands in it: {word: (what it
+    is called, [shape names])}. A word that several things share names none of them"""
+    said = words_of(cap)
+    ws, have = [w for w in said if w not in STOP | PREP and len(w) > 2], {}
+    after = {w: said[i - 1] if i else "" for i, w in enumerate(said)}
+    for p in d.get("parts", []):
+        mine = [sh["name"] for sh in p["shapes"] if sh.get("name") and sh["type"] not in ("hollow", "contents") and not sh.get("auto")]
+        for title in {p.get("name", ""), p["id"]}:
+            if words_of(title) and mine:
+                have.setdefault(words_of(title)[-1], {})[p["id"]] = (p["id"], mine)
+        for n in mine:
+            own = FR.plain_name(n)
+            q = words_of(own)
+            if (q[:-1] and all(w in said for w in q) or len(q) == 1 and after.get(q[0]) in STOP | PREP | {"", "s"}) and not re.match(r"^%s-\d+$" % re.escape(p["id"]), own):
+                at = have.setdefault(q[-1], {})
+                if p["id"] not in at:
+                    at[p["id"]] = (own, [])
+                if at[p["id"]][0] != p["id"]:
+                    at[p["id"]] = (at[p["id"]][0], at[p["id"]][1] + [n])
+    return {w: next(iter(have[w].values())) for w in ws if len(have.get(w, ())) == 1}
+
+
+def not_there(d, cap, m):
+    """what a caption speaks of and its circle does not show: [(word, name of the part or shape)]"""
+    keys, out = {}, []
+    for part in (m.get("keys") or {}, m.get("through") or {}):
+        for k, n in part.items():
+            keys[k.split("#")[0]] = keys.get(k.split("#")[0], 0) + n
+    if not keys:
+        return []
+    for w, (name, shapes) in said_in(d, cap).items():
+        if sum(keys.get(n, 0) for n in shapes) < 0.006 * math.pi * (GRID / 2) ** 2:
+            out.append((w, name))
+    return out
 
 
 def whole_mover(d, step, view, look, cap, hints, prev, ext):

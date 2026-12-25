@@ -196,6 +196,9 @@ def ties(R, d, S, rows):
             half, lo = (b - a) / 2 or 1e-6, a
             w = [(lambda f: f * f * (3 - 2 * f))(max(0.0, min(1.0, (x_ - lo) / (2 * half)))) for x_ in D]
         sh["tied"] = dict(t, share=[round(x, 4) for x in w], straight=straight)
+        turning, role = [e for e in A + B if e.get("turn")], str(((d.get("materials") or {}).get(sh.get("material")) or {}).get("role", sh.get("material")) if isinstance(sh.get("material"), str) else "")
+        if not straight and turn and len(turning) == 1 and (len(A) + len(B) == 1 or not A and len(B) == 2 and all(e.get("turn") or e.get("way") for e in B) and B[0].get("when") == B[1].get("when")) and not bend and (pulls or role in ("muscle", "tendon") and i > 0.45 * STEPS):       # (what lies along the bone that turns, or folds softly in the bend, bends as it is)
+            taut(d, sh, C, i, dict(turning[0], way=next((e["way"] for e in A + B if e.get("way")), None)), turn, way, pulls, role == "muscle", {t[k] for k in t}, rows)
         if straight:
             T = sorted({0.0, 1.0} | {q[0] for k in t.values() for m in rows[k][1] for q in m.get("when") or []})
             T = sorted(set(T) | {(a + b) / 2 for a, b in zip(T, T[1:])})
@@ -220,6 +223,150 @@ def ties(R, d, S, rows):
                             break
                 R.warn(path + "/tied", "'%s' is %.2f long as you wrote it and %.2f when the joint has gone %s: a ligament keeps its length" % (sh["name"], long[0][0], x, "all the way" if v == 1 else "to %.2g of its round" % v),
                        hint + " A tendon that wraps round a bone gets three or more points in its path, and then bends.")
+
+
+# ---------------- a tendon, a muscle or a capsule drawn taut round a joint ----------------
+def flat_about(o, x):
+    """the plane across a hinge: a way to measure a point in it (across, up, along the hinge), and the way back"""
+    e = (1.0, 0.0, 0.0) if abs(x[0]) < 0.7 else (0.0, 1.0, 0.0)
+    k = sum(e[j] * x[j] for j in range(3))
+    e1 = tuple(e[j] - k * x[j] for j in range(3))
+    n = math.sqrt(sum(v * v for v in e1))
+    e1 = tuple(v / n for v in e1)
+    e2 = (x[1] * e1[2] - x[2] * e1[1], x[2] * e1[0] - x[0] * e1[2], x[0] * e1[1] - x[1] * e1[0])
+    into = lambda p: tuple(sum((p[j] - o[j]) * w[j] for j in range(3)) for w in (e1, e2, x))
+    out = lambda q: tuple(o[j] + q[0] * e1[j] + q[1] * e2[j] + q[2] * x[j] for j in range(3))
+    return into, out
+
+
+def taut(d, sh, C, near, e, turn, way, pulls, muscle, movers, rows):
+    """what a limb that passes one hinge needs to be drawn taut when the joint bends: where it leaves the bone that stands still
+    and where it comes to the one that moves, how near to the hinge line it may lie (the round end of the bone, and its own half
+    thickness), and which places of a muscle shorten most"""
+    (o, x), n = turn, len(C)
+    into, _ = flat_about(o, x)
+    Q = [into(p) for p in C]
+    r_ = sh["radius"] if isinstance(sh.get("radius"), list) else [sh.get("radius", 0.1)] * len(sh["path"])
+    across = [float(v[0] if isinstance(v, list) else v) for v in r_]
+    thick = [SF.limb_at(across, (len(across) - 1) * k / (n - 1)) if len(across) > 1 else across[0] for k in range(n)]
+    off = math.hypot(*Q[near][:2])
+    sg = 1 if Q[max(near - 1, 0)][0] * Q[min(near + 1, n - 1)][1] - Q[max(near - 1, 0)][1] * Q[min(near + 1, n - 1)][0] >= 0 else -1
+    ball, bones = 0.0, []
+    for _, p, b in shapes(d):
+        if b.get("type") != "body" or not isinstance(b.get("limbs"), list):
+            continue
+        goes = p.get("id") in movers or rows.get(p.get("id")) is not None
+        for l in b["limbs"]:
+            try:
+                P, r = [into(loc(q)) for q in l["path"]], l["radius"] if isinstance(l["radius"], list) else [l["radius"]] * len(l["path"])
+                r = [float(v[0] if isinstance(v, list) else v) for v in r]
+            except (KeyError, TypeError, ValueError, IndexError):
+                continue
+            for k in range(8 * (len(P) - 1) + 1):
+                m, f = min(k // 8, len(P) - 2), k / 8 - min(k // 8, len(P) - 2)
+                c = [P[m][j] + (P[m + 1][j] - P[m][j]) * f for j in range(3)]
+                q = r[m] + (r[min(m + 1, len(r) - 1)] - r[m]) * f
+                ball = max(ball, q - math.hypot(c[0], c[1]))
+                if goes:
+                    bones.append((c, q))
+    rho = min(off, max(ball + 0.9 * thick[near], 0.45 * off) if ball > 0 else 0.6 * off)
+    ib = n - 2
+    if pulls and bones:          # round the outside of the bend it lies on the bone that turns, as far as it does at rest
+        while ib > n // 2 and min(math.dist(Q[ib - 1], c) - q for c, q in bones) < 1.6 * thick[ib - 1]:
+            ib -= 1
+    a, go = math.radians(way), into(tuple(o[k] + (e.get("way") or (0, 0, 0))[k] * (1 if way == e["turn"] else 0) for k in range(3)))       # (a kneecap slides a little as it turns)
+    if way != e["turn"] and e.get("way"):
+        return
+    b = (Q[ib][0] * math.cos(a) - Q[ib][1] * math.sin(a), Q[ib][0] * math.sin(a) + Q[ib][1] * math.cos(a))
+    b = (b[0] + go[0], b[1] + go[1])
+    best, ia = -9.0, 2
+    for k in range(max(2, n // 8), max(3, min(near, ib - 6))):
+        G = string(Q[k][:2], b, rho, sg, sweep(Q, k, ib) + a)
+        g = next((q for q in G[1:] if math.dist(q, G[0]) > 1e-3), b)
+        u, v = (g[0] - Q[k][0], g[1] - Q[k][1]), (Q[k + 1][0] - Q[k - 1][0], Q[k + 1][1] - Q[k - 1][1])
+        cos = (u[0] * v[0] + u[1] * v[1]) / ((math.hypot(*u) * math.hypot(*v)) or 1)
+        cos += 0.25 * k / near
+        if cos > best:
+            best, ia = cos, k
+    if ib - ia < 6:
+        return
+    top = max(thick) or 1.0
+    sh["tied"]["taut"] = {"o": [round(v, 5) for v in o], "x": [round(v, 6) for v in x], "ia": ia, "ib": ib, "rho": round(rho, 4), "sg": sg, **({"go": [round(v / way, 7) for v in go]} if e.get("way") else {}), **({"give": [round(0.2 + 0.8 * (t_ / top) ** 1.5, 3) for t_ in thick], "thick": [round(v, 4) for v in thick]} if muscle else {})}
+
+
+def sweep(Q, a, b):
+    """how far a line goes round the hinge between two of its places, whole turns counted"""
+    return sum((lambda t: (t + math.pi) % (2 * math.pi) - math.pi)(math.atan2(q[1], q[0]) - math.atan2(p[1], p[0])) for p, q in zip(Q[a:b], Q[a + 1:b + 1]))
+
+
+def string(a, b, rho, sg, turned):
+    """a string from a to b drawn tight, that has to pass a round post (at 0, 0) on its own side: straight where it clears the
+    post, else to it, round it and away from it. turned: how far round the post it goes, sg: which way it goes round"""
+    da, db = math.hypot(*a), math.hypot(*b)
+    rho = min(rho, 0.98 * da, 0.98 * db)
+    ta, tb = math.acos(min(1.0, rho / max(da, 1e-9))), math.acos(min(1.0, rho / max(db, 1e-9)))
+    arc = sg * turned - ta - tb
+    if arc <= 0:
+        return [a, b]
+    t0 = math.atan2(a[1], a[0]) + sg * ta
+    m = max(2, int(arc / 0.12))
+    return [a] + [(rho * math.cos(t0 + sg * arc * k / m), rho * math.sin(t0 + sg * arc * k / m)) for k in range(m + 1)] + [b]
+
+
+def relaid(t, C, turned):
+    """where each place of a taut limb lies when the joint has gone so many degrees: [(point, how far it is turned about the hinge,
+    how much thicker it is)], in the frame of what stands still (assets/runtime/inner.js, tautLimb, is the twin)"""
+    q, a, n = t["taut"], math.radians(turned), len(C)
+    o, x = tuple(q["o"]), tuple(q["x"])
+    into, out = flat_about(o, x)
+    Q, W = [into(p) for p in C], t["share"]
+    gx, gy, gz = [v * turned for v in q.get("go", (0.0, 0.0, 0.0))]
+    rot = lambda p, w: (p[0] * math.cos(w) - p[1] * math.sin(w) + (gx * w / a if a else 0.0), p[0] * math.sin(w) + p[1] * math.cos(w) + (gy * w / a if a else 0.0))
+    ia, ib = q["ia"], q["ib"]
+    G = [p[:2] for p in Q[:ia]] + string(Q[ia][:2], rot(Q[ib], a), q["rho"], q["sg"], sweep(Q, ia, ib) + a) + [rot(p, a) for p in Q[ib + 1:]]
+    L = [0.0]
+    for p, r in zip(G, G[1:]):
+        L.append(L[-1] + math.dist(p, r))
+    ds = [math.dist(p, r) for p, r in zip(C, C[1:])]
+    flat_end = L[-1] - sum(math.dist(p[:2], r[:2]) for p, r in zip(Q[ib:], Q[ib + 1:]))       # so far along it comes to the bone that moves
+    if "give" in q:              # a muscle: all of it goes along, its belly shortens most, and grows thick
+        give = [(u + v) / 2 for u, v in zip(q["give"], q["give"][1:])]
+        k = (sum(ds) - L[-1]) / (sum(s * g for s, g in zip(ds, give)) or 1)
+        k = min(k, 0.72 / max(give))
+        part = [s * (1 - k * g) for s, g in zip(ds, give)]
+        fat = [max(0.85, min(1.45, (1 - k * g) ** -0.5)) for g in give]
+        fat = [fat[0]] + [(u + v) / 2 for u, v in zip(fat, fat[1:])] + [fat[-1]]
+    else:                        # a tendon, a capsule, a vessel: what lies on either bone stays there
+        head, mid = L[ia], sum(ds[ia:ib]) or 1.0
+        tail = L[-1] - flat_end
+        part = [s * head / (sum(ds[:ia]) or 1) for s in ds[:ia]] + [s * (flat_end - head) / mid for s in ds[ia:ib]] + [s * tail / (sum(ds[ib:]) or 1) for s in ds[ib:]]
+        fat = [1.0] * n
+    f = L[-1] / (sum(part) or 1)
+    at, s, j = [], 0.0, 0
+    for i in range(n):
+        while j < len(L) - 2 and L[j + 1] < s:
+            j += 1
+        u = min(1.0, max(0.0, (s - L[j]) / ((L[j + 1] - L[j]) or 1)))
+        at.append((G[j][0] + (G[j + 1][0] - G[j][0]) * u, G[j][1] + (G[j + 1][1] - G[j][1]) * u))
+        s += part[i] * f if i < n - 1 else 0.0
+    b = min(1.0, abs(turned) / 30)
+    b = b * b * (3 - 2 * b)          # close to rest it lies as it was drawn
+    at = [(u[0] * b + r[0] * (1 - b), u[1] * b + r[1] * (1 - b)) for u, r in zip(at, (rot(p, a * w) for p, w in zip(Q, W)))]
+    for _ in range(6):
+        at = at[:1] + [((p[0] + 2 * c[0] + r[0]) / 4, (p[1] + 2 * c[1] + r[1]) / 4) for p, c, r in zip(at, at[1:], at[2:])] + at[-1:]
+    way = lambda P, i: math.atan2(P[min(i + 1, n - 1)][1] - P[max(i - 1, 0)][1], P[min(i + 1, n - 1)][0] - P[max(i - 1, 0)][0])
+    res, was = [], 0.0
+    for i in range(n):
+        g = was + (way(at, i) - way(Q, i) - was + math.pi) % (2 * math.pi) - math.pi
+        was, z, p, f = g, Q[i][2] + gz * W[i], at[i], 1 + (fat[i] - 1) * b
+        if "give" in q:          # it grows away from the bone
+            v = way(at, i)
+            m = (-math.sin(v), math.cos(v))
+            m = m if m[0] * p[0] + m[1] * p[1] > 0 else (-m[0], -m[1])
+            k = 0.8 * (f - 1) * q["thick"][i] * min(1.0, i / 12, (n - 1 - i) / 12)
+            p = (p[0] + m[0] * k, p[1] + m[1] * k)
+        res.append((out((*p, z)), g, f))
+    return res
 
 
 def back_of(S, p):
@@ -263,11 +410,22 @@ def ends(sh, P, mv, at):
     return tuple(MV.at(partly(each(mv(t[k])), at[t[k]], 1.0), q) if k in t else q for k, q in (("from", P[0]), ("to", P[-1])))
 
 
-def poses(t, mv, at):
-    """where each of the places along a bending limb is taken: [pose]"""
+def poses(t, mv, at, C=None):
+    """where each of the places along a bending limb is taken: [pose]. C: those places at rest, for one that is drawn taut"""
     A, B = [each(mv(t[k])) if k in t else [] for k in ("from", "to")]
     n, va, vb = shared(A, B), at.get(t.get("from"), 0.0), at.get(t.get("to"), 0.0)
     P0 = partly(A[:n], va, 1.0)
+    if t.get("taut") and C:
+        e, v = (next(e for e in B[n:] + A[n:] if e.get("turn")), vb if len(B) > n else va)
+        turned = e["turn"] * MV.place_of(e, v) * (1 if len(B) > n else -1)
+        P0 = MV.times(P0, partly(A[n:], va, 1.0))
+        x, out = tuple(t["taut"]["x"]), []
+        for c, (p, g, f) in zip(C, relaid(t, C, turned)):
+            M = MV.free_pose({"turn": math.degrees(g), "line": [(0.0, 0.0, 0.0), x]}, 1.0)[0]
+            M = tuple(tuple(v * f for v in r) for r in M)
+            q = MV.at((M, (0.0, 0.0, 0.0)), c)
+            out.append(MV.times(P0, (M, tuple(p[k] - q[k] for k in range(3)))))
+        return out
     return [MV.times(P0, MV.times(partly(A[n:], va, 1.0 - w), partly(B[n:], vb, w))) for w in t["share"]]
 
 
@@ -287,7 +445,7 @@ def held_at(sh, q):
 def now(sh):
     """a tied limb as it lies in the view at hand"""
     m, t = sh.get("_ends"), sh["tied"]
-    if not m or not any(m.v.get(k) for k in (t.get("from"), t.get("to")) if k in m.mv):
+    if not m or not any(m.away(k) for k in (t.get("from"), t.get("to")) if k in m.mv):
         return sh
     P = [loc(q) for q in sh["path"]]
     mv, at = (lambda k: m.mv.get(k) or {"each": []}), {k: m.v.get(k, 0.0) for k in (t.get("from"), t.get("to")) if k}
@@ -296,11 +454,14 @@ def now(sh):
         a, b = ends(sh, P, mv, at)
         C = [tuple(a[k] + (b[k] - a[k]) * w for k in range(3)) for w in t["share"]]
     else:
-        C = [MV.at(M, SF.spline(P, u)) for M, u in zip(poses(t, mv, at), U)]
+        C = [SF.spline(P, u) for u in U]
+        got = poses(t, mv, at, C)
+        fat = [math.sqrt(sum(M[k][0] ** 2 for k in range(3))) for M, _ in got]
+        C = [MV.at(M, c) for M, c in zip(got, C)]
     out = dict(sh, path=[polar(q) for q in C])
     for k in ("radii", "deeps", "bores"):
         if k in sh:
-            out[k] = [SF.limb_at(sh[k], u) for u in U]
+            out[k] = [SF.limb_at(sh[k], u) * (f if t.get("taut") else 1) for u, f in zip(U, fat if not t["straight"] else U)]
     return out
 
 

@@ -506,6 +506,7 @@ function checkNow(min){
   const gl = renderer.getContext(), bw = gl.drawingBufferWidth, bh = gl.drawingBufferHeight, px = new Uint8Array(bw*bh*4);
   gl.readPixels(0, 0, bw, bh, gl.RGBA, gl.UNSIGNED_BYTE, px);
   let inked = false; for (let i=3;i<px.length;i+=4) if (px[i] > 40){ inked = true; break; }
+  lastInk = lensInk(px, bw, bh); if (lastInk && !(LENS.busy && LENS.busy()) && lastInk.ink < 0.05 && cutS > 0.99) bad.push('the close-up shows next to nothing but one plain surface');
   if (!inked) bad.push('the drawing could not be read back, so nothing about it was checked');   // never a silent pass
   const sr = stage.getBoundingClientRect();
   const arrowBoxes = [...$('arrows').querySelectorAll('path')].filter(p => +p.getAttribute('opacity') > 0.05).map(p => designRect(p, sr));
@@ -533,7 +534,7 @@ function sweepLines(turned){
   const saved = snapshot(), out = {states:0, straight:0, one:0, two:0, dropped:[], hidden:0, fromBuild:0, problems:[], plain:{straight:0, one:0, two:0, dropped:[]}}, pin0 = pinned;
   const look = name => { drawArrows(); placeLines(); out.states++; if (linesFrom === 'build') out.fromBuild++;
     LABELS.forEach(L => count(name, L.id, L.path, L.seen)); if (LENS) count(name, 'lens', LENS.path(), true); BOXES.forEach(B => { if (B.part && pinned === B.part) count(name, 'box ' + B.part, B.path, B.seen); });
-    const planned_ = !/turned|cutaway|picked/.test(name) && DATA.routes && DATA.routes[stateKey()]; if (planned_) LABELS.forEach((L, i) => { if (planned_.labels[i] && !L.path) out.problems.push(name + ': the label of ' + L.id + ' has lost its line'); });
+    const planned_ = !/turned|cutaway|picked/.test(name) && DATA.routes && DATA.routes[stateKey()]; if (planned_) LABELS.forEach((L, i) => { if (planned_.labels[i] && !L.path) out.problems.push(name + ': the label of ' + L.id + ' has lost its line' + whyLost(i, L.id)); });
     lineProblems().forEach(p => out.problems.push(name + ': ' + p)); if (NAMES.length) (out.names || (out.names = {}))[name] = NAMES.filter(N => N.shown).length; if (MECH && !/turned|cutaway|picked/.test(name)) round(name); if (RIDERS && !MECH && !/turned|cutaway|picked/.test(name)) travel(name); };
   // and those that go with a part between two positions, all the way (a line that has faded there does not count)
   const travel = name => { const v0 = Object.values(MOVERS).map(M0 => M0.v), put = f => { Object.values(MOVERS).forEach((M0, i) => { M0.v = f(M0, i); M0.g.matrix.copy(moverPose(M0.mv, M0.v)); M0.each.forEach(g => g(M0.v)); }); engine.updateMatrixWorld(true); rideLines(); };
@@ -557,6 +558,19 @@ function sweepLines(turned){
     if (STILL) return; overview = false; settle(0); setStepCut(-1, true); if (LENS) LENS.jump(-1); applyCut(c); go('off', stepView(-1)); });
   pinned = pin0; restore(saved); placeLines(); return out;
 }
+// what stands before the points that a label's line could go to
+function whyLost(i, id){
+  const n = {}, l = DATA.labels[i]; (l.anchors || []).concat(l.more || []).slice(0, 10).forEach(a => { const q = pointOf(a), w = a[3] ? mechPoint(a) : eWorld(q[0], q[1], q[2]*D2R); inFront = null; if (!anchorVisible(id, w)){ const k = inFront || 'its own outside'; n[k] = (n[k] || 0) + 1; } });
+  const k = Object.keys(n).sort((a, b) => n[b] - n[a])[0]; return k ? ' (' + (k === id ? 'another piece of ' + id : k) + ' stands before it there)' : ' (another line or a text lies in its way there)';
+}
+// how much there is to see in the close-up: the share of neighbouring points that differ clearly in lightness. A plain surface has next to none
+function lensInk(px, bw, bh){
+  if (!LENS || !LENS.box) return null; const cx = (LENS.box.x + LENS.box.w/2)*bw/W, cy = (LENS.box.y + LENS.box.h/2)*bh/H, R = 0.9*LENS.box.w/2*bw/W, s = Math.max(1, Math.round(2*bw/W)); let n = 0, d = 0, bare = 0;
+  const at = (x, y) => { const k = ((bh - 1 - Math.round(y))*bw + Math.round(x))*4; return px[k + 3] < 90 ? 255 : 0.3*px[k] + 0.59*px[k + 1] + 0.11*px[k + 2]; };
+  for (let y=-R;y<R;y+=s) for (let x=-R;x<R;x+=s){ if (Math.hypot(x, y) > R - s) continue; const a = at(cx + x, cy + y); n++; if (a >= 254) bare++; if (Math.abs(a - at(cx + x + s, cy + y)) > 14 || Math.abs(a - at(cx + x, cy + y + s)) > 14) d++; }
+  return n ? {ink:d/n, bare:bare/n} : null;
+}
+let lastInk = null;
 function snapshot(){ return {lever:eng.lever, fuelOn:eng.fuelOn, q:Object.assign({}, Q), step:stepIdx, cut:cutS, az, el, pan, opening, overview, crank:MECH ? MECH.theta() : 0, gone:MECH ? MECH.gone() : 0, movers:Object.values(MOVERS).map(M0 => M0.v)}; }
 function restore(s){ if (MECH){ MECH.set(s.crank, s.gone); SPOOLS[MECH.driver].angle = s.crank*D2R*SPOOLS[MECH.driver].dir; } opening = s.opening; overview = s.overview; eng.lever = s.lever; eng.fuelOn = s.fuelOn; Object.assign(Q, s.q); az = s.az; el = s.el; pan = s.pan; cutS = s.cut; $('cut').value = s.cut*1000; setStepUI(s.step); setStepCut(s.overview ? -1 : s.step, true); if (LENS) LENS.jump(s.step); applyCut(s.cut); drawLever(); bump(); if (RIDERS){ Object.values(MOVERS).forEach((M0, i) => { M0.v = s.movers[i]; }); updateMovers(0); } }
 function settle(lever){ eng.leverAnim = null; setLever(lever, true); settleQuantities(); if (RIDERS){ Object.values(MOVERS).forEach(M0 => { M0.v = -1; }); updateMovers(0); engine.updateMatrixWorld(true); } }
@@ -573,7 +587,7 @@ function checkAll(noLines){
         anew(i); setStepUI(i); stepBlend = 1; prevStep = i; const v = stepView(i); az = v.az; el = v.el; pan = v.pan;
         setStepCut(i, true); if (LENS) LENS.jump(i); applyCut(c);
         drawArrows();
-        checkNow(16).forEach(m => { const key = (m.includes('3D') || m.includes('arrow')) ? 'cut '+c+', lever '+lv.toFixed(2)+', step '+(i+1)+': '+m : m; if (!out.includes(key)) out.push(key); });
+        checkNow(16).forEach(m => { const key = (m.includes('3D') || m.includes('arrow') || m.includes('close-up')) ? 'cut '+c+', lever '+lv.toFixed(2)+', step '+(i+1)+': '+m : m; if (!out.includes(key)) out.push(key); });
       });
     });
     opening = true; overview = true; settle(START_L); setStepUI(0); stepBlend = 1; prevStep = 0; setStepCut(-1, true); if (LENS) LENS.jump(0); applyCut(c); az = CAM.az; el = CAM.el; pan = 0; drawArrows();
@@ -668,11 +682,12 @@ function tellDrawn(){
   if (told || !SELF.shown || viewAnim || cutAnim.to || stepBlend < 1 || (LENS && LENS.busy()) || !linesReady || linesA < 1 || performance.now() < 20000 && PICQ.some(q => !q.shown)) return;
   updateCamera(); renderFrame(); const gl = renderer.getContext(), w = gl.drawingBufferWidth, h = gl.drawingBufferHeight, px = new Uint8Array(w*h*4); gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px);
   let n = 0; for (let i=3;i<px.length;i+=64) if (px[i] > 40) n++; if (n*16 < 0.004*w*h) return;
-  told = true; const said = CHECKING ? $('checkBanner').textContent : ''; document.documentElement.dataset.drawn = 'yes'; if (window.parent !== window) window.parent.postMessage({illustrate:'drawn', said}, '*');
+  told = true; const said = CHECKING ? $('checkBanner').dataset.all || $('checkBanner').textContent : ''; document.documentElement.dataset.drawn = 'yes'; if (window.parent !== window) window.parent.postMessage({illustrate:'drawn', said}, '*');
 }
 function showBanner(lines, ok){
   const b = $('checkBanner'); if (!b || !CHECKING) return;
   b.textContent = ok ? 'Layout check: no problems.' : 'Layout check found problems (shown for the page\u2019s author; fix the subject file and build again): ' + lines.slice(0, 3).join('; ') + (lines.length > 3 ? '; and ' + (lines.length - 3) + ' more.' : '.');
+  b.dataset.all = ok ? '' : 'Layout check found problems:\n' + lines.join('\n');      // (the whole list, for scripts/look.py)
   b.classList.add('show'); if (!ok) console.warn('illustrate layout check:', lines);
 }
 function selfCheck(now){
@@ -694,7 +709,7 @@ function selfCheck(now){
 }, 900));
 
 window.__illustrate = {
-  goStep, checkAll, checkNow, advance, agree, model, readPage, settle,
+  goStep, checkAll, checkNow, lensInk:() => { checkNow(16); return lastInk; }, advance, agree, model, readPage, settle,
   setLever:(l)=>{ eng.leverAnim = null; setLever(l, true); if (eng.lever < IDLE_L && eng.lever >= OFF_L) setLever(IDLE_L, true); },
   fps:()=>new Promise(r=>{ const f0 = frames, t0 = performance.now(); setTimeout(()=>r(+((frames-f0)/((performance.now()-t0)/1000)).toFixed(1)), 2000); }),
   view:()=>[+(az/D2R).toFixed(1), +(el/D2R).toFixed(1)], pick:(x,y)=>pick(x,y),

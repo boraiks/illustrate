@@ -283,6 +283,7 @@ function wallHit(S, o, d, far){   // how far along the ray (o + t*d, in the mach
     if (best < Infinity) return best; P = Q1; }
   return Infinity;
 }
+let inFront = null;      // (for the page's own check: the part that stood before the last point asked for)
 function anchorVisible(id, wpt){
   const turnedWalls = shells.filter(S => S.loops);
   if (!stillThings){ const own = new Set(); turnedWalls.forEach(S => { own.add(S.mesh); own.add(S.cap); }); stillThings = pickables.filter(o => !o.isInstancedMesh && !own.has(o) && !(DATA.view && DATA.view.base && o.userData.turning)); }      // (single blades that turn before a face hide nothing for long)
@@ -296,7 +297,7 @@ function anchorVisible(id, wpt){
     const m0 = Array.isArray(h.object.material) ? h.object.material[0] : h.object.material, glass = !!(m0 && m0.userData && m0.userData.clear);
     if (h.object.userData.part === id && (glass || blocks(h.object))){ mine = Math.min(mine, h.distance); break; }
     if (glass || !blocks(h.object) || h.object.userData.fine) continue;   // what stands behind glass, or behind fine threads, can be seen
-    other = Math.min(other, h.distance); break;
+    other = Math.min(other, h.distance); inFront = h.object.userData.part || null; break;
   }
   return mine <= other || other > dist - 0.5;
 }

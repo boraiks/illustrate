@@ -5,6 +5,7 @@ right, nor see a wrong colour, a wrong order or a part that was forgotten: that 
 import math
 
 import body as BD
+import free as FR
 import names as NM
 import outline as OL
 
@@ -21,7 +22,7 @@ def pieces(d):
     for p in d["parts"]:
         for sh in p["shapes"]:
             if sh.get("name"):
-                out.setdefault(sh["name"], (p["id"], []))[1].append(sh)
+                out.setdefault(FR.plain_name(sh["name"]) if sh["type"] == "solid" else sh["name"], (p["id"], []))[1].append(sh)
     out.update({p["id"]: (p["id"], p["shapes"]) for p in d["parts"]})
     return out
 

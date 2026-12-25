@@ -3,6 +3,7 @@ share the wall that is left between them; a part of a hollow may keep clear of a
 and hollows swell and squeeze. A `valve` stands in the way from one hollow to the next: thin leaves on cords, or pockets. The page
 draws both (assets/runtime/body.js, the twin of what is measured here); the build's own checks look at them at rest. Python
 standard library only."""
+import copy
 import json
 import math
 
@@ -370,6 +371,38 @@ def cuts_in(d):
     return {k: v for w in (c.get("layers"), c.get("boxes")) if isinstance(w, dict) for k, v in w.items() if isinstance(v, dict) and set(v) == {"lo", "hi"} or isinstance(v, list) and len(v) == 2 and all(is_num(x) for x in v)}
 
 
+def coat_swells(d, P):
+    """a body that lies over one that swells, and has no `swells` of its own, grows along with it: by as much as the other does
+    where its own line runs"""
+    import outline as OL
+    mute = type("Mute", (), {"err": lambda self, *a: None})()
+    B = {sh["name"]: sh for p in P for sh in p["shapes"] if isinstance(sh, dict) and sh.get("type") == "body" and isinstance(sh.get("name"), str) and isinstance(sh.get("limbs"), list)}
+    for sh in B.values():
+        host = B.get(sh.get("over")) if isinstance(sh.get("over"), str) else None
+        if not host or host is sh or not all(isinstance(l, dict) for l in sh["limbs"] + host["limbs"]) or any("swells" in l for l in sh["limbs"]):
+            continue
+        W = [l["swells"] for l in host["limbs"] if isinstance(l.get("swells"), dict)]
+        if not W or len({str(w.get("by")) for w in W}) != 1:
+            continue
+        try:
+            F = OL.Frame(d)
+
+            def as_it_is(grown):
+                L = [dict({k: copy.deepcopy(v) for k, v in l.items() if k != "swells"}, **{k: copy.deepcopy(l["swells"][k]) for k in ("path", "radius") if grown and k in l.get("swells", {})}) for l in host["limbs"]]
+                if not all([limb_ok(mute, "", l, set()) for l in L]):
+                    raise ValueError
+                return Solid(F, dict(host, hollows=[], inlays=[], limbs=L))
+            A, Z = as_it_is(False), as_it_is(True)
+            new = []
+            for l in sh["limbs"]:
+                r = l["radius"] if isinstance(l["radius"], list) else [l["radius"]] * len(l["path"])
+                g = [max(0.0, A.out(q) - Z.out(q)) for q in (OL.loc(*F.point(p)) for p in l["path"])]
+                new.append(dict(l, swells={"by": W[0]["by"], "radius": [[round(x + e, 4) for x in v] if isinstance(v, list) else round(v + e, 4) for v, e in zip(r, g)]}))
+        except (KeyError, TypeError, ValueError, IndexError, AttributeError):         # (what is written wrongly is said where it is checked)
+            continue
+        sh["limbs"] = new
+
+
 def expand(R, d, check_keys):
     """check the bodies and valves, and write out what follows from them: a hollow becomes a shape of the part it belongs to, the
     folds along a hollow become its ridges. Afterwards every limb has radii"""
@@ -389,6 +422,7 @@ def expand(R, d, check_keys):
                         if isinstance(f, dict) and f.get("type") == "folds" and f.get("on") == sh.get("name"):
                             f["on"] = "%s-inside" % sh["name"]
     import inner as IN
+    coat_swells(d, P)
     B, H, I, new = {}, {}, set(), []
     for i, p in enumerate(P):
         for j, sh in enumerate(p["shapes"]):
@@ -461,8 +495,13 @@ def expand(R, d, check_keys):
                 R.err(path + "/name", "two bodies are called '%s'" % sh["name"], "Give each a name of its own.")
             B[sh["name"]] = sh
     for k, sh in B.items():
-        if "over" in sh and (sh["over"] not in B or B[sh["over"]] is sh or "over" in B[sh["over"]]):
-            R.err("parts", "'%s' lies over %r, which is no body of its own" % (k, sh["over"]), "Name the body that it lies on.")
+        if "over" not in sh:
+            continue
+        host = B.get(sh["over"]) if isinstance(sh["over"], str) else None
+        if host is None or host is sh:
+            R.err("parts", "'%s' lies over %r, and no other body is called that" % (k, sh["over"]), "Name the body that it lies on: %s." % ", ".join(x for x in B if x != k and "over" not in B[x]))
+        elif "over" in host:
+            R.err("parts", "'%s' lies over '%s', which itself lies over '%s': only one coat may lie on a body this way" % (k, sh["over"], host["over"]), "Write \"over\": \"%s\" for both, and make '%s' the fatter of the two: the thinner coat stands before it on the cut face. Or make '%s' an inlay of '%s', with an `inset`." % (host["over"], k, sh["over"], k))
     if R.errors:
         return
     KNOWN.update(B)

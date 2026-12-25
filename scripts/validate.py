@@ -50,7 +50,7 @@ ROLES = ["paint", "paint-cowl", "paint-inner", "acoustic-panel", "casing", "fram
          "paint-white", "paint-green", "plastic-light", "hot-wire", "mica", "wire", "enamel",
          "plastic-red", "plastic-blue", "plastic-white", "plastic-grey", "plastic-black", "plastic-yellow", "plastic-green",
          "metal-brushed", "brass", "ceramic", "wood", "plastic-clear", "forged", "hull-dark", "hull-plate", "hull-light", "room-ochre", "room-green", "room-blue", "bread", "toast", "oil",
-         "muscle", "tendon", "bone", "cartilage", "fat", "skin", "membrane", "tissue", "tissue-dark", "tissue-white", "gland", "nerve", "artery", "vein", "lining-blue", "lining-red", "cords", "leaflet", "iris", "jelly", "clear-tissue",
+         "muscle", "tendon", "bone", "cartilage", "fat", "skin", "membrane", "tissue", "tissue-dark", "tissue-white", "pulp", "gland", "nerve", "artery", "vein", "lining-blue", "lining-red", "cords", "leaflet", "iris", "jelly", "clear-tissue",
          "rock", "rock-dark", "soil", "lava", "water", "black", "graphite", "leather", "chrome", "circuit-board", "steel"]
 SHAPE_TYPES = ["revolve", "lathe", "blades", "array", "tube", "coil", "ring", "box", "cylinder", "cone", "sphere", "plate", "loft", "flame", "spray",
                "contents", "knife", "toothed", "knob", "spout", "handle", "housing", "stand", "port", "guard", "cam", "roller", "gear", "charge", "spark", "pool",
@@ -403,7 +403,7 @@ for k_, v_ in (*TI.NEW.items(), *BD.NEW.items()):
 SHAPE_KEYS["inlay"] = ({"type", "name", "of", "material", "clip"}, {"type", "name", "of", "material"})
 SHAPE_KEYS["hollow"] = ({"type", "name", "of", "material", "clip"}, {"type", "name", "of", "material"})      # written out by the build (body.py)
 for k_ in SHAPE_KEYS:
-    if k_ not in ("contents", "flame", "spray", "charge", "spark", "pool", "hollow", "inlay", *TI.NEW, *BD.NEW):
+    if k_ not in ("flame", "spray", "charge", "spark", "pool", "hollow", "inlay", *TI.NEW, *BD.NEW):
         SHAPE_KEYS[k_] = (SHAPE_KEYS[k_][0] | {"loose"}, SHAPE_KEYS[k_][1])
 LIQUID_LOOKS = ["water", "milk", "juice", "smoothie", "soup", "oil", "coffee", "blood", "blood-blue", "lava", "none"]
 MOTIONS = ["still", "vortex", "circulate", "boil", "drain"]
@@ -1323,6 +1323,26 @@ def sample_cache(d, ext, dist, fine):
     return _sample(d, ext, dist, fine)
 
 
+def round_ends(parts):
+    """the round end of a muscle or a cord reaches out beyond the last point of its path: points of that cap, as it lies now"""
+    out = []
+    for p in parts:
+        for sh in p["shapes"]:
+            if sh.get("type") != "tube" or not sh.get("radii"):
+                continue
+            q = JT.now(sh) if sh.get("tied") else sh
+            P, ends = [OL.loc(*a[:3]) for a in q["path"]], sh.get("ends") or ["round", "round"]
+            for k, (a, b) in enumerate(((P[0], P[1]), (P[-1], P[-2]))):
+                if ends[k] == "cut":
+                    continue
+                r, L = q["radii"][-k], math.dist(a, b) or 1
+                v = [(a[j] - b[j]) / L for j in range(3)]
+                e = MX.cross(v, (0.0, 0.0, 1.0) if abs(v[2]) < 0.8 else (1.0, 0.0, 0.0))
+                n = math.sqrt(sum(x * x for x in e)) or 1
+                out += [tuple(a[j] + v[j] * r * h + e[j] / n * r * w for j in range(3)) + (p["id"],) for h, w in ((1.15, 0), (1, 0.6), (1, -0.6), (0.6, 1), (0.6, -1))]           # (a little more than a half ball: the bundles of a muscle stand out)
+    return out
+
+
 def _sample(d, ext, dist, fine):
     px = OL.scale_of(d, dist)
     gap = 8.0 if fine else 22.0
@@ -1331,9 +1351,19 @@ def _sample(d, ext, dist, fine):
     with MV.resting(d):
         parts = OL.sample_parts(d, step_len, n_round, sweep=True, outline=True) + NM.bevels(d, step_len, 4 / px)      # a rim of a few pixels is lost in the margin
     parts = parts + OL.moved(d, parts, 0.1 * max(ext[1] - ext[0], 2 * ext[2]))        # a lid that opens takes room when it stands open
+    m = d.get("_move")
+    held = [dict(p, shapes=S) for p in d["parts"] if m for S in [[sh for sh in p["shapes"] if sh.get("_ends")]] if S]
+    if held:            # and what is tied to moving parts, wherever they take it: a muscle, a rod, a thread
+        V = sorted({v for k in m.mv for v in MV.moments(m.mv[k], 6)} | {0.25, 0.5, 0.75})
+        there = {json.dumps(q, sort_keys=True): q for q in [{k: v for k in m.mv} for v in V[:: len(V) // 12 + 1]] + [q for s in [None] + d["steps"] for q in MV.stands(d, s)]}       # (all the way, and every place where a view rests)
+        for q in there.values():
+            with MV.resting(d, q):
+                parts = parts + OL.sample_parts(dict(d, parts=held), step_len, max(12, n_round // 6)) + round_ends(held)
     gone = {p["id"] for p in d["parts"] if p.get("fade") and MV.shows(p, 0.0) < 0.3 and p.get("move")}
     if gone:
         parts = [q for q in parts if q[3] not in gone] + [q for q in OL.moved(d, parts, 0.1 * max(ext[1] - ext[0], 2 * ext[2])) if q[3] in gone]
+    if d.get("_free"):
+        parts = parts + round_ends(d["parts"])
     if fine and any(sh.get("radii") or sh.get("type") == "body" for p in d["parts"] for sh in p["shapes"]):
         parts = TI.outside(d, parts, 0.35 * step_len)
     if fine and d.get("_free"):         # hundreds of small pieces: one point for each small cell is enough
@@ -1483,15 +1513,21 @@ FILL_WARN = 0.40
 
 def fill_of(scene):
     """the share of the stage the hero's outline box covers in the opening view"""
-    v = scene.views[0]
-    xs = [c[0] for cell in v["occ"].values() for c in cell]
-    ys = [c[1] for cell in v["occ"].values() for c in cell]
-    if not xs:
-        return 0.0
-    st = stage_now()
-    w = min(max(xs), st[2]) - max(min(xs), st[0])
-    h = min(max(ys), st[3]) - max(min(ys), st[1])
-    return max(0.0, w) * max(0.0, h) / ((st[2] - st[0]) * (st[3] - st[1]))
+    w, h = spread_of(scene)
+    return w * h
+
+
+def spread_of(scene, slots=None):
+    """the shares of the stage's width and of its height that the drawing takes in the opening view. slots: the labels' places;
+    where they stand on both sides of a lying thing, the stage is the room between them"""
+    at = [c for cell in scene.views[0]["occ"].values() for c in cell]
+    if not at:
+        return 0.0, 0.0
+    st, xs, ys = stage_now(), [c[0] for c in at], [c[1] for c in at]
+    if slots and OL.ORIENT["both"]:
+        S = [slots_of(scene.d)[s] for s in slots.values()]
+        st = (max([st[0]] + [s["x"] + s["w"] + 16 for s in S if s["side"] == "L"]), st[1], min([st[2]] + [s["x"] - 16 for s in S if s["side"] == "R"]), st[3])
+    return max(0.0, min(max(xs), st[2]) - max(min(xs), st[0])) / (st[2] - st[0]), max(0.0, min(max(ys), st[3]) - max(min(ys), st[1])) / (st[3] - st[1])
 
 
 def slender(scene):
@@ -1972,6 +2008,10 @@ def lens_gate(R, d):
             (R.warn if d.get("_free") else R.err)("steps/%d/lens/caption" % i, "the close-up of step %d does not show what it names: %s" % (i + 1, bad[0]), bad[1])
             if not d.get("_free"):
                 continue
+        lost = LN.not_there(d, cap, done.get(i) or {}) if d.get("_free") and not bad else []
+        if lost:
+            R.warn("steps/%d/lens/caption" % i, "the caption of step %d's close-up speaks of %s, and the circle does not show %s" % (i + 1, " and ".join("the %s ('%s')" % q for q in lost), "it" if len(lost) == 1 else "them"),
+                   "Look at both: \"look\": [%s]; or caption only what the circle shows." % ", ".join('"%s"' % x for x in dict.fromkeys(look + [n for _, n in lost])))
         fl = LN.flow_named(d, st, cap, (st.get("lens") or {}).get("marks"))
         if fl:
             R.err("steps/%d/lens" % i, "the close-up of step %d does not show what it names: %s" % (i + 1, fl[0]), fl[1])
@@ -1986,7 +2026,8 @@ def lens_gate(R, d):
             continue
         if i > 0 and LN.same_picture(st.get("lens"), d["steps"][i - 1].get("lens")):
             R.err("steps/%d/lens" % i, "the close-up of step %d is the same picture as step %d's (same view, same marks)" % (i + 1, i),
-                  "Make its moment look different: a liquid that only boils near the top of the heat (\"bubbles\": a quantity that rises late), a hold, or another part to look at.")
+                  "Make its moment look different: a liquid that only boils near the top of the heat (\"bubbles\": a quantity that rises late), a hold, or another part to look at." if any(sh.get("type") == "contents" for _, sh in LN.subject_shapes(d, look)) else
+                  "Let it look at something else: another piece in \"look\" (%s), the same from nearer (\"zoom\": 1.8), or another moment (\"%s\")." % (", ".join('"%s"' % n for n in [sh["name"] for p in d["parts"] if p["id"] in (st.get("zone") or []) for sh in p["shapes"] if sh["name"] not in look and not sh.get("auto")][:3]) or "a part of this step's zone", "play" if d.get("_free") else "hold"))
             continue
     if not d.get("_free"):
         away_from_cut(R, d)
@@ -2908,9 +2949,9 @@ class Sight:
     def hider(self, d, pid, shape, cam, cuts):
         """what stands before a part (or one shape of it), or why it does not show: words for a message"""
         count, cut = {}, 0
-        mine = lambda sh: "%s/%s" % (pid, sh.get("name") or "") if self.nodes and "/" in self.nodes[0].pid else pid
+        mine = lambda sh: "%s/%s" % (pid, FR.plain_name(sh.get("name")) or "") if self.nodes and "/" in self.nodes[0].pid else pid
         for sh in next((p["shapes"] for p in d["parts"] if p["id"] == pid), []):
-            if shape and sh.get("name") not in (shape, shape + "-far"):
+            if shape and sh.get("name") not in (shape, shape + "-far") and not (sh["type"] == "solid" and FR.plain_name(sh.get("name")) == shape):
                 continue
             w = cuts.get(sh.get("layer") or sh.get("clip") or sh.get("with") or "")
             pts = OL.sample_parts({"walls": d.get("walls"), "parts": [{"id": pid, "shapes": [sh]}]}, self.L / 20, 16, solid=True)
@@ -4631,9 +4672,12 @@ def _validate(d):
                 R.errors[-1] += " (This is so where the shape that swells has %s.)" % ("its first outline" if v_ == 0 else "its outline `to`")
                 return R, None
         SF.stand(out, LN.step_state(out, None))
+    apart = {}
     for q in SO.check(R, out, ext_t):       # one body first: a close-up of a loose part is no use
         if q["node"].sh.get("loose"):
-            R.notes.append("left apart on purpose: %s (%s)" % (SO.label(q["node"]), q["node"].sh["loose"]))
+            apart.setdefault((q["node"].pid, q["node"].sh["loose"]), []).append(q["node"])
+    for (pid, why), L in apart.items():
+        R.notes.append("left apart on purpose: %s (%s)" % (SO.label(L[0]) if len(L) == 1 else "%d pieces of part '%s'" % (len(L), pid), why))
     if "_free" in out and not R.errors:
         JT.contacts(R, out, ext_t)
     for i, j in shelves:
@@ -4747,9 +4791,11 @@ def _validate(d):
         MX.detach(out)
     fill = fill_of(scene)
     if "distance" not in (d.get("view") or {}):
-        R.notes.append("framing chosen: distance %.1f (the default would be %.1f), centre at s = %.2f%s; the drawing fills %.0f%% of the stage" % (
+        across, high = spread_of(scene, slots)
+        tight = "" if across * high > 0.66 or max(across, high) < 0.88 else ". It is as %s as the stage allows: its telling parts stand larger if a long plain stretch (a shaft, a grip, a cord) is drawn shorter than in life, or what lies beyond them is left out" % ("tall" if high > across else "wide")
+        R.notes.append("framing chosen: distance %.1f (the default would be %.1f), centre at s = %.2f%s; the drawing fills %.0f%% of the stage (%.0f%% of its width, %.0f%% of its height)%s" % (
             dist, OL.auto_distance(ext_t), center, "".join([", moved %d px %s" % (abs(off[0]), "left" if off[0] < 0 else "right") if off[0] else "",
-                                                           ", raised %d px" % -off[1] if off[1] < 0 else ", lowered %d px" % off[1] if off[1] > 0 else ""]), fill * 100))
+                                                           ", raised %d px" % -off[1] if off[1] < 0 else ", lowered %d px" % off[1] if off[1] > 0 else ""]), across * high * 100, across * 100, high * 100, tight))
     if fill < FILL_WARN and OL.ORIENT["up"] and 2 * ext_t[2] < 0.4 * (ext_t[1] - ext_t[0]) and "part '" in held[0]:
         R.notes.append("a slender machine that stands fills the height of the stage, not its breadth: nothing to mend. The room beside it is for the labels")
     elif fill < FILL_WARN and slim:

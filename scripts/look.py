@@ -72,6 +72,37 @@ def take(exe, page, views, out, **how):
         return [None] * len(views)
 
 
+# what the page's own check may find: how it begins or what it holds, why it is so, and what to do
+MEND = [
+    (r"^name:(.+?) / 3D object", "the drawing comes into the small label's place at that moment: a part moves there, or a muscle or cord goes along with one",
+     "Give that name an `anchors` point on a side that stays free, move it further down in `names`, or take it out."),
+    (r"^label:(.+?) / 3D object|^(.+?) / 3D object", "the drawing comes too near this text at that moment", "Let the part that reaches there go less far, shorten that text, or shorten what sticks out on that side."),
+    (r"the label of (.+?) has lost its line", "the build had a line for it, and on the real drawing something hides the place it leads to", "Give that label an `anchors` point that is seen from where the reader stands (right, up, toward the reader), cut open what stands before it, or let the part begin its round where it can be seen."),
+    (r"close-up shows next to nothing", "the circle is filled by one plain face", "Look from less near (\"zoom\": 0.6), name a piece with an edge or a shape of its own in \"look\", or \"hide\" the large one."),
+    (r"(?:line|cross|passes|touch)", "lines or texts come into one another's way as a part moves", "Make one of the two labels a small name, give it an `anchors` point on the other side, or change the order of the labels."),
+    (r" gap ", "two blocks of the page stand too near one another", "Shorten the longer text."),
+    (r"page edge", "the drawing runs to the edge of the page", "Let the part that reaches there go less far."),
+]
+
+
+def advice(said):
+    """what the check found, each thing once with the views it was seen in, and why and what to do"""
+    if "\n" not in (said or ""):
+        return said
+    found = {}
+    for t in said.split("\n")[1:]:
+        m = re.match(r"((?:cut|opening page|step|off|sources)[^:]*): (?=.)(.*)", t) or re.match(r"()(.*)", t)
+        view, what = m.group(1), re.sub(r" ?\(\d+ px within \d+ px\)", "", m.group(2))
+        what = re.sub(r"^(?:step \d+|opening page)[^:]*: ", "", what)
+        found.setdefault(what, []).append(re.sub(r"^cut [\d.]+, (?:lever [\d.]+, )?", "", view))
+    out = ["The page's own check found %d thing%s:" % (len(found), "" if len(found) == 1 else "s")]
+    for what, V in found.items():
+        V = list(dict.fromkeys(v for v in V if v))
+        why, do = next(((w, d) for r, w, d in MEND if re.search(r, what)), ("", ""))
+        out.append("  - %s%s%s" % (what, " (%s)" % ("; ".join(V[:3]) + ("; and %d more views" % (len(V) - 3) if len(V) > 3 else "")) if V else "", ".\n      Why: %s. What to do: %s" % (why, do) if why else ""))
+    return "\n".join(out)
+
+
 def main(argv):
     args, ask, i = [], {}, 1
     while i < len(argv):
@@ -129,7 +160,7 @@ def main(argv):
     if alone:
         print("OK: %s" % out)
         return 0
-    print(said[1] or "The page's own check gave no answer: read its banner in the picture.")
+    print(advice(said[1]) or "The page's own check gave no answer: read its banner in the picture.")
     print("OK: %s. Look at it: what would a stranger call this thing? Does each circle show what its caption names, and does its line lead to that very thing? Is a large surface bare? One view larger: --step 3; another moment: --play 0.34" % out)
     return 0
 

@@ -19,7 +19,7 @@ NEW = {"coats": (COATS, {"type", "outline", "coats"}), "vessels": (VESSELS, {"ty
        "units": (IN.UNITS, IN.MUST)}
 MOST = 420              # lines of one tree
 is_num = SF.is_num
-TISSUE = {"muscle", "tendon", "bone", "cartilage", "fat", "skin", "membrane", "tissue", "tissue-dark", "tissue-white", "gland", "nerve", "artery", "vein", "iris", "jelly", "clear-tissue"}
+TISSUE = {"muscle", "tendon", "bone", "cartilage", "fat", "skin", "membrane", "tissue", "tissue-dark", "tissue-white", "pulp", "gland", "nerve", "artery", "vein", "iris", "jelly", "clear-tissue"}
 
 
 def rr(x):

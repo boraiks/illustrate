@@ -95,6 +95,38 @@ const SOLID = (function(){
       if (g.attributes.position.count !== n.attributes.position.count){ ['position', 'normal'].forEach(k => g.setAttribute(k, n.attributes[k])); g.setIndex(n.index); } else ['position', 'normal'].forEach(k => { g.attributes[k].array.set(n.attributes[k].array); g.attributes[k].needsUpdate = true; });
       g.boundingSphere = g.boundingBox = null; };
   }
+  // a clock spring: a strip wound from its shaft out to the wall, so many turns now, its inner end turned so far. It keeps its
+  // length: tighter it lies near the shaft, looser near the wall (forms.strip is the twin)
+  function strip(q, turns, turned, w, put){
+    const even = q.gap*turns, room = Math.max(1e-6, q.r1 - q.r0 - even), m = (q.long/(TA*turns) - q.r0 - even/2)/room, p = 1/clamp(m, 0.04, 0.94) - 1, n = q.n;
+    for (let i=0;i<=n;i++){ const u = i/n, r = q.r0 + even*u + room*Math.pow(u, p), a = turned*D2R + q.way*TA*turns*u, c = Math.cos(a), s = Math.sin(a), o = r + q.thick/2, k = r - q.thick/2;
+      [[o, w[0], c, s, 0], [o, w[1], c, s, 0], [k, w[0], -c, -s, 0], [k, w[1], -c, -s, 0], [k, w[0], 0, 0, -1], [o, w[0], 0, 0, -1], [k, w[1], 0, 0, 1], [o, w[1], 0, 0, 1]].forEach(([R, z, x, y, e], j) => put(8*i + j, R*c, R*s, z, x, y, e));
+      if (i === 0 || i === n){ const f = (i ? 1 : -1)*q.way; [[k, w[0]], [o, w[0]], [k, w[1]], [o, w[1]]].forEach(([R, z], j) => put(8*(n + 1) + (i ? 4 : 0) + j, R*c, R*s, z, -s*f, c*f, 0)); } }
+  }
+  const baseOf = M => new T.Matrix4().set(M[0], M[1], M[2], M[9], M[3], M[4], M[5], M[10], M[6], M[7], M[8], M[11], 0, 0, 0, 1);
+  function spiral(sh){
+    const q = sh.winds, n = q.n, N = 8*(n + 1) + 8, pos = new Float32Array(3*N), nor = new Float32Array(3*N), idx = [], side = (a, b, c, d, f) => { if (f) idx.push(a, b, c, b, d, c); else idx.push(a, c, b, b, c, d); };
+    for (let i=0;i<n;i++){ const o = 8*i, k = q.way > 0; side(o, o + 1, o + 8, o + 9, !k); side(o + 2, o + 3, o + 10, o + 11, k); side(o + 4, o + 5, o + 12, o + 13, !k); side(o + 6, o + 7, o + 14, o + 15, k); }
+    const e = 8*(n + 1); side(e, e + 1, e + 2, e + 3, q.way > 0); side(e + 4, e + 5, e + 6, e + 7, q.way < 0);
+    strip(q, q.turns, 0, sh.pieces[0].w, (i, x, y, z, a, b, c) => { pos.set([x, y, z], 3*i); nor.set([a, b, c], 3*i); });
+    const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(pos, 3)); g.setAttribute('normal', new T.BufferAttribute(nor, 3)); g.setIndex(idx); return g;
+  }
+  // it is laid anew as the parts at its ends turn. gone(part, axis): how many degrees a part has turned about this line
+  function wind(sh, mesh, gone){
+    const q = sh.winds, M = sh.places[0], base = baseOf(M), rot = new T.Matrix3().setFromMatrix4(base), axis = [M[2], M[5], M[8]], g = mesh.geometry, P = g.attributes.position, N = g.attributes.normal, v = V3(); let was = '';
+    mesh.userData.flex = true; mesh.frustumCulled = false;
+    return () => { const a = sh.ends.from ? gone(sh.ends.from, axis) : 0, b = sh.ends.to ? gone(sh.ends.to, axis) : 0, key = a.toFixed(2) + ' ' + b.toFixed(2); if (key === was) return; was = key;
+      strip(q, Math.max(1, q.turns + q.way*(b - a)/360), a, sh.pieces[0].w, (i, x, y, z, nx, ny, nz) => { v.set(x, y, z).applyMatrix4(base); P.setXYZ(i, v.x, v.y, v.z); v.set(nx, ny, nz).applyMatrix3(rot); N.setXYZ(i, v.x, v.y, v.z); });
+      P.needsUpdate = N.needsUpdate = true; g.boundingSphere = g.boundingBox = null; };
+  }
+  // a row of like pieces, each caught by the pins of a drum at its own moments (forms.plucked has worked them out)
+  function pluck(sh, mesh){
+    const K = sh.plucks, ax = V3(...K.axis), g = mesh.geometry, P = g.attributes.position, N = g.attributes.normal, p0 = P.array.slice(), n0 = N.array.slice(), per = P.count/sh.places.length, was = K.when.map(() => 0), v = V3(), r = new T.Quaternion(), O = K.at.map(o => V3(...o));
+    mesh.userData.flex = true; mesh.frustumCulled = false;
+    return t => { let any = false; K.when.forEach((W, k) => { const x = interp(W, t); if (Math.abs(x - was[k]) < 1e-4) return; was[k] = x; any = true; r.setFromAxisAngle(ax, K.turn*x*D2R);
+        for (let i=k*per;i<(k + 1)*per;i++){ v.set(p0[3*i], p0[3*i + 1], p0[3*i + 2]).sub(O[k]).applyQuaternion(r).add(O[k]); P.setXYZ(i, v.x, v.y, v.z); v.set(n0[3*i], n0[3*i + 1], n0[3*i + 2]).applyQuaternion(r); N.setXYZ(i, v.x, v.y, v.z); } });
+      if (any){ P.needsUpdate = N.needsUpdate = true; g.boundingSphere = g.boundingBox = null; } };
+  }
   // the ribs across a belt, which show that it runs: they go along its line as fast as the rim of the wheel that drives it
   function ribs(sh){ const own = new T.BoxGeometry(1, 1, 1).toNonIndexed(), one = plain(Array.from(own.attributes.position.array)); one.setAttribute('normal', own.attributes.normal.clone()); return mergeGeos(Array.from({length:sh.runs.count}, () => one.clone())); }
   function running(sh, mesh, wheel){
@@ -112,9 +144,10 @@ const SOLID = (function(){
     const L = sh.pieces.map(p => p.k === 'tube' ? along(p.path, p.r*3.2, 10) : p.k === 'coil' ? (() => { const n = Math.ceil(p.turns*24), P = []; for (let i=0;i<=n;i++){ const a = p.turns*TA*i/n; P.push([p.r*Math.cos(a), p.r*Math.sin(a), p.w[0] + (p.w[1] - p.w[0])*i/n]); } return along(P, p.wire*3.2, 8); })() : p.k === 'turned' && sh.form === 'rod' ? along([[0, 0, Math.min(...p.loop.map(q => q[1]))], [0, 0, Math.max(...p.loop.map(q => q[1]))]], Math.max(...p.loop.map(q => q[0]))*2.6, 16) : null).filter(Boolean);
     return L.length ? placedAt(mergeGeos(L), sh) : null;
   }
-  return {stretch, thread, ribs, running, haze, geo(sh){
+  return {stretch, wind, pluck, thread, ribs, running, haze, geo(sh){
     const walls = (sh.voids || []).filter(h => h.lining).map(lining).filter(Boolean); if (walls.length) return mergeGeos([body(sh)].concat(walls)); return body(sh); }};
   function body(sh){
+    if (sh.winds) return placedAt(spiral(sh), sh);
     return placedAt(mergeGeos(sh.pieces.map(piece)), sh);
   }
   function placedAt(own, sh){

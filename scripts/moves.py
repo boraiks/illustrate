@@ -125,6 +125,11 @@ class Moves:
         w = at((M, (0.0, 0.0, 0.0)), o)
         return (M, (o[0] - w[0] + up * v * math.sin(a), o[1] - w[1] + along * v, o[2] - w[2] + up * v * math.cos(a)))
 
+    def away(self, pid):
+        """does this part stand elsewhere than it was written, in the view at hand? One with several motions, or that rides on
+        another, may do so at the very start of the clock"""
+        return bool(self.v[pid]) or "each" in self.mv[pid] and self.pose(pid) != STILL
+
     def carry(self, key, p, v=None):
         return at(self.pose(key[5:], v), p)
 

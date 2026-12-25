@@ -1010,7 +1010,7 @@ def body_tests():
             (lambda s, b, d: b["limbs"][0].update(radius=[1, 2]), "one radius above 0", "a limb has a radius for each point"),
             (lambda s, b, d: b["limbs"][0]["swells"].update(radius=[1, 2]), "the second radius list", "and as many when it swells"),
             (lambda s, b, d: [l.update(swells={"by": "q%d" % i, "radius": l["radius"]}) for i, l in enumerate(b["limbs"][:4])], "quantities", "one body follows at most three quantities"),
-            (lambda s, b, d: s["groove-fat"].update(over="nobody"), "is no body of its own", "what lies over a body names it"),
+            (lambda s, b, d: s["groove-fat"].update(over="nobody"), "no other body is called that", "what lies over a body names it"),
             (lambda s, b, d: s["two-leaf"].update(kind="flaps"), "a valve has", "a valve has leaves or pockets"),
             (lambda s, b, d: s["two-leaf"].update(leaves=[{"arc": 90, "length": 2}, {"arc": 90, "length": 2}]), "go once round", "leaves of unlike breadth share the whole ring"),
             (lambda s, b, d: s["two-leaf"].update(leaves=2), "one `length`", "leaves that are alike have one length"),
@@ -1051,6 +1051,174 @@ def body_tests():
     R = validate.Report()
     soft.check_limb(R, "x", dict(copy.deepcopy(strap), swells={"by": "beat", "radius": [1]}))
     say(R.errors and "second radius list" in R.errors[0], "with a second radius for each point", R.errors)
+    return failed
+
+
+def forms_tests():
+    """the forms that a rule draws (crown, worm, clock spring, pins and what they pluck, pieces strewn about), several pieces under one
+    name, limbs drawn taut round a joint, rods through a layer, where the reader stands, and what is said about each"""
+    import body as BD
+    import forms as FM
+    import free as FR
+    import inner as IN
+    import joint as JT
+    import lens as LN
+    import look as LOOK
+    import moves as MV
+    import outline as OL
+    import scenes
+    import solids as SO
+    import start
+    failed = 0
+
+    def say(ok, text, why=""):
+        nonlocal failed
+        failed += not ok
+        print(("PASS" if ok else "FAIL") + "  forms: " + text + ("" if ok else ": %s" % (why,)))
+
+    def page(parts, seconds=4, **more):
+        d = dict({"format": "illustrate/1", "space": "xyz", "orientation": "upright", "motion": {"play": {"seconds": seconds}}, "parts": [
+            dict({k: v for k, v in p.items() if k != "s"}, name=p["id"], shapes=[dict({"type": "solid", "material": "casing"}, **s) for s in p.get("s", [{"form": "ball", "at": [0, 0, 0], "radius": 1}])]) for p in parts]}, **more)
+        d, R = copy.deepcopy(d), validate.Report()
+        FR.expand(R, d, validate.check_keys)
+        return R, {p["id"]: p for p in d["parts"]}, d
+    once = lambda deg, at=(0, 0, 0), w="front": {"when": [[0, 0], [1, 1]], "swing": deg, "hinge": {"at": list(at), "toward": w}}
+    motion = lambda p: (p["move"].get("each") or [p["move"]])[0]
+
+    def inside(P, a, b, t, k=0):
+        """how many surface points of one part lie in a piece of another at this moment"""
+        A, B = [MV.free_pose(P[q]["move"], t) for q in (a, b)]
+        sa, sb = P[a]["shapes"][0], P[b]["shapes"][0]
+        far, M = [FR.distance(g) for g in sb["pieces"][k:]], sb["places"][0]
+        return sum(any(f(q) <= 0 for f in far) for q in (FR.local(M, MV.back(B, MV.at(A, p))) for p in FR.cloud(sa, 0.06)))
+    # a crown wheel and a pinion: which way, how fast, teeth in gaps
+    crown = {"form": "crown", "name": "c", "at": [0, 0, 0], "teeth": 40, "radius": 4, "depth": 0.4, "both": True}
+    for s, w, turn in ((1, "up", -144), (1, "down", 144), (-1, "up", 144)):
+        R, P, _ = page([{"id": "a", "move": once(36), "s": [crown]}, {"id": "b", "move": {"meshes": "a"}, "s": [{"form": "gear", "name": "g", "at": [0, -4, s * 1.3155], "toward": w, "teeth": 10, "radius": 1, "depth": 0.6}]}])
+        if R.errors:
+            say(False, "a pinion on a crown wheel", R.errors[:1])
+            continue
+        right = sum(inside(P, "b", "a", 0.031 * k, 1) for k in range(1, 5))
+        motion(P["b"])["turn"] *= -1
+        wrong = sum(inside(P, "b", "a", 0.031 * k, 1) for k in range(1, 5))
+        motion(P["b"])["turn"] *= -1
+        say(abs(motion(P["b"])["turn"] - turn) < 1e-6 and right < 0.6 * wrong, "a pinion on side %d of a crown wheel, its shaft %s, turns so that the teeth run in the gaps" % (s, w), (motion(P["b"])["turn"], right, wrong))
+    R, _, _ = page([{"id": "a", "move": once(36), "s": [crown]}, {"id": "b", "move": {"meshes": "a"}, "s": [{"form": "gear", "name": "g", "at": [0, -4, 2.4], "toward": "up", "teeth": 10, "radius": 1, "depth": 0.6}]}])
+    say(len(R.errors) == 1 and "do not meet" in R.errors[0] and "[0.0, -4.0, 1.31" in R.errors[0], "a pinion that stands off is told its place", R.errors[:1])
+    R, _, _ = page([{"id": "a", "move": once(36), "s": [{"form": "gear", "name": "h", "at": [0, 0, 0], "teeth": 40, "radius": 4, "depth": 0.4}]}, {"id": "b", "move": {"meshes": "a"}, "s": [{"form": "gear", "name": "g", "at": [0, -4, 1.3], "toward": "up", "teeth": 10, "radius": 1, "depth": 0.6}]}])
+    say(len(R.errors) == 1 and "`crown`" in R.errors[0], "two plain wheels on crossed shafts are led to a crown or a worm", R.errors[:1])
+    # a worm, driving and driven
+    worm, wheel = {"form": "worm", "name": "w", "from": [2, -1, 0], "to": [2, 1, 0], "radius": 0.5, "turns": 4.33, "tooth": 0.3}, {"form": "gear", "name": "g", "at": [0, 0.1, 0], "teeth": 24, "radius": 1.5, "depth": 0.4}
+    R, P, _ = page([{"id": "a", "move": once(720, (2, 0, 0), "up"), "s": [worm]}, {"id": "b", "move": {"meshes": "a"}, "s": [wheel]}])
+    R2, P2, _ = page([{"id": "b", "move": once(-30, (0, 0.1, 0)), "s": [wheel]}, {"id": "a", "move": {"meshes": "b"}, "s": [worm]}])
+    say(not R.errors + R2.errors and abs(motion(P["b"])["turn"] + 30) < 1e-6 and abs(motion(P2["a"])["turn"] - 720) < 1e-6, "a worm lets its wheel on a tooth a turn, and is whirled by it the same way", (R.errors + R2.errors)[:1])
+    R, _, _ = page([{"id": "a", "move": once(720, (2, 0, 0), "up"), "s": [dict(worm, turns=2)]}, {"id": "b", "move": {"meshes": "a"}, "s": [wheel]}])
+    say(any('"turns": 4.33' in w for w in R.warnings), "a thread that does not fit the teeth is told its turns", R.warnings[:1])
+    # a clock spring keeps its length, is wound the right way, and is refused when it would never stop
+    coil = {"form": "spiral", "name": "s", "at": [0, 0, 0], "inner": 0.3, "radius": 2, "turns": 5, "depth": 1, "thick": 0.06, "ends": {"from": "key"}}
+    long_ = lambda O: sum(math.dist(a, b) for a, b in zip(O[:len(O) // 2], O[1:len(O) // 2]))
+    for deg in (1080, -1080):
+        R, P, d = page([{"id": "key", "move": once(deg)}, {"id": "hold", "s": [coil]}])
+        if R.errors:
+            say(False, "a clock spring", R.errors[:1])
+            continue
+        q = P["hold"]["shapes"][0]["winds"]
+        loose, tight = FM.strip(q, 5), FM.strip(q, 8, deg)
+        middle = lambda O: sorted(math.hypot(*p) for p in O)[len(O) // 2]
+        say(q["way"] == (-1 if deg > 0 else 1) and abs(long_(loose) - long_(tight)) < 0.04 * long_(loose) and middle(tight) < middle(loose) - 0.2 and max(math.hypot(*p) for p in tight) < 2.01, "a shaft that turns %d degrees winds a spring tight: as long as before, and nearer to it" % deg, (q["way"], long_(loose), long_(tight), middle(loose), middle(tight)))
+    R, _, _ = page([{"id": "key", "move": {"turns": 1, "hinge": {"at": [0, 0, 0], "toward": "front"}}}, {"id": "hold", "s": [coil]}])
+    say(any("for ever" in e for e in R.errors), "a shaft that turns on and on winds no spring", R.errors[:1])
+    R, _, _ = page([{"id": "key", "move": once(9000 * 0.4)}, {"id": "hold", "s": [dict(coil, turns=20)]}])
+    say(any("there is room for" in e for e in R.errors), "a spring with more turns than fit is refused", R.errors[:1])
+    # a drum with pins, and a comb: each tooth goes at the moments of its own pins
+    drum = {"form": "pins", "name": "pins", "at": [0, 0, 0], "toward": "right", "radius": 1, "tall": 0.25, "wire": 0.05, "rows": 4, "step": 0.5, "tune": [0, 2, None, [1, 3]]}
+    comb = {"form": "box", "name": "teeth", "at": [0, 0, 2.1], "size": [0.3, 0.08, 2], "repeat": {"count": 4, "step": [0.5, 0, 0]}, "pluck": {"by": "pins", "swing": 5, "hinge": {"at": [0, 0, 3], "toward": "right"}}}
+    R, P, _ = page([{"id": "drum", "move": {"turns": 0.25, "hinge": {"at": [0, 0, 0], "toward": "right"}}, "s": [drum]}, {"id": "comb", "s": [comb]}])
+    k = P["comb"]["shapes"][0].get("plucks") if not R.errors else None
+    tops = [[t for t, v in W if v == 1] for W in k["when"]] if k else []
+    say(k and [len(t) for t in tops] == [1, 1, 1, 1] and abs(tops[1][0] - tops[3][0]) < 1e-6 and abs(abs(tops[0][0] - tops[2][0]) % 0.5 - 0.25) < 0.01, "each tooth is plucked once in a turn, a chord together, by the tune", R.errors[:1] or tops)
+    R, _, _ = page([{"id": "drum", "move": {"turns": 0.25, "hinge": {"at": [0, 0, 0], "toward": "right"}}, "s": [dict(drum, tall=0.05)]}, {"id": "comb", "s": [comb]}])
+    say(any("reach 1.05" in e and "begin 1.1" in e for e in R.errors), "pins too short to reach the teeth are told so", R.errors[:1])
+    # strewn about: many, apart, in their room, the same each time
+    dots = {"form": "ball", "name": "dots", "at": [1, 2, 3], "radius": 0.1, "repeat": {"scatter": 40, "in": [6, 0.4, 6], "round": "up"}}
+    (R, P, _), (_, Q, _) = page([{"id": "a", "s": [dots]}]), page([{"id": "a", "s": [dots]}])
+    at = [M[9:] for M in P["a"]["shapes"][0]["places"]]
+    mid = [sum(p[k] for p in at) / 40 for k in range(3)]
+    near = [min(math.dist(p, q) for q in at if q is not p) for p in at]
+    say(not R.errors and len(at) == 40 and at == [M[9:] for M in Q["a"]["shapes"][0]["places"]] and all(math.hypot(p[0] - mid[0], p[2] - mid[2]) < 3.7 for p in at) and min(near) > 0.25 and max(near) > 1.15 * min(near), "pieces are strewn in a round pool, apart, in no pattern, the same each time", (R.errors[:1], min(near), max(near)))
+    # names: like pieces of one part share one; two parts may not, and that is said once
+    ball = lambda n, x: {"form": "ball", "name": n, "at": [x, 0, 0], "radius": 1}
+    R, P, d = page([{"id": "a", "s": [ball("b", 0), ball("b", 1), ball("c", 2)]}], steps=[{"lens": {"look": ["b"]}}])
+    say(not R.errors and [s["name"] for s in P["a"]["shapes"]] == ["b", "b--2", "c"] and d["steps"][0]["lens"]["look"] == ["b", "b--2"], "a close-up of one name means all the pieces that have it", R.errors[:1])
+    R, _, _ = page([{"id": "a", "s": [ball("p%d" % (i % 9), i) for i in range(30)]}, {"id": "z", "s": [ball("p%d" % i, i) for i in range(9)]}])
+    say(len(R.errors) == 1 and "9 names" in R.errors[0], "names used in two parts are refused in one message", len(R.errors))
+    R, _, _ = page([{"id": "a", "fade": [[0, 0.1], [0.7, 1]]}])
+    say(not R.errors and not R.warnings and any("builds up" in n for n in R.notes), "what fades in is no fault, only told of", R.warnings[:1])
+    # where the reader stands
+    d = {"space": "xyz", "orientation": "upright", "seen": [50, 25]}
+    OL.set_orientation(d)
+    v = (OL.P("AZ0"), OL.P("EL0"))
+    OL.set_orientation({"orientation": "upright", "view": {"base": list(OL.base_now())}})
+    say(v == (50.0, 25.0) == (OL.P("AZ0"), OL.P("EL0")) and FR.seen_at(120) is None, "the reader may stand at any angle, and a built page is read back so", v)
+    OL.set_orientation({})
+    # a muscle and a tendon round a joint
+    parts = [{"id": "still", "s": []}, {"id": "bone", "move": once(130), "s": []}, {"id": "soft", "s": []}]
+    d = {"format": "illustrate/1", "space": "xyz", "orientation": "upright", "motion": {"play": {"seconds": 4}}, "parts": [dict(id=p["id"], name=p["id"], shapes=[], **({"move": p["move"]} if "move" in p else {})) for p in parts]}
+    d["parts"][0]["shapes"] = [{"type": "body", "name": "up", "material": "bone", "limbs": [{"path": [[0, 8, 0], [0, 0, 0]], "radius": [1, 1.4]}]}]
+    d["parts"][1]["shapes"] = [{"type": "body", "name": "low", "material": "bone", "limbs": [{"path": [[-1.6, 0, 0], [0, -2.4, 0], [0, -6, 0]], "radius": [0.7, 0.8, 0.8]}]}]
+    d["parts"][2]["shapes"] = [{"type": "tube", "name": "front", "path": [[1.2, 8, 0], [2.4, 5, 0], [2, 1, 0], [0.9, -3, 0]], "radius": [0.4, 0.9, 0.3, 0.2], "material": "muscle", "tied": {"to": "bone"}},
+                               {"type": "tube", "name": "behind", "path": [[-1.4, 7, 0], [-2, 3, 0], [-2.5, 0, 0]], "radius": [0.4, 0.4, 0.2], "material": "tendon", "tied": {"to": "bone"}}]
+    R = validate.Report()
+    FR.expand(R, d, validate.check_keys)
+    if R.errors or not all("taut" in s["tied"] for s in d["parts"][2]["shapes"]):
+        say(False, "a muscle and a tendon are drawn taut", R.errors[:1])
+    else:
+        for s, name in zip(d["parts"][2]["shapes"], ("a muscle in the bend", "a tendon round the outside")):
+            P = [JT.loc(q) for q in s["path"]]
+            C = [JT.SF.spline(P, (len(P) - 1) * i / JT.STEPS) for i in range(JT.STEPS + 1)]
+            now, rest = JT.relaid(s["tied"], C, 130), JT.relaid(s["tied"], C, 0)
+            Q, o = [p for p, _, _ in now], s["tied"]["taut"]["o"]
+            turns = sum(abs((lambda t: (t + math.pi) % (2 * math.pi) - math.pi)(math.atan2(c[1] - b[1], c[0] - b[0]) - math.atan2(b[1] - a[1], b[0] - a[0]))) for a, b, c in zip(Q, Q[1:], Q[2:]))
+            near = min(math.hypot(p[0] - o[0], p[1] - o[1]) for p in Q)
+            say(max(math.dist(p, c) for (p, _, _), c in zip(rest, C)) < 0.05 and near > 1.2 and turns < math.radians(230), "%s lies as drawn at rest, runs round the bone and makes no loop" % name, (near, math.degrees(turns)))
+            if "give" in s["tied"]["taut"]:
+                say(max(f for _, _, f in now) > 1.15 and sum(math.dist(a, b) for a, b in zip(Q, Q[1:])) < 0.85 * sum(math.dist(a, b) for a, b in zip(C, C[1:])), "and it grows thick as it shortens", max(f for _, _, f in now))
+            else:
+                low = [math.hypot(p[0] - o[0], p[1] - o[1]) for p in Q if p[1] < 0.3 and p[0] < 0]
+                say(low and min(low) < 1.95 and sum(low) / len(low) < 2.2, "and it lies close to the joint, not out in a loop", low)
+    # rods run straight through a layer
+    d = start.load("solid-organ")
+    d["parts"][0]["shapes"].append({"type": "units", "kind": "rods", "name": "fine-rods", "in": "rind-body", "count": 40, "width": 0.05, "long": 0.8, "material": "tendon"})
+    R, out = validate.validate(d)
+    rods = next((sh for p in out["parts"] for sh in p["shapes"] if sh.get("name") == "fine-rods"), None) if out else None
+    ends = [[OL.loc(*q[:3]) for q in (L[0], L[-1])] for L in rods["lines"]] if rods else []
+    S_ = BD.solid(d, BD.KNOWN["rind-body"]) if rods else None
+    say(rods and len(ends) >= 30 and all(abs(S_.out(a)) < 0.2 and S_.out(b) < S_.out(a) - 0.2 for a, b in ends), "rods begin at the outer side of a layer and lead in", R.errors[:1] or len(ends))
+    # a coat swells with the body it lies over; a chain of coats is refused in true words
+    P_ = [{"id": "a", "name": "A", "shapes": [{"type": "body", "name": "in", "material": "tissue", "limbs": [{"path": [[0, 0, 0], [0, 4, 0]], "radius": [2, 2], "swells": {"by": "deep", "radius": [2.6, 2.6]}}]},
+                                              {"type": "body", "name": "coat", "over": "in", "material": "fat", "limbs": [{"path": [[0, 0, 0], [0, 4, 0]], "radius": [2.2, 2.2]}]}]}]
+    d, R = {"parts": copy.deepcopy(P_)}, validate.Report()
+    BD.expand(R, d, validate.check_keys)
+    w = d["parts"][0]["shapes"][1]["limbs"][0].get("swells") or {}
+    say(not R.errors and w.get("by") == "deep" and abs(w["radius"][0] - 2.8) < 0.02, "a coat grows along with what it lies over", R.errors[:1] or w)
+    d, R = {"parts": copy.deepcopy(P_)}, validate.Report()
+    d["parts"][0]["shapes"].append({"type": "body", "name": "third", "over": "coat", "material": "skin", "limbs": [{"path": [[0, 0, 0], [0, 4, 0]], "radius": [2.4, 2.4]}]})
+    BD.expand(R, d, validate.check_keys)
+    say(len(R.errors) == 1 and "itself lies over 'in'" in R.errors[0], "a coat on a coat is refused, and told what to lie over", R.errors[:1])
+    # what is said
+    class N:
+        pass
+    n, w = N(), {"lo": [None, None, 0.0], "hi": [None] * 3}
+    n.pts, n.sh, n.layer, n.clip, n.gone, n.pid = [(0, 0, 0.1), (0, 1, 0.3)], {"type": "tube", "name": "t"}, None, None, None, "p"
+    near = N()
+    near.layer, near.clip, near.win, near.sh, near.pid, near.k = None, "front", None, {"type": "body", "name": "b"}, "q", None
+    say("before the cut" in SO.fix_for({"node": n, "near": near, "state": "the opening cut", "cuts": {"front": w}, "tol": 0.01, "gap": 0.0}), "a piece that lies before the cut is told that, not that a box took its hold away")
+    say("windTurbine" not in scenes.offer("Wind players breathe in while they blow") and "windTurbine" in scenes.offer("The first wind turbine"), "wind players are no wind turbine", scenes.offer("Wind players breathe in while they blow"))
+    got = LOOK.advice("Layout check found problems:\nstep 1: name:Radius / 3D object (84 px within 16 px)\nopening page: name:Radius / 3D object (9 px within 16 px)\nopening page: the label of key has lost its line (case stands before it there)")
+    say("found 2 things" in got and got.count("What to do") == 2 and "case stands before it" in got, "the page's check is told once for each thing, with why and what to do", got)
+    d = {"parts": [{"id": "wheel", "name": "Drive wheel", "shapes": [{"type": "solid", "name": "rim"}]}, {"id": "knob", "name": "Crank knob", "shapes": [{"type": "solid", "name": "grip"}]}]}
+    say(LN.not_there(d, "The knob on its wheel", {"keys": {"grip": 300}}) == [("wheel", "wheel")] and not LN.not_there(d, "The knob on its wheel", {"keys": {"grip": 300, "rim#cap": 40}}), "what a caption names and its circle lacks is noticed")
+    say("spiral" in start.free_guide() and str(start.HERE.as_posix()) in start.whole("py scripts/look.py x.html"), "a guide's commands name the scripts by their full path")
     return failed
 
 
@@ -1188,7 +1356,7 @@ def main():
         n = sum(x.startswith("=") for x in names) + 40
         lines, bare = [ex.submit(one, x) for x in names[:n]], [ex.submit(build_one, (x, {"names": None})) for x in NAMED]
         ready = dict([(x[1:] + "{}", r.result()[3]) for x, r in zip(names, lines) if x.startswith("=")] + [r.result() for r in bare])
-        longer = [ex.submit(aside, (t, ready)) for t in ("word_tests", "link_tests", "rod_tests", "face_tests", "height_tests", "starter_tests", "quote_tests", "name_tests", "lens_gate_tests", "window_tests", "line_tests", "runtime_checks", "mech_tests", "turning_tests", "change_tests", "follow_tests", "steam_tests", "closeup_tests", "surround_tests", "hidden_tests", "system_tests", "still_tests", "tissue_tests", "body_tests", "free_tests", "flesh_tests")]
+        longer = [ex.submit(aside, (t, ready)) for t in ("word_tests", "link_tests", "rod_tests", "face_tests", "height_tests", "starter_tests", "quote_tests", "name_tests", "lens_gate_tests", "window_tests", "line_tests", "runtime_checks", "mech_tests", "turning_tests", "change_tests", "follow_tests", "steam_tests", "closeup_tests", "surround_tests", "hidden_tests", "system_tests", "still_tests", "tissue_tests", "body_tests", "free_tests", "flesh_tests", "forms_tests")]
         lines += [ex.submit(one, x) for x in names[n:]]
         for line, bad, sets, _ in (r.result() for r in lines):
             print(line, flush=True)

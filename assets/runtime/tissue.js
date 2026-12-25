@@ -195,5 +195,5 @@ function buildTissue(part, sh, X){
 }
 const roleOf = name => ((DATA.materials || {})[name] || {}).role || name;
 // (on a piece cut open by planes there is no telling where in the wall a point lies: tissues whose grain needs that are dotted)
-const FLAT_GRAIN = {muscle:'fibre', tendon:'lamella', 'tissue-white':'lamella', 'tissue-dark':'dots', membrane:'dots', skin:'dots', fat:'lobes', gland:'lobes', bone:'sponge', nerve:'bundles', cartilage:'dots', tissue:'dots', cords:'fibre'};
-const GRAIN_OF = {muscle:'fibre', tendon:'lamella', 'tissue-white':'lamella', 'tissue-dark':'lumens', membrane:'strata', skin:'strata', fat:'lobes', gland:'lobes', bone:'sponge', nerve:'bundles', cartilage:'dots', tissue:'dots'};
+const FLAT_GRAIN = {muscle:'fibre', tendon:'lamella', 'tissue-white':'lamella', 'tissue-dark':'dots', membrane:'dots', skin:'dots', fat:'lobes', gland:'lobes', bone:'sponge', nerve:'bundles', cartilage:'dots', tissue:'dots', pulp:'dots', cords:'fibre'};
+const GRAIN_OF = {muscle:'fibre', tendon:'lamella', 'tissue-white':'lamella', 'tissue-dark':'lumens', membrane:'strata', skin:'strata', fat:'lobes', gland:'lobes', bone:'sponge', nerve:'bundles', cartilage:'dots', tissue:'dots', pulp:'dots'};

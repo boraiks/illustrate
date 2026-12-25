@@ -37,7 +37,18 @@ FROM = {"right": ((25.0, 15.0, -22, 12, -5, 5), (28.0, 14.0, -18, 14, -4, 6)), "
 
 def base_now():
     """the base view that is not the usual one, or None"""
-    return FACES.get(ORIENT["face"]) or (FROM[ORIENT["seen"]][ORIENT["up"]] if ORIENT["seen"] else None)
+    return FACES.get(ORIENT["face"]) or (looked_from(ORIENT["seen"]) if ORIENT["seen"] is not None else None)
+
+
+def looked_from(v):
+    """the base view for `seen`: one of the words, or how many degrees round (and how high); None for the usual one"""
+    if isinstance(v, str):
+        return FROM[v][ORIENT["up"]] if v in FROM else None
+    at = FR.seen_at(v)
+    if not at:
+        return None
+    lo, hi, up = (-16, 20, 6 if ORIENT["up"] else 5) if abs(at[0]) < 15 else (-12, 22, 5) if at[0] < 0 else (-22, 12, 5)
+    return (*at, lo, hi, -5, up)
 
 
 def set_orientation(d):
@@ -47,8 +58,11 @@ def set_orientation(d):
     ORIENT["narrow"] = ORIENT["up"] and any(isinstance(sh, dict) and sh.get("type") == "body" for p in d.get("parts") or [] if isinstance(p, dict) for sh in p.get("shapes") or [])
     ORIENT["both"] = isinstance(v, dict) and v.get("slots") == "both"
     b = v.get("base") if isinstance(v, dict) else None
-    ORIENT["seen"] = d.get("seen") if isinstance(d, dict) and isinstance(d.get("seen"), str) and d["seen"] in FROM else next((k for k, f in FROM.items() if isinstance(b, list) and list(f[ORIENT["up"]]) == b), None)
+    v = d.get("seen") if isinstance(d, dict) else None
+    ORIENT["seen"] = v if isinstance(v, str) and v in FROM or v is not None and not isinstance(v, str) and FR.seen_at(v) else next((k for k, f in FROM.items() if isinstance(b, list) and list(f[ORIENT["up"]]) == b), None)
     ORIENT["face"] = next((k for k, f in FACES.items() if isinstance(b, list) and list(f) == b), None)      # (a page that is built already)
+    if isinstance(b, list) and len(b) == 6 and ORIENT["seen"] is None and ORIENT["face"] is None:
+        ORIENT["seen"] = b[:2]
 
 
 def P(name):
@@ -516,7 +530,7 @@ def sample_parts(d, step_len, n_round, solid=False, sweep=False, outline=False):
                     for (r, s) in ((sh["r"] + sh["radius"], sh["s"] + sh["length"]), (sh["r"], sh["s"])):
                         q = loc(r, s, ang)
                         add((q[0], q[1], q[2], pid))
-            if sh.get("_move") and sh["_move"][0].v[sh["_move"][1]]:       # its part stands somewhere else in this view
+            if sh.get("_move") and sh["_move"][0].away(sh["_move"][1]):       # its part stands somewhere else in this view
                 P = sh["_move"][0].pose(sh["_move"][1])
                 out[n_before:] = [MV.at(P, q) + tuple(q[3:]) for q in out[n_before:]]
             if sh.get("_mech") and sh["_mech"][1]:
