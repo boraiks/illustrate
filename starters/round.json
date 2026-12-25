@@ -7,7 +7,7 @@
   "drawingLabel": "[One sentence that describes the drawing for a screen reader.]"},
 "walls": {"hub": [[1, 1.2], [9, 1.2]], "inside": [[0, 3.2], [1.5, 3.2], [9, 3.2], [11.5, 2.4]]},
 "cut": {"layers": {"case": [-125, 35], "core": [-100, 10]}},
-"spools": {"rotor": {"speed": "spin", "max": 0.8, "dir": 1}},
+"spools": {"rotor": {"speed": "spin", "max": 0.8, "dir": -1}},
 "motion": {
   "drive": {"name": "Speed", "idle": 0.25, "start": 0.6, "labels": ["Off", "Low", "High"]},
   "quantities": {

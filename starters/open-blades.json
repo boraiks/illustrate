@@ -6,7 +6,7 @@
   "intro": "A [name of the machine] is [what it is, in a few plain words]. [Then the one idea of how it works, warm and direct, as if you told it to a child.]",
   "drawingLabel": "[One sentence that describes the drawing for a screen reader.]"},
 "cut": {"layers": {"guard": [-125, 25], "case": [-120, 30], "core": [-100, 10]}},
-"spools": {"fan": {"speed": "spin", "max": 0.9, "dir": 1}},
+"spools": {"fan": {"speed": "spin", "max": 0.9, "dir": -1}},
 "motion": {
   "drive": {"name": "Speed", "idle": 0.25, "start": 0.6, "labels": ["Off", "Low", "High"]},
   "quantities": {

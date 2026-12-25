@@ -1,0 +1,17 @@
+{
+ "about": "one turbine row that the gas would turn against the compressor on its shaft",
+ "expect": "Change the sign of stagger and camber: \"stagger\": [36, 52] and \"camber\": -0.3. The spool 'hp' has to keep its way for the other rows on it.",
+ "patch": [
+  {
+   "set": "parts/4/shapes/2/stagger",
+   "value": [
+    -36,
+    -52
+   ]
+  },
+  {
+   "set": "parts/4/shapes/2/camber",
+   "value": 0.3
+  }
+ ]
+}

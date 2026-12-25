@@ -964,13 +964,13 @@
      "taper": 0.92,
      "thickness": 0.14,
      "thicknessRatio": 0.7,
-     "stagger": [-36, -52],
+     "stagger": [36, 52],
      "mesh": [5, 2],
      "foil": true,
      "hub": {"wall": "hub", "add": -0.03},
      "tip": {"wall": "tip", "add": -0.04},
      "material": "blade-hot",
-     "camber": 0.3,
+     "camber": -0.3,
      "spool": "hp"
     },
     {
@@ -982,13 +982,13 @@
      "taper": 0.85,
      "thickness": 0.09,
      "thicknessRatio": 0.6,
-     "stagger": [-38, -56],
+     "stagger": [38, 56],
      "mesh": [5, 2],
      "foil": true,
      "hub": {"wall": "hub", "add": -0.03},
      "tip": {"wall": "tip", "add": -0.04},
      "material": "blade-warm",
-     "camber": 0.24,
+     "camber": -0.24,
      "spool": "lp"
     },
     {
@@ -1000,13 +1000,13 @@
      "taper": 0.95,
      "thickness": 0.08,
      "thicknessRatio": 0.8,
-     "stagger": [40, 48],
+     "stagger": [-40, -48],
      "mesh": [4, 1],
      "foil": true,
      "hub": {"wall": "hub", "add": -0.03},
      "tip": {"wall": "tip", "add": 0.03},
      "material": "vane-hot",
-     "camber": -0.22,
+     "camber": 0.22,
      "cutWith": "casing"
     }
    ]
@@ -1141,9 +1141,9 @@
      "at": 11.3,
      "count": 40,
      "chord": [0.95, 0.95],
-     "stagger": [8, 8],
+     "stagger": [-8, -8],
      "thickness": [0.07, 0.06],
-     "camber": 0.14,
+     "camber": -0.14,
      "mesh": [4, 2],
      "foil": true,
      "follow": false,
@@ -1626,7 +1626,7 @@
    "part": "turbine",
    "text": "The hot gas rushes through their blades and spins them.",
    "slot": "bottom-1",
-   "anchors": [[4.4, 29.9, -60], [4.2, 28.7, -30]]
+   "anchors": [[4.4, 29.9, -60], [4.2, 28.7, -30], [4.959, 31.1, 23.7]]
   },
   {
    "part": "shaft",

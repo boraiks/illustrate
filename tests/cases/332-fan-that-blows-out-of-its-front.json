@@ -1,0 +1,11 @@
+{
+ "about": "a fan whose spool turns the wrong way for the lean of its blades",
+ "base": "ducted-fan",
+ "expect": "Turn the spool the other way: \"dir\": -1 in spools/fan",
+ "patch": [
+  {
+   "set": "spools/fan/dir",
+   "value": 1
+  }
+ ]
+}

@@ -26,12 +26,15 @@ Walls are radius tables `[[s, r], ...]` shared by blades, flows and pipes, so th
 | big fan | 22 | 2.6 to 4.2 | 16, 64 | 0.24 to 0.06 | sweep -0.4, camber 0.2 |
 | compressor rotor | 52 to 56 | about 0.5 | 36, 56 | 0.04 to 0.05 | one row per `at` |
 | stator | 64 to 72 | about 0.33 | -18, -26 | 0.03 | `cutWith` the casing |
-| turbine rotor | 64 to 76 | about 0.63 | -36, -56 | 0.09 to 0.14 | camber 0.24 to 0.3 |
+| turbine rotor | 64 to 76 | about 0.63 | 36, 56 | 0.09 to 0.14 | camber -0.24 to -0.3 |
+| turbine vane | about 72 | about 0.44 | -40, -48 | 0.08 | camber 0.22, `cutWith` the casing |
 | small fan | 5 | 1.3 to 1.5 | 30, 58 | 0.1 to 0.05 | camber 0.18 |
 | desk fan, wind turbine, ceiling fan | 3 to 5 | | | | `"open": true`: spec, Blades in the open |
 | pump impeller vanes | 6 to 8 | the vane's axial width | 0 to 10 | about 0.04 of its radius | straight radial plates between two discs |
 
 Rotors get a `spool`; fixed rows get `cutWith`. Rows alternate rotor and stator about one and a half chords apart. `foil: true` and a light `camber` read as real aerofoils.
+
+**Which way a row blows.** The numbers above are for a spool with `"dir": -1`: the flow goes toward higher s. For a flow toward lower s write `"dir": 1` with the same numbers. A turbine, which the flow drives, keeps to the same rule; only its camber has the other sign. The build compares a turning row with the flow through it.
 
 ## 5. Parts off the axis, coils and small pieces
 

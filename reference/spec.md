@@ -362,7 +362,7 @@ A desk fan, a ceiling fan, a propeller and a wind turbine turn their blades in f
 |---|---|---|---|
 | how it lies | lying, the air leaves at the right | lying, the wind comes from the left | `"orientation": "upright", "hangs": true` |
 | its face | the blades, at the right: found by the build | the blades, at the left: found by the build | the underside: `hangs` |
-| its air, a flow through a passage | `from` -2 `to` 16 | `from` -4 `to` 12 | `from` 7 `to` 1.5: downward |
+| its air, a flow through a passage | `from` -2 `to` 16: `"dir": -1` | `from` -4 `to` 12: `"dir": -1` | `from` 7 `to` 1.5: downward, `"dir": 1` |
 | body | motor case s 0 to 6, r 2.7; blade hub to 10.4 | nose s 0 to 3.9, r 1.7; nacelle s 4.4 to 17, r 3.5 | mount at s 16, rod, motor case s 5.6 to 9, r 3.2 |
 | row | as above, inside `"guard"` `[[2.6, 5.5], [7.4, 6], [8.5, 8.2], [7.6, 11], [1.6, 12]]` | at 2.4, 3 blades, tip 10.5, chord [2.4, 0.8], stagger [62, 84], thickness [0.5, 0.12] | at 5.3, 4 blades, tip 10, chord [1.8, 2.8], stagger [78, 78], `wood` |
 | held by | a neck: `port` on the case, `"phi": 90, "radius": 0.85, "reach": 10.6, "bore": false`; a round foot: `cylinder`, `"at": [10.8, 3.6, 90], "axis": "radial", "radius": [5, 4.6], "length": 0.9` | a tower: `port` on the nacelle, `"phi": 90, "radius": 1.7, "reach": 10.4`. Its label: "Only its top is drawn." | a `cylinder` rod between the mount and the case |
@@ -795,7 +795,7 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 | `axis` | axis name | the main axis | it turns on this axis; a spool that a gears, chain or timing link drives has only this key |
 
 ```json
-{"fan": {"speed": "spin", "max": 1.2, "dir": 1}}
+{"fan": {"speed": "spin", "max": 1.2, "dir": -1}}
 ```
 
 ### spools.NAME that a gears, chain or timing link drives
@@ -1713,7 +1713,7 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 | `taper` | number | 1 | tip/root when chord is one number |
 | `thickness` | number or [root, tip] | required |  |
 | `thicknessRatio` | number | none |  |
-| `stagger` | [root, tip] degrees | required | twist |
+| `stagger` | [root, tip] degrees | required | twist; above 0 it drives the flow toward higher s with `dir` -1, toward lower s with `dir` 1 |
 | `camber` | number | 0 | curve |
 | `sweep` | number | 0 | lean along the axis |
 | `mesh` | [along chord, root to tip] | [6, 6] |  |

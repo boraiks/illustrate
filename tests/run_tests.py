@@ -109,6 +109,36 @@ def one(name):
     return ("PASS" if ok else "FAIL") + "  " + name + ": " + case["about"] + why, not ok, seen, None
 
 
+def through_tests():
+    """which way a turning row drives what goes through it: only where the file says which way that goes"""
+    import through as TF
+    bad = 0
+
+    def say(ok, what):
+        print(("PASS" if ok else "FAIL") + "  through the blades: " + what)
+        return not ok
+
+    def said(stagger, way, flow, **more):
+        d = {"spools": {"fan": {"speed": "spin", "max": 1, "dir": way}}, "motion": {"quantities": {"spin": {"type": "lag", "target": "drive", "up": 1, "down": 1}}}, "flows": [flow] if flow else []}
+        for k, v in more.items():
+            d[k] = v
+        R = validate.Report()
+        TF.check(R, d, [("row", [5], lambda s: 1, lambda s: 4, {"stagger": stagger, "spool": "fan"})])
+        return (len(R.errors), len(R.warnings))
+    air = {"id": "air", "kind": "cold", "rate": "spin", "from": 0, "to": 10, "inner": [[0, 1]], "outer": [[0, 4]]}
+    back, none, no, may = dict(air, back=True), (0, 0), (1, 0), (0, 1)
+    bad += say([said([30, 60], w, f) for w in (-1, 1) for f in (air, back)] == [none, no, no, none], "stagger above 0 drives toward higher s with dir -1, toward lower s with dir 1")
+    bad += say([said([-30, -60], w, air) for w in (-1, 1)] == [no, none], "and stagger below 0 the other way")
+    bad += say(said([30, 60], 1, None) == none and said([30, 60], 1, dict(air, to=4)) == none and said([30, 60], 1, dict(air, inner=[[0, 4]], outer=[[0, 9]])) == none, "nothing is said without a flow, or of one that ends before the row or passes outside it")
+    bad += say(said([4, 14], 1, air) == none and said([-30, 40], 1, air) == none, "nor of plates along the axis, which throw outward, or blades that lean both ways")
+    bad += say(said([30, 60], 1, air, flows=[air, dict(back, id="other")]) == none, "nor where two flows go through it in opposite ways")
+    bad += say(said([30, 60], 1, air, motion={"quantities": {"spin": {"type": "table", "of": "drive", "points": [[0, -1], [1, 1]]}}}) == none, "nor of a fan that can run both ways")
+    along = {"id": "air", "kind": "cold", "rate": "spin", "path": [[2, 0, 0], [2, 10, 0]]}
+    bad += say(said([30, 60], 1, along) == may and said([30, 60], -1, along) == none and said([30, 60], 1, dict(along, kind="electric")) == none, "a line of air through the row is only warned about, a wire is no flow through it")
+    bad += say(said([30, 60], 1, dict(along, path=[[2, 0, 0], [2, 4.9, 0], [2, 5.1, 180]])) == none, "nor a line that crosses it from side to side")
+    return bad
+
+
 def word_tests():
     """checks that read a sentence look for what it says, not for one word in it"""
     import lens
@@ -1530,7 +1560,7 @@ def main():
         n = sum(x.startswith("=") for x in names) + 40
         lines, bare = [ex.submit(one, x) for x in names[:n]], [ex.submit(build_one, (x, {"names": None})) for x in NAMED]
         ready = dict([(x[1:] + "{}", r.result()[3]) for x, r in zip(names, lines) if x.startswith("=")] + [r.result() for r in bare])
-        longer = [ex.submit(aside, (t, ready)) for t in ("word_tests", "link_tests", "rod_tests", "face_tests", "height_tests", "starter_tests", "quote_tests", "name_tests", "lens_gate_tests", "window_tests", "line_tests", "runtime_checks", "mech_tests", "driver_tests", "turning_tests", "change_tests", "follow_tests", "steam_tests", "closeup_tests", "surround_tests", "hidden_tests", "system_tests", "still_tests", "tissue_tests", "body_tests", "free_tests", "flesh_tests", "forms_tests", "face_and_draft_tests", "position_tests")]
+        longer = [ex.submit(aside, (t, ready)) for t in ("word_tests", "link_tests", "rod_tests", "face_tests", "height_tests", "starter_tests", "quote_tests", "name_tests", "lens_gate_tests", "window_tests", "line_tests", "through_tests", "runtime_checks", "mech_tests", "driver_tests", "turning_tests", "change_tests", "follow_tests", "steam_tests", "closeup_tests", "surround_tests", "hidden_tests", "system_tests", "still_tests", "tissue_tests", "body_tests", "free_tests", "flesh_tests", "forms_tests", "face_and_draft_tests", "position_tests")]
         lines += [ex.submit(one, x) for x in names[n:]]
         for line, bad, sets, _ in (r.result() for r in lines):
             print(line, flush=True)
@@ -1603,7 +1633,7 @@ def runtime_checks():
                 twice += [k] if seen.get(k, f) != f else []
                 seen[k] = f
     bad += say(not twice, "page: no name is declared twice in the runtime%s" % (" (%s)" % ", ".join(twice) if twice else ""))
-    R, out = validate.validate(json.loads((ROOT / "examples" / "water-pump.json").read_text(encoding="utf-8")))
+    R, out = validate.validate(json.loads((HERE / "fixtures" / "round-pump.json").read_text(encoding="utf-8")))
     bad += say(out is not None and out["cut"]["layers"]["case"][0] == -90, "cut: the pump's wedge runs along its outlet, so both are cut together")
     return bad
 
@@ -2423,7 +2453,7 @@ def name_tests():
         R, out = validate.validate(copy.deepcopy(d))
     finally:
         NM.SPEC = keep
-    bad += say(out is not None and "names" not in out and any("small labels: 0 of 5 placed" in q for q in R.notes), "a page without room for any gets none, with a note and no error")
+    bad += say(out is not None and "names" not in out and any("small labels: 0 of %d placed" % len(d["names"]) in q for q in R.notes), "a page without room for any gets none, with a note and no error")
     # one free place for two names: the first in the list gets it, whichever way round they are listed
     points = next(x for x in built("blender")["names"] if x["name"] == "Lid")["to"][0][:3]
     pair, first = [{"part": "lid", "name": "Lid", "anchors": points}, {"part": "lid", "name": "Rim", "anchors": points}], []

@@ -188,7 +188,7 @@
   "screw": {
    "speed": "spin",
    "max": 1.1,
-   "dir": 1
+   "dir": -1
   }
  },
  "motion": {
@@ -199,7 +199,7 @@
    "off": 0.25,
    "labels": [
     "Surface",
-    "Hover",
+    "Flooding",
     "Dive"
    ]
   },
@@ -269,9 +269,14 @@
      ]
     ]
    },
+   "heavy": {
+    "type": "table",
+    "of": "water",
+    "points": [[0, 0], [0.85, 0], [1, 1]]
+   },
    "depth": {
     "type": "lag",
-    "target": "water",
+    "target": "heavy",
     "up": 2.4,
     "down": 2.0
    },
@@ -279,7 +284,7 @@
     "type": "sum",
     "terms": [
      [
-      "water",
+      "heavy",
       1.6
      ],
      [

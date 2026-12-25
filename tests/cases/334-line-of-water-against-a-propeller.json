@@ -1,0 +1,27 @@
+{
+ "about": "a line of water that runs through a propeller the other way: likely wrong, so a warning",
+ "base": "submarine",
+ "warn": "these blades work against the flow 'wake': it goes toward lower s",
+ "patch": [
+  {
+   "append": "flows",
+   "value": {
+    "id": "wake",
+    "kind": "liquid",
+    "rate": "spin",
+    "path": [
+     [
+      2,
+      40,
+      -60
+     ],
+     [
+      2,
+      35,
+      -60
+     ]
+    ]
+   }
+  }
+ ]
+}

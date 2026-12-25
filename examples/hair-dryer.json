@@ -13,7 +13,7 @@
   "inner": [[0.0, 3.55], [1.0, 3.75], [4.5, 3.8], [8.0, 3.55], [16.8, 3.5]]
  },
  "cut": {"layers": {"shell": [-130, 40], "core": [-100, 10]}},
- "spools": {"fan": {"speed": "spin", "max": 1.2, "dir": 1}},
+ "spools": {"fan": {"speed": "spin", "max": 1.2, "dir": -1}},
  "motion": {
   "drive": {"name": "Switch", "idle": 0.5, "start": 0.6, "labels": ["Off", "Low", "High"]},
   "quantities": {

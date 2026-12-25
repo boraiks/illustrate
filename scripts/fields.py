@@ -79,7 +79,7 @@ SECTIONS = [
   ("max", "number 0.01..5", "required", "turns per second at speed 1"),
   ("dir", "1 or -1", "required", "turning direction"),
   ("axis", "axis name", "the main axis", "it turns on this axis; a spool that a gears, chain or timing link drives has only this key"),
- ], '{"fan": {"speed": "spin", "max": 1.2, "dir": 1}}'),
+ ], '{"fan": {"speed": "spin", "max": 1.2, "dir": -1}}'),
  ("spool-driven", "spools.NAME that a gears, chain or timing link drives", [
   ("axis", "axis name", "required", "its shaft; how fast and which way it turns follows from the link"),
  ], '{"cam-in": {"axis": "cam-in"}}'),
@@ -428,7 +428,7 @@ SECTIONS = [
   ("at", "s or list of s", "required", "one row at each"), ("count", "2..160", "required", "blades per row"),
   ("chord", "number or [root, tip]", "required", "width along the axis"), ("chordStep", N, "0", "added per row"),
   ("taper", N, "1", "tip/root when chord is one number"), ("thickness", "number or [root, tip]", "required", ""),
-  ("thicknessRatio", N, "none", ""), ("stagger", "[root, tip] degrees", "required", "twist"), ("camber", N, "0", "curve"),
+  ("thicknessRatio", N, "none", ""), ("stagger", "[root, tip] degrees", "required", "twist; above 0 it drives the flow toward higher s with `dir` -1, toward lower s with `dir` 1"), ("camber", N, "0", "curve"),
   ("sweep", N, "0", "lean along the axis"), ("mesh", "[along chord, root to tip]", "[6, 6]", ""), ("foil", "true", "false", "aerofoil section"),
   ("hub", R_, "required", "root radius"), ("tip", R_, "required", "tip radius"), ("follow", "false", "true", "fix root and tip at the row's s"),
   ("phase", "degrees", "0", ""), ("spool", "spool name", "none", "a turning row"), ("open", "true", "none", "a turning row with no casing round it, which may reach far beyond the body. See Blades in the open"), ("cutWith", "cut layer", "none", "a fixed row removed in that wedge"),

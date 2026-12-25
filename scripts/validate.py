@@ -32,6 +32,7 @@ import free as FR  # noqa: E402
 import inner as IN  # noqa: E402
 import joint as JT  # noqa: E402
 import rotor as BL  # noqa: E402
+import through as TF  # noqa: E402
 import likeness as LK  # noqa: E402
 import start as SR  # noqa: E402
 import moves as MV  # noqa: E402
@@ -4793,6 +4794,7 @@ def _validate(d):
             R.notes.append("the crank was turned through a whole cycle: nothing runs through anything else")
     if not R.errors:
         BL.strikes(R, out, bare, ext_t)
+        TF.check(R, out, C.rows)
         SO.springs(R, out, ext_t)
     if not R.errors:
         LK.measure(R, out)

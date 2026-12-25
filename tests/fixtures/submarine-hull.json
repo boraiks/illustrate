@@ -11,7 +11,7 @@
   "screw": {
    "speed": "spin",
    "max": 1.2,
-   "dir": 1
+   "dir": -1
   }
  },
  "motion": {

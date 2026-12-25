@@ -25,7 +25,7 @@
   "fan": {
    "speed": "spin",
    "max": 0.9,
-   "dir": 1
+   "dir": -1
   }
  },
  "motion": {
