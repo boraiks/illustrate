@@ -258,3 +258,118 @@ function carriedOn(name, g){
     const v = s[0] + (X - s[4])*s[1] + (Y - s[5])*s[2] + (Z - s[6])*s[3]; if (v < least){ a[i] += s[1]*(least - v); a[i+1] += s[2]*(least - v); a[i+2] += s[3]*(least - v); } } q.needsUpdate = true;      // (none of it sinks into the wall: it would show in the cut)
   goesWith(B, F => hole ? [...F.hollows[k].limbs, ...F.hollows[k].beside] : F.host ? [...F.limbs, ...F.host.limbs] : F.limbs, g, name);
 }
+/* ================= the outside of a limb round a joint =================
+   A tube with `flesh` is the skin of an arm, a leg or a finger, with fat under it and room inside for what the file places there.
+   Its form is a field again: the limb on either side of the hinge, each turned as its bone is, and everything that lies in it with
+   a coat round it, so that no bone or muscle ever comes through. For a few places of the joint's way the field is asked along rays
+   from the middle line; between two of them the skin is a mix. The rays of one ring lie in one plane, and on the inside of the bend
+   those planes meet in one line before the crease, so that no ring ever crosses another. */
+const TIED = {};      // of each limb tied to moving parts: its middle line, and where each place of it is at (va, vb)
+const RINGS = 78, ROUND = 48, WAYS = 9;
+// a limb from its places [{c, r, d, o}], as a field to ask
+function placed(C){
+  const l = Object.create(LimbField.prototype), S = [], G = []; l.C = C;
+  for (let i=0;i<C.length-1;i++){ const p = C[i], q = C[i+1], v = q.c.clone().sub(p.c); S.push(p.c.x, p.c.y, p.c.z, v.x, v.y, v.z, 1/(v.lengthSq() || 1e-12), p.r, q.r - p.r, p.d, q.d - p.d, p.o.x, p.o.y, p.o.z, 0, 0); }
+  for (let i=0;i<S.length;i+=128){ const j = Math.min(S.length, i + 128)/16, c = C[i/16].c.clone().add(C[j].c).multiplyScalar(0.5); let far = 0; for (let k=i/16;k<=j;k++) far = Math.max(far, c.distanceTo(C[k].c) + Math.max(C[k].r, C[k].d)); G.push(c.x, c.y, c.z, far); }
+  const m = new T.Box3().setFromPoints(C.map(q => q.c)).getCenter(V3()); l.mx = m.x; l.my = m.y; l.mz = m.z; l.far = Math.max(...C.map(q => q.c.distanceTo(m) + Math.max(q.r, q.d)));
+  l.S = new Float64Array(S); l.G = new Float64Array(G); l.oval = C.some(q => Math.abs(q.r - q.d) > 1e-6); return l;
+}
+const moved = (q, M) => { const k = M.getMaxScaleOnAxis(); return {c:q.c.clone().applyMatrix4(M), r:q.r*k, d:q.d*k, o:q.o.clone().transformDirection(M)}; };
+// what a moving part follows, at a moment of the clock
+function followed(mv, t){ const K = QDEF[mv.by]; return K && K.type === 'table' && K.of === 'play' ? interp(K.points, t) : t; }
+class Flesh {
+  constructor(sh){
+    this.sh = sh; const M0 = MOVERS[sh.tied.to], E = M0.mv.each || [M0.mv], e = E.find(q => q.turn), line = e.line; this.M0 = M0; this.e = e; this.O = V3(...line[0]); this.X = V3(...line[1]).normalize();
+    const R = sh.radii.map((r, i) => [r, (sh.deeps || sh.radii)[i]]), top = Math.max(...R.flat()), full = new LimbField({path:sh.path, radius:R, _level:sh._level}, top/6), C = full.C.map(q => ({c:q.c, r:q.r, d:q.d, o:q.o, t:q.t})), n = C.length - 1; this.top = top;
+    const off = q => { const v = q.c.clone().sub(this.O); return v.addScaledVector(this.X, -v.dot(this.X)); }; let k = 0; C.forEach((q, i) => { if (off(q).length() < off(C[k]).length()) k = i; }); k = clamp(k, 2, n - 2); this.C = C; this.k = k; this.wide = C[k].r;
+    const L = [0]; for (let i=1;i<=n;i++) L.push(L[i-1] + C[i].c.distanceTo(C[i-1].c)); const at = s => { let i = 0; while (i < n - 1 && L[i+1] < s) i++; const f = clamp((s - L[i])/((L[i+1] - L[i]) || 1), 0, 1), a = C[i], b = C[i+1]; return {c:a.c.clone().lerp(b.c, f), t:a.t.clone().lerp(b.t, f).normalize()}; };
+    // the rings: closer together near the joint
+    const near = s => 1 + 1.6*Math.exp(-(((s - L[k])/(1.3*this.wide))**2)), W = [0], fine = 400; for (let i=1;i<=fine;i++) W.push(W[i-1] + near((i - 0.5)/fine*L[n]));
+    this.rings = Array.from({length:RINGS}, (_, j) => { const w = j/(RINGS - 1)*W[fine]; let i = 0; while (i < fine - 1 && W[i+1] < w) i++; const s = (i + (w - W[i])/(W[i+1] - W[i]))/fine*L[n], q = at(s), d = s - L[k], pull = 1 - smooth(clamp(Math.abs(d)/(1.2*this.wide), 0, 1));
+      const o = off({c:q.c}); q.c.addScaledVector(o.addScaledVector(q.t, -o.dot(q.t)), -pull); q.t.addScaledVector(this.X, -q.t.dot(this.X)).normalize(); return {c:q.c, t:q.t, lower:d > 0, w:smooth(clamp(d/(1.6*this.wide) + 0.5, 0, 1))}; });
+  }
+  // its way: from where the joint is written to where it has gone furthest
+  begin(){
+    if (this.keys) return; const {e, M0} = this, turned = t => e.turn*partWay(e, followed(M0.mv, t)), T0 = Array.from({length:401}, (_, i) => turned(i/400)); let a = 0, b = 0; T0.forEach((v, i) => { if (v > T0[b] + 1e-6) b = i; }); T0.forEach((v, i) => { if (v < T0[a] - 1e-6 || Math.abs(v - T0[a]) < 1e-6 && Math.abs(i - b) < Math.abs(a - b)) a = i; });
+    this.lo = T0[a]; this.hi = T0[b]; this.keys = new Array(WAYS).fill(null); this.when = v => { let best = 0, m = 1e9; for (let i=Math.min(a, b);i<=Math.max(a, b);i++){ const d = Math.abs(T0[i] - v); if (d < m){ m = d; best = i; } } return best/400; };
+    for (let i=0;i<WAYS;i++) LATER.push(() => this.key(i)); if (LATER.length === WAYS) setTimeout(idly, 60);
+  }
+  // all that lies in the limb, each as places that go along with something
+  inside(){
+    if (this.within) return this.within; const out = this.within = [];
+    DATA.parts.forEach(p => (p.shapes || []).forEach(sh => {
+      if (sh.type === 'body') sh.limbs.forEach(l => { const f = new LimbField(l, this.top/3); out.push({C:f.C.map(q => ({c:q.c, r:q.r, d:q.d || q.r, o:q.o})), of:p.id}); });
+      if (sh.type !== 'tube' || sh.flesh || !Array.isArray(sh.path)) return; const n = sh.path.length - 1, A = sh.radii || sh.path.map(() => sh.radius), D = sh.deeps || A, K = 60, F = limbFrames(pathCurve(sh), n, K, sh.roll, sh._level), step = n > 1 ? 3 : 10, I = []; for (let i=0;i<=K;i+=step) I.push(i);
+      const L = I.map(i => ({c:F[i].c, r:limbAt(A, F[i].u), d:limbAt(D, F[i].u), o:F[i].o}));
+      [[0, 0, -1], [1, K, 1]].forEach(([e, i, way]) => { const q = L[e ? L.length - 1 : 0], far = 0.8*q.d - q.r; if (far <= 0 || (sh.ends || [])[e] === 'cut') return; const more = {c:q.c.clone().addScaledVector(F[i].t, way*far), r:q.r, d:q.r, o:q.o}; if (e){ L.push(more); I.push(K); } else { L.unshift(more); I.unshift(0); } });      // (the round end of a flat limb reaches out as far as it is deep)
+      out.push({C:L, I, of:p.id, tie:sh.tied ? TIED[sh.name] : null}); }));
+    return out;
+  }
+  // the field when the joint has turned so far
+  field(turn){
+    const t = this.when(turn), pose = id => MOVERS[id] ? moverPose(MOVERS[id].mv, followed(MOVERS[id].mv, t)) : null, value = id => id ? followed(MOVERS[id].mv, t) : 0, J = pose(this.sh.tied.to), {C, k, sh} = this, coat = sh.flesh.skin + sh.flesh.fat;
+    const U = placed(C.slice(0, k + 1)), V = placed(C.slice(k).map(q => moved(q, J))), L = this.inside().map(q => { const M = q.tie ? q.tie.pose(value(q.tie.from), value(q.tie.to)) : null, P = M ? null : pose(q.of); return placed(q.C.map((c, i) => M ? moved(c, M[q.I[i]]) : P ? moved(c, P) : c)); });
+    const up = C[k-2].c.clone().sub(C[k].c).normalize(), down = C[k+2].c.clone().sub(C[k].c).normalize().transformDirection(J), bent = Math.PI - up.angleTo(down), kj = 0.4*this.wide*smooth(clamp(bent/1.4, 0, 1)), ki = 0.45*this.wide;
+    // beyond its flat ends there is nothing of it: how far a place lies outside the end on its own side of the joint
+    const O = this.O, half = up.clone().sub(down), [e0, e1] = [0, RINGS - 1].map(i => { const r = this.rings[i], c = r.c.clone(), n = r.t.clone().multiplyScalar(i ? 1 : -1); if (i){ c.applyMatrix4(J); n.transformDirection(J); } return {n, w:c.dot(n) + 0.05*this.top}; });
+    const f = (x, y, z) => { const p0 = x*e0.n.x + y*e0.n.y + z*e0.n.z - e0.w, p1 = x*e1.n.x + y*e1.n.y + z*e1.n.z - e1.w, a = Math.max(U.at(x, y, z), p0), b = Math.max(V.at(x, y, z), p1), d = smin2(a, b, kj); let m = 1e9; for (const l of L){ const e = l.below(x, y, z) - coat; if (e > d + ki || e > m) continue; m = Math.min(m, l.at(x, y, z) - coat); } return smin2(d, Math.max(m, (x - O.x)*half.x + (y - O.y)*half.y + (z - O.z)*half.z > 0 ? p0 : p1), ki); };
+    return {f, up, down, J, bent};
+  }
+  key(i){
+    if (this.keys[i]) return this.keys[i];
+    const turn = this.lo + (this.hi - this.lo)*i/(WAYS - 1), {f, up, down, J, bent} = this.field(turn), {O, X, top} = this, P = new Float32Array(3*RINGS*ROUND), far = 3*top, rays = [];
+    // the line that halves the bend, on its inner side, and how far out along it the two sides still touch
+    const b = up.clone().add(down); if (bent < 0.03) b.copy(X).cross(down); b.addScaledVector(X, -b.dot(X)).normalize(); const q = V3().crossVectors(X, b), ways = this.rings.map(r => { const w = V3().crossVectors(X, r.t); return r.lower ? w.transformDirection(J) : w; });
+    for (let g=0;g<70;g++){ const A = ways.map(w => w.clone()); for (let m=1;m<RINGS-1;m++) ways[m].addScaledVector(A[m-1], 0.5).addScaledVector(A[m+1], 0.5).normalize(); }      // (the planes of the rings go over softly from one side of the joint to the other)
+    const lies = m => { const r = this.rings[m], c = r.c.clone(), w = ways[m].clone(), sg = w.dot(b) < 0 ? -1 : 1; if (r.lower) c.applyMatrix4(J); return {c, w:w.multiplyScalar(sg), sg}; };
+    let long = 6*top; [0, RINGS - 1].forEach(m => { const {c, w} = lies(m), h = c.sub(O), a = w.dot(q), t = Math.abs(a) > 1e-6 ? -h.dot(q)/a : -1, u = t > 0 ? h.addScaledVector(w, t).dot(b) : 0; if (u > 0) long = Math.min(long, 0.96*u); });      // (the flat ends keep their plane)
+    let D = long; for (let s=0;s<=60;s++){ D = long*(1 - s/60); if (f(O.x + b.x*D, O.y + b.y*D, O.z + b.z*D) < 0) break; } D = Math.min(long, D + long/60 + 0.02*top); const F = O.clone().addScaledVector(b, D), dir = V3(), p = V3();
+    this.rings.forEach((r, m) => {
+      const {c, w, sg} = lies(m), h = c.clone().sub(O), across = w.dot(q), to = Math.abs(across) > 1e-6 ? -h.dot(q)/across : 1e9; let stop = to > 1e-6 ? to : 1e9;
+      if (h.length() < 0.02*top || to > -0.3*this.wide && h.clone().addScaledVector(w, to).dot(b) < D){ w.copy(F).sub(c); w.addScaledVector(X, -w.dot(X)); stop = w.length(); w.normalize(); } w.multiplyScalar(sg);
+      for (let j=0;j<ROUND;j++){ const th = j/ROUND*TAU, x = Math.cos(th); dir.copy(w).multiplyScalar(x).addScaledVector(X, Math.sin(th)); const at = t => f(c.x + dir.x*t, c.y + dir.y*t, c.z + dir.z*t);
+        let t = Math.min(far, sg*x > 1e-3 ? 0.998*stop/(sg*x) : 1e9), out = t, v = at(t); for (let g=0;g<40 && v > 2e-3*top;g++){ out = t; t -= Math.max(0.85*v, 4e-3*top); if (t <= 0){ t = 0.02*top; break; } v = at(t); }
+        if (v < 0 && out > t){ let lo = t, hi = out; for (let g=0;g<7;g++){ const m = (lo + hi)/2; if (at(m) < 0) lo = m; else hi = m; } t = (lo + hi)/2; }
+        rays[m*ROUND + j] = {c, d:dir.clone(), t, out:sg*x < 0.2}; } });
+    // on the outer side skin is drawn over a step like a cloth: it falls off no steeper than half a right angle
+    const drape = (i, k) => { const A = rays[i], B = rays[k]; if (!A.out) return; p.copy(B.c).addScaledVector(B.d, B.t).sub(A.c).addScaledVector(A.d, -B.t); A.t = Math.max(A.t, B.t - p.length()); };
+    for (let i=ROUND;i<rays.length;i++) drape(i, i - ROUND); for (let i=rays.length-ROUND-1;i>=0;i--) drape(i, i + ROUND);
+    rays.forEach((q, i) => { p.copy(q.c).addScaledVector(q.d, q.t); P.set([p.x, p.y, p.z], 3*i); });
+    const Q = this.evened(P, f, this.sh.flesh.skin + this.sh.flesh.fat);      // (kept as each ring lies when the joint is straight again: between two places a point then goes round the hinge, not straight across)
+    this.rings.forEach((r, m) => { const a = -r.w*turn*D2R, cs = Math.cos(a), sn = Math.sin(a); for (let j=0;j<ROUND;j++){ const o = 3*(m*ROUND + j); p.set(Q[o], Q[o+1], Q[o+2]).sub(O); const l = p.dot(X), y = V3().crossVectors(X, p); p.multiplyScalar(cs).addScaledVector(y, sn).addScaledVector(X, l*(1 - cs)); Q[o] = p.x; Q[o+1] = p.y; Q[o+2] = p.z; } });
+    return this.keys[i] = Q;
+  }
+  // steps between neighbours, where the skin springs from one thing to the next, are drawn out a little
+  evened(P, f, coat){ const Q = P.slice(); for (let g=0;g<6;g++){ const A = Q.slice(); for (let m=1;m<RINGS-1;m++) for (let j=0;j<ROUND;j++) for (let c=0;c<3;c++){ const at = (a, b) => A[3*(a*ROUND + (b + ROUND) % ROUND) + c]; Q[3*(m*ROUND + j) + c] = 0.4*at(m, j) + 0.15*(at(m-1, j) + at(m+1, j) + at(m, j-1) + at(m, j+1)); } } for (let i=0;i<Q.length;i+=3){ const v = f(Q[i], Q[i+1], Q[i+2]), most = -0.25*coat; if (v < most) for (let c=0;c<3;c++) Q[i+c] += (P[i+c] - Q[i+c])*(1 - most/v); }      // (but not into what lies under it)
+    return Q; }
+  // the skin when the joint has turned so far, and the ways out of it
+  at(turn, P){
+    this.begin();
+    const u = clamp((turn - this.lo)/((this.hi - this.lo) || 1), 0, 1)*(WAYS - 1), i = Math.min(WAYS - 2, Math.floor(u)), g = u - i, A = this.key(i), B = g > 1e-4 ? this.key(i + 1) : A, {X, O} = this;
+    this.rings.forEach((r, m) => { const a = r.w*turn*D2R, cs = Math.cos(a), sn = Math.sin(a), k = 1 - cs; for (let j=0;j<ROUND;j++){ const o = 3*(m*ROUND + j), x = A[o] + (B[o] - A[o])*g, y = A[o+1] + (B[o+1] - A[o+1])*g, z = A[o+2] + (B[o+2] - A[o+2])*g, l = (x*X.x + y*X.y + z*X.z)*k;
+      P[o] = O.x + x*cs + (X.y*z - X.z*y)*sn + X.x*l; P[o+1] = O.y + y*cs + (X.z*x - X.x*z)*sn + X.y*l; P[o+2] = O.z + z*cs + (X.x*y - X.y*x)*sn + X.z*l; } });
+  }
+}
+const FLESH = {};
+// the skin seen from outside, the inner wall, the two flat ends, and on the cut the skin and the fat under it as two bands
+function buildFlesh(part, sh, X){
+  const {id, N, parent, C} = X, dress = (name, o) => { const m = M(id, name, Object.assign(C ? {clip:true} : {}, o)); if (C){ m.clippingPlanes = C.planes; m.clipIntersection = true; C.mats.push(m); } return m; }, F = FLESH[sh.name] = new Flesh(sh), n = RINGS*ROUND, e = 5*ROUND, all = 3*n + 2*e;
+  const pos = new T.BufferAttribute(new Float32Array(3*all), 3), nor = new T.BufferAttribute(new Float32Array(3*all), 3), uv = new T.BufferAttribute(new Float32Array(2*all), 2), geo = idx => { const g = new T.BufferGeometry(); g.setAttribute('position', pos); g.setAttribute('normal', nor); g.setAttribute('uv', uv); g.setIndex(idx); return g; };
+  const net = (o, turned) => { const I = []; for (let m=0;m<RINGS-1;m++) for (let j=0;j<ROUND;j++){ const a = o + m*ROUND + j, b = o + m*ROUND + (j + 1) % ROUND, c = a + ROUND, d = b + ROUND; if (turned) I.push(a, b, c, b, d, c); else I.push(a, c, b, b, c, d); } return I; };
+  const flat = (k, a, b) => { const I = []; for (let j=0;j<ROUND;j++){ const o = 3*n + k*e, p = o + a*ROUND + j, q = o + a*ROUND + (j + 1) % ROUND, r = o + b*ROUND + j, s = o + b*ROUND + (j + 1) % ROUND; I.push(p, r, q, q, r, s); } return I; }, ends = (a, b) => flat(0, a, b).concat(flat(1, a, b));
+  const own = (idx, m) => { const o = new T.Mesh(geo(idx), m); o.userData.part = id; o.userData.outer = !!C; o.userData.wall = true; o.userData.open = sh.clip; if (C && CUT_BOX[sh.clip]) o.userData.box = sh.clip; o.userData.flex = true; o.frustumCulled = false; parent.add(o); pickables.push(o); N.meshes.push(o); return o; }; if (C) outerParts.add(id);
+  // skin stays pale where it turns from the light; the room inside is one flat face behind all that lies in it
+  const w = true, lit = m => { m.uniforms.shade.value.set(0.42, 0.64, 0.02, 0.3); return m; }; own(net(0, w), lit(dress(sh.material, {side:T.FrontSide}))); [[0, 1, sh.material], [1, 2, 'fat'], [2, 4, 'muscle']].forEach(([a, b, name]) => own(ends(a, b), dress(name, {side:T.DoubleSide})));
+  const cut = C ? [own(net(0, w).concat(net(n, !w)), dress(sh.material, {side:T.BackSide})), own(net(n, w).concat(net(2*n, !w)), dress('fat', {side:T.BackSide})), own(net(2*n, w), dress('tissue', {side:T.BackSide}))] : []; if (C) vaneSets.push({build(cf){ cut.forEach(m => { m.visible = cf > 0; }); }});
+  F.idx = net(0, w); F.pos = pos; F.nor = nor; F.geos = N.meshes.map(m => m.geometry);
+}
+function tieFlesh(sh){
+  const F = FLESH[sh.name], n = RINGS*ROUND, e = 5*ROUND, P = F.pos.array, Q = F.nor.array, A = new Float32Array(3*n), [ts, tt] = [sh.flesh.skin, sh.flesh.skin + sh.flesh.fat]; let was = null;
+  const set = () => { const turn = F.e.turn*partWay(F.e, Math.max(0, F.M0.v)), key = turn.toFixed(3); if (key === was) return; was = key; F.at(turn, A); const W = slopes(A, F.idx);
+    // at the two ends the coats lie in the flat of the cut
+    const ways = [0, RINGS - 1].map(m => { const r = F.rings[m], t = r.t.clone(); if (r.lower) t.applyAxisAngle(F.X, turn*D2R); for (let j=0;j<ROUND;j++){ const o = 3*(m*ROUND + j), d = W[o]*t.x + W[o+1]*t.y + W[o+2]*t.z, x = W[o] - d*t.x, y = W[o+1] - d*t.y, z = W[o+2] - d*t.z, l = Math.hypot(x, y, z) || 1; W[o] = x/l; W[o+1] = y/l; W[o+2] = z/l; } return t.multiplyScalar(m ? 1 : -1); });
+    for (let i=0;i<3*n;i++){ P[i] = A[i]; P[3*n+i] = A[i] - W[i]*ts; P[6*n+i] = A[i] - W[i]*tt; Q[i] = Q[3*n+i] = Q[6*n+i] = W[i]; }
+    [0, RINGS - 1].forEach((m, k) => { const o = 9*n + 3*k*e, c = [0, 0, 0]; for (let j=0;j<ROUND;j++) for (let q=0;q<3;q++) c[q] += A[3*(m*ROUND + j) + q]/ROUND; for (let j=0;j<ROUND;j++) for (let q=0;q<3;q++){ const s = 3*(m*ROUND + j) + q, i = 3*j + q, r = 3*ROUND; P[o+i] = A[s]; P[o+r+i] = P[3*n+s]; P[o+2*r+i] = P[6*n+s]; P[o+3*r+i] = (P[6*n+s] + c[q])/2; P[o+4*r+i] = c[q]; for (let g=0;g<5;g++) Q[o+g*r+i] = ways[k].getComponent(q); } });
+    F.pos.needsUpdate = F.nor.needsUpdate = true; F.geos.forEach(g => { g.boundingSphere = g.boundingBox = null; }); };
+  F.M0.each.push(set);
+}

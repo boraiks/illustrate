@@ -61,17 +61,20 @@ function tautLimb(t, C){
   };
 }
 function tieLimb(sh, meshes){
+  if (sh.flesh){ tieFlesh(sh); return; }      // (the outside of a limb: body.js)
   const t = sh.tied, W = t.share, K = W.length - 1, curve = pathCurve(sh), n = sh.path.length - 1, straight = t.straight, C = W.map((_, i) => { if (!straight) return curve.getPoint(i/K); const a = curve.getPoint(0); return a.lerp(curve.getPoint(1), i/K); });
   const rows = k => k ? (M0 => M0.mv.each || [M0.mv])(MOVERS[k]) : [], A = rows(t.from), Z = rows(t.to); let c = 0; while (c < Math.min(A.length, Z.length) && JSON.stringify(A[c]) === JSON.stringify(Z[c])) c++;
   const partly = (E, v, w) => { const m = new T.Matrix4(); E.forEach(e => { if (!e.turns) m.multiply(moverPose({turn:e.turn, line:e.line, way:e.way || [0, 0, 0]}, partWay(e, v)*w)); }); return m; };
   const S = meshes.map(m => { const q = m.geometry.attributes.position, P = q.array.slice(), n0 = m.geometry.attributes.normal, R = n0 ? n0.array.slice() : null, at = new Uint8Array(q.count), f = new Float32Array(q.count), p = V3(), d = V3(); m.frustumCulled = false; m.userData.flex = true;
     for (let i=0;i<q.count;i++){ p.set(P[3*i], P[3*i+1], P[3*i+2]); let best = 1e9; for (let k=0;k<K;k++){ d.copy(C[k+1]).sub(C[k]); const u = clamp(p.clone().sub(C[k]).dot(d)/(d.lengthSq() || 1), 0, 1), e = p.distanceTo(d.multiplyScalar(u).add(C[k])); if (e < best - 1e-9){ best = e; at[i] = k; f[i] = u; } } } return {m, P, R, at, f}; });
   const laid = t.taut ? tautLimb(t, C) : null; let was = null; const a0 = C[0], b0 = C[K], w0 = b0.clone().sub(a0), p = V3(), q = V3(), nm = V3();
-  const set = () => { const va = t.from ? Math.max(0, MOVERS[t.from].v) : 0, vb = t.to ? Math.max(0, MOVERS[t.to].v) : 0, key = va.toFixed(4) + vb.toFixed(4); if (key === was) return; was = key; let M;
+  const pose = (va, vb) => { let M;
     if (straight){ const a = a0.clone().applyMatrix4(partly(A, va, 1)), b = b0.clone().applyMatrix4(partly(Z, vb, 1)), w = b.clone().sub(a), r = new T.Matrix4().makeRotationFromQuaternion(new T.Quaternion().setFromUnitVectors(w0.clone().normalize(), w.clone().normalize()));
       M = W.map((x, i) => { const c0 = C[i]; return new T.Matrix4().makeTranslation(a.x + w.x*i/K, a.y + w.y*i/K, a.z + w.z*i/K).multiply(r).multiply(new T.Matrix4().makeTranslation(-c0.x, -c0.y, -c0.z)); }); }
     else if (laid){ const mineZ = Z.length > c, e = (mineZ ? Z : A).slice(c).find(q => q.turn); const base = partly(A.slice(0, c), va, 1).multiply(partly(A.slice(c), va, 1)); M = laid(e.turn*partWay(e, mineZ ? vb : va)*(mineZ ? 1 : -1)).map(m => base.clone().multiply(m)); }
     else { const base = partly(A.slice(0, c), va, 1); M = W.map(x => base.clone().multiply(partly(A.slice(c), va, 1 - x)).multiply(partly(Z.slice(c), vb, x))); }
+    return M; }; TIED[sh.name] = {from:t.from, to:t.to, pose};
+  const set = () => { const va = t.from ? Math.max(0, MOVERS[t.from].v) : 0, vb = t.to ? Math.max(0, MOVERS[t.to].v) : 0, key = va.toFixed(4) + vb.toFixed(4); if (key === was) return; was = key; const M = pose(va, vb);
     S.forEach(s => { const g = s.m.geometry, X = g.attributes.position.array, Y = s.R ? g.attributes.normal.array : null; for (let i=0;i<s.at.length;i++){ const k = s.at[i], u = s.f[i], j = 3*i; p.set(s.P[j], s.P[j+1], s.P[j+2]); q.copy(p).applyMatrix4(M[k+1]); p.applyMatrix4(M[k]).lerp(q, u); X[j] = p.x; X[j+1] = p.y; X[j+2] = p.z; if (Y){ nm.set(s.R[j], s.R[j+1], s.R[j+2]).transformDirection(M[u > 0.5 ? k+1 : k]); Y[j] = nm.x; Y[j+1] = nm.y; Y[j+2] = nm.z; } } g.attributes.position.needsUpdate = true; if (Y) g.attributes.normal.needsUpdate = true; g.boundingSphere = g.boundingBox = null; }); };
   [t.from, t.to].filter((k, i, L) => k && L.indexOf(k) === i).forEach(k => MOVERS[k].each.push(set));
 }

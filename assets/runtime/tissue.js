@@ -174,6 +174,7 @@ function lerped(g, to, sh){
 function buildTissue(part, sh, X){
   const {id, N, put, mat, parent, C} = X, fine = m => { m.userData.noInk = m.userData.fine = true; return m; };
   if (sh.type === 'tube'){
+    if (sh.flesh){ buildFlesh(part, sh, X); return true; }
     const curve = pathCurve(sh), role = roleOf(sh.material);
     if (sh.bundles && role === 'nerve'){ put(cordsGeo(curve, sh), sh.material); return true; }
     const L = limbShape(curve, sh), m = put(L.body, sh.material), big = sh.swells ? limbShape(curve, Object.assign({}, sh, {radii:sh.swells.radii, deeps:sh.swells.deeps})) : null, both = (g, to) => morphs(g, {pos:g.attributes.position.array.slice(), nor:g.attributes.normal.array.slice()}, [sh.swells.by], () => ({[sh.swells.by]:{pos:to.attributes.position.array, nor:to.attributes.normal.array}}), sh.name), look = {c:(ROLES[role] || {}).cap || LOOK.cut.color, grain:role === 'muscle' ? 'bundles' : GRAIN_OF[role]};

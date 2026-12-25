@@ -292,6 +292,8 @@ def sample_parts(d, step_len, n_round, solid=False, sweep=False, outline=False):
                 for q in IN.points(d, sh, step_len):
                     add(q + (pid,))
                 t = None
+            if outline and sh.get("flesh"):
+                sh = JT.widest(sh)
             if sh.get("tied") and sh.get("_ends"):
                 sh = JT.now(sh)
             if t in ("vessels", "units"):

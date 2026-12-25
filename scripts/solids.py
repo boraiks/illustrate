@@ -9,6 +9,7 @@ import re
 import body as BD
 import expand as EX
 import free as FR
+import joint as JT
 import mech as MX
 import moves as MV
 import outline as OL
@@ -374,6 +375,8 @@ def nodes_of(d, step):
                         q = [F.point(x) for x in p]
                     if sh.get("radii"):
                         n.dist, n.void = SF.distance(SF.along(F, sh, max(step, 1e-3)))
+                        if sh.get("flesh"):         # (the skin of a limb, with room in it)
+                            n.dist, n.void = JT.hollow(sh, SF.along(F, sh, max(step, 1e-3)))
                         n.pts = [q for c, r in SF.rings(F, sh, max(step, 1e-3), 12) for q in ([] if sh.get("bore") else [c]) + r]
                     else:
                         polyline(n, [OL.loc(*x) for x in q], sh["radius"], step)

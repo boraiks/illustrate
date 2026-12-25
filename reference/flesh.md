@@ -96,7 +96,27 @@ A joint has one bone that stands still and one that `move`s, and everything betw
 - **A ligament keeps its length**: fix it near the hinge line on one bone. The build measures how long it gets on the way.
 - **A band on the near side** (a side ligament) lies before the cut and would go with it. Lay it on the cut face, with a cut of its own a little further forward: `"boxes": {"front": {"front": 0}, "band": {"front": 0.2}}` and `{"type": "tube", "name": "near-strap", "path": [[0.1, 0.4, 0.22], [0.2, -3.9, 0.22]], "radius": [[0.45, 0.2], [0.35, 0.2]], "cut": "band", "loose": "it lies on the cut face", "material": "tendon", "tied": {"to": "lower"}}`. Its z is its depth and a little more; its pale face then crosses the joint. Uncut it looks like a grey bar.
 - Tied tubes belong to a part that does not move. Hollows, inlays, vessels and cartilage `over` a moving bone go along with it; put them into its part, or into one that `rides` on it.
-- **Room**: a bent limb needs as much room as a straight one. Draw the bones short, about three times as long as the joint is wide.
+- **Room**: draw either bone about three times as long as the joint is wide: a bent limb needs as much room as a straight one, a shorter one is a stump.
+
+### The arm, leg or finger round it
+
+**One `tube` with `"flesh": true` is its whole outside**, from flat end to flat end: skin, fat, and room for all the rest. It bends as one closed skin and bulges over **whatever lies in it**: a kneecap, the elbow's point, a thick muscle.
+
+```json
+{"shapes": [{"type": "tube", "name": "leg", "path": [[-0.8, 8.3, 0], [-0.6, 4, 0], [-0.3, 0, 0], [0.7, -3.8, 0], [0.6, -7.9, 0]], "radius": [[3.6, 3.7], [3.3, 3.4], [3, 3.2], [2.9, 3], [2.2, 2.4]], "flesh": true, "cut": "front", "material": "skin", "tied": {"to": "lower"}}]}
+```
+
+- Trace a picture of the limb **from the side you draw**: front line and back line give the middle of `path` and the radius across. Points: both ends, the joint, the thickest place on either side; the first two and the last two in line with the bone.
+- **Muscles fill it**: draw those that give the limb its form, before and behind both bones.
+- What goes on beyond the drawing runs 0.3 past the flat end, with `"ends": ["cut", ...]`.
+
+| limb | from the side |
+|---|---|
+| knee | thick thigh, kneecap in front; the calf bulges behind, the shin is almost straight |
+| elbow | biceps before, triceps and the elbow's point behind; forearm thickest just below the joint |
+| finger | even, thicker at the joint; pads on the palm side |
+| ankle | leg thinnest just above; heel behind; the path turns forward into the foot |
+| shoulder, hip | a round cap of muscle |
 
 What a joint has: two bone ends (a firm shell, `pattern` "sponge" inside, marrow of `fat` in the shaft), `cartilage` `over` each end, a film of `jelly` (never `oil`, which is thick and brown) or the socket's own hollow between them, ligaments at the side and in the middle, the muscle that bends it and the one that stretches it, with their tendons, an artery, a capsule.
 <!-- /guide -->

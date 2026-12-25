@@ -10,7 +10,7 @@ import soft as SF
 PLACED = {"tube", "body", "vessels", "units", "valve"}        # tissue that is written by points alone
 RIDE = PLACED | {"hollow", "inlay", "solid", "folds"}
 STEPS = 60            # places along a tied limb at which it is worked out where it goes
-OWN = {"_level", "_fine", "_face"}        # what the build notes on a shape of tissue for itself and for the page: no keys of the file
+OWN = {"_level", "_fine", "_face", "_girth"}        # what the build notes on a shape of tissue for itself and for the page: no keys of the file
 is_num = SF.is_num
 
 
@@ -148,6 +148,7 @@ def together(R, d):
 def ties(R, d, S, rows):
     """`tied` of a limb, checked, with the share in which each place along it goes with either end"""
     n = 0
+    fleshed(R, d, rows)
     for path, p, sh in shapes(d):
         if "tied" not in sh:
             continue
@@ -197,7 +198,7 @@ def ties(R, d, S, rows):
             w = [(lambda f: f * f * (3 - 2 * f))(max(0.0, min(1.0, (x_ - lo) / (2 * half)))) for x_ in D]
         sh["tied"] = dict(t, share=[round(x, 4) for x in w], straight=straight)
         turning, role = [e for e in A + B if e.get("turn")], str(((d.get("materials") or {}).get(sh.get("material")) or {}).get("role", sh.get("material")) if isinstance(sh.get("material"), str) else "")
-        if not straight and turn and len(turning) == 1 and (len(A) + len(B) == 1 or not A and len(B) == 2 and all(e.get("turn") or e.get("way") for e in B) and B[0].get("when") == B[1].get("when")) and not bend and (pulls or role in ("muscle", "tendon") and i > 0.45 * STEPS):       # (what lies along the bone that turns, or folds softly in the bend, bends as it is)
+        if "flesh" not in sh and not straight and turn and len(turning) == 1 and (len(A) + len(B) == 1 or not A and len(B) == 2 and all(e.get("turn") or e.get("way") for e in B) and B[0].get("when") == B[1].get("when")) and not bend and (pulls or role in ("muscle", "tendon") and i > 0.45 * STEPS):       # (what lies along the bone that turns, or folds softly in the bend, bends as it is)
             taut(d, sh, C, i, dict(turning[0], way=next((e["way"] for e in A + B if e.get("way")), None)), turn, way, pulls, role == "muscle", {t[k] for k in t}, rows)
         if straight:
             T = sorted({0.0, 1.0} | {q[0] for k in t.values() for m in rows[k][1] for q in m.get("when") or []})
@@ -223,6 +224,96 @@ def ties(R, d, S, rows):
                             break
                 R.warn(path + "/tied", "'%s' is %.2f long as you wrote it and %.2f when the joint has gone %s: a ligament keeps its length" % (sh["name"], long[0][0], x, "all the way" if v == 1 else "to %.2g of its round" % v),
                        hint + " A tendon that wraps round a bone gets three or more points in its path, and then bends.")
+
+
+# ---------------- the outside of a limb: skin and fat round everything that lies in it ----------------
+def fleshed(R, d, rows):
+    """`flesh` of a tube, checked: it is tied to the one bone that turns, passes the hinge and is cut open. Afterwards flesh is
+    {skin, fat}, how thick either coat is, and the path runs from the bone that stands still to the one that moves. The page works
+    out its form for every place of the joint (assets/runtime/body.js, Flesh); here it is a hollow limb along its path"""
+    had = None
+    for path, p, sh in shapes(d):
+        if "flesh" not in sh:
+            continue
+        f, t, r = sh["flesh"], sh.get("tied"), sh.get("radius")
+        if f is not True and not (isinstance(f, dict) and f and set(f) <= {"skin", "fat"} and all(is_num(v) and v > 0 for v in f.values())):
+            R.err(path + "/flesh", "flesh is true, or {\"skin\": how thick, \"fat\": how thick}", "\"flesh\": true takes both from the size of the limb.")
+        elif sh.get("type") != "tube" or not isinstance(r, list) or not isinstance(sh.get("path"), list) or not 3 <= len(sh["path"]) == len(r):
+            R.err(path + "/flesh", "the outside of a limb is a `tube` with three or more points and a radius for each", "Its middle line, from one flat end past the joint to the other: {\"type\": \"tube\", \"path\": [[0, 8, 0], [0, 4, 0], [0, 0, 0], [0, -4, 0], [0, -8, 0]], \"radius\": [3.4, 3.1, 2.8, 3, 2.4], \"flesh\": true, \"cut\": \"front\", \"material\": \"skin\", \"tied\": {\"to\": the bone that moves}}.")
+        elif not isinstance(t, dict) or len(t) != 1 or not set(t) <= {"from", "to"} or not rows.get(next(iter(t.values())) if isinstance(next(iter(t.values())), str) else None):
+            R.err(path + "/flesh", "the outside of a limb is tied to the bone that turns, and to that one alone", "\"tied\": {\"to\": part}, one of: %s. The other end stays with the bone that stands still." % (", ".join(k for k, v in rows.items() if v) or "none moves here yet; give one bone its `move`"))
+        elif sum(1 for e in each(rows[next(iter(t.values()))] if isinstance(rows[next(iter(t.values()))], dict) else {"each": rows[next(iter(t.values()))][1]}) if e.get("turn")) != 1:
+            R.err(path + "/flesh", "a limb with `flesh` bends about one hinge, and '%s' has not just one `swing`" % next(iter(t.values())), "Tie it to the bone next to the one that stands still.")
+        elif "clip" not in sh:
+            R.err(path + "/flesh", "skin that is not cut open hides the whole joint", "Give it the same `cut` as the bones: \"cut\": \"front\".")
+        elif had:
+            R.err(path + "/flesh", "a joint has one outside, and '%s' is it already" % had, "One tube with `flesh` runs from end to end, past the joint. A bulge of its own needs none: whatever lies in the limb pushes the skin out.")
+        else:
+            had = sh.setdefault("name", "%s-flesh" % p["id"])
+            if "from" in t:
+                sh["path"].reverse()
+                r.reverse()
+                sh["tied"] = {"to": t["from"]}
+            top = max(x for v in r for x in (v if isinstance(v, list) else [v]) if is_num(x))
+            sh["flesh"] = dict({"skin": round(0.05 * top, 4), "fat": round(0.09 * top, 4)}, **(f if isinstance(f, dict) else {}))
+            sh["ends"] = ["cut", "cut"]
+            sh.setdefault("loose", "it lies round all the rest")
+            sh["_girth"] = girth(d, sh)
+            continue
+        sh.pop("flesh")
+
+
+def girth(d, sh):
+    """how thick the skin is drawn at each point of its path: what lies in the limb pushes it out. [[across, deep], ...]"""
+    P, R = [loc(q) for q in sh["path"]], [[float(x) for x in (v if isinstance(v, list) else [v, v])] for v in sh["radius"]]
+    coat, more, n = sh["flesh"]["skin"] + sh["flesh"]["fat"], [1.0] * len(P), 8
+    line = [tuple(P[i][k] + (P[i + 1][k] - P[i][k]) * j / n for k in range(3)) for i in range(len(P) - 1) for j in range(n)] + [P[-1]]
+    for path, _, o in shapes(d):
+        for at, l in limbs(path, o) if o is not sh and o.get("type") in ("tube", "body") else []:
+            if "/hollows/" in at or "/inlays/" in at or not isinstance(l.get("path"), list) or not all(triple(q) for q in l["path"]) or len(l["path"]) < 2:
+                continue
+            Q = [loc(q) for q in l["path"]]
+            r = l.get("radius") if isinstance(l.get("radius"), list) else [l.get("radius", 0.0)] * len(Q)
+            if len(r) != len(Q):
+                continue
+            for i in range(len(Q) - 1):
+                for j in range(n + 1):
+                    f = j / n
+                    c = tuple(Q[i][k] + (Q[i + 1][k] - Q[i][k]) * f for k in range(3))
+                    a, b = [float(v[0] if isinstance(v, list) else v) if is_num(v[0] if isinstance(v, list) else v) else 0.0 for v in r[i:i + 2]]
+                    m = min(range(len(line)), key=lambda k: math.dist(line[k], c))
+                    if m in (0, len(line) - 1):       # (it goes on beyond the flat end)
+                        continue
+                    s = min(m // n, len(P) - 2)
+                    own = R[s][0] + (R[s + 1][0] - R[s][0]) * (m / n - s)
+                    want = (math.dist(line[m], c) + a + (b - a) * f + coat + 0.04 * own) / own
+                    for k in (s, s + 1):
+                        more[k] = max(more[k], min(want, 1.6))
+    return [[round(x * w, 4) for x in v] for v, w in zip(R, more)]
+
+
+def widest(sh):
+    """that limb as it is drawn, for whoever asks how much room it takes"""
+    return dict(sh, radii=[v[0] for v in sh["_girth"]], deeps=[v[1] for v in sh["_girth"]]) if sh.get("_girth") else sh
+
+
+def reach(sh):
+    """how far from the middle line of the drawing each place of a limb with `flesh` lies, its thickness counted, and a little more: what lies in it
+    pushes the skin out"""
+    return [abs(q[0]) + 1.15 * max(a, b) for q, a, b in zip(sh["path"], sh["radii"], sh.get("deeps") or sh["radii"])]
+
+
+def hollow(sh, C):
+    """the distance from a point to the skin of a limb with `flesh`, and a test for the room in it; C: soft.along()"""
+    t = sh["flesh"]["skin"] + sh["flesh"]["fat"]
+    less = [(q[0], max(q[1] - t, 0.01), *q[2:3], *((max(q[3] - t, 0.01), q[4]) if len(q) > 3 else ())) for q in C]
+    out, inn = SF.distance(C)[0], SF.distance(less)[0]
+    thin = min(min(q[1], q[3] if len(q) > 3 else q[1]) for q in less)
+
+    def dist(p):
+        a = out(p)
+        return a if a > 0 or inn(p) > 0 else 0.3 * thin         # (in the room: how far from the wall is not asked)
+    return dist, lambda p: out(p) <= 0 >= inn(p)
 
 
 # ---------------- a tendon, a muscle or a capsule drawn taut round a joint ----------------
