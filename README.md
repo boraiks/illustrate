@@ -74,11 +74,18 @@ illustrate a water pump
 - The agent writes one data file about the machine: its parts, its steps, its labels, and facts with their sources.
 - A validator checks the file and says what to change.
 - A fixed runtime draws the page. The agent writes no drawing code.
-- The result is one HTML file of about 1.4 MB that works offline.
+- The result is one HTML file of about 1.6 MB that works offline.
 
 ## What it can draw today
 
-Machines built round one axis, drills, vacuum cleaners, fans and wind turbines with open blades, hand pumps, upright engines with one cylinder, and a submarine come out well; so do things that stand still (a thermos) and organs of the body (an eye); boxy machines are plainer. Engines with several cylinders, belts, clockwork, locks, sewing machines and car bodies are refused for now. It draws things, not ideas, and no whole people or animals. [`reference/spec.md`](reference/spec.md) has the full list.
+Any thing you can name, cut open: it needs no finished example to copy.
+
+- **Machines and tools.** Engines, pumps, drills, fans, a submarine, and also a camera, a door lock, a pendulum clock, a sewing machine, a music box, a stapler, a toaster, a hand drill.
+- **Moving parts that drive one another.** Gears that mesh, belts, cranks and rods, springs, an escapement, a worm, pins that pluck; the build works out the timing.
+- **Organs and joints.** The eye and the heart come as finished examples; a kidney, a lung, a tooth, a knee or an elbow is drawn from its starter. Joints are the weakest kind so far.
+- **Things you set by hand.** A throttle on an engine, a pace on the heart, a slider that bends a knee or pushes a key into a lock.
+
+It draws things, not ideas, and no whole people or animals. A page takes a capable model several builds, usually ten to twenty-five minutes. [`reference/spec.md`](reference/spec.md) has the full list.
 
 ## Roadmap
 
