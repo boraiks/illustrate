@@ -1,5 +1,5 @@
 {
- "base": "water-pump",
+ "base": "../tests/fixtures/round-pump",
  "about": "a pipe that starts short of its casing",
  "expect": "hangs in the air: the nearest solid, the turned shape 'casing-wall'",
  "patch": [

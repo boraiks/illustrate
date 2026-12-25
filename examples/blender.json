@@ -22,7 +22,7 @@
   },
   "running": "speed",
   "gauges": [{"name": "Blade speed", "of": "speed"}, {"name": "Chopped", "of": "chop"}],
-  "hand": {"spool": "rotor", "parts": ["blades"], "plane": 12.6, "max": 0.2}
+  "hand": {"spool": "rotor", "parts": ["blades"], "plane": 13.05, "max": 0.2}
  },
  "parts": [
   {
@@ -66,7 +66,7 @@
      "spool": "rotor",
      "paint": {"count": 8, "share": 0.5, "material": "copper"}
     },
-    {"type": "lathe", "name": "motorShaft", "profile": [[0.18, 2.2], [0.18, 12.4]], "material": "shaft-light", "spool": "rotor"}
+    {"type": "lathe", "name": "motorShaft", "profile": [[0.18, 2.2], [0.18, 10.75]], "material": "shaft-light", "spool": "rotor"}
    ]
   },
   {
@@ -75,12 +75,12 @@
    "shapes": [
     {
      "type": "toothed",
-     "s": 10.7,
+     "s": 10.55,
      "r": 1.15,
      "inner": 0.25,
      "teeth": 8,
      "depth": 0.35,
-     "thickness": 0.55,
+     "thickness": 0.5,
      "material": "plastic-black",
      "spool": "rotor"
     },
@@ -94,6 +94,22 @@
      "thickness": 0.5,
      "material": "plastic-grey",
      "spool": "rotor"
+    },
+    {
+     "type": "array",
+     "name": "lowerTeeth",
+     "count": 4,
+     "spool": "rotor",
+     "material": "plastic-black",
+     "shapes": [{"shape": "box", "at": [0.875, 10.94, 0], "size": [0.46, 0.34, 0.55]}]
+    },
+    {
+     "type": "array",
+     "name": "upperTeeth",
+     "count": 4,
+     "spool": "rotor",
+     "material": "plastic-grey",
+     "shapes": [{"shape": "box", "at": [0.875, 10.96, 45], "size": [0.46, 0.34, 0.55]}]
     }
    ]
   },
@@ -111,6 +127,27 @@
      "type": "revolve",
      "profile": [[1.3, 10.5, 0], [4.25, 10.5, 1], [4.25, 12.0, 1], [3.95, 12.2, 0], [3.95, 11.0, 0], [1.3, 11.0, 0]],
      "material": "plastic-black",
+     "layer": "jar"
+    },
+    {
+     "type": "revolve",
+     "name": "jarFloor",
+     "profile": [[0.5, 11.65], [3.35, 11.65], [3.6, 11.95], [0.5, 11.95]],
+     "material": "plastic-grey",
+     "layer": "jar"
+    },
+    {
+     "type": "revolve",
+     "name": "bladeBearing",
+     "profile": [[0.2, 11.65], [0.55, 11.65], [0.55, 12.25], [0.2, 12.25]],
+     "material": "brass",
+     "layer": "jar"
+    },
+    {
+     "type": "revolve",
+     "name": "shaftSeal",
+     "profile": [[0.18, 12.2], [0.6, 12.2], [0.6, 12.35], [0.4, 12.5], [0.18, 12.5]],
+     "material": "rubber",
      "layer": "jar"
     },
     {
@@ -142,7 +179,7 @@
    "shapes": [
     {
      "type": "knife",
-     "at": 12.65,
+     "at": 13.1,
      "count": 4,
      "length": 2.9,
      "chord": 0.6,
@@ -153,7 +190,8 @@
      "material": "polished",
      "spool": "rotor"
     },
-    {"type": "lathe", "profile": [[0, 12.3], [0.5, 12.4], [0.42, 12.95], [0, 13.05]], "material": "polished", "spool": "rotor"}
+    {"type": "lathe", "profile": [[0, 12.75], [0.5, 12.85], [0.42, 13.4], [0, 13.5]], "material": "polished", "spool": "rotor"},
+    {"type": "lathe", "name": "bladeShaft", "profile": [[0.18, 11.15], [0.18, 12.85]], "material": "shaft-light", "spool": "rotor"}
    ]
   },
   {
@@ -163,7 +201,7 @@
     {
      "type": "contents",
      "wall": "jarIn",
-     "from": 12.25,
+     "from": 11.95,
      "level": 24.5,
      "liquid": "smoothie",
      "motion": "vortex",
@@ -182,7 +220,7 @@
    "text": "Its teeth grip the jar's teeth and pass the turning up to the blades.",
    "anchors": [[1.15, 10.9, -28], [1.1, 11.3, -50]]
   },
-  {"part": "blades", "text": "Sharp arms bent up and down, so they cut at two heights.", "anchors": [[2.6, 12.9, -28], [2.0, 12.7, -60]]},
+  {"part": "blades", "text": "Sharp arms bent up and down, so they cut at two heights.", "anchors": [[2.6, 13.35, -28], [2.0, 13.15, -60]]},
   {"part": "smoothie", "text": "Spun round so fast that it dips into a whirlpool in the middle.", "anchors": [[4.4, 22.0, -28], [3.5, 20.0, -50]]},
   {"part": "jar", "text": "Holds the food and lets you watch it turn smooth.", "anchors": [[5.3, 28.0, -28], [5.2, 27.0, 40], [5.0, 26.0, -60]]}
  ],
@@ -191,7 +229,8 @@
   {"part": "jar", "shape": "jarHandle", "name": "Handle"},
   {"part": "base"},
   {"part": "lid", "shape": "fillerCap", "name": "Filler cap"},
-  {"part": "motor", "shape": "motorShaft", "name": "Motor shaft"}
+  {"part": "motor", "shape": "motorShaft", "name": "Motor shaft"},
+  {"part": "jar", "shape": "shaftSeal", "name": "Seal"}
  ],
  "steps": [
   {
@@ -204,7 +243,22 @@
    "name": "Grip",
    "caption": "The motor's shaft turns a toothed coupling that grips the bottom of the jar.",
    "zone": ["coupling"],
-   "lens": {"caption": "The toothed coupling"}
+   "lens": {
+    "eye": [15, 12.6, -28],
+    "at": [0, 11.3, 0],
+    "fov": 21,
+    "spot": [1.1, 10.95, -28],
+    "caption": "The toothed coupling",
+    "show": [
+     {"use": "coupling"},
+     {"use": "motorShaft"},
+     {"use": "blades"},
+     {"use": "jarFloor", "section": true},
+     {"use": "bladeBearing", "section": true},
+     {"use": "shaftSeal", "section": true}
+    ],
+    "marks": [{"type": "turn", "r": 1.5, "s": 10.4, "from": -75, "to": 15, "spool": "rotor"}]
+   }
   },
   {
    "name": "Whirl",

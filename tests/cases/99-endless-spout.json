@@ -4,7 +4,7 @@
  "expect": "more than twice the whole machine",
  "patch": [
   {
-   "set": "parts/4/shapes/3/length",
+   "set": "parts/4/shapes/6/length",
    "value": 1300
   }
  ]

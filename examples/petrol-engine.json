@@ -2675,6 +2675,34 @@
      ]
     },
     {
+     "type": "tube",
+     "name": "sideElectrode",
+     "material": "fitting-metal",
+     "radius": 0.045,
+     "path": [
+      [
+       0.36,
+       17.02,
+       94
+      ],
+      [
+       0.36,
+       16.76,
+       94
+      ],
+      [
+       0.29,
+       16.67,
+       94
+      ],
+      [
+       0,
+       16.66,
+       94
+      ]
+     ]
+    },
+    {
      "type": "lathe",
      "name": "plugTop",
      "material": "ceramic",

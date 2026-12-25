@@ -1,5 +1,5 @@
 {
- "base": "water-pump",
+ "base": "../tests/fixtures/round-pump",
  "about": "a pipe wider than the wall it grows from",
  "expect": "wider than the wall",
  "patch": [

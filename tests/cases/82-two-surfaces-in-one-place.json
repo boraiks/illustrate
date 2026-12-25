@@ -1,5 +1,5 @@
 {
- "base": "water-pump",
+ "base": "../tests/fixtures/round-pump",
  "about": "two walls whose surfaces lie in one place",
  "warn": "so the two flicker there",
  "patch": [

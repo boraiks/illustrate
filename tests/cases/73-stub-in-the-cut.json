@@ -1,5 +1,5 @@
 {
- "base": "water-pump",
+ "base": "../tests/fixtures/round-pump",
  "about": "a pipe stub on a wall the cut takes away: it would hover over the casing",
  "expect": "left hanging in the air in the opening cut",
  "patch": [
