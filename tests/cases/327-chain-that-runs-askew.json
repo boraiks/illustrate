@@ -1,0 +1,11 @@
+{
+ "about": "a wheel that does not lie in the plane of its chain",
+ "base": "petrol-engine",
+ "expect": "would run askew",
+ "patch": [
+  {
+   "set": "parts/4/shapes/3/s",
+   "value": 3.9
+  }
+ ]
+}

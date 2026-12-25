@@ -1,0 +1,10 @@
+{
+ "about": "camshafts that turn while the chain that should turn them is left out",
+ "base": "petrol-engine",
+ "expect": "would turn with nothing to turn it",
+ "patch": [
+  {
+   "delete": "parts/4/shapes/0"
+  }
+ ]
+}

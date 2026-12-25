@@ -3,16 +3,41 @@
  "orientation": "upright",
  "outsideStep": "white",
  "systems": [
-  {"name": "Turns the wheel", "color": "red", "parts": ["piston", "rod", "crank", "flywheel"]},
-  {"name": "Opens the valves", "color": "yellow", "parts": ["cams", "inlet-valve", "exhaust-valve"]},
-  {"name": "Leads the gas", "color": "blue", "parts": ["intake", "outlet"]}
+  {
+   "name": "Turns the wheel",
+   "color": "red",
+   "parts": [
+    "piston",
+    "rod",
+    "crank",
+    "flywheel"
+   ]
+  },
+  {
+   "name": "Opens the valves",
+   "color": "yellow",
+   "parts": [
+    "chain",
+    "cams",
+    "inlet-valve",
+    "exhaust-valve"
+   ]
+  },
+  {
+   "name": "Leads the gas",
+   "color": "blue",
+   "parts": [
+    "intake",
+    "outlet"
+   ]
+  }
  ],
  "meta": {
   "title": "Petrol engine",
   "language": "en",
   "intro": "A petrol engine burns fuel in small bangs inside a closed cylinder. Each bang pushes a piston down, and a crank turns that push into spinning.",
   "offCaption": "Off. Drag the crank round to go through the strokes slowly, or push the throttle up.",
-  "drawingLabel": "Cutaway drawing of a petrol engine with one cylinder: a piston on a rod, a crank below it, and two valves and two cams above it"
+  "drawingLabel": "Cutaway drawing of a petrol engine with one cylinder: a piston on a rod, a crank below it, two valves and two cams above it, and a chain that joins the cams to the crank"
  },
  "cut": {
   "layers": {
@@ -95,21 +120,18 @@
    "bore": "cylinderWall"
   },
   "timing": {
-   "type": "timing",
+   "type": "chain",
    "from": "crank",
-   "to": "cam-in",
-   "ratio": 0.5,
-   "behind": "timing-case"
-  },
-  "camgears": {
-   "type": "gears",
-   "from": "cam-in",
-   "to": "cam-out",
-   "teeth": [
-    22,
-    22
+   "to": [
+    "cam-in",
+    "cam-out"
    ],
-   "module": 0.14091
+   "teeth": [
+    10,
+    20,
+    20
+   ],
+   "module": 0.132
   },
   "inlet": {
    "type": "follower",
@@ -558,7 +580,105 @@
      "name": "caseBack",
      "plane": "cross",
      "about": "crank",
-     "s": 3.1,
+     "s": 3.49,
+     "thickness": 1.2,
+     "clip": "block",
+     "material": "casing",
+     "outline": [
+      [
+       3.35,
+       4.3
+      ],
+      [
+       3.35,
+       2.75
+      ],
+      [
+       "arc",
+       0,
+       0,
+       4.3,
+       52,
+       128
+      ],
+      [
+       3.9,
+       -4.7
+      ],
+      [
+       3.9,
+       -5.2
+      ],
+      [
+       -3.9,
+       -5.2
+      ],
+      [
+       -3.9,
+       -4.7
+      ],
+      [
+       "arc",
+       0,
+       0,
+       4.3,
+       232,
+       308
+      ],
+      [
+       -3.35,
+       2.75
+      ],
+      [
+       -3.35,
+       4.3
+      ]
+     ],
+     "holes": [
+      [
+       [
+        "arc",
+        0,
+        0,
+        0.8,
+        0,
+        360
+       ]
+      ],
+      [
+       [
+        "arc",
+        0,
+        0,
+        1.3,
+        -90,
+        90
+       ],
+       [
+        2.6,
+        0.0
+       ],
+       [
+        2.6,
+        3.95
+       ],
+       [
+        -2.75,
+        3.95
+       ],
+       [
+        -2.75,
+        0.0
+       ]
+      ]
+     ]
+    },
+    {
+     "type": "plate",
+     "name": "caseFront",
+     "plane": "cross",
+     "about": "crank",
+     "s": -3.1,
      "thickness": 0.42,
      "clip": "block",
      "material": "casing",
@@ -626,68 +746,8 @@
      ]
     },
     {
-     "type": "plate",
-     "name": "caseFront",
-     "plane": "cross",
-     "about": "crank",
-     "s": -3.1,
-     "thickness": 0.42,
-     "clip": "block",
-     "material": "casing",
-     "outline": [
-      [
-       3.35,
-       4.3
-      ],
-      [
-       3.35,
-       2.75
-      ],
-      [
-       "arc",
-       0,
-       0,
-       4.3,
-       52,
-       128
-      ],
-      [
-       3.9,
-       -4.7
-      ],
-      [
-       3.9,
-       -5.2
-      ],
-      [
-       -3.9,
-       -5.2
-      ],
-      [
-       -3.9,
-       -4.7
-      ],
-      [
-       "arc",
-       0,
-       0,
-       4.3,
-       232,
-       308
-      ],
-      [
-       -3.35,
-       2.75
-      ],
-      [
-       -3.35,
-       4.3
-      ]
-     ]
-    },
-    {
      "type": "revolve",
-     "name": "bearing",
+     "name": "rearBearing",
      "whole": true,
      "clip": "block",
      "about": "crank",
@@ -708,6 +768,32 @@
       [
        0.72,
        3.3
+      ]
+     ]
+    },
+    {
+     "type": "revolve",
+     "name": "frontBearing",
+     "whole": true,
+     "clip": "block",
+     "about": "crank",
+     "material": "brass",
+     "profile": [
+      [
+       0.72,
+       -3.4
+      ],
+      [
+       1.25,
+       -3.4
+      ],
+      [
+       1.25,
+       -2.5
+      ],
+      [
+       0.72,
+       -2.5
       ]
      ]
     },
@@ -743,6 +829,116 @@
       [
        -3.28,
        -4.55
+      ]
+     ]
+    },
+    {
+     "type": "plate",
+     "name": "caseRim",
+     "plane": "cross",
+     "about": "middle",
+     "s": 4.48,
+     "thickness": 0.8,
+     "material": "casing",
+     "outline": [
+      [
+       "arc",
+       0,
+       5.6,
+       3.02,
+       90,
+       270
+      ],
+      [
+       "arc",
+       -1.8,
+       23.55,
+       1.92,
+       270,
+       360
+      ],
+      [
+       "arc",
+       1.8,
+       23.55,
+       1.92,
+       0,
+       90
+      ]
+     ],
+     "holes": [
+      [
+       [
+        "arc",
+        1.8,
+        23.55,
+        1.7,
+        90,
+        0
+       ],
+       [
+        "arc",
+        -1.8,
+        23.55,
+        1.7,
+        360,
+        270
+       ],
+       [
+        "arc",
+        0,
+        5.6,
+        2.8,
+        270,
+        90
+       ]
+      ]
+     ]
+    },
+    {
+     "type": "plate",
+     "name": "caseCover",
+     "plane": "cross",
+     "about": "middle",
+     "s": 4.97,
+     "thickness": 0.18,
+     "material": "casing",
+     "outline": [
+      [
+       "arc",
+       0,
+       5.6,
+       3.02,
+       90,
+       270
+      ],
+      [
+       "arc",
+       -1.8,
+       23.55,
+       1.92,
+       270,
+       360
+      ],
+      [
+       "arc",
+       1.8,
+       23.55,
+       1.92,
+       0,
+       90
+      ]
+     ],
+     "holes": [
+      [
+       [
+        "arc",
+        0,
+        5.6,
+        0.52,
+        0,
+        360
+       ]
       ]
      ]
     }
@@ -1240,8 +1436,8 @@
      "name": "coverBack",
      "plane": "cross",
      "about": "middle",
-     "s": 3.05,
-     "thickness": 0.34,
+     "s": 3.48,
+     "thickness": 1.2,
      "clip": "block",
      "material": "paint-red",
      "outline": [
@@ -1277,12 +1473,32 @@
      "holes": [
       [
        [
+        3.2,
+        21.45
+       ],
+       [
         "arc",
-        -1.55,
-        23.24,
-        0.42,
-        0,
-        360
+        1.95,
+        23.7,
+        1.25,
+        90,
+        0
+       ],
+       [
+        "arc",
+        -1.95,
+        23.7,
+        1.25,
+        360,
+        270
+       ],
+       [
+        -3.2,
+        23.7
+       ],
+       [
+        -3.2,
+        21.45
        ]
       ]
      ]
@@ -1326,55 +1542,127 @@
        19.95
       ]
      ]
-    }
-   ]
-  },
-  {
-   "id": "timing-case",
-   "name": "Timing case",
-   "shapes": [
+    },
     {
      "type": "plate",
-     "name": "caseCover",
+     "name": "exhaustBearing",
      "plane": "cross",
      "about": "middle",
-     "s": 3.7,
-     "thickness": 0.7,
+     "s": 2.3,
+     "thickness": 0.4,
+     "clip": "block",
      "material": "casing",
      "outline": [
       [
+       3.5,
+       22.95
+      ],
+      [
+       3.5,
+       23.53
+      ],
+      [
        "arc",
-       -1.55,
+       1.55,
        23.24,
-       1.5,
-       270,
-       450
-      ],
-      [
-       1.5,
-       5.6
-      ],
-      [
-       "arc",
-       0,
-       5.6,
-       1.5,
-       90,
-       270
+       0.62,
+       60,
+       -240
       ]
      ],
      "holes": [
       [
        [
         "arc",
-        0,
-        5.6,
-        0.8,
+        1.55,
+        23.24,
+        0.4,
         0,
         360
        ]
       ]
      ]
+    },
+    {
+     "type": "plate",
+     "name": "inletBearing",
+     "plane": "cross",
+     "about": "middle",
+     "s": 2.3,
+     "thickness": 0.4,
+     "clip": "block",
+     "material": "casing",
+     "outline": [
+      [
+       -3.5,
+       22.95
+      ],
+      [
+       "arc",
+       -1.55,
+       23.24,
+       0.62,
+       240,
+       -60
+      ],
+      [
+       -3.5,
+       23.53
+      ]
+     ],
+     "holes": [
+      [
+       [
+        "arc",
+        -1.55,
+        23.24,
+        0.4,
+        0,
+        360
+       ]
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "chain",
+   "name": "Timing chain",
+   "shapes": [
+    {
+     "type": "chain",
+     "name": "links",
+     "link": "timing",
+     "s": 4.4,
+     "width": 0.5,
+     "material": "shaft-light"
+    },
+    {
+     "type": "gear",
+     "name": "crankSprocket",
+     "link": "timing",
+     "end": "crank",
+     "s": 4.4,
+     "thickness": 0.2,
+     "material": "shaft-light"
+    },
+    {
+     "type": "gear",
+     "name": "inletSprocket",
+     "link": "timing",
+     "end": "cam-in",
+     "s": 4.4,
+     "thickness": 0.2,
+     "material": "shaft-light"
+    },
+    {
+     "type": "gear",
+     "name": "exhaustSprocket",
+     "link": "timing",
+     "end": "cam-out",
+     "s": 4.4,
+     "thickness": 0.2,
+     "material": "shaft-light"
     }
    ]
   },
@@ -1646,7 +1934,7 @@
    "shapes": [
     {
      "type": "plate",
-     "name": "crankWeb",
+     "name": "rearWeb",
      "plane": "cross",
      "spool": "crank",
      "s": 0.95,
@@ -1663,28 +1951,72 @@
        450
       ],
       [
-       1.0,
-       0.4
+       1.05,
+       0.5
       ],
       [
-       1.5,
-       -0.7
+       1.15,
+       -0.6
       ],
       [
        "arc",
        0,
        0,
-       3.2,
-       112,
-       248
+       2.6,
+       128,
+       232
       ],
       [
-       -1.5,
-       -0.7
+       -1.15,
+       -0.6
       ],
       [
-       -1.0,
-       0.4
+       -1.05,
+       0.5
+      ]
+     ]
+    },
+    {
+     "type": "plate",
+     "name": "frontWeb",
+     "plane": "cross",
+     "spool": "crank",
+     "s": -0.95,
+     "thickness": 0.7,
+     "bevel": 0.08,
+     "material": "forged",
+     "outline": [
+      [
+       "arc",
+       0,
+       2.1,
+       0.85,
+       270,
+       450
+      ],
+      [
+       1.05,
+       0.5
+      ],
+      [
+       1.15,
+       -0.6
+      ],
+      [
+       "arc",
+       0,
+       0,
+       2.6,
+       128,
+       232
+      ],
+      [
+       -1.15,
+       -0.6
+      ],
+      [
+       -1.05,
+       0.5
       ]
      ]
     },
@@ -1694,43 +2026,71 @@
      "spool": "crank",
      "at": [
       2.1,
-      0.12,
+      0,
       0
      ],
      "radius": 0.5,
-     "length": 1.2,
+     "length": 2.3,
      "sides": 36,
      "material": "polished"
     },
     {
      "type": "lathe",
-     "name": "crankShaft",
+     "name": "rearShaft",
      "spool": "crank",
      "material": "shaft-light",
      "profile": [
       [
        0,
-       0.5
+       1.2
       ],
       [
        0.7,
-       0.5
+       1.2
       ],
       [
        0.7,
-       4.3
+       4.0
       ],
       [
-       0.5,
-       4.3
+       0.42,
+       4.0
       ],
       [
-       0.5,
-       6.0
+       0.42,
+       6.7
       ],
       [
        0,
-       6.0
+       6.7
+      ]
+     ]
+    },
+    {
+     "type": "lathe",
+     "name": "frontShaft",
+     "spool": "crank",
+     "material": "shaft-light",
+     "profile": [
+      [
+       0,
+       -3.75
+      ],
+      [
+       0.62,
+       -3.75
+      ],
+      [
+       0.7,
+       -3.67
+      ],
+      [
+       0.7,
+       -1.2
+      ],
+      [
+       0,
+       -1.2
       ]
      ]
     }
@@ -1749,36 +2109,36 @@
      "segments": 120,
      "profile": [
       [
-       0.5,
-       4.4
+       0.42,
+       5.15
       ],
       [
        1.2,
-       4.4
+       5.15
       ],
       [
        1.2,
-       4.8
+       5.55
       ],
       [
        4.0,
-       4.8
+       5.55
       ],
       [
        4.0,
-       4.4
+       5.15
       ],
       [
        4.9,
-       4.4
+       5.15
       ],
       [
        4.9,
-       5.6
+       6.35
       ],
       [
-       0.5,
-       5.6
+       0.42,
+       6.35
       ]
      ]
     }
@@ -2014,22 +2374,13 @@
       ],
       [
        0.36,
-       3.33
+       4.7
       ],
       [
        0,
-       3.33
+       4.7
       ]
      ]
-    },
-    {
-     "type": "gear",
-     "name": "inletGear",
-     "link": "camgears",
-     "end": "from",
-     "s": 1.75,
-     "thickness": 0.5,
-     "material": "drum-dark"
     },
     {
      "type": "cam",
@@ -2055,22 +2406,13 @@
       ],
       [
        0.36,
-       2.75
+       4.7
       ],
       [
        0,
-       2.75
+       4.7
       ]
      ]
-    },
-    {
-     "type": "gear",
-     "name": "exhaustGear",
-     "link": "camgears",
-     "end": "to",
-     "s": 1.75,
-     "thickness": 0.5,
-     "material": "drum-dark"
     }
    ]
   },
@@ -2541,19 +2883,19 @@
    "text": "Joins the piston to the crank.",
    "anchors": [
     [
-     1.345,
-     9.262,
-     74.5
+     0.672,
+     11.267,
+     57.6
     ],
     [
-     0.879,
-     10.993,
-     65.8
+     0.778,
+     10.84,
+     62.4
     ],
     [
-     2.821,
-     6.363,
-     82.7
+     0.573,
+     11.694,
+     51.1
     ]
    ]
   },
@@ -2601,7 +2943,7 @@
   },
   {
    "part": "cams",
-   "text": "Turning at half the crank's speed, they push the valves open.",
+   "text": "A chain turns them at half the crank's speed, and they push the valves open.",
    "anchors": [
     [
      1.297,
@@ -3415,7 +3757,7 @@
       "crank": 420,
       "hide": [
        "flywheel",
-       "timing-case",
+       "chain",
        "intake",
        "outlet",
        "gas"
@@ -3435,7 +3777,7 @@
       "crank": 240,
       "hide": [
        "flywheel",
-       "timing-case",
+       "chain",
        "intake",
        "outlet",
        "gas"
@@ -3455,7 +3797,7 @@
       "crank": 600,
       "hide": [
        "flywheel",
-       "timing-case",
+       "chain",
        "intake",
        "outlet",
        "gas"
@@ -3475,7 +3817,7 @@
       "crank": 60,
       "hide": [
        "flywheel",
-       "timing-case",
+       "chain",
        "intake",
        "outlet",
        "gas"
@@ -3581,6 +3923,37 @@
    "part": "flywheel"
   },
   {
+   "part": "chain",
+   "anchors": [
+    [
+     4.268,
+     8.3,
+     166.5
+    ],
+    [
+     4.26,
+     8.0,
+     167.0
+    ],
+    [
+     4.249,
+     7.6,
+     167.6
+    ],
+    [
+     4.987,
+     22.4,
+     146.3
+    ],
+    [
+     4.959,
+     22.0,
+     146.8
+    ]
+   ],
+   "name": "Timing chain"
+  },
+  {
    "part": "cylinder",
    "name": "Cooling fins",
    "anchors": [
@@ -3621,11 +3994,6 @@
    "part": "block",
    "shape": "caseWall",
    "name": "Crankcase"
-  },
-  {
-   "part": "cams",
-   "shape": "exhaustGear",
-   "name": "Cam gears"
   }
  ],
  "lens": {

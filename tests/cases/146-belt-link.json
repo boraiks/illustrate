@@ -1,7 +1,7 @@
 {
- "about": "a belt between two shafts",
+ "about": "a belt written as a link of its own kind",
  "base": "petrol-engine",
- "expect": "belts are not supported yet",
+ "expect": "a chain or a toothed belt round two or more wheels (chain)",
  "patch": [
   {
    "set": "links/timing",

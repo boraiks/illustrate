@@ -1,0 +1,10 @@
+{
+ "about": "a chain that lies round a wheel nobody drew",
+ "base": "petrol-engine",
+ "expect": "no wheel is drawn on 'cam-out'",
+ "patch": [
+  {
+   "delete": "parts/4/shapes/3"
+  }
+ ]
+}

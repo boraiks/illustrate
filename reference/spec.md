@@ -436,36 +436,36 @@ Kept current each round.
 
 - Draws well: machines built round one axis, lying down (engines, turbines, fans, pumps, motors, dryers, drills, vacuum cleaners), standing (blenders, kettles, mixers, grinders) or hanging (a ceiling fan), with blades in a casing or in the open; see-through jars and tanks with liquid and loose pieces inside; round hulls with rooms, opened by windows (a submarine).
 - Draws organs, joints and bones cut open (see Tissue and limbs), and things that stand still (see A body that stands still).
-- Draws with `axes` and `links` (see Machines with more than one axis): one crank, rod and piston in one upright cylinder; cams with valves that slide along the cylinder, and an eccentric that moves a slide valve with steam on both sides of the piston; pairs of plain gears on parallel shafts, also in a machine that lies down (see Gears in a machine that lies down); a belt or chain only when it is hidden behind a cover. So: a petrol, diesel or gas engine with one cylinder, a steam engine with one upright cylinder and a slide valve, a piston pump. A piston that a hand moves needs no `axes`.
+- Draws with `axes` and `links` (see Machines with more than one axis): one crank, rod and piston in one upright cylinder; cams with valves that slide along the cylinder, and an eccentric that moves a slide valve with steam on both sides of the piston; pairs of plain gears on parallel shafts, also in a machine that lies down (see Gears in a machine that lies down); a chain or a toothed belt round two or more wheels, driven by the crank. So: a petrol, diesel or gas engine with one cylinder, a steam engine with one upright cylinder and a slide valve, a piston pump. A piston that a hand moves needs no `axes`.
 - Draws boxy machines (see Machines that are not round) from plates: a toaster, a radio, a door chime. Their edges are plain; there is no automatic detail for them beyond screws and grips.
 - Draws roughly: parts off the axis (handles, feet, knobs, spouts, brackets) as plates, paths and small shapes; flattened nozzles; a lever or a latch as one piece that shifts or tips between two positions (`move`), not as a linkage that passes motion on.
 - Draws nearly any other physical thing from solids placed by x, y and z (see Solids in space): a camera, a lock, a stapler, a loudspeaker, with parts that swing on hinges and slide any way.
-- Not supported in a file described round one axis, and refused there: several cylinders; engines with a swinging rotor; belts and chains in view; bevel, worm, planetary and shifting gears; clockwork (escapements, pendulums, balance wheels); the bodies of cars and other vehicles; locks, sewing machines and typewriters (levers and linkages); printers, washing machines and dishwashers.
+- Not supported in a file described round one axis, and refused there: several cylinders; engines with a swinging rotor; conveyors, chain hoists and belts that no crank drives; bevel, worm, planetary and shifting gears; clockwork (escapements, pendulums, balance wheels); the bodies of cars and other vehicles; locks, sewing machines and typewriters (levers and linkages); printers, washing machines and dishwashers.
 - Cannot work out by itself: linkages (rods and levers that move one another, other than crank, rod and piston), rocker arms, a spring that bends or stands across the machine, shafts at a slant, a drum on a horizontal axis with water at the bottom, whole people, animals and figures, ideas, and motion other than turning round an axis, a part that goes between two places, a turned shape, a limb or a body that swells, a valve, what the links above drive, liquids moving and pieces carried by them.
 - At the edge: say in one sentence what the page leaves out, and never fake a shape. Whole people, animals and ideas are not drawn.
 
 ## Machines with more than one axis
 
-An engine is not built round one line: its crank lies across the cylinder and its cams lie beside it. Such a machine names further `axes`, says with `links` how one thing moves another, and names in `cycle` the crank that everything is timed by. You give sizes and timing; the build works out every motion, the outline of every cam and tooth, and turns the crank through a whole cycle to see that nothing runs through anything else. `examples/petrol-engine.json` is the worked example.
+An engine is not built round one line: its crank lies across the cylinder, its cams beside it. It names further `axes`, says with `links` how one thing moves another, and in `cycle` names the crank that times it all. You give sizes and timing; the build works out every motion and the outline of every cam and tooth, and turns the crank through a cycle to see that nothing runs through anything else. `examples/petrol-engine.json` is the worked example.
 
 - The machine stands upright (`"orientation": "upright"`, required with `axes`; the one exception is the next section). The main axis is the cylinder's; the crank's axis crosses it lower down.
 - **Angles** are the crank's, in degrees: 0 is the piston at the top at the start of the cycle. A four-stroke engine sucks from 0 to 180, squeezes to 360, burns to 540 and blows out to 720. The page shows the crank from its end, turning clockwise with `"toward": 180` and `"dir": 1`.
 - **`axes`**: `{"at": [r, s, phi], "toward": 180}` is a shaft seen end on, its own s growing away from the reader; `"toward": "along"` is a line up the machine beside the main axis, for a valve. Seen end on, a shape's phi runs like a clock: 0 up, 90 right.
-- **Where a shape belongs**: `about` an axis (it stands still: a bearing, a valve seat), a `spool` whose own `axis` is that shaft (it turns: crank, cam, gear, flywheel), or `rides` a link (it goes with the piston, the rod, or the valve). A shape has only one of them; without any it stands on the main axis as always.
+- **Where a shape belongs**: `about` an axis (it stands still: a bearing, a valve seat), a `spool` whose own `axis` is that shaft (it turns: crank, cam, gear, flywheel), or `rides` a link (it goes with the piston, the rod, or the valve). A shape has only one of them; without any it stands on the main axis.
   - `"rides": "piston"`: s = 0 is the piston's pin. `"rides": "piston.rod"`: a cross plate whose [0, 0] is the crankpin and [0, rod] the piston's pin. `"rides": "inlet"`: along the valve's own axis, as it stands when shut.
-- **`links`**: a `slider` (crank, throw, rod, the cylinder it runs in), a `follower` (a cam and its valve), `gears` (two plain gears on parallel shafts), and `timing` (a belt or chain hidden behind a drawn cover, which is never drawn itself).
-- **Shapes of links**: `cam`, `roller` and `gear` take their outline from their link; `charge` is the gas in the cylinder, `spark` the flash at the plug; a `coil` with `squeeze` is a valve's spring.
-- **The cut** is one flat plane through the cylinder and the shafts seen end on: one layer `[-90, 90]`. The cylinder is an ordinary turned shape with that `layer`; blocks, cases, pipes and the piston name it as `clip` and get a true section face. Leave the crank, the rod, the valves and the cams whole, as books do (a slide valve is the exception: cut, it shows its hollow). What is let into a block (a `bore` pipe, a seat, a guide) opens the block by itself.
+- **`links`**: a `slider` (crank, throw, rod, the cylinder it runs in), a `follower` (a cam and its valve), `gears` (two plain gears on parallel shafts), `chain` (a chain or belt round a wheel on each shaft; `--table chain`), and `timing` (a drive hidden behind a labelled cover).
+- **Shapes of links**: `cam`, `roller`, `gear` and `chain` take their outline from their link; `charge` is the gas in the cylinder, `spark` the flash at the plug; a `coil` with `squeeze` is a valve's spring.
+- **The cut** is one flat plane through the cylinder and the shafts seen end on: one layer `[-90, 90]`. The cylinder is a turned shape with that `layer`; blocks, cases, pipes and the piston name it as `clip` and get a true section face. Leave the crank, the rod, the valves and the cams whole (a slide valve is the exception: cut, it shows its hollow). What is let into a block (a `bore` pipe, a seat, a guide) opens the block by itself.
 - **Quantities**: `cycle` follows the crank, for a flow that runs only while its valve is open, a spark, or a pressure gauge. Multiply it by one that is 1 while the machine runs.
 - **Steps**: `crank` is the stretch of the turn a step tells, `moment` the angle its thumbnail and close-up are checked at. Marks take `by`, so that an arrow shows only in its own stroke.
 - <!-- guide: - -->**The hand**: `motion.hand` on the crank's spool lets the reader turn the engine slowly while it is off.<!-- /guide -->
-- **`"kind": "turn"`** in `cycle` is for a machine whose every turn is alike (a steam engine, a pump, a press): all angles then run from 0 to 360, and a cam sits on the crank's own shaft or on one that turns as fast.
-- **Along a shaft**: a shape on a shaft's axis is placed by its s along that axis, measured from the axis's `at` point, growing the way `toward` points. The webs stand at s = 0.7 and -0.7, the flywheel at s = -4.2, the eccentric at 4.2: that is how things get beside one another. `phi` 0 of a shape on a `spool` is where it stands at crank angle 0; the crank's pin is at `[throw, 0, 0]`.
+- **`"kind": "turn"`** in `cycle` is for a machine whose every turn is alike (a steam engine, a pump): all angles then run from 0 to 360, and a cam sits on the crank's own shaft or on one that turns as fast.
+- **Along a shaft**: a shape on a shaft's axis is placed by its s along that axis, measured from the axis's `at` point, growing the way `toward` points. The webs stand at s = 0.7 and -0.7, the flywheel at s = -4.2, the eccentric at 4.2. `phi` 0 of a shape on a `spool` is where it stands at crank angle 0; the crank's pin is at `[throw, 0, 0]`.
 - <!-- guide: - -->**What a follower can do**: rest, rise by `lift` between `opens` and `closes`, rest again, once in a cycle. It is open for at least 20 degrees and at most three quarters of the cycle (270 degrees of a `turn`). It slides along the cylinder only, above its cam (it is pushed up) or below it (pushed down). It cannot be pulled or stop halfway.<!-- /guide --><!-- guide says: **A follower** rests, rises by `lift` between `opens` and `closes`, and rests again, once in a cycle; it slides along the cylinder only, above or below its cam. -->
-- **An eccentric** is a follower that never rests: a round disc set off the middle of its shaft turns inside a ring, and the ring's rod moves the valve evenly up and down. Give `rod` and `highest` instead of `opens`, `closes` and `roller`; `base` is the disc's radius (half the travel, plus the shaft's radius, plus some metal), `lift` the whole travel. The disc is a `cam` shape with that link; the ring and its rod are one cross plate with `"rides": "valve.rod"`, [0, 0] being the disc's middle and [0, rod] the valve's pin. What rides the valve is drawn as it stands in the **middle** of its travel.
+- **An eccentric** is a follower that never rests: a round disc set off the middle of its shaft turns inside a ring, and the ring's rod moves the valve up and down. Give `rod` and `highest` instead of `opens`, `closes` and `roller`; `base` is the disc's radius (half the travel, plus the shaft's radius, plus some metal), `lift` the whole travel. The disc is a `cam` shape with that link; the ring and its rod are one cross plate with `"rides": "valve.rod"`, [0, 0] being the disc's middle and [0, rod] the valve's pin. What rides the valve is drawn as it stands in the **middle** of its travel.
 - <!-- guide: - -->**Labels on moving parts**: a line rides with its part. The build looks for points from which it stays clear through the whole turn, and moves a label to another place when it may (leave `slot` out); it names the two labels when nothing helps.<!-- /guide -->
 - <!-- guide: - -->**The magnifier's line** goes to the spot of the close-up or to a visible point of one of the parts in the step's `zone`, never to a part that moves away. Put one part that stands still into the zone (the frame, the cylinder), else the line can be left out.<!-- /guide -->
-- <!-- guide: - -->**What the build refuses**, each with the numbers to change: a rod too short for its crank or leaning more than 30 degrees; a piston wider than its cylinder, or leaving it at the top or the bottom of its travel; gears whose shafts are not a tooth's mesh apart; a cam that is not over its valve, or whose roller cannot follow it; an eccentric whose disc does not cover its shaft; a camshaft that does not turn once in a cycle; valves that open or a spark that fires at the wrong time of a four-stroke engine; any two parts that meet anywhere in the cycle.<!-- /guide -->
+- <!-- guide: - -->**What the build refuses**, each with the numbers to change: a part that moves with nothing drawn to move it (a shaft without its wheel or chain, a valve without its cam, a crank without its pin, a hidden drive that no label names); a chain that runs askew or does not lie round one of its wheels; a rod too short for its crank or leaning more than 30 degrees; a piston wider than its cylinder, or leaving it at the top or the bottom of its travel; gears whose shafts are not a tooth's mesh apart; a cam that is not over its valve, or whose roller cannot follow it; an eccentric whose disc does not cover its shaft; a camshaft that does not turn once in a cycle; valves that open or a spark that fires at the wrong time of a four-stroke engine; any two parts that meet anywhere in the cycle.<!-- /guide -->
 
 ### A second example: an upright steam engine
 
@@ -529,7 +529,7 @@ A drill or an electric screwdriver has a fast motor and a slow shaft, with gears
 - The `rotor` needs its `axis` too, though that is the main one. The second spool has no speed: the gears give it.
 - **What turns names its `spool` and nothing else**; its r, s and phi are then measured from that spool's shaft (a chuck and a bit at r = 0 stand on the slow shaft). **What stands still round the second shaft** (the bush) names the axis with `about`. A shape with both is refused.
 - What drives what in `cycle`: `crank` is the motor's spool, though it is no crank; `"kind": "turn"`.
-- A machine lies down with `axes` only when every one is `"toward": "along"` and every link is `gears`. With a crank, a cam or a hidden belt it has to stand.
+- A machine lies down with `axes` only when every one is `"toward": "along"` and every link is `gears`. With a crank, a cam, a chain or a hidden belt it has to stand.
 - Labels of turning parts far from the axis (jaws, a chuck) may find no line that stays clear all the way round: make them small labels under `names`.
 
 ## A handle cut open
@@ -563,7 +563,7 @@ A hand mixer: two beaters on shafts of their own turn opposite ways, driven thro
  "cut": {"layers": {"case": [-85, 35], "bowl": [-80, 30]}},
  "axes": {"left": {"at": [1.15, 0, -90], "toward": "along"}, "right": {"at": [1.15, 0, 90], "toward": "along"}},
  "spools": {"left": {"speed": "spin", "max": 1.6, "dir": 1, "axis": "left"}, "right": {"axis": "right"}},
- "links": {"pair": {"type": "gears", "from": "left", "to": "right", "teeth": [20, 20], "module": 0.115}},
+ "links": {"pair": {"type": "gears", "from": "left", "to": "right", "teeth": [20, 20], "module": 0.115, "behind": "gears"}},
  "cycle": {"crank": "left", "kind": "turn"},
  "body": [
   {"type": "revolve", "name": "deck", "profile": [[0, 10.85], [2.95, 10.85], [2.95, 11.1], [0, 11.1]], "layer": "case", "material": "casing"},
@@ -596,7 +596,7 @@ A hand mixer: two beaters on shafts of their own turn opposite ways, driven thro
 - Six parts come instead, with these ids, and the lists above as their `shapes`: `body` ("Body"), `motor` ("Motor"), `gears` ("Gear case"), `beaters` ("Beaters"), `bowl` ("Bowl"), `cream` ("Cream").
 - `labels`: `motor`, `gears`, `beaters`, `bowl`, `cream`. `names`: `{"part": "body", "shape": "grip", "name": "Handle"}`, the same with `cord` ("Power cord"). The knob `dial` is the page's own control, `motion.drive`: call both "Speed" (the name goes over the lever), and give the knob no small label.
 - The steps' `zone`s: `["motor", "gears"]` with `"look": ["motor", "gears"]` in its `lens`, so that the close-up shows them joined; `["gears", "beaters"]`; `["beaters"]`; `["beaters", "cream"]`.
-- The link `pair` gives the second beater its turn, the other way round; its wheels are not drawn. The distance between the shafts is module x (sum of the teeth) / 2: here 2.3, twice the `r` of each axis. The motor sits on the shelf `deck`, the gear case hangs from it, and both shafts end inside the case.
+- The link `pair` gives the second beater its turn, the other way round; its wheels are not drawn, and `behind` names the case that hides them. The distance between the shafts is module x (sum of the teeth) / 2: here 2.3, twice the `r` of each axis. The motor sits on the shelf `deck`, the gear case hangs from it, and both shafts end inside the case.
 
 ## Pictures
 
@@ -691,7 +691,7 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 | `materials` | object | none | named materials (a role plus decorations) |
 | `spools` | object | none | turning groups |
 | `axes` | object of 1 to 12 | none | further axes beside the main one, for a machine with a crank (see Machines with more than one axis) |
-| `links` | object | none | how one thing moves another: slider, follower, gears, timing |
+| `links` | object | none | how one thing moves another: slider, follower, gears, chain, timing |
 | `cycle` | object | required with links | the crank everything is timed by |
 | `motion` | object | none | the control and the quantities |
 | `likeness` | object | required for an organ | what the real thing is known by: parts that must be seen on the opening page, and proportions the build measures. See Likeness |
@@ -792,13 +792,13 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 | `speed` | quantity name | required | how fast it turns (0..1 of max) |
 | `max` | number 0.01..5 | required | turns per second at speed 1 |
 | `dir` | 1 or -1 | required | turning direction |
-| `axis` | axis name | the main axis | it turns on this axis; a spool that a gears or timing link drives has only this key |
+| `axis` | axis name | the main axis | it turns on this axis; a spool that a gears, chain or timing link drives has only this key |
 
 ```json
 {"fan": {"speed": "spin", "max": 1.2, "dir": 1}}
 ```
 
-### spools.NAME that a gears or timing link drives
+### spools.NAME that a gears, chain or timing link drives
 
 | key | type and range | default | meaning |
 |---|---|---|---|
@@ -877,9 +877,24 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 | `to` | spool name | required | the driven gear's; it turns the other way |
 | `teeth` | [8..160, 8..160] | required | their numbers of teeth set the speeds |
 | `module` | number | required | the size of a tooth: distance between the shafts = module x (sum of the teeth) / 2 |
+| `behind` | part id | none | a closed gear case that hides both wheels: then draw neither, let the case reach both shafts, and give it a label |
 
 ```json
 {"type": "gears", "from": "cam-in", "to": "cam-out", "teeth": [22, 22], "module": 0.14091}
+```
+
+### links.NAME chain (a chain or a toothed belt round two or more wheels)
+
+| key | type and range | default | meaning |
+|---|---|---|---|
+| `type` | "chain" | required |  |
+| `from` | spool name | required | the driving wheel's shaft |
+| `to` | list of 1 to 5 spool names | required | the shafts it turns, all the same way round; it lies round the outside of all its wheels |
+| `teeth` | [8..160, ...] | required | of the driving wheel, then of each wheel in `to`: twice the teeth, half the speed |
+| `module` | number | required | the size of a tooth: a wheel's radius = module x teeth / 2 |
+
+```json
+{"type": "chain", "from": "crank", "to": ["cam-in", "cam-out"], "teeth": [10, 20, 20], "module": 0.132}
 ```
 
 ### links.NAME timing (a drive hidden behind a cover)
@@ -891,7 +906,7 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 | `to` | spool name | required |  |
 | `ratio` | 0.05..20 | required | turns of `to` for one turn of `from`; 0.5 for a four-stroke camshaft |
 | `dir` | 1 or -1 | 1 | the way it turns |
-| `behind` | part id | required | the drawn case the belt or chain runs in: it is never drawn itself |
+| `behind` | part id | required | the drawn case the belt or chain runs in: it reaches both shafts and has a label or a small name. Where the cut can show the drive, write a chain link instead |
 
 ```json
 {"type": "timing", "from": "crank", "to": "cam-in", "ratio": 0.5, "behind": "timing-case"}
@@ -1174,6 +1189,7 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 | `hinge` | {at, toward} | required with swing | a point of the line it turns about, and the way that line points |
 | `slide` | [x, y, z] | none | moves this far |
 | `turns` | turns a second, -5..5 | none | goes round and round about the hinge, without a jump; a motion of its own, beside others in a list |
+| `source` | 1 to 6 words | none | with turns or follows: what moves it out of sight (a second motor, the wind) |
 | `on` | true | false | with swing and when: goes on from where it stands when the round begins again |
 | `sways` | 1..12 | none | to and fro so many times a round, `swing` or `slide` to each side |
 | `meshes` | part id | none | driven by the teeth of that part's gear, crown or worm; stands alone |
@@ -1996,8 +2012,8 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 |---|---|---|---|
 | `type` | "gear" | required |  |
 | `name` | text | partid-N |  |
-| `link` | gears link | required | teeth, size and mesh come from the link |
-| `end` | "from" or "to" | required | which gear of the pair |
+| `link` | gears or chain link | required | teeth, size and mesh come from the link |
+| `end` | "from" or "to"; of a chain, a spool name | required | which gear of the pair, or the shaft that this wheel of the chain sits on |
 | `s` | number | required | its middle, along its own axis; the same for both when their axes start side by side |
 | `thickness` | number | required |  |
 | `inner` | number | 0 | radius of the hole |
@@ -2006,6 +2022,22 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 
 ```json
 {"type": "gear", "link": "camgears", "end": "from", "s": 1.75, "thickness": 0.5, "material": "drum-dark"}
+```
+
+### shape: chain (a chain or a toothed belt)
+
+| key | type and range | default | meaning |
+|---|---|---|---|
+| `type` | "chain" | required |  |
+| `name` | text | partid-N |  |
+| `link` | chain link | required | its way round the wheels and its speed come from the link; the wheels are `gear` shapes with the same link |
+| `s` | number | required | its middle, along the driving shaft's axis: one plane for the chain and all its wheels |
+| `width` | number | required | across the chain |
+| `material` | material or role | required | rubber makes it a belt |
+| `loose` | a reason in words | none | see revolve |
+
+```json
+{"type": "chain", "link": "timing", "s": 4.4, "width": 0.5, "material": "shaft-light"}
 ```
 
 ### shape: charge (the gas in a cylinder)

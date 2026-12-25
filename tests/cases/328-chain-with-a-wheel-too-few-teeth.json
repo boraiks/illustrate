@@ -1,0 +1,14 @@
+{
+ "about": "a chain with a number of teeth for one wheel only",
+ "base": "petrol-engine",
+ "expect": "the numbers of teeth of the driving wheel",
+ "patch": [
+  {
+   "set": "links/timing/teeth",
+   "value": [
+    10,
+    20
+   ]
+  }
+ ]
+}

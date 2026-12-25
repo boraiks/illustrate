@@ -9,7 +9,7 @@ import re
 import moves as MV
 
 LINKS = ("meshes", "belt", "follows", "steps", "rests", "pinned", "sways")
-KEYS = {"meshes": {"meshes"}, "belt": {"belt"}, "follows": {"follows", "ratio", "radius", "hinge", "slide", "_axis"}, "steps": {"steps", "teeth", "stroke", "hinge"},
+KEYS = {"meshes": {"meshes"}, "belt": {"belt"}, "follows": {"follows", "ratio", "radius", "hinge", "slide", "source", "_axis"}, "steps": {"steps", "teeth", "stroke", "hinge"},
         "rests": {"rests", "slide", "swing", "hinge"}, "pinned": {"pinned", "slide", "hinge"}, "sways": {"sways", "swing", "slide", "hinge"}}
 GRID = 160
 

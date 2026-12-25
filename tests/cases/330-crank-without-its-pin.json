@@ -1,0 +1,15 @@
+{
+ "about": "a rod that goes round with a crank it is not joined to",
+ "base": "petrol-engine",
+ "expect": "the crank has no pin",
+ "patch": [
+  {
+   "set": "parts/7/shapes/2/at",
+   "value": [
+    1.2,
+    0,
+    0
+   ]
+  }
+ ]
+}

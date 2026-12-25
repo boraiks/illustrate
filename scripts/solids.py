@@ -106,6 +106,8 @@ class Node:
         self.key = sh["_mech"][1] if sh.get("_mech") else None
         if self.key and not self.key.startswith("about "):
             self.spool = self.key           # carried like a turning part, wherever it goes
+        if sh.get("runs"):
+            self.spool = "about a chain"    # held by the wheels it goes round, not by the case
         self.loop = None                    # a turned solid's section, for exact comparison of two turned solids
         self.near = None                    # a quicker answer to "is this point so near?" (free.nodes)
         self.legs = None                    # a pipe's straight pieces with their boxes: most points are far from most of them

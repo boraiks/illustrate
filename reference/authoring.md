@@ -62,7 +62,7 @@ An engine with one cylinder is built from the crank outward. Read `reference/spe
 4. **Head**: a block (a cross `plate` about an axis through the middle, clipped), two bored pipes let into it that end above the valves, a seat ring and a guide for each valve. The stem needs the guide: without it the build says that it runs through the block.
 5. **Valves**: head, stem, cap, roller and spring all `ride` the valve's link. Put the cam's axis on the valve's line. The height of the cam follows: valve tip + roller + base circle.
 6. **Timing** for a petrol engine: inlet opens about 10 degrees before 0 and closes about 40 after 180; exhaust opens about 40 before 540 and closes about 10 after 720; the spark comes 10 to 25 degrees before 360. These overlaps are real, and the reader sees them.
-7. **Drive the camshafts** at half the crank's speed: `timing` behind a drawn case, then `gears` from one cam to the other if there are two.
+7. **Drive the camshafts** at half the crank's speed, in view: a `chain` round a wheel on each shaft, twice the teeth on the cams.
 8. **Colour as the books do**: block and cylinder grey (`casing`), the moving set in one warm colour (`forged` crank and rod), a bright piston and bright valves, cut faces left to the page. One painted cover is enough.
 9. **Steps** are the strokes, in a child's words: suck, squeeze, bang, blow. Give each its `crank` stretch and a `moment` in which its valve is well open or its flame is burning.
 10. **Say what is left out**: the intro or a box tells that most cars have several cylinders.

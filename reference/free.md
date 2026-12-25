@@ -109,7 +109,7 @@ A part `move`s as one piece. Say how far, about what, and when:
 |---|---|---|
 | **teeth** | `{"meshes": "great"}`, the part whose wheel touches one of its own | finds the pair, takes speed and direction from the teeth, sets them into the gaps; says where to put a wheel that does not meet |
 | **a belt or a chain** | `{"belt": "drive-belt"}`, the solid | takes the speed from the radii |
-| **another wheel, not shown how** | `{"follows": "minute", "ratio": 0.0833}` | turns it so many times as fast, below 0 the other way; about the same line, or its own `hinge` |
+| **another wheel, not shown how** | `{"follows": "minute", "ratio": 0.0833}`; if they do not touch, add `"source": "hidden gears"` | turns it so many times as fast, below 0 the other way; about the same line, or its own `hinge` |
 | **a rack; a drum with a cord** | `{"follows": "rack", "radius": 2, "hinge": {...}}`; `{"follows": "drum", "slide": [0, -4, 0]}` | rolls the wheel along; lets it down 4 for each turn |
 | **a crank through a rod** | `{"pinned": "con-rod", "slide": [0, 1, 0]}`, or `"hinge"` for a rocker | keeps the rod as long as it is, and moves the piston or the rocker to where its end must be |
 | **the outline it lies on** | `{"rests": "cam", "slide": [0, 2, 0]}`, or `"swing": 20` with a `hinge` | lifts it only as far as the other pushes it, 2 at most |
@@ -136,8 +136,8 @@ A part `move`s as one piece. Say how far, about what, and when:
   Each tooth goes with the pins beside it, at its own moments. `"soft": true` lifts and lets down: hammers, keys, valves.
 - **Crank and rod**: the rod stands in a part that does not move, `"form": "rod", "name": "con-rod", "from": [the crank's pin], "to": [the piston's pin], "ends": {"from": "crank", "to": "piston"}`; the crank `turns`, the piston is `pinned`. A rocker with a second rod drives the next one.
 - **A follower** is written where it lies when nothing lifts it: a pin at the bottom of its chamber, a pawl in a gap. Pins that ride a key are a part each, `{"rests": "blade", "slide": [0, 3, 0]}`; each driver pin rests on its key pin, each spring has its end on a driver. A part turned out of the way carries nothing: the follower stays as it was.
-- **A thread, a cord, a wire that follows**: a `tube` whose points may sit on moving parts: `"path": [[7, 17, 0], {"at": [-10, 12, 4], "on": "lever"}, {"at": [-9, 4, 0], "on": "needle"}, [-9, 0, 0]]`. It is laid anew through them all the time and may grow longer.
-- **A belt**: `{"form": "belt", "name": "drive-belt", "toward": "right", "width": 0.5, "around": [{"at": [15, 2, -1], "radius": 0.6, "on": "motor-shaft"}, {"at": [15, 11, 0], "radius": 1.6, "on": "upper-shaft"}]}`, the driving wheel first; it is seen to run.
+- **A thread, a cord, a wire that follows**: a `tube` whose points may sit on moving parts: `"path": [[7, 17, 0], {"at": [-10, 12, 4], "on": "lever"}, {"at": [-9, 4, 0], "on": "needle"}, [-9, 0, 0]]`. It follows them and may grow longer.
+- **A belt**: `{"form": "belt", "name": "drive-belt", "toward": "right", "width": 0.5, "around": [{"at": [15, 2, -1], "radius": 0.6, "on": "motor-shaft"}, {"at": [15, 11, 0], "radius": 1.6, "on": "upper-shaft"}]}`, the driving wheel first.
 - A wheel that `turns` and drives a rod, a follower, a comb or a step makes whole turns in a round.
 
 ### What glows, browns or melts
@@ -158,7 +158,7 @@ A **liquid that stands** in a round vessel is a shape of another type, described
 
 ### The story
 
-One thread that the reader can follow with a finger:
+One thread that a finger can follow:
 
 | thread | things | the steps |
 |---|---|---|
@@ -177,11 +177,11 @@ A reader must know the thing before reading a word. Before you write, answer: wh
 {"likeness": {"size": [13, 10, 14], "knownBy": ["barrel", "hump", "button", "front-lens"]}}
 ```
 
-`size` is the real thing's [x, y, z] in any unit, with all that you draw but what is `loose` (a spool on its pin counts); the build says what is too tall or too short. Take it from a section drawing or a data sheet, not from memory. `knownBy` names three to eight parts or shapes that must be seen on the opening page.
+`size` is the real thing's [x, y, z] in any unit, with all that you draw but what is `loose` (a spool on its pin counts); the build says what is too tall or too short. Take it from a section drawing or data sheet, not from memory. `knownBy` names three to eight parts or shapes that must be seen on the opening page.
 
 ### Detail
 
-A few large bare solids look like a toy: 40 to 100 pieces, most from a `repeat`, look real. Go over every large surface and ask what the real one has there:
+A few large bare solids look like a toy: 40 to 100 pieces, most from a `repeat`, look real. Ask of every large surface what the real one has there:
 
 - on the outside: a grip or a rubber band, a dial with notches (a `gear` with many low teeth), buttons, a seam (a thin band 0.05 proud of the wall), feet, a strap lug, screws (a `rod` with a thin slot across it);
 - numbers and letters, one solid for a whole dial, `at` on its face (`--table figures`): `{"form": "figures", "at": [0, 0, 3.2], "text": [0, 10, 20, 30, 40, 50], "radius": 4, "size": 0.9, "marks": {"every": 10, "off": 1, "size": 0.6}}`;

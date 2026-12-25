@@ -4,8 +4,12 @@
  "expect": "exactly once",
  "patch": [
   {
-   "set": "links/timing/ratio",
-   "value": 1
+   "set": "links/timing/teeth",
+   "value": [
+    10,
+    10,
+    10
+   ]
   }
  ]
 }

@@ -1,0 +1,11 @@
+{
+ "about": "a pair of gears of which the driving one is left out",
+ "base": "electric-drill",
+ "expect": "no wheel is drawn on",
+ "patch": [
+  {
+   "set": "parts/3/shapes/0/end",
+   "value": "to"
+  }
+ ]
+}

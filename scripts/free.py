@@ -8,6 +8,7 @@ import math
 import re
 import sys
 
+import drivers as DR
 import expand as EX
 import forms as FM
 import gearing as GE
@@ -724,6 +725,7 @@ def expand(R, d, check_keys):
         return False
     solids, called, twice, n0 = [], {}, {}, len(R.errors)
     GE.shift(R, d)
+    DR.begun(R, d, way)
     GE.mesh(R, d, sys.modules[__name__])
     for i, p in enumerate(d["parts"]):
         for j, sh in enumerate(p.get("shapes") or [] if isinstance(p, dict) and isinstance(p.get("shapes"), list) else []):
@@ -975,7 +977,7 @@ def motion_of(R, path, mv, S, check_keys, row=None, geo=None):
     what a motion that comes from another part asks for (gearing.compiled)"""
     if any(k in mv for k in GE.LINKS):
         return GE.compiled(R, path, mv, S, sys.modules[__name__], row, geo)
-    if not check_keys(R, path, mv, {"by", "when", "swing", "hinge", "slide", "turns", "on"}, set()):
+    if not check_keys(R, path, mv, {"by", "when", "swing", "hinge", "slide", "turns", "on", "source"}, set()):
         return None
     if "on" in mv and (mv["on"] is not True or "swing" not in mv or "slide" in mv or "when" not in mv):
         R.err(path + "/on", "\"on\": true lets a `swing` with a `when` go on from where it stands when the round begins again", "{\"when\": [[0, 0], [1, 1]], \"swing\": 90, \"on\": true, \"hinge\": {...}}: a quarter turn further in every round.")

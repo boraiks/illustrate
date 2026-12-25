@@ -1530,7 +1530,7 @@ def main():
         n = sum(x.startswith("=") for x in names) + 40
         lines, bare = [ex.submit(one, x) for x in names[:n]], [ex.submit(build_one, (x, {"names": None})) for x in NAMED]
         ready = dict([(x[1:] + "{}", r.result()[3]) for x, r in zip(names, lines) if x.startswith("=")] + [r.result() for r in bare])
-        longer = [ex.submit(aside, (t, ready)) for t in ("word_tests", "link_tests", "rod_tests", "face_tests", "height_tests", "starter_tests", "quote_tests", "name_tests", "lens_gate_tests", "window_tests", "line_tests", "runtime_checks", "mech_tests", "turning_tests", "change_tests", "follow_tests", "steam_tests", "closeup_tests", "surround_tests", "hidden_tests", "system_tests", "still_tests", "tissue_tests", "body_tests", "free_tests", "flesh_tests", "forms_tests", "face_and_draft_tests", "position_tests")]
+        longer = [ex.submit(aside, (t, ready)) for t in ("word_tests", "link_tests", "rod_tests", "face_tests", "height_tests", "starter_tests", "quote_tests", "name_tests", "lens_gate_tests", "window_tests", "line_tests", "runtime_checks", "mech_tests", "driver_tests", "turning_tests", "change_tests", "follow_tests", "steam_tests", "closeup_tests", "surround_tests", "hidden_tests", "system_tests", "still_tests", "tissue_tests", "body_tests", "free_tests", "flesh_tests", "forms_tests", "face_and_draft_tests", "position_tests")]
         lines += [ex.submit(one, x) for x in names[n:]]
         for line, bad, sets, _ in (r.result() for r in lines):
             print(line, flush=True)
@@ -1742,11 +1742,11 @@ def mech_tests():
     q = d["motion"]["quantities"]["sparks"]["points"]
     flash = [th for th in all_ if MX.table(q, th, 720) > 0.5]
     bad += say(330 <= sp < 360 and sp - 2 <= flash[0] <= sp + 5 and flash[-1] < 375 and sp <= min(s[0] for s in fire if s[1] == "fire") < 380, "the spark comes at %d degrees, just before the top, and the gas burns after it" % sp)
-    # the camshafts: half the crank's speed, against each other
+    # the camshafts: half the crank's speed, and with it, as a chain turns them
     ang = lambda key, th: math.degrees(math.atan2(*(lambda a, b: (a[0] - b[0], a[1] - b[1]))(MX.at(m.pose(key, th), (0, 0, 1)), MX.at(m.pose(key, th), (0, 0, 0)))))
     turned = lambda key: sum((ang(key, th + 1) - ang(key, th) + 180) % 360 - 180 for th in all_) / 720
     r = [turned("spool " + s) for s in ("crank", "cam-in", "cam-out")]
-    bad += say(abs(abs(r[1] / r[0]) - 0.5) < 1e-9 and abs(r[1] + r[2]) < 1e-9 and abs(abs(r[0]) - 1) < 1e-9, "the camshafts turn at half the crank's speed, one each way")
+    bad += say(abs(r[1] / r[0] - 0.5) < 1e-9 and abs(r[1] - r[2]) < 1e-9 and abs(abs(r[0]) - 1) < 1e-9, "the camshafts turn at half the crank's speed, both the way the crank turns")
     # cam and roller: never apart, never into each other
     gap = []
     for v in ("inlet", "exhaust"):
@@ -1757,9 +1757,29 @@ def mech_tests():
             o = MX.back(m.pose(cam, th), MX.at(m.pose(v, th), (0, m.roller_s(v), 0)))
             gap.append(min(SO.seg_d(o[0], o[2], a, b) for a, b in zip(ring, ring[1:] + ring[:1])) - ro)
     bad += say(max(abs(g) for g in gap) < 0.004, "each cam touches its roller all the way round (off by at most %.4f)" % max(abs(g) for g in gap))
+    # the chain: closed and evenly linked, round all three wheels, their teeth between its links when the page opens
+    c, run = m.links["timing"], MX.run_of(m, m.links["timing"])
+    L, F = run["links"], m.pose("about crank")
+    step = [math.dist(a, b) for a, b in zip(L, L[1:] + L[:1])]
+    bad += say(max(step) - min(step) < 0.02 * max(step) and abs(max(step) / (math.pi * c["module"]) - 1) < 0.02 and min(run["wrap"]) > 90, "the chain is closed, its %d links are alike, and it lies at least %d degrees round each wheel" % (len(L), min(run["wrap"])))
+    worst = 9.0
+    for i, w in enumerate(MX.wheels(c)):
+        rim = MX.rim_of(m, {"type": "gear", "link": "timing", "end": w})
+        W, rp, z = m.pose("spool " + w), c["teeth"][i] * c["module"] / 2, c["teeth"][i]
+        tips = [math.atan2(*[(a + b) / 2 for a, b in zip(rim[j], rim[j + 1])]) for j in range(2, len(rim), 6)]
+        for q in L:
+            q = MX.back(W, MX.at(F, (q[0], 0, q[1])))
+            if abs(math.hypot(q[0], q[2]) - rp) < 0.01 * rp:
+                worst = min(worst, min(abs((t - math.atan2(q[0], q[2])) / (2 * math.pi) * z - round((t - math.atan2(q[0], q[2])) / (2 * math.pi)) * z) for t in tips))
+    bad += say(worst > 0.4, "every link on a wheel lies between two teeth (at least %.2f of a tooth from each)" % worst)
+    page = next(s for p in engine["parts"] for s in p["shapes"] if s.get("runs"))
+    R_ = page["runs"]["runs"]
+    bad += say(abs(2 * math.pi * R_["r"] * R_["count"] / sum(math.dist(a, b) for a, b in zip(L, L[1:] + L[:1])) - c["teeth"][0]) < 0.05 and engine["links"]["timing-cam-in"] == engine["links"]["timing-cam-out"] | {"to": "cam-in"}, "one turn of the crank draws as many links along as its wheel has teeth")
     # gears: teeth between teeth
+    d = json.loads((ROOT / "examples" / "electric-drill.json").read_text(encoding="utf-8"))
+    engine_m, m = m, MX.Mech(d)
     g = [next(s for p in d["parts"] for s in p["shapes"] if s["type"] == "gear" and s["end"] == e) for e in ("from", "to")]
-    x = m.links["camgears"]
+    x = m.links["reduction"]
     rims = [MX.rim_of(m, s) for s in g]
     worst, near = 0.0, 9.0
     for th in range(0, 72, 1):
@@ -1770,7 +1790,9 @@ def mech_tests():
             near = min(near, ed)
             if ed < 9 and SO.poly_in(rims[0], u[0], u[1]):
                 worst = max(worst, ed)
-    bad += say(worst < 0.2 * x["module"] and near < 0.3 * x["module"], "the cam gears mesh: teeth overlap by at most %.4f and come within %.4f" % (worst, near))
+    bad += say(worst < 0.2 * x["module"] and near < 0.3 * x["module"], "the drill's gears mesh: teeth overlap by at most %.4f and come within %.4f" % (worst, near))
+    wheel, m = [[round(v, 5) for v in q_] for q_ in MX.rim_of(m, g[1])[::12]], engine_m
+    d = json.loads((ROOT / "examples" / "petrol-engine.json").read_text(encoding="utf-8"))
     # the rules for subjects that would have to be faked, by title
     no = ["V8 engine", "Four-cylinder petrol engine", "An engine with four cylinders", "Radial engine", "Conveyor belt", "Gearbox", "Differential", "Alarm clock", "Pocket watch", "Car", "How a racing car works", "City bus", "Steam locomotive", "Bicycle", "Chainsaw", "Wankel engine"]
     yes = ["V-2 rocket engine", "Turbofan jet engine", "The cooling fan of a car", "Water pump", "Clock radio", "Car vacuum cleaner", "Reduction gearbox", "Block heater"]
@@ -1782,8 +1804,7 @@ def mech_tests():
     # the page moves by its own copy of these laws: tests/parity-harness.html compares it with this file
     keys = ["piston", "piston.rod", "inlet", "exhaust", "spool crank", "spool cam-in", "spool cam-out"]
     want = {"example": "petrol-engine", "poses": {k_: {str(th): [round(v, 6) for M, t in [m.pose(k_, th)] for r_ in M for v in r_] + [round(v, 6) for v in m.pose(k_, th)[1]] for th in range(0, 720, 45)} for k_ in keys},
-            "rims": {"cam inlet": [[round(v, 5) for v in q_] for q_ in MX.rim_of(m, next(s for p in d["parts"] for s in p["shapes"] if s.get("name") == "inletCam"), 180)[::12]],
-                     "gear to": [[round(v, 5) for v in q_] for q_ in MX.rim_of(m, g[1])[::12]]}}
+            "rims": {"cam inlet": [[round(v, 5) for v in q_] for q_ in MX.rim_of(m, next(s for p in d["parts"] for s in p["shapes"] if s.get("name") == "inletCam"), 180)[::12]]}, "gear": {"example": "electric-drill", "link": "reduction", "to": wheel}}
     kept = HERE / "fixtures" / "engine-poses.json"
     if "--fixtures" in sys.argv:
         kept.write_text(json.dumps(want) + "\n", encoding="utf-8", newline="\n")
@@ -1793,12 +1814,75 @@ def mech_tests():
     return bad
 
 
+def driver_tests():
+    """every moving part has a driver: a drive that is hidden is told and reaches its shafts, and what turns by itself among
+    solids has a source"""
+    failed = 0
+
+    def say(ok, text, why=""):
+        nonlocal failed
+        failed += not ok
+        print(("PASS" if ok else "FAIL") + "  drivers: " + text + ("" if ok else ": %s" % (why,)))
+    load = lambda: json.loads((ROOT / "examples" / "petrol-engine.json").read_text(encoding="utf-8"))
+    quiet = lambda R: not R.errors and not R.warnings
+
+    def hidden(told, reaches=True):       # the two camshafts joined by gears, the drive from the crank behind a plain case
+        d = load()
+        P = {p["id"]: p for p in d["parts"]}
+        d["links"].pop("timing")
+        d["links"].update(timing={"type": "timing", "from": "crank", "to": "cam-in", "ratio": 0.5, "behind": "chain"}, camgears={"type": "gears", "from": "cam-in", "to": "cam-out", "teeth": [22, 22], "module": 0.14091})
+        P["cams"]["shapes"] += [{"type": "gear", "link": "camgears", "end": e, "s": 1.5, "thickness": 0.4, "material": "drum-dark"} for e in ("from", "to")]
+        P["chain"].update(name="Timing case", shapes=[{"type": "plate", "name": "plain-case", "plane": "cross", "about": "middle", "s": 4.5, "thickness": 0.5, "material": "casing", "outline": [[-3, 25], [3, 25], [2, 4 if reaches else 14], [-2, 4 if reaches else 14]]}])
+        d["systems"][1]["parts"].remove("chain")
+        d["names"] = [n for n in d["names"] if n["part"] != "chain"] + ([{"part": "chain", "anchors": [[4.8, 24.2, -145]], "name": "Timing case"}] if told else [])
+        return validate.validate(d)[0]
+    R = hidden(False)
+    say(len(R.errors) == 1 and "the page does not say by what" in R.errors[0] and "'cams'" in R.errors[0] and "`chain`" in R.errors[0], "a shaft whose drive is neither drawn nor told is refused, with the part that turns and what to draw", R.errors[:2])
+    R = hidden(True)
+    say(not any("does not say" in e or "does not reach" in e for e in R.errors), "a hidden drive whose case has a name is taken", R.errors[:2])
+    R = hidden(True, False)
+    say(any("does not reach what turns on 'crank'" in e for e in R.errors), "a case that ends short of the shaft hides no drive", R.errors[:2])
+    d = load()
+    R = validate.validate(d)[0]
+    say(quiet(R), "the engine with its chain drawn is taken without a word", (R.errors + R.warnings)[:2])
+    # solids placed by x, y and z
+    import drivers as DR
+    import free as FR
+
+    def page(parts):
+        R = validate.Report()
+        d = {"format": "illustrate/1", "space": "xyz", "motion": {"play": {"seconds": 4}}, "parts": [{"id": k, "name": k, "move": m, "shapes": [{"type": "solid", "form": "rod", "name": k + "-disc", "from": [x, 0, 0], "to": [x, 0, 1], "radius": 1, "material": "casing"}]} for k, x, m in parts]}
+        FR.expand(R, d, validate.check_keys)
+        return R, d
+    turn = lambda x, n=0.5, **k: dict({"turns": n, "hinge": {"at": [x, 0, 0], "toward": "front"}}, **k)
+    R, _ = page([("a", 0, turn(0)), ("b", 5, turn(5))])
+    say(not R.errors and any("each turn by themselves" in w and "'a' and 'b'" in w and "`belt`" in w for w in R.warnings), "two wheels that each turn on by themselves are warned about", R.errors + R.warnings)
+    R, _ = page([("a", 0, turn(0)), ("b", 5, turn(5, source="a second motor"))])
+    say(quiet(R), "one with a source of its own is not", R.errors + R.warnings)
+    R, _ = page([("a", 0, turn(0)), ("b", 0, turn(0))])
+    say(quiet(R), "nor are two pieces that turn as one", R.errors + R.warnings)
+    R, _ = page([("a", 0, turn(0, source="this is far too long to be a source"))])
+    say(any("one to six words" in e for e in R.errors), "a source is named in a few words", R.errors)
+    import solids as SO
+
+    def apart(x, **k):
+        R, d = page([("a", 0, turn(0)), ("b", x, dict({"follows": "a", "ratio": -1, "hinge": {"at": [x, 0, 0], "toward": "front"}}, **k))])
+        if not R.errors:
+            DR.touching(R, d, SO.nodes_of(d, 0.1), 0.05)
+        return R
+    say(any("do not touch" in w for w in apart(5).warnings), "a wheel that follows another it does not touch is warned about", apart(5).errors)
+    say(quiet(apart(2)), "one that rolls on the other is not", apart(2).errors + apart(2).warnings)
+    say(quiet(apart(5, source="hidden gears")), "nor is one whose hidden drive is named", apart(5, source="hidden gears").warnings)
+    return failed
+
+
 def turning_tests():
     """a shaft that the crank's cycle does not bring back to where it began (a small gear on a big one) still turns on and on"""
     import copy
     import math
     import shutil
     import subprocess
+    import tempfile
     import mech as MX
     bad = 0
 
@@ -1825,8 +1909,13 @@ def turning_tests():
         print("PASS  turning: the page's own motion was not run (no node here)")
         return bad
     runs = {}
-    for k, p in (("drill", "examples/electric-drill.json"), ("engine", "examples/petrol-engine.json")):
-        r = subprocess.run(["node", str(HERE / "turning.mjs"), str(ROOT / p), "60"], capture_output=True, text=True, encoding="utf-8")
+    for k, d in (("drill", drill), ("engine", engine)):
+        d = copy.deepcopy(d)
+        MX.lay(d)           # (a chain as the page gets it)
+        with tempfile.TemporaryDirectory() as t:
+            p = pathlib.Path(t) / "machine.json"
+            p.write_text(json.dumps(d), encoding="utf-8")
+            r = subprocess.run(["node", str(HERE / "turning.mjs"), str(p), "60"], capture_output=True, text=True, encoding="utf-8")
         runs[k] = [json.loads(x) for x in r.stdout.splitlines()] if r.returncode == 0 else None
         if not runs[k]:
             print(r.stderr[-600:])

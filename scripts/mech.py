@@ -1,4 +1,4 @@
-"""Machines with more than one axis: a crank that drives a piston through a rod, cams that push valves, a pair of gears.
+"""Machines with more than one axis: a crank that drives a piston through a rod, cams that push valves, a pair of gears, a chain.
 
 `axes` are further axes beside the machine's own; a shape stands `about` one of them, turns with a `spool` on it, or
 `rides` a link's moving end. `links` say how one thing moves another, `cycle` names the crank everything is timed by.
@@ -10,21 +10,23 @@ import bisect
 import math
 import re
 
+import gearing as GE
 import moves as MV
 import solids
 import steam as ST
 
 UNIT = ((1.0, 0.0, 0.0), (0.0, 1.0, 0.0), (0.0, 0.0, 1.0))
 STILL = (UNIT, (0.0, 0.0, 0.0))
-FRAMED = ("revolve", "lathe", "plate", "box", "cylinder", "cone", "sphere", "ring", "tube", "coil", "array", "toothed", "gear", "cam", "roller", "charge", "spark")
+FRAMED = ("revolve", "lathe", "plate", "box", "cylinder", "cone", "sphere", "ring", "tube", "coil", "array", "toothed", "gear", "cam", "roller", "charge", "spark", "chain")
 LINKS = {"slider": ({"type", "crank", "throw", "rod", "bore"}, {"type", "crank", "throw", "rod", "bore"}),
-         "gears": ({"type", "from", "to", "teeth", "module"}, {"type", "from", "to", "teeth", "module"}),
+         "gears": ({"type", "from", "to", "teeth", "module", "behind"}, {"type", "from", "to", "teeth", "module"}),
+         "chain": ({"type", "from", "to", "teeth", "module"}, {"type", "from", "to", "teeth", "module"}),
          "timing": ({"type", "from", "to", "ratio", "dir", "behind"}, {"type", "from", "to", "ratio", "behind"}),
          "follower": ({"type", "cam", "axis", "opens", "closes", "lift", "base", "roller", "job", "pushes", "rod", "highest", "slide"}, {"type", "cam", "axis", "lift", "base"})}
-NOT_YET = {"belt": "belts", "chain": "chains", "bevel": "bevel gears", "worm": "worm gears", "rack": "racks", "escapement": "clockwork escapements", "ratchet": "ratchets",
+NOT_YET = {"bevel": "bevel gears", "worm": "worm gears", "rack": "racks", "escapement": "clockwork escapements", "ratchet": "ratchets",
            "geneva": "stepping (Geneva) wheels", "planetary": "planetary gears", "rocker": "rocker arms", "pushrod": "pushrods", "scotch": "scotch yokes", "clutch": "clutches",
            "differential": "differentials", "linkage": "free linkages", "lever": "levers", "screw": "lead screws"}
-CAN = "What can be linked today: one crank with one piston (slider), cams or an eccentric with their valves (follower), pairs of plain gears on parallel shafts (gears), and a drive hidden behind a cover (timing)."
+CAN = "What can be linked today: one crank with one piston (slider), cams or an eccentric with their valves (follower), pairs of plain gears on parallel shafts (gears), a chain or a toothed belt round two or more wheels (chain), and a drive hidden behind a cover (timing)."
 # subjects that would have to be faked today, by the thing the title names (its last words, before "of", "in", "for"...)
 NUM = r"(?:two|three|four|five|six|eight|ten|twelve|sixteen|multi|[2-9]|1[0-9])"
 SUBJECTS = [
@@ -45,7 +47,7 @@ SUBJECTS = [
      "whole people, animals and figures are", "Offer one organ of it, cut open: an eye, a heart, a tooth, a knee joint."),
     (r"(?:[a-z0-9-]+ ){0,3}(?:printer|washing machine|dishwasher)", "printers, washing machines and dishwashers are", "Offer the pump or the motor inside it."),
 ]
-PARTS = [(r"\b(?:drive|timing|fan|cam|conveyor|v)[ -]?(?:belt|chain)s?\b", "belts and chains are", "Leave it out, or hide the drive behind a cover with a timing link."),
+PARTS = [(r"\b(?:drive|timing|fan|cam|conveyor|v)[ -]?(?:belt|chain)s?\b", "belts and chains are", "Beside a crank a `chain` link draws one, with a shape `chain` in this part. Else leave it out."),
          (r"\b(?:bevel|worm|planetary|sun|planet) (?:gear|wheel)s?\b", "bevel, worm and planetary gears are", "Only pairs of plain gears on parallel shafts can be drawn."),
          (r"\b(?:escapement|escape wheel|balance wheel|pendulum|anchor fork)\b", "clockwork is", "Leave it out and choose another subject.")]
 WITH_PISTON = r"(?:(?:petrol|gasoline|gas|diesel|four-stroke|two-stroke|internal combustion|combustion|motorbike|motorcycle|car|lawn ?mower|piston|steam|single-cylinder|one-cylinder)(?: [a-z-]+)?) engine"
@@ -92,8 +94,9 @@ def scope(R, d):
         if re.fullmatch(r"(?:%s)s?" % pat, head) or pat is SUBJECTS[0][0] and many:
             return R.err("meta/title", "%s: %s not supported yet" % (title, what) + ("" if what == PEOPLE else " in a file described round one axis"), "Tell the user so in one sentence and never fake it. " + fix if what == PEOPLE else "Place its parts by x, y and z instead: py scripts/start.py free subject.json.")
     named = [("parts/%d/name" % i, p.get("name")) for i, p in enumerate(d.get("parts") or []) if isinstance(p, dict)] + [("names/%d/name" % i, n.get("name")) for i, n in enumerate(d.get("names") or []) if isinstance(n, dict)]
+    chained = isinstance(d.get("links"), dict) and any(isinstance(k, dict) and k.get("type") == "chain" for k in d["links"].values())
     for path, n in named:
-        for pat, what, fix in PARTS:
+        for pat, what, fix in PARTS[1:] if chained else PARTS:      # (a chain that is linked has to be drawn: drivers.py)
             if isinstance(n, str) and re.search(pat, n.lower()):
                 R.err(path, "'%s': %s not supported yet in a file described round one axis" % (n, what), "A drawing of one would not move as it should. " + fix)
     sliders = [k for k in (d.get("links") or {}).values() if isinstance(k, dict) and k.get("type") == "slider"] if isinstance(d.get("links"), dict) else []
@@ -241,6 +244,10 @@ class Mech:
             self.off[self.crank] = 0.0
         for _ in range(len(self.links) + 1):
             for k in self.links.values():
+                if k.get("type") == "chain" and k["from"] in self.rate:     # all its wheels go the same way round
+                    for b, z in zip(k["to"], k["teeth"][1:]):
+                        if b not in self.rate:
+                            self.rate[b], self.off[b] = (1 if self.alike(k["from"], b) > 0 else -1) * self.rate[k["from"]] * k["teeth"][0] / z, 0.0
                 if k.get("type") in ("gears", "timing") and k["from"] in self.rate and k["to"] not in self.rate:
                     a, b = k["from"], k["to"]
                     same = 1 if self.alike(a, b) > 0 else -1
@@ -271,7 +278,9 @@ class Mech:
         """what a shape is fixed to: None (the machine), "about AXIS", "spool S", "LINK" or "LINK.rod" """
         if sh.get("type") in ("cam", "gear", "roller") and sh.get("link") in self.links:
             k = self.links[sh["link"]]
-            return "spool " + k["cam"] if sh["type"] == "cam" else sh["link"] if sh["type"] == "roller" else "spool " + k[sh.get("end", "from")]
+            return "spool " + k["cam"] if sh["type"] == "cam" else sh["link"] if sh["type"] == "roller" else "spool " + (sh["end"] if k["type"] == "chain" else k[sh.get("end", "from")])
+        if sh.get("type") == "chain" and sh.get("link") in self.links:
+            return "about " + self.spools[self.links[sh["link"]]["from"]]["axis"]
         if sh.get("rides"):
             return sh["rides"]
         if sh.get("spool") and self.spools.get(sh["spool"], {}).get("axis"):
@@ -396,6 +405,9 @@ def ref(d, step=None):
 def rim_of(m, sh, n=96):
     """a cam's or a gear's edge as it stands on its shaft at crank angle 0: [(x, z)] about the shaft's axis"""
     k = m.links[sh["link"]]
+    if k["type"] == "chain":
+        i = wheels(k).index(sh["end"])
+        return gear_outline(k["teeth"][i], k["module"], run_of(m, k)["phase"][i])
     if sh["type"] == "cam":
         a = math.radians(m.nose(sh["link"]))
         return [(x * math.cos(a) + z * math.sin(a), z * math.cos(a) - x * math.sin(a)) for x, z in cam_outline(k, m.cyc, n)]
@@ -411,6 +423,75 @@ def mesh(m, k):
     pa = dirn(A, B[1]) * za / 360.0
     pb = 0.5 - pa if m.alike(k["from"], k["to"]) > 0 else pa - 0.5
     return dirn(B, A[1]) - pb * 360.0 / zb
+
+
+# ---------------- a chain or a toothed belt round two or more wheels ----------------
+def wheels(k):
+    return [k["from"]] + list(k["to"])
+
+
+def run_of(m, k):
+    """the way a chain takes, seen along the first wheel's shaft: its middle line as evenly spaced links [(x, z)], what it
+    needs outside and inside, how far round each wheel it lies (degrees), and how each wheel's teeth stand between the links"""
+    F = m.frames[m.spools[k["from"]]["axis"]]
+    mid = [back(F, m.frames[m.spools[w]["axis"]][1]) for w in wheels(k)]
+    rad = [z * k["module"] / 2 for z in k["teeth"]]
+    round_ = lambda more: GE.hull([(c[0] + (r + more) * math.cos(math.radians(a)), c[2] + (r + more) * math.sin(math.radians(a))) for c, r in zip(mid, rad) for a in range(0, 360, 6)])
+    L, half = round_(0.0), 0.55 * k["module"]
+    ends = [0.0]
+    for a, b in zip(L, L[1:] + L[:1]):
+        ends.append(ends[-1] + math.dist(a, b))
+    n = max(6, round(ends[-1] / (math.pi * k["module"])))
+    P, i = [], 0
+    for q in range(n):
+        s = ends[-1] * q / n
+        while ends[i + 1] < s:
+            i += 1
+        a, b, f = L[i], L[(i + 1) % len(L)], (s - ends[i]) / (ends[i + 1] - ends[i])
+        P.append((a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f))
+    wrap, phase = [], []
+    for w, c, r in zip(wheels(k), mid, rad):
+        on = lambda q: abs(math.hypot(q[0] - c[0], q[1] - c[2]) - r) < 0.01 * r
+        wrap.append(math.degrees(sum(math.dist(a, b) for a, b in zip(L, L[1:] + L[:1]) if on(a) and on(b)) / r))
+        # the link that lies most squarely on this wheel; a tooth stands half a link beside it when the page opens
+        A, o = m.frames[m.spools[w]["axis"]], (sum(q[0] for q in mid) / len(mid), sum(q[2] for q in mid) / len(mid))
+        far = max([q for q in P if on(q)] or P, key=lambda q: (q[0] - c[0]) * (c[0] - o[0]) + (q[1] - c[2]) * (c[2] - o[1]))
+        q = back(A, at(F, (far[0], 0.0, far[1])))
+        phase.append(math.degrees(math.atan2(q[0], q[2])) + 180.0 / k["teeth"][len(phase)] - m.angle(w, m.start))
+    return {"links": P, "outer": round_(half), "inner": round_(-half), "wrap": wrap, "phase": phase, "mid": mid, "all": ends[-1]}
+
+
+def lay(d):
+    """write the chains out for the page: each as a band that lies still with its links running along it, its wheels as toothed
+    plates on their shafts, and its link as one plain ratio for each shaft it turns. Every later look at the file sees only those"""
+    if not any(k["type"] == "chain" for k in (d.get("links") or {}).values()):
+        return
+    m = Mech(d)
+    even = lambda P: [[round(v, 5) for v in q] for q in P]
+    for p in d["parts"]:
+        for i, sh in enumerate(p["shapes"]):
+            k = m.links.get(sh.get("link")) if sh["type"] in ("chain", "gear") else None
+            if not k or k["type"] != "chain":
+                continue
+            keep = {q: sh[q] for q in ("name", "material", "loose", "s") if q in sh}
+            if sh["type"] == "gear":
+                bore = [[[round(sh["inner"] * math.sin(math.radians(a)), 5), round(sh["inner"] * math.cos(math.radians(a)), 5)] for a in range(0, 360, 10)]] if sh.get("inner") else []
+                p["shapes"][i] = dict(keep, type="plate", plane="cross", spool=sh["end"], thickness=sh["thickness"], outline=even(rim_of(m, sh)), holes=bore)
+                continue
+            r, w, one = run_of(m, k), sh["width"], m.spools[k["from"]]["axis"]
+            n, w0 = len(r["links"]), 0.62 * sh["width"]
+            # (the page's own runner of belts, solid.js: links of this size along that line, so far for each turn of the first wheel)
+            p["shapes"][i] = dict(keep, type="plate", plane="cross", about=one, thickness=round(w0, 5), outline=even(r["outer"]), holes=[even(r["inner"])],
+                                  runs={"on": k["from"], "round": ["spool " + q for q in wheels(k)], "pieces": [{"outline": even(r["links"]), "w": [round(-sh["s"] - w / 2, 5), round(-sh["s"] + w / 2, 5)]}], "places": [[1, 0, 0, 0, 0, -1, 0, 1, 0, 0, 0, 0]],
+                                        "runs": {"on": k["from"], "r": round(r["all"] / n * k["teeth"][0] / (2 * math.pi), 7), "count": n, "width": round(w, 5), "rib": [round(1.75 * k["module"], 5), round(0.56 * r["all"] / n, 5)], "axis": [0, -1, 0]}})
+    links = {}
+    for name, k in m.links.items():
+        if k["type"] != "chain":
+            links[name] = k
+            continue
+        for w, z in zip(k["to"], k["teeth"][1:]):
+            links[name if len(k["to"]) == 1 else name + "-" + w] = {"type": "timing", "from": k["from"], "to": w, "ratio": k["teeth"][0] / z, "dir": 1 if m.rate[w] > 0 else -1}
+    d["links"] = links
 
 
 def roller_of(m, sh):
@@ -492,8 +573,16 @@ def check_axes(R, C, d, num, check_keys, is_num):
             continue
         if not check_keys(R, p, x, *LINKS[t]) or any(m not in x for m in LINKS[t][1]):
             continue
+        if t == "chain":
+            to = x["to"]
+            if not (isinstance(to, list) and 1 <= len(to) <= 5 and all(isinstance(q, str) and q in on_axis and q != x["from"] for q in to) and len(set(to)) == len(to)):
+                R.err(p + "/to", "should list the spools that the chain turns, each on an axis of its own", "Write \"to\": [\"cam-in\", \"cam-out\"], or [\"cam\"] for one.")
+                to = x["to"] = []
+            z = x["teeth"]
+            if not (isinstance(z, list) and len(z) == len(to) + 1 and all(isinstance(q, int) and not isinstance(q, bool) and 8 <= q <= 160 for q in z)):
+                R.err(p + "/teeth", "should be the numbers of teeth of the driving wheel and of each wheel in `to`, 8 to 160 each", "Write \"teeth\": [12, 24]: the second turns at half the speed of the first.")
         for m in ("crank", "cam", "from", "to") if t != "follower" else ("cam",):
-            if m in LINKS[t][1] and (not isinstance(x[m], str) or x[m] not in on_axis):
+            if m in LINKS[t][1] and not (t == "chain" and m == "to") and (not isinstance(x[m], str) or x[m] not in on_axis):
                 R.err(p + "/" + m, "should name a spool that turns on an axis of its own, not %r" % (x[m],), "Give the spool an \"axis\" from axes.")
         for m, lo, hi in (("throw", 1e-3, 100), ("rod", 1e-3, 400), ("module", 1e-3, 5), ("ratio", 0.05, 20), ("lift", 1e-3, 20), ("base", 1e-3, 50), ("roller", 1e-3, 20), ("opens", -360, 1080), ("closes", -360, 1080), ("highest", -360, 1080)):
             if m in x:
@@ -503,8 +592,10 @@ def check_axes(R, C, d, num, check_keys, is_num):
         if t == "timing":
             if x.get("dir", 1) not in (1, -1):
                 R.err(p + "/dir", "dir should be 1 or -1", "The way the driven shaft turns.")
-            if x["behind"] not in C.parts:
-                R.err(p + "/behind", "a hidden drive needs a drawn cover: %r is no part" % (x["behind"],), "Belts and chains are not drawn yet. Draw the case they run in as a part and name it here.")
+            if not isinstance(x["behind"], str) or x["behind"] not in C.parts:
+                R.err(p + "/behind", "a hidden drive needs a drawn cover: %r is no part" % (x["behind"],), "Draw the case it runs in as a part and name it here, or draw the chain itself (a link of type chain).")
+        if t == "gears" and "behind" in x and (not isinstance(x["behind"], str) or x["behind"] not in C.parts):
+            R.err(p + "/behind", "gears that are hidden need a drawn case: %r is no part" % (x["behind"],), "Draw the case as a part and name it here, or leave `behind` out and draw both wheels.")
         if t == "follower":
             cam_, ecc = [m for m in ("opens", "closes", "roller") if m in x], [m for m in ("rod", "highest") if m in x]
             if len(cam_) + len(ecc) != len(cam_ or ecc) or len(cam_) not in (0, 3) or len(ecc) not in (0, 2) or not cam_ + ecc:
@@ -559,9 +650,14 @@ def check_place(R, C, path, sh, ax, ln, on_axis):
         ok = {k for k, x in ln.items() if isinstance(x, dict) and x.get("type") in ("slider", "follower")} | {k + ".rod" for k, x in ln.items() if isinstance(x, dict) and (x.get("type") == "slider" or x.get("type") == "follower" and "rod" in x)}
         if not isinstance(sh["rides"], str) or sh["rides"] not in ok:
             R.err(path + "/rides", "nothing moves under the name %r" % (sh["rides"],), "A piston or a valve rides its link by name, a connecting rod \"piston.rod\": %s." % (", ".join(sorted(ok)) or "no link here moves anything"))
-    want = {"cam": ("follower",), "roller": ("follower",), "gear": ("gears",), "charge": ("slider",)}.get(t)
+    want = {"cam": ("follower",), "roller": ("follower",), "gear": ("gears", "chain"), "chain": ("chain",), "charge": ("slider",)}.get(t)
     if want and (not isinstance(sh.get("link"), str) or (ln.get(sh["link"]) or {}).get("type") not in want):
         R.err(path + "/link", "a %s belongs to a %s link; %r is none" % (t, want[0], sh.get("link")), "Name the link it is part of.")
+    k = ln.get(sh.get("link")) if t == "gear" and isinstance(sh.get("link"), str) else None
+    if isinstance(k, dict) and k.get("type") in ("gears", "chain"):
+        ends = ["from", "to"] if k["type"] == "gears" else [k.get("from")] + (k["to"] if isinstance(k.get("to"), list) else [])
+        if sh.get("end") not in ends:
+            R.err(path + "/end", "a gear is one end of its pair: \"from\" or \"to\"" if k["type"] == "gears" else "a wheel of a chain says on which spool it sits", "from is the gear that drives." if k["type"] == "gears" else "One of: %s." % ", ".join(map(str, ends)))
     if "squeeze" in sh and sh["squeeze"] not in C.moving and (not isinstance(sh["squeeze"], str) or (ln.get(sh["squeeze"]) or {}).get("type") != "follower"):
         R.err(path + "/squeeze", "a spring is squeezed by a follower link or by a part with \"move\"; %r is neither" % (sh["squeeze"],), "Name the valve's link, or the part that holds one of its ends.")
     if t == "revolve" and placed and not sh.get("whole"):
@@ -578,15 +674,15 @@ def check_links(R, d):
     n0 = len(R.errors)
     for k, s in m.spools.items():
         if s.get("axis") and k not in m.rate:
-            R.err("spools/" + k, "nothing turns the spool '%s'" % k, "Drive it from the crank with a gears or timing link, or give its shapes an axis (\"about\") if they stand still.")
+            R.err("spools/" + k, "nothing turns the spool '%s'" % k, "Drive it from the crank with a gears or a chain link, or give its shapes an axis (\"about\") if they stand still.")
         if s.get("axis") and k != m.crank and "speed" in s:
             R.err("spools/%s/speed" % k, "'%s' is timed by the crank, so it has no speed of its own" % k, "Remove speed, max and dir; its link says how fast it turns.")
     driven = {}
     for k, x in m.links.items():
-        if x["type"] in ("gears", "timing"):
-            if x["to"] in driven or x["to"] == m.crank:
-                R.err("links/%s/to" % k, "'%s' is driven twice" % x["to"], "Each shaft is driven by one link; the crank by none.")
-            driven[x["to"]] = k
+        for w in x["to"] if x["type"] == "chain" else [x["to"]] if x["type"] in ("gears", "timing") else []:
+            if w in driven or w == m.crank:
+                R.err("links/%s/to" % k, "'%s' is driven twice" % w, "Each shaft is driven by one link; the crank by none.")
+            driven[w] = k
     if len(R.errors) > n0:
         return None
     C0 = m.frames[m.spools[m.crank]["axis"]]
@@ -608,6 +704,8 @@ def check_links(R, d):
             if abs(gap - need) > 0.02 * need:
                 R.err(p, "the gears do not mesh: their shafts are %.2f apart, and %d and %d teeth of module %g need %.2f" % (gap, x["teeth"][0], x["teeth"][1], x["module"], need),
                       "Move one axis, or write \"module\": %.4g." % (2 * gap / sum(x["teeth"])))
+        elif x["type"] == "chain":
+            chain(R, d, m, k, x, p)
         elif x["type"] == "follower":
             follower(R, m, k, x, p)
     if m.kind == "four-stroke":
@@ -651,6 +749,34 @@ def slider(R, d, m, k, x, names, p):
     inside = (low + hi - max(b0, low + lo)) / (hi - lo)
     if inside < 0.55:
         R.err(p, "the piston leaves the cylinder: at the bottom only %d%% of it is still inside (the cylinder ends at s = %.2f)" % (max(0, round(100 * inside)), b0), "Let the cylinder reach down to about s = %.2f, or shorten the throw." % (low + lo + 0.3 * (hi - lo)))
+
+
+def chain(R, d, m, k, x, p):
+    """does it lie round all its wheels, in one plane, with room between them?"""
+    if not all(m.alike(x["from"], w) for w in x["to"]):
+        R.err(p, "the shafts of a chain's wheels are not parallel", "Give their axes the same `toward`.")
+        return
+    r = run_of(m, x)
+    W, rad = wheels(x), [z * x["module"] / 2 for z in x["teeth"]]
+    for i in range(len(W)):
+        for j in range(i):
+            gap = math.hypot(r["mid"][i][0] - r["mid"][j][0], r["mid"][i][2] - r["mid"][j][2]) - rad[i] - rad[j]
+            if gap < 2 * x["module"]:
+                R.err(p, "the wheels on '%s' and '%s' run into each other: %.2f is left between them, and their teeth need %.2f" % (W[j], W[i], gap, 2 * x["module"]), "Give them fewer teeth in the same proportion, a smaller module, or move their axes apart.")
+                return
+    for w, a in zip(W, r["wrap"]):
+        if a < 45:
+            R.err(p, "the chain passes the wheel on '%s' and does not lie round it (%d degrees of it, 45 at least)" % (w, round(a)), "It goes round the outside of all its wheels: take that wheel out of `to`, or move its axis outward.")
+    runs = [(sh, "parts/%d/shapes/%d" % (i, j)) for i, q in enumerate(d["parts"]) for j, sh in enumerate(q["shapes"]) if sh["type"] == "chain" and sh.get("link") == k]
+    if len(runs) > 1:
+        R.err(runs[1][1], "the chain of '%s' is drawn twice" % k, "Keep one.")
+    for i, q in enumerate(d["parts"]):
+        for j, sh in enumerate(q["shapes"]):
+            if runs and sh["type"] == "gear" and sh.get("link") == k and sh.get("end") in W:
+                n = W.index(sh["end"])
+                off = abs(sh["s"] * (1 if m.alike(x["from"], sh["end"]) > 0 else -1) + r["mid"][n][1] - runs[0][0]["s"])
+                if off > 0.5 * sh["thickness"]:
+                    R.err("parts/%d/shapes/%d/s" % (i, j), "the wheel on '%s' lies %.2f beside the chain, which would run askew" % (sh["end"], off), "Put the chain and all its wheels in one plane across the shafts.")
 
 
 def follower(R, m, k, x, p):
@@ -832,6 +958,8 @@ def _collisions(R, d, m, nodes, size):
                 if a.key == b.key or i * 15 >= 360 and id(a) in same and id(b) in same or (id(a), id(b)) in seen or {a.key, b.key} in gear and a.sh["type"] == b.sh["type"] == "gear":
                     continue
                 if any(x.sh.get("squeeze") for x in (a, b)):        # a spring touches what holds it
+                    continue
+                if any(x.key in (y.sh.get("runs") or {}).get("round", ()) and x.sh["type"] == "plate" for x, y in ((a, b), (b, a))):       # and a chain its wheels
                     continue
                 PA, qa, la, ha = placed(a)
                 PB, qb, lb, hb = placed(b)

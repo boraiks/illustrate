@@ -1,7 +1,7 @@
 {
- "about": "a pair of gears on shafts that are not parallel",
+ "about": "a chain round wheels on shafts that are not parallel",
  "base": "petrol-engine",
- "expect": "bevel",
+ "expect": "not parallel",
  "patch": [
   {
    "set": "axes/cam-out/toward",

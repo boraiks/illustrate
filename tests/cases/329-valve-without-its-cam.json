@@ -1,0 +1,10 @@
+{
+ "about": "a valve that opens with no cam to push it",
+ "base": "petrol-engine",
+ "expect": "would move with nothing to move it",
+ "patch": [
+  {
+   "delete": "parts/11/shapes/0"
+  }
+ ]
+}

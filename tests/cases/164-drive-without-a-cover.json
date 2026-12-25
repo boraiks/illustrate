@@ -4,8 +4,14 @@
  "expect": "hidden drive",
  "patch": [
   {
-   "set": "links/timing/behind",
-   "value": "nowhere"
+   "set": "links/timing",
+   "value": {
+    "type": "timing",
+    "from": "crank",
+    "to": "cam-in",
+    "ratio": 0.5,
+    "behind": "nowhere"
+   }
   }
  ]
 }

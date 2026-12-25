@@ -7,7 +7,7 @@
    "set": "steps/1/lens",
    "value": {
     "look": [
-     "inletGear"
+     "inletSprocket"
     ],
     "caption": "The gear that turns the cam"
    }
@@ -15,7 +15,7 @@
   {
    "set": "steps/1/zone",
    "value": [
-    "cams"
+    "chain"
    ]
   }
  ]

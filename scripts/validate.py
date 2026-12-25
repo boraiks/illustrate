@@ -36,6 +36,7 @@ import likeness as LK  # noqa: E402
 import start as SR  # noqa: E402
 import moves as MV  # noqa: E402
 import mech as MX  # noqa: E402
+import drivers as DR  # noqa: E402
 import soft as SF  # noqa: E402
 import tissue as TI  # noqa: E402
 import body as BD  # noqa: E402
@@ -54,7 +55,7 @@ ROLES = ["paint", "paint-cowl", "paint-inner", "acoustic-panel", "casing", "fram
          "muscle", "tendon", "bone", "cartilage", "fat", "skin", "membrane", "tissue", "tissue-dark", "tissue-white", "pulp", "gland", "nerve", "artery", "vein", "lining-blue", "lining-red", "cords", "leaflet", "iris", "jelly", "clear-tissue",
          "rock", "rock-dark", "soil", "lava", "water", "black", "graphite", "leather", "chrome", "circuit-board", "steel"]
 SHAPE_TYPES = ["revolve", "lathe", "blades", "array", "tube", "coil", "ring", "box", "cylinder", "cone", "sphere", "plate", "loft", "flame", "spray",
-               "contents", "knife", "toothed", "knob", "spout", "handle", "housing", "stand", "port", "guard", "cam", "roller", "gear", "charge", "spark", "pool",
+               "contents", "knife", "toothed", "knob", "spout", "handle", "housing", "stand", "port", "guard", "cam", "roller", "gear", "chain", "charge", "spark", "pool",
                "coats", "vessels", "folds", "threads", "body", "valve", "hollow", "solid", "units", "inlay"]
 QTYPES = ["table", "lag", "sum", "pow", "abs", "pos", "mul", "latch", "state", "clock", "cycle", "port"]
 MOVE_SHAPES = {"box", "cylinder", "cone", "sphere", "knob", "spout", "handle", "plate", "tube", "ring", "lathe", "array", "knife", "toothed", "solid"}
@@ -392,6 +393,7 @@ SHAPE_KEYS["port"] = (EX.PORT, {"type", "on", "s", "phi", "radius", "reach", "ma
 SHAPE_KEYS["cam"] = ({"type", "name", "link", "s", "thickness", "material"}, {"type", "link", "s", "thickness", "material"})
 SHAPE_KEYS["roller"] = ({"type", "name", "link", "length", "material"}, {"type", "link", "length", "material"})
 SHAPE_KEYS["gear"] = ({"type", "name", "link", "end", "s", "thickness", "inner", "material"}, {"type", "link", "end", "s", "thickness", "material"})
+SHAPE_KEYS["chain"] = ({"type", "name", "link", "s", "width", "material"}, {"type", "link", "s", "width", "material"})
 SHAPE_KEYS["charge"] = ({"type", "name", "link", "side", "r", "crown", "top", "bottom", "states", "valve", "by", "clip"}, {"type", "link", "r", "crown"})
 SHAPE_KEYS["pool"] = ({"type", "name", "outer", "inner", "from", "to", "by", "liquid", "low", "high"}, {"type", "outer", "from", "to", "by"})
 SHAPE_KEYS["spark"] = ({"type", "name", "at", "size", "by"}, {"type", "at", "size", "by"})
@@ -462,7 +464,7 @@ def check_shape(R, C, path, sh, pid, extents):
             C.names.setdefault(sh["name"], []).append((t, sh))
         pool(R, C, path, sh)
         return
-    if t in ("cam", "gear", "roller", "charge", "spark"):
+    if t in ("cam", "gear", "chain", "roller", "charge", "spark"):
         if isinstance(sh.get("name"), str):
             C.names.setdefault(sh["name"], []).append((t, sh))
         off_axis(R, C, path, sh, t)
@@ -897,14 +899,12 @@ def off_axis(R, C, path, sh, t):
         return
     if "material" in sh:
         mat_ok(R, C, path + "/material", sh["material"])
-    for k, lo in (("thickness", 1e-3), ("length", 1e-3), ("size", 1e-3), ("r", 1e-3), ("inner", 0)):
+    for k, lo in (("thickness", 1e-3), ("width", 1e-3), ("length", 1e-3), ("size", 1e-3), ("r", 1e-3), ("inner", 0)):
         if k in sh:
             num(R, path + "/" + k, sh[k], lo)
     for k in ("s", "crown", "top", "bottom"):
         if k in sh:
             num(R, path + "/" + k, sh[k])
-    if t == "gear" and sh.get("end") not in ("from", "to"):
-        R.err(path + "/end", "a gear is one end of its pair: \"from\" or \"to\"", "from is the gear that drives.")
     if "by" in sh and sh["by"] not in C.quantities:
         R.err(path + "/by", "unknown quantity %r" % (sh["by"],), "Name a quantity from motion.quantities.")
     if t == "spark":
@@ -4730,7 +4730,9 @@ def _validate(d):
     if R.errors:
         return R, None
     if "axes" in d:
-        MX.check_links(R, d)
+        m_ = MX.check_links(R, d)
+        if m_:
+            DR.drawn(R, d, m_)
         if R.errors:
             return R, None
     EX.plan_cuts(R, d)
@@ -4742,6 +4744,8 @@ def _validate(d):
     out.pop("seen", None)
     if out.pop("space", None) and not any(sh["type"] in ("revolve", "loft") for p in out["parts"] for sh in p["shapes"]):
         out["_free"] = True
+    if "axes" in d:
+        MX.lay(out)
     if "systems" in out:
         SY.colour(out)
     mech = MX.attach(out) if "axes" in d else None
@@ -4782,6 +4786,7 @@ def _validate(d):
         size = max(ext_t[1] - ext_t[0], 2 * ext_t[2])
         nodes = SO.nodes_of(out, size / 60)
         MX.collisions(R, out, mech, nodes, size)
+        DR.joined(R, d, mech, nodes, size, SO.RUN * size)
         MX.use(out, None)
         tie_anchors(out, nodes)
         if not R.errors and any(l.get("type") == "slider" for l in (d.get("links") or {}).values() if isinstance(l, dict)):
@@ -4798,6 +4803,8 @@ def _validate(d):
     if out.get("_free"):
         import gearing
         gearing.said(R, out)
+        if DR.FOLLOWS:
+            DR.touching(R, out, SO.nodes_of(out, max(ext_t[1] - ext_t[0], 2 * ext_t[2]) / 60), SO.TOUCH * max(ext_t[1] - ext_t[0], 2 * ext_t[2]))
         if not R.errors and not draft:
             gearing.pierced(R, out, SO.nodes_of(out, max(ext_t[1] - ext_t[0], 2 * ext_t[2]) / 60), max(ext_t[1] - ext_t[0], 2 * ext_t[2]), SO.label)
     SO.flicker(R, out, ext_t)

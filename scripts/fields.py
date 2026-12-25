@@ -30,7 +30,7 @@ SECTIONS = [
   ("materials", "object", "none", "named materials (a role plus decorations)"),
   ("spools", "object", "none", "turning groups"),
   ("axes", "object of 1 to 12", "none", "further axes beside the main one, for a machine with a crank (see Machines with more than one axis)"),
-  ("links", "object", "none", "how one thing moves another: slider, follower, gears, timing"),
+  ("links", "object", "none", "how one thing moves another: slider, follower, gears, chain, timing"),
   ("cycle", "object", "required with links", "the crank everything is timed by"),
   ("motion", "object", "none", "the control and the quantities"),
   ("likeness", "object", "required for an organ", "what the real thing is known by: parts that must be seen on the opening page, and proportions the build measures. See Likeness"),
@@ -78,9 +78,9 @@ SECTIONS = [
   ("speed", Q, "required", "how fast it turns (0..1 of max)"),
   ("max", "number 0.01..5", "required", "turns per second at speed 1"),
   ("dir", "1 or -1", "required", "turning direction"),
-  ("axis", "axis name", "the main axis", "it turns on this axis; a spool that a gears or timing link drives has only this key"),
+  ("axis", "axis name", "the main axis", "it turns on this axis; a spool that a gears, chain or timing link drives has only this key"),
  ], '{"fan": {"speed": "spin", "max": 1.2, "dir": 1}}'),
- ("spool-driven", "spools.NAME that a gears or timing link drives", [
+ ("spool-driven", "spools.NAME that a gears, chain or timing link drives", [
   ("axis", "axis name", "required", "its shaft; how fast and which way it turns follows from the link"),
  ], '{"cam-in": {"axis": "cam-in"}}'),
  ("axis", "axes.NAME", [
@@ -107,10 +107,15 @@ SECTIONS = [
  ("link-gears", "links.NAME gears (two plain gears that mesh)", [
   ("type", "\"gears\"", "required", ""), ("from", "spool name", "required", "the driving gear's shaft"), ("to", "spool name", "required", "the driven gear's; it turns the other way"),
   ("teeth", "[8..160, 8..160]", "required", "their numbers of teeth set the speeds"), ("module", N, "required", "the size of a tooth: distance between the shafts = module x (sum of the teeth) / 2"),
+  ("behind", "part id", "none", "a closed gear case that hides both wheels: then draw neither, let the case reach both shafts, and give it a label"),
  ], '{"type": "gears", "from": "cam-in", "to": "cam-out", "teeth": [22, 22], "module": 0.14091}'),
+ ("link-chain", "links.NAME chain (a chain or a toothed belt round two or more wheels)", [
+  ("type", "\"chain\"", "required", ""), ("from", "spool name", "required", "the driving wheel's shaft"), ("to", "list of 1 to 5 spool names", "required", "the shafts it turns, all the same way round; it lies round the outside of all its wheels"),
+  ("teeth", "[8..160, ...]", "required", "of the driving wheel, then of each wheel in `to`: twice the teeth, half the speed"), ("module", N, "required", "the size of a tooth: a wheel's radius = module x teeth / 2"),
+ ], '{"type": "chain", "from": "crank", "to": ["cam-in", "cam-out"], "teeth": [10, 20, 20], "module": 0.132}'),
  ("link-timing", "links.NAME timing (a drive hidden behind a cover)", [
   ("type", "\"timing\"", "required", ""), ("from", "spool name", "required", ""), ("to", "spool name", "required", ""), ("ratio", "0.05..20", "required", "turns of `to` for one turn of `from`; 0.5 for a four-stroke camshaft"),
-  ("dir", "1 or -1", "1", "the way it turns"), ("behind", "part id", "required", "the drawn case the belt or chain runs in: it is never drawn itself"),
+  ("dir", "1 or -1", "1", "the way it turns"), ("behind", "part id", "required", "the drawn case the belt or chain runs in: it reaches both shafts and has a label or a small name. Where the cut can show the drive, write a chain link instead"),
  ], '{"type": "timing", "from": "crank", "to": "cam-in", "ratio": 0.5, "behind": "timing-case"}'),
  ("cycle", "cycle", [
   ("crank", "spool name", "required", "0 degrees is the piston at the top, at the start of the cycle"), ("kind", "\"four-stroke\" or \"turn\"", "required", "four-stroke: everything repeats after 720 degrees; turn: after 360"),
@@ -220,6 +225,7 @@ SECTIONS = [
   ("by", Q + " or drive", "the clock play", "0 at rest, 1 moved"), ("when", "[[moment, place], ...]", "none", "moments from 0 to 1 of the clock (or of `by`), and where the part is then: 0 at rest, 1 moved, never beyond. A third member says how it gets there: \"faster\" (speeds up), \"slower\" (comes to a stop), \"soft\"; else evenly. With `turns`: the share of the speed, -1 to 1"),
   ("swing", "degrees", "none", "turns this far about the hinge, anticlockwise as seen with the hinge's `toward` pointing at you"), ("hinge", "{at, toward}", "required with swing", "a point of the line it turns about, and the way that line points"),
   ("slide", "[x, y, z]", "none", "moves this far"), ("turns", "turns a second, -5..5", "none", "goes round and round about the hinge, without a jump; a motion of its own, beside others in a list"),
+  ("source", "1 to 6 words", "none", "with turns or follows: what moves it out of sight (a second motor, the wind)"),
   ("on", "true", "false", "with swing and when: goes on from where it stands when the round begins again"),
   ("sways", "1..12", "none", "to and fro so many times a round, `swing` or `slide` to each side"),
   ("meshes", "part id", "none", "driven by the teeth of that part's gear, crown or worm; stands alone"), ("belt", "name of a belt", "none", "driven by that belt; stands alone"),
@@ -515,9 +521,13 @@ SECTIONS = [
   ("length", N, "required", "across the cam"), ("material", "material or role", "required", ""), ("loose", "a reason in words", "none", "see revolve"),
  ], '{"type": "roller", "link": "inlet", "length": 0.62, "material": "polished"}'),
  ("shape:gear", "shape: gear", [
-  ("type", "\"gear\"", "required", ""), ("name", "text", "partid-N", ""), ("link", "gears link", "required", "teeth, size and mesh come from the link"), ("end", "\"from\" or \"to\"", "required", "which gear of the pair"),
+  ("type", "\"gear\"", "required", ""), ("name", "text", "partid-N", ""), ("link", "gears or chain link", "required", "teeth, size and mesh come from the link"), ("end", "\"from\" or \"to\"; of a chain, a spool name", "required", "which gear of the pair, or the shaft that this wheel of the chain sits on"),
   ("s", N, "required", "its middle, along its own axis; the same for both when their axes start side by side"), ("thickness", N, "required", ""), ("inner", N, "0", "radius of the hole"), ("material", "material or role", "required", ""), ("loose", "a reason in words", "none", "see revolve"),
  ], '{"type": "gear", "link": "camgears", "end": "from", "s": 1.75, "thickness": 0.5, "material": "drum-dark"}'),
+ ("shape:chain", "shape: chain (a chain or a toothed belt)", [
+  ("type", "\"chain\"", "required", ""), ("name", "text", "partid-N", ""), ("link", "chain link", "required", "its way round the wheels and its speed come from the link; the wheels are `gear` shapes with the same link"),
+  ("s", N, "required", "its middle, along the driving shaft's axis: one plane for the chain and all its wheels"), ("width", N, "required", "across the chain"), ("material", "material or role", "required", "rubber makes it a belt"), ("loose", "a reason in words", "none", "see revolve"),
+ ], '{"type": "chain", "link": "timing", "s": 4.4, "width": 0.5, "material": "shaft-light"}'),
  ("shape:charge", "shape: charge (the gas in a cylinder)", [
   ("type", "\"charge\"", "required", ""), ("name", "text", "partid-N", ""), ("link", "slider link, or a part that moves", "required", "it fills the room between the piston and the end of the cylinder. Without a crank: the part whose straight `move` carries the piston"), ("side", "\"above\" or \"below\"", "\"above\"", "of the piston"), ("r", N, "required", "just inside the bore"),
   ("crown", N, "required", "the piston's top above its pin; for the room below, its underside. Without a crank: the s of that face while the part is at 0"), ("top", "s", "required above", "the underside of the head"), ("bottom", "s", "required below", "the inside of the lower cover"),

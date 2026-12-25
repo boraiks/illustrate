@@ -1437,7 +1437,9 @@ function buildShape(part, sh){
     if ((sh.plane || 'side') === 'side') m4.set(0, sn, cs, 0,  1, 0, 0, 0,  0, cs, -sn, 0,  0, 0, 0, 1);
     else m4.set(cs, sn, 0, 0,  0, 0, -1, sh.s || 0,  -sn, cs, 0, 0,  0, 0, 0, 1);
     g.applyMatrix4(m4); g.computeVertexNormals(); if (body) smoothed(g, 24);
-    put(g, sh.material); return;
+    put(g, sh.material);
+    if (sh.runs){ const on = 'spool ' + sh.runs.on, set = SOLID.running(sh.runs, put(SOLID.ribs(sh.runs), sh.material), () => MECH.frame(sh.about).clone().invert().multiply(MECH.pose(on, MECH.theta(), MECH.gone()))); MECH.each.push(set); set(); }      // a chain: its links go along the band with its first wheel
+    return;
   }
   if (sh.type === 'loft'){
     // a hollow shell along the axis whose section goes from round to a flat slot: stations {s, w, h, round}, w the

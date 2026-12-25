@@ -428,7 +428,7 @@ def linked(kind, d):
 PLAIN = {"top": {"format", "starter", "meta", "walls", "cut", "materials", "spools", "motion"}, "lens-top": {"openCaption", "offCaption", "offView"}, "box": {"picture"}, "fact": {"picture"}}
 SPARE = {"top": {"hangs", "systems", "outsideStep", "likeness", "floats"}, "meta": {"language"}, "motion": {"glow", "hand"}, "part": {"air", "detail"}, "shape:revolve": {"swells", "curved", "holes", "materials", "faces", "segments", "inner", "windows", "clip", "vents", "scallop"},
          "shape:lathe": {"spline", "segments", "paint"}, "shape:array": {"merge", "phase"}, "small": {"offset", "sides"}, "shape:coil": {"phase", "sides", "clip", "former", "squeeze"}, "shape:tube": {"segments", "sides", "clamps", "wound", "bundles", "tendon", "ends", "roll", "hugs", "sheath", "swells", "tied"},
-         "shape:blades": {"chordStep", "thicknessRatio", "mesh", "phase", "follow", "sweep"}, "shape:port": {"name", "fillet", "loose"}, "shape:gear": {"loose"}, "shape:cylinder": {"sides", "offset", "part"}, "shape:sphere": {"offset"}, "shape:box": {"offset"},
+         "shape:blades": {"chordStep", "thicknessRatio", "mesh", "phase", "follow", "sweep"}, "shape:port": {"name", "fillet", "loose"}, "shape:gear": {"loose"}, "link-gears": {"behind"}, "shape:cylinder": {"sides", "offset", "part"}, "shape:sphere": {"offset"}, "shape:box": {"offset"},
          "flow-band": {"entry", "heat"}, "flow-path": {"spread"}, "step": {"thumb", "crank", "moment", "pan"}, "lens-look": {"marks", "section"}, "box": {"part", "anchors"}, "box-wide": {"part", "anchors"}, "fact": {"part"}, "frame-strip": {"notes"},
          "book-scene": {"fov", "fit", "zoom", "shade", "patch"}, "solid": {"patternSize", "color2"}, "drive": {"off"}, "q-lag": {"off", "snap"}, "material": {"seams", "ribs", "rivets"}, "name": {"anchors"}}
 NEEDS = {"crank": {"systems", "outsideStep", "hand", "crank", "moment"}, "rooms": {"systems", "outsideStep"}, "still": {"swells", "curved"}, "free": {"anchors", "glow"}, **{k: {"likeness", "floats", "swells", "bundles", "tendon", "ends", "roll", "sheath", "tied", "anchors"} for k in ("solid-organ", "joint")}, "organ": {"swells", "curved", "likeness", "floats", "scallop", "bundles", "tendon", "ends", "roll", "hugs", "sheath"}}
@@ -721,7 +721,7 @@ def tables(k):
     """the field tables that a word may mean: "box" is the shape and the side box, "array.shapes" a list inside a shape"""
     import fields
     flat = lambda t: re.sub(r"[\[\]]|\.NAME", "", t.lower())
-    return [key for key, title, _, _ in fields.SECTIONS if key in (k, "shape:" + k, "solid:" + k, "q-" + k) or k == "solid" and key.startswith("solid:") or flat(title) == flat(k) or re.match(r"shape: (?:\w+ and )?%s\b" % re.escape(k.lower()), title) or flat(title).split(" ")[0] == flat(k)]
+    return [key for key, title, _, _ in fields.SECTIONS if key in (k, "shape:" + k, "solid:" + k, "q-" + k, "link-" + k) or k == "solid" and key.startswith("solid:") or flat(title) == flat(k) or re.match(r"shape: (?:\w+ and )?%s\b" % re.escape(k.lower()), title) or flat(title).split(" ")[0] == flat(k)]
 
 
 def main(argv):

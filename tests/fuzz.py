@@ -254,8 +254,8 @@ def link_variant(d, rnd):
             d["axes"][k]["toward"] = rnd.choice([0, 90, 180, "along", "up", None])
         return "axes/%s -> %s" % (k, json.dumps(d["axes"][k]))
     if c < 0.7:
-        k = rnd.choice(["belt", "bevel", "escapement", "slider", "gears", "follower", "timing", 3])
-        ln[rnd.choice(["more", rnd.choice(sorted(ln))])] = rnd.choice([{"type": k}, {"type": k, "from": "crank", "to": "cam-in"}, dict(rnd.choice(list(ln.values()))), []])
+        k = rnd.choice(["belt", "bevel", "escapement", "slider", "gears", "follower", "timing", "chain", 3])
+        ln[rnd.choice(["more", rnd.choice(sorted(ln))])] = rnd.choice([{"type": k}, {"type": k, "from": "crank", "to": "cam-in"}, {"type": k, "from": "crank", "to": [rnd.choice(["cam-in", "crank", "nope", 3])], "teeth": rnd.choice([[10, 20], [10], "x"]), "module": 0.132}, dict(rnd.choice(list(ln.values()))), []])
         return "a link of type %r" % (k,)
     if c < 0.8:
         d["cycle"][rnd.choice(["spark", "start", "kind", "crank"])] = rnd.choice([0, 100, 330, 350, 700, 900, "turn", "four-stroke", "cam-in", None])
