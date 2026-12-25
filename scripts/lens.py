@@ -1122,7 +1122,8 @@ def auto_marks(d, view, target_ids, step):
                 if pts:
                     rmax = max(math.hypot(q[0], q[2]) for q in pts)
                     sc = sum(q[1] for q in pts) / len(pts)
-                    marks.append({"type": "turn", "r": round(rmax * 1.12, 3), "s": round(sc, 3), "from": round(phe + 50, 1), "to": round(phe - 70, 1), "spool": sh["spool"]})
+                    way = d["spools"][sh["spool"]].get("dir", 1)      # 1 turns toward growing phi: the arrow runs from `from` to `to` as the spool turns
+                    marks.append({"type": "turn", "r": round(rmax * 1.12, 3), "s": round(sc, 3), "from": round(phe - 50 * way, 1), "to": round(phe + 70 * way, 1), "spool": sh["spool"]})
     flows = {f.get("id"): f for f in d.get("flows") or []}
     tp = []
     for p in d.get("parts", []):
@@ -1878,8 +1879,9 @@ def _move_marks(d, view, parts):
         if "line" in mv or "way" in mv:        # placed by x, y and z: the way its farthest point goes, or its middle
             pts = OL.sample_parts({"walls": d.get("walls"), "parts": [p]}, 0.15, 12, solid=True)
             if pts:
-                c = max((q[:3] for q in pts), key=lambda q: math.dist(MV.at(MV.free_pose(mv, 1.0), q), q)) if mv.get("turn") else tuple(sum(q[k] for q in pts) / len(pts) for k in range(3))
-                track = [_polar(MV.at(MV.free_pose(mv, i / 8), c)) for i in range(9)]
+                far = min(1.0, 300 / max(abs(mv.get("turn") or 0), 1e-9))      # (of a part that goes round more than once, the beginning of its way)
+                c = max((q[:3] for q in pts), key=lambda q: math.dist(MV.at(MV.free_pose(mv, far), q), q)) if mv.get("turn") else tuple(sum(q[k] for q in pts) / len(pts) for k in range(3))
+                track = [_polar(MV.at(MV.free_pose(mv, far * i / 8), c)) for i in range(9)]
                 marks.append({"type": "flow", "kind": "move", "points": track, "dots": 3, "arrow": True, "rate": mv["by"]})
             continue
         if not mv.get("turn") and mv.get("shift"):   # a shift: a short straight track outward or along

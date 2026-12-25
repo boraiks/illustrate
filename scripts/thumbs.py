@@ -4,6 +4,7 @@ Standard library only.
 """
 import math
 
+import lens as LN
 import mech as MX
 import outline as OL
 
@@ -156,6 +157,54 @@ def key_mark(d, step, i, n):
     return "squeeze"
 
 
+def turning(d, step):
+    """what the step's turn arrow stands for: the line it turns about, a direction in the machine's own frame that points at whoever
+    sees it turn anticlockwise. The widest turning shape of the step's parts, else a stirred liquid, else the widest of all"""
+    M, zone, best = d.get("_mech"), set(step.get("zone") or []), {}
+    speed = lambda s: LN.step_state(d, step).get((d["spools"].get(s) or {}).get("speed"), 1.0)
+    for p in d["parts"]:
+        mine = p["id"] in zone
+        for sh in p.get("shapes") or []:
+            key = M.key_of(sh) if M else None
+            s = key[6:] if key and key.startswith("spool ") else sh.get("spool")
+            if s and s in (d.get("spools") or {}):
+                if M and s in M.rate:
+                    way, (F, o) = M.rate[s] * (speed(M.crank) or 1.0), M.frames[d["spools"][s]["axis"]]
+                    line = tuple(F[i][1] for i in range(3))
+                else:
+                    way, line, o = d["spools"][s].get("dir", 1) * (speed(s) or 1.0), (0.0, 1.0, 0.0), (0.0, 0.0, 0.0)
+                pts = OL.sample_parts(dict(d, parts=[dict(p, shapes=[sh])]), 0.5, 12, solid=True)
+                wide = max((math.dist(q[:3], [o[i] + line[i] * sum((q[k] - o[k]) * line[k] for k in range(3)) for i in range(3)]) for q in pts), default=0.0)
+            elif sh.get("type") == "contents" and "vortex" in (sh.get("motion") or ""):
+                way, line, wide = 1, (0.0, 1.0, 0.0), 0.0
+            else:
+                continue
+            if (mine, wide) > best.get("rank", (False, -1.0)):
+                best = {"rank": (mine, wide), "line": line, "way": way}
+        for e in (p.get("move") or {}).get("each") or [p.get("move") or {}]:       # (a part placed by x, y and z)
+            if e.get("line") and (e.get("turns") or e.get("turn")) and (mine, 0.0) > best.get("rank", (False, -1.0)):
+                best = {"rank": (mine, 0.0), "line": e["line"][1], "way": e.get("turns") or e["turn"]}
+    return tuple(x * (1 if best["way"] > 0 else -1) for x in best["line"]) if best else None
+
+
+def turn_arrow(cam, line, cx, cy, zw, zh):
+    """the red arrow round that line as this view shows it, on the side that is nearer to the reader"""
+    long = lambda half: round(max(7, min(15, half * 0.8)), 1)
+    if line is None:
+        line = (0.0, 0.0, 0.0)
+    w = (line[0], line[1], line[2]) if cam.up else (line[1], -line[0], line[2])
+    x, y, z = (sum(a * b for a, b in zip(w, v)) for v in (cam.x, cam.y, cam.z))
+    if abs(z) > 0.9:            # the reader looks along it
+        r = long(min(zw, zh))
+        at = {"rx": r, "ry": r, "from": 340 if z > 0 else 200, "to": 200 if z > 0 else 340}
+    elif abs(y) > abs(x) and abs(z) < 0.75:       # it stands: the near side goes to the right or to the left
+        at = {"rx": long(zw), "ry": 5, "from": 150 if y > 0 else 30, "to": 30 if y > 0 else 150}
+    else:                       # it lies: the near side goes down or up; or a wheel that nearly faces the reader, and its left side does
+        x = z if abs(z) > 0.75 else x
+        at = {"rx": 5, "ry": long(zh), "from": 240 if x > 0 else 120, "to": 120 if x > 0 else 240}
+    return dict({"piece": "turn", "cx": round(cx, 1), "cy": round(cy, 1)}, **at, w=3.6, kind="red", line=1)
+
+
 def make(d, center, dist, off):
     """thumbnails for steps without one; returns how many were made"""
     steps = [s for s in d["steps"]]
@@ -223,11 +272,12 @@ def make(d, center, dist, off):
             cx = sum(c[0] for c in zc) / len(zc) / 2
             cy = sum(c[1] for c in zc) / len(zc) / 2
             zh = (max(c[1] for c in zc) - min(c[1] for c in zc)) / 2
+            zw = (max(c[0] for c in zc) - min(c[0] for c in zc)) / 2
             if mark == "heat":
                 items.append({"piece": "glow", "cx": round(cx, 1), "cy": round(cy, 1), "rx": 18, "ry": 12})
             items += zone_paths(d, zone, masks)
         else:
-            cx, cy, zh = VIEW[2] / 2, VIEW[3] / 2, 20
+            cx, cy, zh, zw = VIEW[2] / 2, VIEW[3] / 2, 20, 20
         if mark == "in":
             y = a_in[1]
             items.append({"piece": "arrow", "points": [[round(a_in[0] - 13, 1), round(y, 1)], [round(a_in[0] - 6, 1), round(y, 1)], [round(a_in[0] + 2, 1), round(y, 1)]],
@@ -237,7 +287,7 @@ def make(d, center, dist, off):
             items.append({"piece": "arrow", "points": [[round(a_out[0] - 3, 1), round(y, 1)], [round(a_out[0] + 5, 1), round(y, 1)], [round(a_out[0] + 12, 1), round(y, 1)]],
                           "w0": 5, "w1": 6, "head": [6, 10], "kind": "hot", "line": 1})
         elif mark == "turn":
-            items.append({"piece": "turn", "cx": round(cx, 1), "cy": round(cy, 1), "rx": 5, "ry": round(max(7, min(15, zh * 0.8)), 1), "from": 120, "to": 240, "w": 3.6, "kind": "red", "line": 1})
+            items.append(turn_arrow(cam, turning(d, s), cx, cy, zw, zh))
         elif mark == "squeeze":
             for sgn in (-1, 1):
                 items.append({"piece": "arrow", "points": [[round(cx, 1), round(cy + sgn * 17, 1)], [round(cx, 1), round(cy + sgn * 11, 1)], [round(cx, 1), round(cy + sgn * 6, 1)]],

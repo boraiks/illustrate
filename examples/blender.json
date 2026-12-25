@@ -18,7 +18,8 @@
    "target": {"type": "table", "of": "drive", "points": [[0, 0], [0.24, 0], [0.25, 0.5], [1, 1]]},
    "spin": {"type": "lag", "target": "target", "up": 0.6, "down": 0.8, "off": 0.8, "coast": 1.5, "snap": 0.002},
    "speed": {"type": "abs", "of": "spin"},
-   "chop": {"type": "lag", "target": "target", "up": 9, "down": 30, "off": 30, "snap": 0.002}
+   "chopping": {"type": "lag", "target": "target", "up": 9, "down": 30, "off": 30, "snap": 0.002},
+   "chop": {"type": "latch", "of": "chopping"}
   },
   "running": "speed",
   "gauges": [{"name": "Blade speed", "of": "speed"}, {"name": "Chopped", "of": "chop"}],

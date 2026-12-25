@@ -400,7 +400,7 @@ SHAPE_KEYS["pool"] = ({"type", "name", "outer", "inner", "from", "to", "by", "li
 SHAPE_KEYS["spark"] = ({"type", "name", "at", "size", "by"}, {"type", "at", "size", "by"})
 for k_ in MX.FRAMED[:12]:       # these may stand about another axis or ride a link
     SHAPE_KEYS[k_] = (SHAPE_KEYS[k_][0] | {"about", "rides"}, SHAPE_KEYS[k_][1])
-for k_, more_ in (("revolve", {"clip", "scallop"}), ("tube", {"bore", "bundles", "tendon", "ends", "roll", "hugs", "sheath", "swells", "tied"}), ("plate", {"holes"}), ("coil", {"squeeze", "at"})):
+for k_, more_ in (("revolve", {"clip", "scallop"}), ("tube", {"bore", "bundles", "tendon", "ends", "roll", "hugs", "sheath", "swells", "tied", "flesh"}), ("plate", {"holes"}), ("coil", {"squeeze", "at"})):
     SHAPE_KEYS[k_] = (SHAPE_KEYS[k_][0] | more_, SHAPE_KEYS[k_][1])
 for k_, v_ in (*TI.NEW.items(), *BD.NEW.items()):
     SHAPE_KEYS[k_] = v_
@@ -629,6 +629,9 @@ def check_shape(R, C, path, sh, pid, extents):
                 radius_spec(R, C, path + "/path/under", p["under"])
         else:
             R.err(path + "/path", "should be a list of points or {along, from, to, step, phi}", "See 'tube' in reference/spec.md.")
+        if "flesh" in sh and "space" not in C.d:
+            R.err(path + "/flesh", "the outside of a limb is drawn in a file placed by x, y and z", "py scripts/start.py joint subject.json shows one.")
+            return
         if not SF.check_limb(R, path, sh):
             return
         if "swells" in sh and sh["swells"]["by"] not in C.quantities:
@@ -1408,7 +1411,7 @@ def _sample(d, ext, dist, fine):
         there = {json.dumps(q, sort_keys=True): q for q in [{k: v for k in m.mv} for v in V] + [q for s in [None] + d["steps"] for q in MV.stands(d, s)]}       # (all the way, and every place where a view rests)
         for q in there.values():
             with MV.resting(d, q):
-                parts = parts + OL.sample_parts(dict(d, parts=held), step_len, max(12, n_round // 6)) + round_ends(held)
+                parts = parts + OL.sample_parts(dict(d, parts=held), step_len, max(12, n_round // 6), outline=True) + round_ends(held)
     gone = {p["id"] for p in d["parts"] if p.get("fade") and MV.shows(p, (((d.get("motion") or {}).get("quantities") or {}).get("play") or {}).get("start", 0.0)) < 0.3 and p.get("move")}
     if gone:
         parts = [q for q in parts if q[3] not in gone] + [q for q in OL.moved(d, parts, 0.1 * max(ext[1] - ext[0], 2 * ext[2])) if q[3] in gone]
@@ -2845,7 +2848,7 @@ class Sight:
     def __init__(self, d, ext):
         self.L = max(ext[1] - ext[0], 2 * ext[2])
         m = d.get("_mech")
-        self.nodes = [n for n in SO.nodes_of(d, self.L / 30) if n.sh["type"] not in (("blades", "coil", "threads") if OL.ORIENT["face"] else ("blades", "ring", "coil", "threads")) and not (OL.ORIENT["face"] and n.sh["type"] == "knife" and n.sh.get("spool")) and DT.role_of(d, (n.sh.get("materials") or [n.sh.get("material")])[0]) not in OL.CLEAR]
+        self.nodes = [n for n in SO.nodes_of(d, self.L / 30) if n.sh["type"] not in (("blades", "coil", "threads") if OL.ORIENT["face"] else ("blades", "ring", "coil", "threads")) and not n.sh.get("flesh") and not (OL.ORIENT["face"] and n.sh["type"] == "knife" and n.sh.get("spool")) and DT.role_of(d, (n.sh.get("materials") or [n.sh.get("material")])[0]) not in OL.CLEAR]
 
         for n in self.nodes:        # one that moves between two positions: asked where it stands in the view at hand
             if n.sh.get("_move"):
@@ -4760,6 +4763,9 @@ def _validate(d):
     if mech:        # its size is taken from everything that is drawn, everywhere it goes
         q = OL.sample_parts(out, 0.5, 24, sweep=True)
         ext_t = out["_ext"] = (min(p[1] for p in q), max(p[1] for p in q), max(math.hypot(p[0], p[2]) for p in q))
+    wide = [w for p in out["parts"] for sh in p["shapes"] if sh.get("flesh") for w in JT.reach(sh)]
+    if wide:        # (the skin of a limb is the widest there is, and the cut comes in from before it)
+        ext_t = out["_ext"] = (ext_t[0], ext_t[1], max(wide + [ext_t[2]]))
     if not isinstance(out.get("facts"), list):
         out["facts"] = []
     for (i, j), v in shelves.items():

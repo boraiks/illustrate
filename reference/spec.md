@@ -27,20 +27,20 @@ Skip unless a message sends you there: the older scenes, a scene, scene.place, s
 
 ## Frame and units
 
-- The machine has one main axis. `orientation` says how it is drawn: `horizontal` (the default) lays the axis left to right, as for an engine, a dryer or a pump; `upright` stands it up on a base, as for a blender, a kettle or a mixer, with its own page arrangement (labels in two columns either side, a contact shadow under the base).
-- Every point is `[r, s, phi]`: `r` the distance from the axis, `s` the position along it, `phi` the angle round it in degrees. `phi` 0 points at the reader. Horizontal: -90 is up, 90 down. Upright: -90 is left, 90 right; about -28 faces the reader squarely. Angles may be written in any turn; a tube path from 165 to -180 takes the short way round.
-- `s` = 0 at one end: for an upright machine its base (s is the height); for a horizontal one the end where things come in, or the front if nothing flows through.
-- **The face.** The page opens on a three-quarter view. A lying machine is seen from its side, a little from the left end; where a person looks at one end of it, write `"face": "start"` (the end at s = 0, at the left) or `"face": "end"` (the right one: a hair dryer's mouth, a lamp's glass), and the reader sees that end. Blades that stand free set it by themselves. An upright machine shows phi -28: put its slots, dial or door there, beside the cut. One that hangs is seen from below.
+- The machine has one main axis. `orientation`: `horizontal` (the default) lays it left to right (an engine, a dryer, a pump); `upright` stands it on a base (a blender, a kettle, a mixer), with labels in columns on both sides.
+- Every point is `[r, s, phi]`: `r` the distance from the axis, `s` the position along it, `phi` the angle round it in degrees. `phi` 0 points at the reader. Horizontal: -90 is up, 90 down. Upright: -90 is left, 90 right; about -28 faces the reader squarely. Any turn will do; a tube path from 165 to -180 takes the short way round.
+- `s` = 0 at one end: upright, the base (s is the height); horizontal, the end where things come in, or the front if nothing flows through.
+- **The face.** The page opens on a three-quarter view. A lying machine is seen from its side, a little from the left end; where a person looks at one end of it, write `"face": "start"` (the end at s = 0, at the left) or `"face": "end"` (the right one: a hair dryer's mouth, a lamp's glass). Blades that stand free set it by themselves. An upright machine shows phi -28: put its slots, dial or door there, beside the cut. One that hangs is seen from below.
 - **Two orders.** `[s, r]`: `walls`, a flow's `inner` and `outer`, a side `plate`'s outline. `[r, s]`: every other section and point (`profile`, a housing's `outline`, `at`, `path`).
-- Units are your choice; keep them consistent. Make the whole machine about 10 to 40 units long; the validator refuses a machine over 500 long or 60 times longer than it is wide (usually one number typed far too large).
+- Units are your choice, the same throughout. Make the whole machine about 10 to 40 long; over 500, or 60 times longer than wide, is refused (usually one number typed far too large).
 - Cut wedges open toward the reader: horizontal about `[-130, 40]` (upper front), upright about `[-85, 30]` (front left).
-- Radii: wherever a radius is asked for you may write a number, `{"wall": "name", "add": 0.1}` (the wall's radius at that `s`, plus `add`), or `{"between": ["inner", "outer"], "f": 0.5}`.
+- A radius may be a number, `{"wall": "name", "add": 0.1}` (the wall's radius at that `s`, plus `add`), or `{"between": ["inner", "outer"], "f": 0.5}`.
 
 ## What the build does for you
 
 Leave these out; the build fills them in and prints what it chose:
 
-- <!-- guide: - -->**Framing** (`view`): the largest drawing that keeps 16 px clear of every page block in every view (the opening page, the opening page turned to its limits, every step with its camera, cut, flows and red marks), trying centres along the axis and moving the drawing up, down, left or right. **The machine stands in the middle of the page's free stage** (between the text on the left and the controls on the right, between the labels above it and the step thumbnails), and the labels, the boxes and the close-up are ranged round it: of the places where it fits at this size, or up to 5% smaller, it takes the one nearest the middle. What counts is its body: the middle lies half-way between the middle of its outline, without a cord, a mast or a tip, and the point where its silhouette would balance. A tall or short machine has labels on both sides. It reports how much of the stage the drawing fills and warns below 40%.<!-- /guide --><!-- guide says: the framing (`view`): the largest drawing that fits every view and step, with the body of the machine in the middle of the page; it reports how much of the stage is filled -->
+- <!-- guide: - -->**Framing** (`view`): the largest drawing that keeps 16 px clear of every page block in every view (the opening page, the opening page turned to its limits, every step with its camera, cut, flows and red marks), trying centres along the axis and moving the drawing up, down, left or right. **The machine stands in the middle of the page's free stage** (between the text on the left and the controls on the right, between the labels above it and the step thumbnails), and the labels, the boxes and the close-up are ranged round it: of the places where it fits at this size, or up to 5% smaller, it takes the one nearest the middle. What counts is its body: the middle lies half-way between the middle of its outline, without a cord, a mast or a tip, and the point where its silhouette would balance. A tall or short machine has labels on both sides. It reports how much of the stage the drawing fills and warns below 40%.<!-- /guide --><!-- guide says: the framing (`view`): the largest drawing that fits every view and step, in the middle of the page -->
 - <!-- guide: - -->**Label slots**: chosen with the framing so that no leader crosses another or runs through text, and every label keeps 16 px from every block and mark.<!-- /guide --><!-- guide says: label slots and leaders, step thumbnails, the cameras of close-ups, names for unnamed shapes (`partid-1`) -->
 - **Automatic detail** (`detail`, on by default): seams and rivet rows on painted metal skins, seams on painted shells, ribs on large casings, bolt circles on flanges, vent slots (pressed into the wall itself) and screws on plastic housings, a rubber grip with screws on plastic plates that are handles, not walls, clamps on pipes, a lip on a loft's mouth, stripes on turning shafts<!-- guide: organ -->; on tissue, bundles and tendons for muscles, cords for nerves<!-- /guide -->. It never overrides what you wrote. `"detail": "off"` on the file or on one part removes it.
 - <!-- guide: - -->**Thumbnails**: steps without `thumb` get one drawn from the machine's own silhouette, with the step's parts in yellow and its key mark (air in, a turn, heat, a squeeze, air out).<!-- /guide -->
@@ -73,7 +73,7 @@ A material names a `role` and may add `seams`, `ribs`, `rivets`; a shape may als
 - <!-- guide: crank hand-tool -->Parts of links (only in a machine with `axes`): `cam`, `roller`, `gear`, `charge`, `spark`.<!-- /guide -->
 - <!-- guide: jar box -->Kitchen and household pieces: `knife` (flat blades from a hub, each bent up or down: a blender's blades), `toothed` (a toothed or lobed ring across the axis: a drive coupling), `knob` (with grip notches and a pointer), `spout` (a pouring lip on a rim), `handle` (an oval grip that follows a path: a jug handle). A lid is a `revolve` with a `plate` or small `revolve` on top.<!-- /guide -->
 - <!-- guide: jar hand-pump still organ -->Contents: `contents` fills a jar or tank up to a wall with a liquid (`water`, `milk`, `juice`, `smoothie`, `soup`, `oil`, `coffee`, `blood`, `blood-blue`, `lava`) and loose `pieces` (`ice`, `fruit`, `berries`, `beans`, `grains`, `nuts`). Its `motion` (`vortex`, `circulate`, `boil`, `drain`, `still`) follows a quantity; pieces get smaller as a `chop` quantity rises; the level can follow a quantity (filling, draining). It shows through glass and moves in the close-ups too.<!-- /guide -->
-- Whole or cut: a turned shape is cut by its layer. Every other piece stays whole unless it names `clip` (cut through, with a filled face) or `with` (taken away whole when the cut reaches the wall it sits on: feet, screws, small fittings). Never clip thin pieces that wind round the axis (coils, wires): cut, they fall into short arcs; the validator warns.
+- Whole or cut: a turned shape is cut by its layer. Every other piece stays whole unless it names `clip` (cut through, with a filled face) or `with` (taken away whole when the cut reaches the wall it sits on: feet, screws, small fittings). Never clip thin pieces that wind round the axis (coils, wires): cut, they fall into short arcs.
 - <!-- guide: - -->Off the axis: a handle is a `plate` at the `phi` it points to (90 hangs down), its outline drawn in (s, r) as on paper beside the axis; lean the outline to angle it.<!-- /guide -->
 - <!-- guide: - -->One body: everything must touch the rest of the machine, closed and in every cut. See the next section.<!-- /guide -->
 - <!-- guide: - -->Out of scope: see "What this skill can and cannot draw today" below.<!-- /guide -->
@@ -280,10 +280,10 @@ Labels: leave `anchors` out and the build finds a point of the part the reader s
 
 ## One body
 
-A machine that has been cut open is still one body. The build checks that every solid touches or overlaps the rest of the machine, with the cutaway closed and in every step's cut, and refuses the file when one hangs free; the message gives the gap and the fix.
+A machine cut open is still one body. Every solid must touch or overlap the rest, with the cutaway closed and in every step's cut; the build refuses one that hangs free, and gives the gap and the fix.
 
 - What stands still is held by what stands still: a motor's case needs a shelf, a bracket or a floor, not only its own shaft. What turns may keep a small running gap from what carries it.
-- Plan the wedge first. Put what the story shows on the outside (a knob, a handle, an outlet) on the wall that stays, or on the edge of the cut. When a `port` lies inside the wedge, the build turns the wedge so that it runs along the pipe and says so in a NOTE: pipe and wall are then cut in one plane, as in a book.
+- Plan the wedge first. Put what the story shows on the outside (a knob, a handle, an outlet) on the wall that stays, or on the edge of the cut. When a `port` lies inside the wedge, the build turns the wedge to run along the pipe, so that one plane cuts both, and says so in a NOTE.
 - A pipe that leaves a casing is a `port`, never a `tube` that ends at the wall.
 - Small things on a wall that is cut away take `"with": "that layer"`.
 - <!-- guide: jar box crank round hand-pump -->A standing machine's housing has a bottom. `housing` has one by itself; an open tube is refused.<!-- /guide -->
@@ -446,23 +446,23 @@ Kept current each round.
 
 ## Machines with more than one axis
 
-An engine is not built round one line: its crank lies across the cylinder, its cams beside it. It names further `axes`, says with `links` how one thing moves another, and in `cycle` names the crank that times it all. You give sizes and timing; the build works out every motion and the outline of every cam and tooth, and turns the crank through a cycle to see that nothing runs through anything else. `examples/petrol-engine.json` is the worked example.
+An engine's crank lies across the cylinder, its cams beside it. So it names further `axes`, says with `links` how one thing moves another, and in `cycle` which crank times it all. You give sizes and timing; the build works out every motion and the outline of every cam and tooth, and turns the crank through a cycle to see that no part runs through another. `examples/petrol-engine.json` is the worked example.
 
-- The machine stands upright (`"orientation": "upright"`, required with `axes`; the one exception is the next section). The main axis is the cylinder's; the crank's axis crosses it lower down.
-- **Angles** are the crank's, in degrees: 0 is the piston at the top at the start of the cycle. A four-stroke engine sucks from 0 to 180, squeezes to 360, burns to 540 and blows out to 720. The page shows the crank from its end, turning clockwise with `"toward": 180` and `"dir": 1`.
+- `"orientation": "upright"` is required with `axes` (one exception: the next section). The main axis is the cylinder's; the crank's crosses it lower down.
+- **Angles** are the crank's, in degrees: 0 is the piston at the top at the start of the cycle. A four-stroke engine sucks from 0 to 180, squeezes to 360, burns to 540 and blows out to 720. With `"toward": 180` and `"dir": 1` the crank, seen from its end, turns clockwise.
 - **`axes`**: `{"at": [r, s, phi], "toward": 180}` is a shaft seen end on, its own s growing away from the reader; `"toward": "along"` is a line up the machine beside the main axis, for a valve. Seen end on, a shape's phi runs like a clock: 0 up, 90 right.
-- **Where a shape belongs**: `about` an axis (it stands still: a bearing, a valve seat), a `spool` whose own `axis` is that shaft (it turns: crank, cam, gear, flywheel), or `rides` a link (it goes with the piston, the rod, or the valve). A shape has only one of them; without any it stands on the main axis.
+- **Where a shape belongs**: `about` an axis (it stands still: a bearing, a valve seat), a `spool` whose own `axis` is that shaft (it turns: crank, cam, gear, flywheel), or `rides` a link (it goes with the piston, the rod or the valve): one of them, or none, and it stands on the main axis.
   - `"rides": "piston"`: s = 0 is the piston's pin. `"rides": "piston.rod"`: a cross plate whose [0, 0] is the crankpin and [0, rod] the piston's pin. `"rides": "inlet"`: along the valve's own axis, as it stands when shut.
 - **`links`**: a `slider` (crank, throw, rod, the cylinder it runs in), a `follower` (a cam and its valve), `gears` (two plain gears on parallel shafts), `chain` (a chain or belt round a wheel on each shaft; `--table chain`), and `timing` (a drive hidden behind a labelled cover).
-- **Shapes of links**: `cam`, `roller`, `gear` and `chain` take their outline from their link; `charge` is the gas in the cylinder, `spark` the flash at the plug; a `coil` with `squeeze` is a valve's spring.
-- **The cut** is one flat plane through the cylinder and the shafts seen end on: one layer `[-90, 90]`. The cylinder is a turned shape with that `layer`; blocks, cases, pipes and the piston name it as `clip` and get a true section face. Leave the crank, the rod, the valves and the cams whole (a slide valve is the exception: cut, it shows its hollow). What is let into a block (a `bore` pipe, a seat, a guide) opens the block by itself.
-- **Quantities**: `cycle` follows the crank, for a flow that runs only while its valve is open, a spark, or a pressure gauge. Multiply it by one that is 1 while the machine runs.
-- **Steps**: `crank` is the stretch of the turn a step tells, `moment` the angle its thumbnail and close-up are checked at. Marks take `by`, so that an arrow shows only in its own stroke.
+- **Shapes of links**: `cam`, `roller`, `gear` and `chain` take their outline from their link; `charge` is the gas in the cylinder, `spark` the plug's flash; a `coil` with `squeeze` a valve's spring.
+- **The cut** is one flat plane through the cylinder and the shafts seen end on: one layer `[-90, 90]`. The cylinder is a turned shape with that `layer`; blocks, cases, pipes and the piston name it as `clip`. Leave the crank, the rod, the valves and the cams whole (but a slide valve, cut, shows its hollow). What is let into a block (a `bore` pipe, a seat, a guide) opens the block by itself.
+- **Quantities**: `cycle` follows the crank: a flow that runs only while its valve is open, a spark, a pressure gauge. Multiply it by one that is 1 while the machine runs.
+- **Steps**: `crank` is the stretch of the turn a step tells, `moment` the angle its thumbnail and close-up are checked at. With `by` a mark shows only in its own stroke.
 - <!-- guide: - -->**The hand**: `motion.hand` on the crank's spool lets the reader turn the engine slowly while it is off.<!-- /guide -->
-- **`"kind": "turn"`** in `cycle` is for a machine whose every turn is alike (a steam engine, a pump): all angles then run from 0 to 360, and a cam sits on the crank's own shaft or on one that turns as fast.
-- **Along a shaft**: a shape on a shaft's axis is placed by its s along that axis, measured from the axis's `at` point, growing the way `toward` points. The webs stand at s = 0.7 and -0.7, the flywheel at s = -4.2, the eccentric at 4.2. `phi` 0 of a shape on a `spool` is where it stands at crank angle 0; the crank's pin is at `[throw, 0, 0]`.
+- **`"kind": "turn"`** in `cycle`, for a machine whose every turn is alike (a steam engine, a pump): angles run from 0 to 360, and a cam sits on the crank's shaft or one that turns as fast.
+- **Along a shaft**: a shape's s is measured along the shaft from the axis's `at` point, growing the way `toward` points: the webs at s = 0.7 and -0.7, the flywheel at -4.2, the eccentric at 4.2. `phi` 0 of a shape on a `spool` is where it stands at crank angle 0; the crank's pin is at `[throw, 0, 0]`.
 - <!-- guide: - -->**What a follower can do**: rest, rise by `lift` between `opens` and `closes`, rest again, once in a cycle. It is open for at least 20 degrees and at most three quarters of the cycle (270 degrees of a `turn`). It slides along the cylinder only, above its cam (it is pushed up) or below it (pushed down). It cannot be pulled or stop halfway.<!-- /guide --><!-- guide says: **A follower** rests, rises by `lift` between `opens` and `closes`, and rests again, once in a cycle; it slides along the cylinder only, above or below its cam. -->
-- **An eccentric** is a follower that never rests: a round disc set off the middle of its shaft turns inside a ring, and the ring's rod moves the valve up and down. Give `rod` and `highest` instead of `opens`, `closes` and `roller`; `base` is the disc's radius (half the travel, plus the shaft's radius, plus some metal), `lift` the whole travel. The disc is a `cam` shape with that link; the ring and its rod are one cross plate with `"rides": "valve.rod"`, [0, 0] being the disc's middle and [0, rod] the valve's pin. What rides the valve is drawn as it stands in the **middle** of its travel.
+- **An eccentric** is a follower that never rests: a round disc, off the middle of its shaft, turns in a ring whose rod moves the valve up and down. Give `rod` and `highest` instead of `opens`, `closes` and `roller`; `base` is the disc's radius (half the travel, plus the shaft's radius, plus some metal), `lift` the whole travel. The disc is a `cam` shape with that link; the ring and its rod are one cross plate with `"rides": "valve.rod"`, [0, 0] being the disc's middle and [0, rod] the valve's pin. What rides the valve is drawn in the **middle** of its travel.
 - <!-- guide: - -->**Labels on moving parts**: a line rides with its part. The build looks for points from which it stays clear through the whole turn, and moves a label to another place when it may (leave `slot` out); it names the two labels when nothing helps.<!-- /guide -->
 - <!-- guide: - -->**The magnifier's line** goes to the spot of the close-up or to a visible point of one of the parts in the step's `zone`, never to a part that moves away. Put one part that stands still into the zone (the frame, the cylinder), else the line can be left out.<!-- /guide -->
 - <!-- guide: - -->**What the build refuses**, each with the numbers to change: a part that moves with nothing drawn to move it (a shaft without its wheel or chain, a valve without its cam, a crank without its pin, a hidden drive that no label names); a chain that runs askew or does not lie round one of its wheels; a rod too short for its crank or leaning more than 30 degrees; a piston wider than its cylinder, or leaving it at the top or the bottom of its travel; gears whose shafts are not a tooth's mesh apart; a cam that is not over its valve, or whose roller cannot follow it; an eccentric whose disc does not cover its shaft; a camshaft that does not turn once in a cycle; valves that open or a spark that fires at the wrong time of a four-stroke engine; any two parts that meet anywhere in the cycle.<!-- /guide -->
@@ -682,8 +682,8 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 | `face` | "start", "end" or "side" | the end of its open blades, else side | the end of a lying machine that a person looks at (a fan's blades, a dryer's mouth): start is s = 0, at the left. The page then opens with a three-quarter view of that end |
 | `detail` | "auto" or "off" | "auto" | automatic detailing (seams, bolts, vents, grips, clamps); off keeps only what you wrote |
 | `sidePictures` | "book" or "scene" | "book" | how the pictures in the boxes and on the fact card are drawn: pen and wash on bare paper, or the older little lit settings. ?side=scene or ?side=book after the page's address overrides it |
-| `outsideStep` | "faded" or "white" | "faded" | how a step draws the parts it is not about: in their colours, paler, or as white paper held by ink lines, so that colour is left only on the parts in the step's zone. See What a step is not about |
-| `systems` | list of 2 to 4 | none | groups of parts that do one job: each group gets one calm colour across the whole drawing, every other part is plain metal, and a small legend names them. See One colour for one system |
+| `outsideStep` | "faded" or "white" | "faded" | how a step draws the parts it is not about: in paler colours, or as white paper with ink lines. See What a step is not about |
+| `systems` | list of 2 to 4 | none | groups of parts that do one job, each in one calm colour, every other part plain metal, with a small legend. See One colour for one system |
 | `meta` | object | required | title and text |
 | `view` | object | solved by the build | leave out; the build frames the drawing |
 | `walls` | object of tables | none | named radius tables {name: [[s, r], ...]}, s rising |
@@ -847,7 +847,7 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 | `roller` | number | required for a cam | radius of the roller the cam runs on; smaller than the base |
 | `job` | "intake" or "exhaust" | none | its timing is then checked |
 | `pushes` | "down" or "up" | down for a cam above the crank | which way the cam pushes the valve |
-| `rod` | number | none | makes it an eccentric, without opens, closes and roller: the length from the disc's middle to the valve's pin |
+| `rod` | number | none | makes it an eccentric, without opens, closes and roller: from the disc's middle to the valve's pin |
 | `highest` | crank degrees | required with rod | when it stands furthest from the shaft |
 | `slide` | object | none | what a slide valve covers and opens (needs rod): see links.NAME.slide |
 
@@ -1905,6 +1905,7 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 | `roll` | degrees | 0 | deep points out from the axis; this turns a flat limb about its own line |
 | `hugs` | true | false | a flat limb bends round the body it lies on |
 | `tied` | {from, to, bend} | none | with `space`: the moving parts that hold the first and the last point of a limb. Of two points it stays straight; of more it bends where it passes the hinge. bend: the stretch that bends, two shares of its length |
+| `flesh` | true, or {skin, fat}: how thick | none | with `space`: the outside of a limb round its joint, open inside; `tied` to the bone that moves, `cut` like the bones |
 | `swells` | {by, radius, bore} | none | of a limb: its second radius list, and its second bore list if it is hollow, as the quantity goes to 1; vessels and folds go along |
 | `sheath` | object | none | a hollow coat round a limb |
 | `segments` | 8..360 | about 6 per point |  |
@@ -2046,7 +2047,7 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 |---|---|---|---|
 | `type` | "charge" | required |  |
 | `name` | text | partid-N |  |
-| `link` | slider link, or a part that moves | required | it fills the room between the piston and the end of the cylinder. Without a crank: the part whose straight `move` carries the piston |
+| `link` | slider link, or a part that moves | required | fills the room between the piston and the cylinder's end. Without a crank: the part whose straight `move` carries the piston |
 | `side` | "above" or "below" | "above" | of the piston |
 | `r` | number | required | just inside the bore |
 | `crown` | number | required | the piston's top above its pin; for the room below, its underside. Without a crank: the s of that face while the part is at 0 |
@@ -2959,16 +2960,16 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 | `round` | number | 0 | radius of the edges that run along `toward` |
 | `wall` | number | solid | thickness of its walls: hollow then |
 | `open` | a side, or a list | none | sides without a wall: "up" for a box without a lid |
-| `holes` | list of {side, at, radius} or {side, at, size} | none | with a wall: holes in its sides; `at` is a point in space, `size` two numbers along the other two directions. Solid: drilled ones, {from, to, radius} |
-| `toward` | right, left, up, down, front, back or [x, y, z] | by its form | the way its depth, its turning axis or its lens points |
+| `holes` | list of {side, at, radius} or {side, at, size} | none | with a wall: in its sides; `at` is a point in space, `size` two numbers along the other two directions. Solid: drilled, {from, to, radius} |
+| `toward` | right, left, up, down, front, back or [x, y, z] | by its form | which way its depth, axis or lens points |
 | `spin` | degrees | 0 | turned about `toward`, anticlockwise as seen with it pointing at you |
-| `cut` | a box of cut.boxes | none | cut through where that box is taken away |
+| `cut` | a box of cut.boxes | none | cut where that box is taken away |
 | `with` | a box of cut.boxes | none | taken away whole if that box reaches it; of a `repeat` only the copies it reaches |
 | `material` | material or role | required |  |
-| `repeat` | {count, step} or {count, round, about, angle}, or a list of two; or {scatter, in, round, seed, tumbled} | none | the same again in a row, or in a ring round a line through `about`; or strewn about, `scatter` of them in a room of the size `in` [x, y, z] round the first, `round` when that room is, `tumbled` each its own way |
+| `repeat` | {count, step} or {count, round, about, angle}, or a list of two; or {scatter, in, round, seed, tumbled} | none | in a row, in a ring round a line through `about`, or `scatter` of them strewn in a room of the size `in` [x, y, z] round the first, `round` when that room is, `tumbled` each its own way |
 | `mirror` | "x", "y" or "z" | none | the same again on the other side of 0 |
-| `loose` | a reason in words | none | only for a thing that really lies apart |
-| `pluck` | {by, swing, hinge, soft} | none | each piece of a `repeat` gives way when a pin of `by` comes to it, and springs back; soft: is lifted and let down |
+| `loose` | a reason in words | none | only for what really lies apart |
+| `pluck` | {by, swing, hinge, soft} | none | each piece of a `repeat` gives way to a pin of `by` and springs back; soft: is lifted and let down |
 
 ```json
 {"type": "solid", "form": "box", "name": "case", "at": [0, 0, 0], "size": [7, 9, 14], "wall": 0.4, "round": 0.8, "holes": [{"side": "left", "at": [0, 0, 0], "radius": 2.7}], "cut": "case", "material": "black"}
@@ -2981,8 +2982,8 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 | `type` | "solid" | required |  |
 | `form` | "plan" | required |  |
 | `name` | text | partid-N |  |
-| `at` | [x, y, z] | required | where the outline's [0, 0] lies, in the middle of the depth |
-| `outline` | [[u, v], ...] | required | drawn across `toward`: [x, y] for front and back, [z, y] for right and left, [x, z] for up and down; may hold arcs |
+| `at` | [x, y, z] | required | the outline's [0, 0], in the middle of the depth |
+| `outline` | [[u, v], ...] | required | across `toward`: [x, y] for front and back, [z, y] for right and left, [x, z] for up and down; may hold arcs |
 | `depth` | number | required |  |
 | `holes` | list of outlines, or {at, radius}, {at, size} | none | measured as the outline is; in a hollow one `side` names the end it is in; or drilled across it: {from, to, radius} |
 | `round` | number | 0 | radius of all corners |
@@ -2990,15 +2991,15 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 | `bevel` | number | 0 | softened edges |
 | `wall` | number | solid | hollow, with walls this thick |
 | `open` | a side, or a list | none | ends without a wall |
-| `toward` | right, left, up, down, front, back or [x, y, z] | by its form | the way its depth, its turning axis or its lens points |
+| `toward` | right, left, up, down, front, back or [x, y, z] | by its form | which way its depth, axis or lens points |
 | `spin` | degrees | 0 | turned about `toward`, anticlockwise as seen with it pointing at you |
-| `cut` | a box of cut.boxes | none | cut through where that box is taken away |
+| `cut` | a box of cut.boxes | none | cut where that box is taken away |
 | `with` | a box of cut.boxes | none | taken away whole if that box reaches it; of a `repeat` only the copies it reaches |
 | `material` | material or role | required |  |
-| `repeat` | {count, step} or {count, round, about, angle}, or a list of two; or {scatter, in, round, seed, tumbled} | none | the same again in a row, or in a ring round a line through `about`; or strewn about, `scatter` of them in a room of the size `in` [x, y, z] round the first, `round` when that room is, `tumbled` each its own way |
+| `repeat` | {count, step} or {count, round, about, angle}, or a list of two; or {scatter, in, round, seed, tumbled} | none | in a row, in a ring round a line through `about`, or `scatter` of them strewn in a room of the size `in` [x, y, z] round the first, `round` when that room is, `tumbled` each its own way |
 | `mirror` | "x", "y" or "z" | none | the same again on the other side of 0 |
-| `loose` | a reason in words | none | only for a thing that really lies apart |
-| `pluck` | {by, swing, hinge, soft} | none | each piece of a `repeat` gives way when a pin of `by` comes to it, and springs back; soft: is lifted and let down |
+| `loose` | a reason in words | none | only for what really lies apart |
+| `pluck` | {by, swing, hinge, soft} | none | each piece of a `repeat` gives way to a pin of `by` and springs back; soft: is lifted and let down |
 
 ```json
 {"type": "solid", "form": "plan", "name": "lever", "at": [0, 2, 0], "depth": 0.6, "outline": [[0, 0], [9, 0.6], [9, 1.4], [0, 1]], "round": 0.2, "material": "plastic-red"}
@@ -3015,15 +3016,15 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 | `profile` | [[r, way], ...] | required | one half of the section, traced once round: r from the axis, way along `toward` |
 | `curved` | true | false | points with a third number 1 are passed in a soft curve |
 | `holes` | drilled ones, as in a rod | none |  |
-| `toward` | right, left, up, down, front, back or [x, y, z] | by its form | the way its depth, its turning axis or its lens points |
+| `toward` | right, left, up, down, front, back or [x, y, z] | by its form | which way its depth, axis or lens points |
 | `spin` | degrees | 0 | turned about `toward`, anticlockwise as seen with it pointing at you |
-| `cut` | a box of cut.boxes | none | cut through where that box is taken away |
+| `cut` | a box of cut.boxes | none | cut where that box is taken away |
 | `with` | a box of cut.boxes | none | taken away whole if that box reaches it; of a `repeat` only the copies it reaches |
 | `material` | material or role | required |  |
-| `repeat` | {count, step} or {count, round, about, angle}, or a list of two; or {scatter, in, round, seed, tumbled} | none | the same again in a row, or in a ring round a line through `about`; or strewn about, `scatter` of them in a room of the size `in` [x, y, z] round the first, `round` when that room is, `tumbled` each its own way |
+| `repeat` | {count, step} or {count, round, about, angle}, or a list of two; or {scatter, in, round, seed, tumbled} | none | in a row, in a ring round a line through `about`, or `scatter` of them strewn in a room of the size `in` [x, y, z] round the first, `round` when that room is, `tumbled` each its own way |
 | `mirror` | "x", "y" or "z" | none | the same again on the other side of 0 |
-| `loose` | a reason in words | none | only for a thing that really lies apart |
-| `pluck` | {by, swing, hinge, soft} | none | each piece of a `repeat` gives way when a pin of `by` comes to it, and springs back; soft: is lifted and let down |
+| `loose` | a reason in words | none | only for what really lies apart |
+| `pluck` | {by, swing, hinge, soft} | none | each piece of a `repeat` gives way to a pin of `by` and springs back; soft: is lifted and let down |
 
 ```json
 {"type": "solid", "form": "turned", "name": "barrel", "at": [0, 0, 0], "toward": "left", "profile": [[3, 0], [3.4, 0], [3.4, 6], [3, 6]], "cut": "case", "material": "graphite"}
@@ -3040,17 +3041,17 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 | `to` | [x, y, z] | required |  |
 | `radius` | number or [at from, at to] | required |  |
 | `bore` | number | solid | radius of the hole along it |
-| `ends` | {from: part id, to: part id}, one or both | none | that end is pinned to a part that moves: a link between two levers; a part `pinned` to it is driven by it |
-| `holes` | list of {from, to, radius} or {from, to, size} | none | holes drilled through it from point to point; `size` [wide, high] for a square one, `repeat` {count, step} for a row |
-| `toward` | right, left, up, down, front, back or [x, y, z] | by its form | the way its depth, its turning axis or its lens points |
+| `ends` | {from: part id, to: part id}, one or both | none | that end is pinned to a part that moves; a part `pinned` to the rod is driven by it |
+| `holes` | list of {from, to, radius} or {from, to, size} | none | drilled from point to point; `size` [wide, high] for a square one, `repeat` {count, step} for a row |
+| `toward` | right, left, up, down, front, back or [x, y, z] | by its form | which way its depth, axis or lens points |
 | `spin` | degrees | 0 | turned about `toward`, anticlockwise as seen with it pointing at you |
-| `cut` | a box of cut.boxes | none | cut through where that box is taken away |
+| `cut` | a box of cut.boxes | none | cut where that box is taken away |
 | `with` | a box of cut.boxes | none | taken away whole if that box reaches it; of a `repeat` only the copies it reaches |
 | `material` | material or role | required |  |
-| `repeat` | {count, step} or {count, round, about, angle}, or a list of two; or {scatter, in, round, seed, tumbled} | none | the same again in a row, or in a ring round a line through `about`; or strewn about, `scatter` of them in a room of the size `in` [x, y, z] round the first, `round` when that room is, `tumbled` each its own way |
+| `repeat` | {count, step} or {count, round, about, angle}, or a list of two; or {scatter, in, round, seed, tumbled} | none | in a row, in a ring round a line through `about`, or `scatter` of them strewn in a room of the size `in` [x, y, z] round the first, `round` when that room is, `tumbled` each its own way |
 | `mirror` | "x", "y" or "z" | none | the same again on the other side of 0 |
-| `loose` | a reason in words | none | only for a thing that really lies apart |
-| `pluck` | {by, swing, hinge, soft} | none | each piece of a `repeat` gives way when a pin of `by` comes to it, and springs back; soft: is lifted and let down |
+| `loose` | a reason in words | none | only for what really lies apart |
+| `pluck` | {by, swing, hinge, soft} | none | each piece of a `repeat` gives way to a pin of `by` and springs back; soft: is lifted and let down |
 
 ```json
 {"type": "solid", "form": "rod", "name": "pin", "from": [0, 3, -4], "to": [0, 3, 4], "radius": 0.2, "material": "shaft-light"}
@@ -3067,15 +3068,15 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 | `radius` | number | required |  |
 | `bore` | number | solid | radius of the hole along it |
 | `bend` | number | twice its radius | how wide its corners are rounded |
-| `toward` | right, left, up, down, front, back or [x, y, z] | by its form | the way its depth, its turning axis or its lens points |
+| `toward` | right, left, up, down, front, back or [x, y, z] | by its form | which way its depth, axis or lens points |
 | `spin` | degrees | 0 | turned about `toward`, anticlockwise as seen with it pointing at you |
-| `cut` | a box of cut.boxes | none | cut through where that box is taken away |
+| `cut` | a box of cut.boxes | none | cut where that box is taken away |
 | `with` | a box of cut.boxes | none | taken away whole if that box reaches it; of a `repeat` only the copies it reaches |
 | `material` | material or role | required |  |
-| `repeat` | {count, step} or {count, round, about, angle}, or a list of two; or {scatter, in, round, seed, tumbled} | none | the same again in a row, or in a ring round a line through `about`; or strewn about, `scatter` of them in a room of the size `in` [x, y, z] round the first, `round` when that room is, `tumbled` each its own way |
+| `repeat` | {count, step} or {count, round, about, angle}, or a list of two; or {scatter, in, round, seed, tumbled} | none | in a row, in a ring round a line through `about`, or `scatter` of them strewn in a room of the size `in` [x, y, z] round the first, `round` when that room is, `tumbled` each its own way |
 | `mirror` | "x", "y" or "z" | none | the same again on the other side of 0 |
-| `loose` | a reason in words | none | only for a thing that really lies apart |
-| `pluck` | {by, swing, hinge, soft} | none | each piece of a `repeat` gives way when a pin of `by` comes to it, and springs back; soft: is lifted and let down |
+| `loose` | a reason in words | none | only for what really lies apart |
+| `pluck` | {by, swing, hinge, soft} | none | each piece of a `repeat` gives way to a pin of `by` and springs back; soft: is lifted and let down |
 
 ```json
 {"type": "solid", "form": "tube", "name": "wire", "path": [[0, 0, 0], [0, 2, 0], [3, 2, 0]], "radius": 0.1, "material": "copper"}
@@ -3093,15 +3094,15 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 | `edge` | number | required | how thick it is at its rim |
 | `front` | number | 0 | how far the face it points with bulges out; below 0 hollowed |
 | `back` | number | 0 | the other face |
-| `toward` | right, left, up, down, front, back or [x, y, z] | by its form | the way its depth, its turning axis or its lens points |
+| `toward` | right, left, up, down, front, back or [x, y, z] | by its form | which way its depth, axis or lens points |
 | `spin` | degrees | 0 | turned about `toward`, anticlockwise as seen with it pointing at you |
-| `cut` | a box of cut.boxes | none | cut through where that box is taken away |
+| `cut` | a box of cut.boxes | none | cut where that box is taken away |
 | `with` | a box of cut.boxes | none | taken away whole if that box reaches it; of a `repeat` only the copies it reaches |
 | `material` | material or role | required |  |
-| `repeat` | {count, step} or {count, round, about, angle}, or a list of two; or {scatter, in, round, seed, tumbled} | none | the same again in a row, or in a ring round a line through `about`; or strewn about, `scatter` of them in a room of the size `in` [x, y, z] round the first, `round` when that room is, `tumbled` each its own way |
+| `repeat` | {count, step} or {count, round, about, angle}, or a list of two; or {scatter, in, round, seed, tumbled} | none | in a row, in a ring round a line through `about`, or `scatter` of them strewn in a room of the size `in` [x, y, z] round the first, `round` when that room is, `tumbled` each its own way |
 | `mirror` | "x", "y" or "z" | none | the same again on the other side of 0 |
-| `loose` | a reason in words | none | only for a thing that really lies apart |
-| `pluck` | {by, swing, hinge, soft} | none | each piece of a `repeat` gives way when a pin of `by` comes to it, and springs back; soft: is lifted and let down |
+| `loose` | a reason in words | none | only for what really lies apart |
+| `pluck` | {by, swing, hinge, soft} | none | each piece of a `repeat` gives way to a pin of `by` and springs back; soft: is lifted and let down |
 
 ```json
 {"type": "solid", "form": "lens", "name": "front-lens", "at": [-8, 0, 0], "radius": 3, "edge": 0.3, "front": 0.7, "back": 0.4, "cut": "case", "material": "glass"}
@@ -3119,16 +3120,16 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 | `radius` | number | required | of the coil |
 | `turns` | number | required |  |
 | `wire` | number | required | radius of the wire |
-| `ends` | {from: part id, to: part id}, one or both | none | that end goes with a part that moves, and the spring grows longer or shorter; the other stays. Its own part has no move |
-| `toward` | right, left, up, down, front, back or [x, y, z] | by its form | the way its depth, its turning axis or its lens points |
+| `ends` | {from: part id, to: part id}, one or both | none | that end goes with a part that moves, the other stays. Its own part has no move |
+| `toward` | right, left, up, down, front, back or [x, y, z] | by its form | which way its depth, axis or lens points |
 | `spin` | degrees | 0 | turned about `toward`, anticlockwise as seen with it pointing at you |
-| `cut` | a box of cut.boxes | none | cut through where that box is taken away |
+| `cut` | a box of cut.boxes | none | cut where that box is taken away |
 | `with` | a box of cut.boxes | none | taken away whole if that box reaches it; of a `repeat` only the copies it reaches |
 | `material` | material or role | required |  |
-| `repeat` | {count, step} or {count, round, about, angle}, or a list of two; or {scatter, in, round, seed, tumbled} | none | the same again in a row, or in a ring round a line through `about`; or strewn about, `scatter` of them in a room of the size `in` [x, y, z] round the first, `round` when that room is, `tumbled` each its own way |
+| `repeat` | {count, step} or {count, round, about, angle}, or a list of two; or {scatter, in, round, seed, tumbled} | none | in a row, in a ring round a line through `about`, or `scatter` of them strewn in a room of the size `in` [x, y, z] round the first, `round` when that room is, `tumbled` each its own way |
 | `mirror` | "x", "y" or "z" | none | the same again on the other side of 0 |
-| `loose` | a reason in words | none | only for a thing that really lies apart |
-| `pluck` | {by, swing, hinge, soft} | none | each piece of a `repeat` gives way when a pin of `by` comes to it, and springs back; soft: is lifted and let down |
+| `loose` | a reason in words | none | only for what really lies apart |
+| `pluck` | {by, swing, hinge, soft} | none | each piece of a `repeat` gives way to a pin of `by` and springs back; soft: is lifted and let down |
 
 ```json
 {"type": "solid", "form": "spring", "name": "return-spring", "from": [2, 0, 0], "to": [2, 4, 0], "radius": 0.6, "turns": 9, "wire": 0.1, "material": "shaft-light"}
@@ -3144,15 +3145,15 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 | `at` | [x, y, z] | required | its middle |
 | `radius` | number or [x, y, z] | required |  |
 | `holes` | drilled ones, as in a rod | none |  |
-| `toward` | right, left, up, down, front, back or [x, y, z] | by its form | the way its depth, its turning axis or its lens points |
+| `toward` | right, left, up, down, front, back or [x, y, z] | by its form | which way its depth, axis or lens points |
 | `spin` | degrees | 0 | turned about `toward`, anticlockwise as seen with it pointing at you |
-| `cut` | a box of cut.boxes | none | cut through where that box is taken away |
+| `cut` | a box of cut.boxes | none | cut where that box is taken away |
 | `with` | a box of cut.boxes | none | taken away whole if that box reaches it; of a `repeat` only the copies it reaches |
 | `material` | material or role | required |  |
-| `repeat` | {count, step} or {count, round, about, angle}, or a list of two; or {scatter, in, round, seed, tumbled} | none | the same again in a row, or in a ring round a line through `about`; or strewn about, `scatter` of them in a room of the size `in` [x, y, z] round the first, `round` when that room is, `tumbled` each its own way |
+| `repeat` | {count, step} or {count, round, about, angle}, or a list of two; or {scatter, in, round, seed, tumbled} | none | in a row, in a ring round a line through `about`, or `scatter` of them strewn in a room of the size `in` [x, y, z] round the first, `round` when that room is, `tumbled` each its own way |
 | `mirror` | "x", "y" or "z" | none | the same again on the other side of 0 |
-| `loose` | a reason in words | none | only for a thing that really lies apart |
-| `pluck` | {by, swing, hinge, soft} | none | each piece of a `repeat` gives way when a pin of `by` comes to it, and springs back; soft: is lifted and let down |
+| `loose` | a reason in words | none | only for what really lies apart |
+| `pluck` | {by, swing, hinge, soft} | none | each piece of a `repeat` gives way to a pin of `by` and springs back; soft: is lifted and let down |
 
 ```json
 {"type": "solid", "form": "ball", "name": "ball", "at": [0, 0, 0], "radius": 0.5, "material": "polished"}
@@ -3168,15 +3169,15 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 | `around` | 2 to 6 of {at, radius, on} | required | the wheels, the driving one first: middle, radius, and whose part it is |
 | `width` | number | required | along the shafts |
 | `thick` | number | an eighth of the smallest radius |  |
-| `toward` | right, left, up, down, front, back or [x, y, z] | by its form | the way its depth, its turning axis or its lens points |
+| `toward` | right, left, up, down, front, back or [x, y, z] | by its form | which way its depth, axis or lens points |
 | `spin` | degrees | 0 | turned about `toward`, anticlockwise as seen with it pointing at you |
-| `cut` | a box of cut.boxes | none | cut through where that box is taken away |
+| `cut` | a box of cut.boxes | none | cut where that box is taken away |
 | `with` | a box of cut.boxes | none | taken away whole if that box reaches it; of a `repeat` only the copies it reaches |
 | `material` | material or role | required |  |
-| `repeat` | {count, step} or {count, round, about, angle}, or a list of two; or {scatter, in, round, seed, tumbled} | none | the same again in a row, or in a ring round a line through `about`; or strewn about, `scatter` of them in a room of the size `in` [x, y, z] round the first, `round` when that room is, `tumbled` each its own way |
+| `repeat` | {count, step} or {count, round, about, angle}, or a list of two; or {scatter, in, round, seed, tumbled} | none | in a row, in a ring round a line through `about`, or `scatter` of them strewn in a room of the size `in` [x, y, z] round the first, `round` when that room is, `tumbled` each its own way |
 | `mirror` | "x", "y" or "z" | none | the same again on the other side of 0 |
-| `loose` | a reason in words | none | only for a thing that really lies apart |
-| `pluck` | {by, swing, hinge, soft} | none | each piece of a `repeat` gives way when a pin of `by` comes to it, and springs back; soft: is lifted and let down |
+| `loose` | a reason in words | none | only for what really lies apart |
+| `pluck` | {by, swing, hinge, soft} | none | each piece of a `repeat` gives way to a pin of `by` and springs back; soft: is lifted and let down |
 
 ```json
 {"type": "solid", "form": "belt", "name": "drive-belt", "toward": "right", "around": [{"at": [0, 0, 0], "radius": 0.6}, {"at": [0, 9, 0], "radius": 1.6}], "width": 0.5, "material": "rubber"}
@@ -3194,15 +3195,15 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 | `opening` | number | required | from the middle to a blade's edge |
 | `blades` | 5..12 | required |  |
 | `depth` | number | an eighth of its radius | of the whole stack |
-| `toward` | right, left, up, down, front, back or [x, y, z] | by its form | the way its depth, its turning axis or its lens points |
+| `toward` | right, left, up, down, front, back or [x, y, z] | by its form | which way its depth, axis or lens points |
 | `spin` | degrees | 0 | turned about `toward`, anticlockwise as seen with it pointing at you |
-| `cut` | a box of cut.boxes | none | cut through where that box is taken away |
+| `cut` | a box of cut.boxes | none | cut where that box is taken away |
 | `with` | a box of cut.boxes | none | taken away whole if that box reaches it; of a `repeat` only the copies it reaches |
 | `material` | material or role | required |  |
-| `repeat` | {count, step} or {count, round, about, angle}, or a list of two; or {scatter, in, round, seed, tumbled} | none | the same again in a row, or in a ring round a line through `about`; or strewn about, `scatter` of them in a room of the size `in` [x, y, z] round the first, `round` when that room is, `tumbled` each its own way |
+| `repeat` | {count, step} or {count, round, about, angle}, or a list of two; or {scatter, in, round, seed, tumbled} | none | in a row, in a ring round a line through `about`, or `scatter` of them strewn in a room of the size `in` [x, y, z] round the first, `round` when that room is, `tumbled` each its own way |
 | `mirror` | "x", "y" or "z" | none | the same again on the other side of 0 |
-| `loose` | a reason in words | none | only for a thing that really lies apart |
-| `pluck` | {by, swing, hinge, soft} | none | each piece of a `repeat` gives way when a pin of `by` comes to it, and springs back; soft: is lifted and let down |
+| `loose` | a reason in words | none | only for what really lies apart |
+| `pluck` | {by, swing, hinge, soft} | none | each piece of a `repeat` gives way to a pin of `by` and springs back; soft: is lifted and let down |
 
 ```json
 {"type": "solid", "form": "iris", "name": "iris", "at": [0, 0, 0], "radius": 2.4, "opening": 0.8, "blades": 7, "material": "graphite"}
@@ -3221,15 +3222,15 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 | `tooth` | number | by the teeth | how high a tooth is |
 | `depth` | number | required | how thick the wheel is |
 | `bore` | number | none | radius of the hole in it |
-| `toward` | right, left, up, down, front, back or [x, y, z] | by its form | the way its depth, its turning axis or its lens points |
+| `toward` | right, left, up, down, front, back or [x, y, z] | by its form | which way its depth, axis or lens points |
 | `spin` | degrees | 0 | turned about `toward`, anticlockwise as seen with it pointing at you |
-| `cut` | a box of cut.boxes | none | cut through where that box is taken away |
+| `cut` | a box of cut.boxes | none | cut where that box is taken away |
 | `with` | a box of cut.boxes | none | taken away whole if that box reaches it; of a `repeat` only the copies it reaches |
 | `material` | material or role | required |  |
-| `repeat` | {count, step} or {count, round, about, angle}, or a list of two; or {scatter, in, round, seed, tumbled} | none | the same again in a row, or in a ring round a line through `about`; or strewn about, `scatter` of them in a room of the size `in` [x, y, z] round the first, `round` when that room is, `tumbled` each its own way |
+| `repeat` | {count, step} or {count, round, about, angle}, or a list of two; or {scatter, in, round, seed, tumbled} | none | in a row, in a ring round a line through `about`, or `scatter` of them strewn in a room of the size `in` [x, y, z] round the first, `round` when that room is, `tumbled` each its own way |
 | `mirror` | "x", "y" or "z" | none | the same again on the other side of 0 |
-| `loose` | a reason in words | none | only for a thing that really lies apart |
-| `pluck` | {by, swing, hinge, soft} | none | each piece of a `repeat` gives way when a pin of `by` comes to it, and springs back; soft: is lifted and let down |
+| `loose` | a reason in words | none | only for what really lies apart |
+| `pluck` | {by, swing, hinge, soft} | none | each piece of a `repeat` gives way to a pin of `by` and springs back; soft: is lifted and let down |
 
 ```json
 {"type": "solid", "form": "gear", "name": "wheel", "at": [0, 0, 0], "teeth": 24, "radius": 3, "depth": 0.6, "bore": 0.4, "material": "brass"}
@@ -3250,15 +3251,15 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 | `width` | number | by the teeth | of the ring of teeth |
 | `bore` | number | none | radius of the hole: a large one leaves a rim |
 | `both` | true | false | teeth on both faces |
-| `toward` | right, left, up, down, front, back or [x, y, z] | by its form | the way its depth, its turning axis or its lens points |
+| `toward` | right, left, up, down, front, back or [x, y, z] | by its form | which way its depth, axis or lens points |
 | `spin` | degrees | 0 | turned about `toward`, anticlockwise as seen with it pointing at you |
-| `cut` | a box of cut.boxes | none | cut through where that box is taken away |
+| `cut` | a box of cut.boxes | none | cut where that box is taken away |
 | `with` | a box of cut.boxes | none | taken away whole if that box reaches it; of a `repeat` only the copies it reaches |
 | `material` | material or role | required |  |
-| `repeat` | {count, step} or {count, round, about, angle}, or a list of two; or {scatter, in, round, seed, tumbled} | none | the same again in a row, or in a ring round a line through `about`; or strewn about, `scatter` of them in a room of the size `in` [x, y, z] round the first, `round` when that room is, `tumbled` each its own way |
+| `repeat` | {count, step} or {count, round, about, angle}, or a list of two; or {scatter, in, round, seed, tumbled} | none | in a row, in a ring round a line through `about`, or `scatter` of them strewn in a room of the size `in` [x, y, z] round the first, `round` when that room is, `tumbled` each its own way |
 | `mirror` | "x", "y" or "z" | none | the same again on the other side of 0 |
-| `loose` | a reason in words | none | only for a thing that really lies apart |
-| `pluck` | {by, swing, hinge, soft} | none | each piece of a `repeat` gives way when a pin of `by` comes to it, and springs back; soft: is lifted and let down |
+| `loose` | a reason in words | none | only for what really lies apart |
+| `pluck` | {by, swing, hinge, soft} | none | each piece of a `repeat` gives way to a pin of `by` and springs back; soft: is lifted and let down |
 
 ```json
 {"type": "solid", "form": "crown", "name": "big-wheel", "at": [0, 6, 0], "teeth": 40, "radius": 4, "depth": 0.4, "bore": 3.3, "both": true, "material": "steel"}
@@ -3276,15 +3277,15 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 | `radius` | number | required | to the middle of the thread |
 | `turns` | number | required | one turn is as long as a tooth of its wheel is wide; the build says how many |
 | `tooth` | number | a third of the radius | how high the thread is |
-| `toward` | right, left, up, down, front, back or [x, y, z] | by its form | the way its depth, its turning axis or its lens points |
+| `toward` | right, left, up, down, front, back or [x, y, z] | by its form | which way its depth, axis or lens points |
 | `spin` | degrees | 0 | turned about `toward`, anticlockwise as seen with it pointing at you |
-| `cut` | a box of cut.boxes | none | cut through where that box is taken away |
+| `cut` | a box of cut.boxes | none | cut where that box is taken away |
 | `with` | a box of cut.boxes | none | taken away whole if that box reaches it; of a `repeat` only the copies it reaches |
 | `material` | material or role | required |  |
-| `repeat` | {count, step} or {count, round, about, angle}, or a list of two; or {scatter, in, round, seed, tumbled} | none | the same again in a row, or in a ring round a line through `about`; or strewn about, `scatter` of them in a room of the size `in` [x, y, z] round the first, `round` when that room is, `tumbled` each its own way |
+| `repeat` | {count, step} or {count, round, about, angle}, or a list of two; or {scatter, in, round, seed, tumbled} | none | in a row, in a ring round a line through `about`, or `scatter` of them strewn in a room of the size `in` [x, y, z] round the first, `round` when that room is, `tumbled` each its own way |
 | `mirror` | "x", "y" or "z" | none | the same again on the other side of 0 |
-| `loose` | a reason in words | none | only for a thing that really lies apart |
-| `pluck` | {by, swing, hinge, soft} | none | each piece of a `repeat` gives way when a pin of `by` comes to it, and springs back; soft: is lifted and let down |
+| `loose` | a reason in words | none | only for what really lies apart |
+| `pluck` | {by, swing, hinge, soft} | none | each piece of a `repeat` gives way to a pin of `by` and springs back; soft: is lifted and let down |
 
 ```json
 {"type": "solid", "form": "worm", "name": "worm", "from": [2, -1, 0], "to": [2, 1, 0], "radius": 0.4, "turns": 4, "material": "shaft-light"}
@@ -3304,15 +3305,15 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 | `depth` | number | required | how broad the strip is, along `toward` |
 | `thick` | number | by the turns | of the strip |
 | `ends` | {from: part id, to: part id}, one or both | none | from: the shaft that winds it, to: what its outer end pulls round; it winds tighter and looser as they turn. Its own part has no move |
-| `toward` | right, left, up, down, front, back or [x, y, z] | by its form | the way its depth, its turning axis or its lens points |
+| `toward` | right, left, up, down, front, back or [x, y, z] | by its form | which way its depth, axis or lens points |
 | `spin` | degrees | 0 | turned about `toward`, anticlockwise as seen with it pointing at you |
-| `cut` | a box of cut.boxes | none | cut through where that box is taken away |
+| `cut` | a box of cut.boxes | none | cut where that box is taken away |
 | `with` | a box of cut.boxes | none | taken away whole if that box reaches it; of a `repeat` only the copies it reaches |
 | `material` | material or role | required |  |
-| `repeat` | {count, step} or {count, round, about, angle}, or a list of two; or {scatter, in, round, seed, tumbled} | none | the same again in a row, or in a ring round a line through `about`; or strewn about, `scatter` of them in a room of the size `in` [x, y, z] round the first, `round` when that room is, `tumbled` each its own way |
+| `repeat` | {count, step} or {count, round, about, angle}, or a list of two; or {scatter, in, round, seed, tumbled} | none | in a row, in a ring round a line through `about`, or `scatter` of them strewn in a room of the size `in` [x, y, z] round the first, `round` when that room is, `tumbled` each its own way |
 | `mirror` | "x", "y" or "z" | none | the same again on the other side of 0 |
-| `loose` | a reason in words | none | only for a thing that really lies apart |
-| `pluck` | {by, swing, hinge, soft} | none | each piece of a `repeat` gives way when a pin of `by` comes to it, and springs back; soft: is lifted and let down |
+| `loose` | a reason in words | none | only for what really lies apart |
+| `pluck` | {by, swing, hinge, soft} | none | each piece of a `repeat` gives way to a pin of `by` and springs back; soft: is lifted and let down |
 
 ```json
 {"type": "solid", "form": "spiral", "name": "mainspring", "at": [0, 0, 0], "toward": "right", "inner": 0.3, "radius": 1.5, "turns": 5, "depth": 2.6, "material": "steel"}
@@ -3332,15 +3333,15 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 | `rows` | 1..80 | required | side by side along the drum |
 | `step` | number | required | from row to row, along `toward` |
 | `tune` | list of rows, 0 to rows - 1 | strewn | which row each pin stands in, evenly round the drum; a list in it: together, null: a rest |
-| `toward` | right, left, up, down, front, back or [x, y, z] | by its form | the way its depth, its turning axis or its lens points |
+| `toward` | right, left, up, down, front, back or [x, y, z] | by its form | which way its depth, axis or lens points |
 | `spin` | degrees | 0 | turned about `toward`, anticlockwise as seen with it pointing at you |
-| `cut` | a box of cut.boxes | none | cut through where that box is taken away |
+| `cut` | a box of cut.boxes | none | cut where that box is taken away |
 | `with` | a box of cut.boxes | none | taken away whole if that box reaches it; of a `repeat` only the copies it reaches |
 | `material` | material or role | required |  |
-| `repeat` | {count, step} or {count, round, about, angle}, or a list of two; or {scatter, in, round, seed, tumbled} | none | the same again in a row, or in a ring round a line through `about`; or strewn about, `scatter` of them in a room of the size `in` [x, y, z] round the first, `round` when that room is, `tumbled` each its own way |
+| `repeat` | {count, step} or {count, round, about, angle}, or a list of two; or {scatter, in, round, seed, tumbled} | none | in a row, in a ring round a line through `about`, or `scatter` of them strewn in a room of the size `in` [x, y, z] round the first, `round` when that room is, `tumbled` each its own way |
 | `mirror` | "x", "y" or "z" | none | the same again on the other side of 0 |
-| `loose` | a reason in words | none | only for a thing that really lies apart |
-| `pluck` | {by, swing, hinge, soft} | none | each piece of a `repeat` gives way when a pin of `by` comes to it, and springs back; soft: is lifted and let down |
+| `loose` | a reason in words | none | only for what really lies apart |
+| `pluck` | {by, swing, hinge, soft} | none | each piece of a `repeat` gives way to a pin of `by` and springs back; soft: is lifted and let down |
 
 ```json
 {"type": "solid", "form": "pins", "name": "pins", "at": [-3, 0, 0], "toward": "right", "radius": 1.2, "tall": 0.25, "wire": 0.05, "rows": 9, "step": 0.7, "tune": [0, 4, 2, null, [5, 7], 3], "material": "steel"}
@@ -3363,15 +3364,15 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 | `rim` | true | false | on the outside of a drum of that radius about `toward`, heads along it, the first one facing the reader |
 | `step` | [to the right, up] | none | a list in a row: from one to the next |
 | `marks` | {every, off, size} | none | with a list: the lines of a scale, `every` 5 parts from one text to the next, beginning `off` from the texts' middles (outward, below 0 inward; in a row upward), the long ones `size` long |
-| `toward` | right, left, up, down, front, back or [x, y, z] | by its form | the way its depth, its turning axis or its lens points |
+| `toward` | right, left, up, down, front, back or [x, y, z] | by its form | which way its depth, axis or lens points |
 | `spin` | degrees | 0 | turned about `toward`, anticlockwise as seen with it pointing at you |
-| `cut` | a box of cut.boxes | none | cut through where that box is taken away |
+| `cut` | a box of cut.boxes | none | cut where that box is taken away |
 | `with` | a box of cut.boxes | none | taken away whole if that box reaches it; of a `repeat` only the copies it reaches |
 | `material` | material or role | required |  |
-| `repeat` | {count, step} or {count, round, about, angle}, or a list of two; or {scatter, in, round, seed, tumbled} | none | the same again in a row, or in a ring round a line through `about`; or strewn about, `scatter` of them in a room of the size `in` [x, y, z] round the first, `round` when that room is, `tumbled` each its own way |
+| `repeat` | {count, step} or {count, round, about, angle}, or a list of two; or {scatter, in, round, seed, tumbled} | none | in a row, in a ring round a line through `about`, or `scatter` of them strewn in a room of the size `in` [x, y, z] round the first, `round` when that room is, `tumbled` each its own way |
 | `mirror` | "x", "y" or "z" | none | the same again on the other side of 0 |
-| `loose` | a reason in words | none | only for a thing that really lies apart |
-| `pluck` | {by, swing, hinge, soft} | none | each piece of a `repeat` gives way when a pin of `by` comes to it, and springs back; soft: is lifted and let down |
+| `loose` | a reason in words | none | only for what really lies apart |
+| `pluck` | {by, swing, hinge, soft} | none | each piece of a `repeat` gives way to a pin of `by` and springs back; soft: is lifted and let down |
 
 ```json
 {"type": "solid", "form": "figures", "name": "numbers", "at": [0, 0, 3.2], "text": [0, 10, 20, 30, 40, 50], "radius": 4.6, "size": 0.9, "material": "black"}

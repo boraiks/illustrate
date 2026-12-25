@@ -1560,7 +1560,7 @@ def main():
         n = sum(x.startswith("=") for x in names) + 40
         lines, bare = [ex.submit(one, x) for x in names[:n]], [ex.submit(build_one, (x, {"names": None})) for x in NAMED]
         ready = dict([(x[1:] + "{}", r.result()[3]) for x, r in zip(names, lines) if x.startswith("=")] + [r.result() for r in bare])
-        longer = [ex.submit(aside, (t, ready)) for t in ("word_tests", "link_tests", "rod_tests", "face_tests", "height_tests", "starter_tests", "quote_tests", "name_tests", "lens_gate_tests", "window_tests", "line_tests", "through_tests", "runtime_checks", "mech_tests", "driver_tests", "turning_tests", "change_tests", "follow_tests", "steam_tests", "closeup_tests", "surround_tests", "hidden_tests", "system_tests", "still_tests", "tissue_tests", "body_tests", "free_tests", "flesh_tests", "forms_tests", "face_and_draft_tests", "position_tests")]
+        longer = [ex.submit(aside, (t, ready)) for t in ("outside_tests", "word_tests", "link_tests", "rod_tests", "face_tests", "height_tests", "starter_tests", "quote_tests", "name_tests", "lens_gate_tests", "window_tests", "line_tests", "through_tests", "runtime_checks", "mech_tests", "driver_tests", "turning_tests", "change_tests", "follow_tests", "steam_tests", "closeup_tests", "surround_tests", "hidden_tests", "system_tests", "still_tests", "tissue_tests", "body_tests", "free_tests", "flesh_tests", "forms_tests", "face_and_draft_tests", "position_tests", "arrow_tests")]
         lines += [ex.submit(one, x) for x in names[n:]]
         for line, bad, sets, _ in (r.result() for r in lines):
             print(line, flush=True)
@@ -2554,6 +2554,144 @@ def lens_gate_tests():
     bad += not (ok1 and ok2)
     return bad
 
+
+
+def arrow_tests():
+    """every turn arrow that the build draws points the way its part turns, and look.py sets its moments by what turns fastest"""
+    import lens as LN
+    import look
+    import mech as MX
+    import outline as OL
+    import thumbs as TH
+    failed = 0
+
+    def say(ok, text, why=""):
+        nonlocal failed
+        failed += not ok
+        print(("PASS" if ok else "FAIL") + "  arrows: " + text + ("" if ok else ": %s" % (why,)))
+
+    def goes(cam, o, line, way):
+        """how the side of a turning thing that is nearer to the reader moves on the page: (right, down)"""
+        toward = cam.z if cam.up else (-cam.z[1], cam.z[0], cam.z[2])      # (the page's own directions, in the machine's)
+        k = sum(a * b for a, b in zip(toward, line))
+        n = [a - k * b for a, b in zip(toward, line)]
+        v = (line[1] * n[2] - line[2] * n[1], line[2] * n[0] - line[0] * n[2], line[0] * n[1] - line[1] * n[0])
+        p = [o[i] + n[i] for i in range(3)]
+        a, b = cam.project([p, [p[i] + 0.01 * way * v[i] for i in range(3)]])
+        return b[0] - a[0], b[1] - a[1]
+    for name, folder, spool in (("jar", "starters", "rotor"), ("round", "starters", "rotor"), ("hanging", "starters", "fan"), ("hand-tool", "starters", "rotor"), ("vacuum-cleaner", "examples", "rotor")):
+        src, bad, seen = json.loads((ROOT / folder / (name + ".json")).read_text(encoding="utf-8")), [], 0
+        for way in (1, -1):
+            d = copy.deepcopy(src)
+            d["spools"][spool]["dir"] = way
+            _, out = validate.validate(d)
+            if not out:         # (blades that would blow against the flow are refused)
+                continue
+            OL.set_orientation(out)
+            cam, M = OL.Camera(0, 60), MX.Mech(out) if out.get("axes") else None
+            for i, st in enumerate(out["steps"]):
+                for m in (st.get("lens") or {}).get("marks") or []:
+                    if m["type"] == "turn":
+                        seen += 1
+                        bad += [] if (m["to"] - m["from"]) * out["spools"][m["spool"]]["dir"] > 0 else ["the close-up of step %d with dir %d" % (i + 1, way)]
+                for a in st["thumb"]["items"]:
+                    if a["piece"] == "turn" and "liquid" not in st["zone"]:       # (a stirred liquid is drawn going one way always)
+                        seen += 1
+                        if M:       # the last wheel of the zone is the large one: the shaft that the gears turn
+                            s = "slow" if st["zone"] != ["motor"] else spool
+                            F, o = M.frames[out["spools"][s]["axis"]]
+                            q = goes(cam, o, [F[k][1] for k in range(3)], 1 if M.rate[s] > 0 else -1)
+                        else:
+                            q = goes(cam, (0, 0, 0), (0, 1, 0), way)
+                        t = [math.radians(a[k]) for k in ("from", "to")]
+                        r = (a["rx"] * (math.cos(t[1]) - math.cos(t[0])), a["ry"] * (math.sin(t[1]) - math.sin(t[0])))
+                        bad += [] if r[0] * q[0] + r[1] * q[1] > 0.7 * math.hypot(*r) * math.hypot(*q) else ["the thumbnail of step %d with dir %d" % (i + 1, way)]
+        say(seen >= 3 and not bad, "%s: close-ups and thumbnails turn as the part does" % name, bad or "only %d arrows" % seen)
+    # seen along its line, a wheel turns clockwise or not
+    OL.set_orientation({"orientation": "upright"})
+    cam = OL.Camera(0, 60)
+    a, b = (TH.turn_arrow(cam, tuple(k * x for x in cam.z), 50, 26, 20, 20) for k in (1, -1))
+    c = [TH.turn_arrow(cam, tuple(0.8 * z + 0.6 * k * x for z, x in zip(cam.z, cam.x)), 50, 26, 20, 20) for k in (1, -1)]
+    say(all(q["from"] > q["to"] and q["rx"] < q["ry"] for q in c), "one that nearly faces them turns the same way seen from the left and from the right", c)
+    say(a["to"] < a["from"] and b["to"] > b["from"] and a["rx"] == a["ry"], "a wheel that faces the reader gets a round arrow, anticlockwise when its line points at them", (a, b))
+    # a part that swings round more than once: the arrow is the beginning of its way, not a leap across it
+    OL.set_orientation({})
+    d = {"parts": [{"id": "a", "move": {"by": "play", "turn": 1800, "line": [[0, 0, 0], [0, 1, 0]]}, "shapes": [{"type": "cylinder", "name": "x", "at": [3, 0, 0], "radius": 0.2, "length": 0.5, "material": "casing"}]}]}
+    P = [LN._move_marks(dict(d, parts=[dict(d["parts"][0], move=dict(d["parts"][0]["move"], turn=t))]), {}, {"a"})[0]["points"] for t in (1800, -1800)]
+    step = [[(q[2] - p[2] + 180) % 360 - 180 for p, q in zip(L, L[1:])] for L in P]
+    say(all(0 < x < 90 for x in step[0]) and all(-90 < x < 0 for x in step[1]), "a part that swings round many times gets an arrow the way it sets out", step)
+    # moments of the running page
+    load = lambda n: json.loads((ROOT / "examples" / (n + ".json")).read_text(encoding="utf-8"))
+    say((look.gap_of(load("petrol-engine")), look.gap_of(load("blender")), look.gap_of(load("kettle"))) == (0.056, 0.028, 0.5), "look.py --moments: the fastest shaft sets the time between two pictures", [look.gap_of(load(n)) for n in ("petrol-engine", "blender", "kettle")])
+    shell, player = [(ROOT / "assets" / "runtime" / f).read_text(encoding="utf-8") for f in ("shell.html", "player-3.js")]
+    say(shell.count("<head>") == 1 and all(w in player for w in ("  goStep,", "paintPictures:", "zoom:(x,y,k)", "data:() => DATA", "dbg:{parts, scene, renderer, LENS, camera")), "look.py --moments finds in the page what it works with")
+    text, size = look.sheet("x.html", [("a", "#moment=0,0,0.1,3,0"), ("b", "#moment=0,1,0.1,3,0"), ("c", "#moment=0,2,0.1,3,0")], k=0.8, across=3, more="<!--dots-->")
+    say(text.endswith("<!--dots-->") and size == (3072, 662), "look.py --moments puts three moments in a row", size)
+    import contextlib
+    import io
+    with contextlib.redirect_stdout(io.StringIO()):
+        wrong = [look.main(["", "x.html", "--moments"] + m) for m in (["--shut"], ["--step", "ten"], ["0"], ["50"])]
+    say(wrong == [2] * 4, "look.py --moments refuses what does not go with it", wrong)
+    # what is chopped stays chopped
+    q = load("blender")["motion"]
+    say(q["quantities"][q["gauges"][1]["of"]]["type"] == "latch", "the blender's gauge of what is chopped never falls")
+    return failed
+
+
+
+def outside_tests():
+    """the outside of a limb round its joint (`flesh` of a tube): what the build makes of it, and what is refused"""
+    import joint as JT
+    import outline as OL
+    import soft as SF
+    import start
+    failed = 0
+
+    def say(ok, text, why=""):
+        nonlocal failed
+        failed += not ok
+        print(("PASS" if ok else "FAIL") + "  the outside of a limb: " + text + ("" if ok else ": %s" % (why,)))
+
+    def limb(d):
+        return next((sh for p in d["parts"] for sh in p["shapes"] if "flesh" in sh or sh.get("name") == "limb"), None)
+
+    def tried(change):
+        d = start.load("joint")
+        change(d, limb(d))
+        return validate.validate(d)
+    R, out = tried(lambda d, sh: None)
+    sh = limb(out)
+    say(not R.errors and set(sh["flesh"]) == {"skin", "fat"} and 0 < sh["flesh"]["skin"] < sh["flesh"]["fat"] < 0.2 * max(sh["radii"]) and sh["ends"] == ["cut", "cut"], "the starter joint has one, with skin, fat and two flat ends", R.errors[:2] or sh)
+    say("taut" not in sh["tied"] and sh["tied"]["share"][0] == 0 and sh["tied"]["share"][-1] == 1, "it bends at the hinge and lies still along either bone", sh["tied"])
+    say(out["extent"][2] >= 1.1 * max(sh["deeps"]), "the cut comes in from before its skin", out["extent"])
+    dist, room = JT.hollow(sh, SF.along(OL.Frame(out), sh, 0.3))
+    mid = JT.loc(sh["path"][1])
+    say(room(mid) and dist(mid) > 0 and dist((mid[0] + sh["radii"][1] - 0.1, mid[1], mid[2])) == 0 and dist((mid[0] + 9, mid[1], mid[2])) > 4, "its skin is solid, and it has room inside", (room(mid), dist(mid)))
+    was = [list(q) for q in sh["path"]]
+
+    def other_way(d, sh):
+        sh["path"].reverse()
+        sh["radius"].reverse()
+        sh.update(tied={"from": "lower"}, flesh={"skin": 0.3})
+    R, out = tried(other_way)
+    sh = limb(out)
+    say(not R.errors and sh["path"] == was and sh["tied"]["to"] == "lower" and sh["flesh"]["skin"] == 0.3 and "fat" in sh["flesh"], "it may be written from either end, and says how thick a coat is", R.errors[:2] or sh["path"])
+    for change, words, text in (
+            (lambda d, sh: sh.pop("tied"), "is tied to the bone that turns", "one that no bone holds"),
+            (lambda d, sh: sh.update(tied={"to": "upper"}), "is tied to the bone that turns", "one tied to the bone that stands still"),
+            (lambda d, sh: sh.update(path=sh["path"][:2], radius=sh["radius"][:2]), "three or more points", "one of two points"),
+            (lambda d, sh: sh.pop("cut"), "hides the whole joint", "one that is not cut open"),
+            (lambda d, sh: sh.update(flesh={"skin": 0}), "flesh is true, or", "skin without a thickness"),
+            (lambda d, sh: sh.update(flesh="yes"), "flesh is true, or", "a word for it"),
+            (lambda d, sh: d["parts"][-1]["shapes"].append(dict(copy.deepcopy(sh), name="second")), "a joint has one outside", "a second one"),
+            (lambda d, sh: d["parts"][1].update(move=[d["parts"][1]["move"], dict(d["parts"][1]["move"], swing=20)]), "bends about one hinge", "one round two hinges")):
+        e = tried(change)[0].errors
+        say(any(words in x for x in e), "%s is refused" % text, e[:2])
+    d = start.load("organ")
+    d["parts"][0]["shapes"].append({"type": "tube", "path": [[1, 1, 0], [1, 3, 0], [1, 5, 0]], "radius": [1, 1, 1], "material": "skin", "flesh": True})
+    e = validate.validate(d)[0].errors
+    say(any("placed by x, y and z" in x for x in e), "and so is one in a file described round an axis", e[:2])
+    return failed
 
 if __name__ == "__main__":
     sys.exit(main())

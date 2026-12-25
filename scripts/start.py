@@ -443,7 +443,7 @@ def keys_of(v):
 
 
 # keys that only a file placed by x, y and z has: no other kind's guide speaks of them
-SPACE = {"top": {"space", "seen", "lean"}, "part": {"rides", "fade", "shift"}, "cut": {"boxes"}, "motion": {"play", "position"}, "gauge": {"words", "from", "to", "unit"}, "step": {"play"}, "likeness": {"size"}, "flow-path": {"sharp"}, "shape:tube": {"tied"}}
+SPACE = {"top": {"space", "seen", "lean"}, "part": {"rides", "fade", "shift"}, "cut": {"boxes"}, "motion": {"play", "position"}, "gauge": {"words", "from", "to", "unit"}, "step": {"play"}, "likeness": {"size"}, "flow-path": {"sharp"}, "shape:tube": {"tied", "flesh"}}
 
 ONLY_ROUND = {"top": {"walls", "spools", "face", "hangs", "detail", "systems"}, "cut": {"layers"}, "motion": {"hand"}, "part": {"air", "detail"}, "step": {"cut", "crank", "moment", "pan", "thumb"}, "lens-look": {"marks", "section", "recipe", "from"}, "likeness": {"proportions"}, "label": {"slot"}, "glow": {"s", "r"}}      # and keys it has no use for
 
@@ -523,7 +523,7 @@ For %s.
 
 **Make a first build before you read on.** `%s` is a complete, valid file, and this page is enough to begin:
 
-1. `py scripts/build.py %s -o %s` (`python3` elsewhere), and look at the draft: which of its pieces does your real machine have?
+1. `py scripts/build.py %s -o %s` (`python3` elsewhere), and look at the draft (`py scripts/look.py %s` makes a picture of every view): which of its pieces does your real machine have?
 2. Take away the pieces it does not have, with their `labels`, `names` and `zone`s.
 3. Give the outer case (%s) the real object's outline, and the inside table in `walls` the same bend.
 4. Give it its own colours (`material`), then the pieces the starter lacks, one or two at a time.
@@ -531,9 +531,11 @@ For %s.
 
 **Build after every one of these.** While the title stands in [square brackets] each build is a draft. When a change makes the picture worse, take it back.
 
+**Does it turn the right way?** `py scripts/look.py %s --moments` (`--step 3`, `--step all`) shows moments of the running page side by side and says which way each thing goes: hold that beside the real one.
+
 **Then read on as far as `## Field tables`** (about %d KB); the tables and the props after it are for looking up: search this file for a key, or `py scripts/start.py --table loft coil`, `--props soap box`, `--section "Side pictures"`. Leave `reference/`, `examples/` and the code closed until a build message names a section. Delete this file when the page is done.
 
-**Is this the right kind?** If your machine only shares a part with the ones above (a bin, a handle, a motor), run `py scripts/start.py "name of the machine"`. A page that is still this starter under another machine's name is refused, and so is one with 6 in 10 pieces untouched. Only the very machine that the starter draws may keep its pieces: then change only what the real one has otherwise.
+**Is this the right kind?** If your machine only shares a part with the ones above (a bin, a handle, a motor), run `py scripts/start.py "name of the machine"`. A page that is still this starter under another name is refused, and so is one with 6 in 10 pieces untouched. Only the very machine that the starter draws may keep them: then change what the real one has otherwise.
 
 **Then the words**
 
@@ -541,7 +543,9 @@ For %s.
 2. Boxes and facts: **first look at what can be drawn** (the props at the end; `py scripts/start.py --props word word`), then look for a true story about one of these things. `py scripts/quotes.py "ADDRESS" word word` prints a page's own sentences, `py scripts/quotes.py %s` checks your quotes.
 3. Lengths: intro four lines, about 28 words; title 6 words; box title 4, some 20 letters; box caption 14; fact 18; label 16 with its name; close-up caption 6; step name 1 or 2.
 4. The title last. From then on the build refuses what is left of the starter: brackets, cardboard boxes, untouched pieces.
-""" % (kind, about, subject, subject, out, next(("`%s`" % s["name"] for p in d["parts"] for s in p["shapes"] if s.get("name") and (s.get("outer") or s["type"] == "housing")), "its largest piece"), 0, subject)
+""" % (kind, about, subject, subject, out, out, next(("`%s`" % s["name"] for p in d["parts"] for s in p["shapes"] if s.get("name") and (s.get("outer") or s["type"] == "housing")), "its largest piece"), out, 0, subject)
+    if not d.get("spools"):
+        top = re.sub(r"(?s)\*\*Does it turn the right way\?\*\*.*?\n\n", "", top)
     if kind in ("still", "organ"):
         top = top.replace("machine", "thing")
     if two:
@@ -606,13 +610,13 @@ def free_guide(subject="subject.json", kind="free"):
 
 For %s.
 
-**Make a first build before you read on.** `%s` is a complete, valid file, a box with a lever that means nothing by itself:
+**Make a first build before you read on.** `%s` is a complete, valid file, a box with a lever:
 
 1. `py scripts/build.py %s -o %s` (`python3` elsewhere), then `py scripts/look.py %s` for a picture of all its views.
 2. Read on as far as `## Field tables` (about @@ KB); the tables are for looking up: search this file for a key.
 3. Write your own thing in place of the lever and its box. None of the starter's pieces may stay.
 
-**Build after every change.** While the title stands in [square brackets] each build makes a draft: side boxes and facts that are not ready are shown as placeholders. When a change makes the picture worse, take it back. Write the file by hand, without a script.
+**Build after every change.** While the title stands in [square brackets] each build makes a draft, with placeholders for boxes and facts that are not ready. When a change makes the picture worse, take it back. Write the file by hand, without a script.
 
 **`%s` is for later**: texts, side boxes, facts and their pictures. Open it when the drawing stands. Leave `reference/`, `examples/` and the code closed until a build message names a section. Delete both guides when the page is done.
 """ % (KINDS["free"][0], subject, subject, name.with_suffix(".html").name, name.with_suffix(".html").name, name.stem + "-words.md")

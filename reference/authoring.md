@@ -5,12 +5,12 @@ Two things make a page good: a machine or an organ with believable proportions, 
 ## 1. Pick one real, named object and find its proportions
 
 - Choose a typical real example ("a high-bypass turbofan of an airliner", "a hand-held hair dryer", "a centrifugal water pump"), not a generic idea.
-- Write down a handful of ratios before any numbers: overall length to largest diameter, where each section starts and ends, how the passage narrows. Measure cutaway and section drawings as fractions of the length.
+- Write down a handful of ratios before any numbers, measured on section drawings as fractions of the length: length to largest diameter, where each section starts and ends, how the passage narrows.
 - <!-- guide: - -->Pick a unit so the whole machine is about 10 to 40 long. `s` = 0 where the air or water comes in, rising toward the outlet; `r` from the axis; `phi` 0 faces the reader, -90 up, 90 down.<!-- /guide -->
 
 ## 2. Walls first
 
-Walls are radius tables `[[s, r], ...]` shared by blades, flows and pipes, so they fit the casings exactly. Trace each at the corners where its slope changes (6 to 20 pairs). Blade rows then say `"hub": {"wall": "hub"}, "tip": {"wall": "tip", "add": -0.04}`.
+Walls are radius tables `[[s, r], ...]` shared by blades, flows and pipes, so they fit the casings exactly. Trace each where its slope changes (6 to 20 pairs). Blade rows then say `"hub": {"wall": "hub"}, "tip": {"wall": "tip", "add": -0.04}`.
 
 ## 3. Turned shapes
 
@@ -57,22 +57,22 @@ Rotors get a `spool`; fixed rows get `cutWith`. Rows alternate rotor and stator 
 
 ## 5c. Engines
 
-An engine with one cylinder is built from the crank outward. Read `reference/spec.md`, Machines with more than one axis, for the keys; this is the order that works.
+An engine with one cylinder is built from the crank outward, in this order; for the keys see `reference/spec.md`, Machines with more than one axis.
 
-1. **Look at a section drawing** seen along the crankshaft: that is the view books use, because rod, crank, valves and cams all lie flat in it. Measure in bores (the cylinder's width): stroke about 0.85 to 1 bore, rod about 3.5 times the throw, piston about 0.6 bore high, valves about a third of the bore wide.
+1. **Look at a section drawing** seen along the crankshaft, where rod, crank, valves and cams all lie flat. Measure in bores (the cylinder's width): stroke about 0.85 to 1 bore, rod about 3.5 times the throw, piston about 0.6 bore high, valves about a third of the bore wide.
 2. **Put the crank's axis** low enough that its balance weight clears the oil and the case: throw plus the weight's radius below it. The piston's pin is then between `rod - throw` and `rod + throw` above it.
-3. **Cylinder**: a turned shape on the main axis, open at the bottom. It must be long enough that the piston's skirt stays inside at the lowest point and its crown stops just under the head at the highest.
-4. **Head**: a block (a cross `plate` about an axis through the middle, clipped), two bored pipes let into it that end above the valves, a seat ring and a guide for each valve. The stem needs the guide: without it the build says that it runs through the block.
-5. **Valves**: head, stem, cap, roller and spring all `ride` the valve's link. Put the cam's axis on the valve's line. The height of the cam follows: valve tip + roller + base circle.
-6. **Timing** for a petrol engine: inlet opens about 10 degrees before 0 and closes about 40 after 180; exhaust opens about 40 before 540 and closes about 10 after 720; the spark comes 10 to 25 degrees before 360. These overlaps are real, and the reader sees them.
+3. **Cylinder**: turned on the main axis, open at the bottom. Long enough to hold the piston's skirt at the lowest point, with the crown just under the head at the highest.
+4. **Head**: a block (a cross `plate` about an axis through the middle, clipped), two bored pipes let into it that end above the valves, a seat ring and a guide for each valve. (Without its guide the stem runs through the block.)
+5. **Valves**: head, stem, cap, roller and spring all `ride` the valve's link. The cam's axis lies on the valve's line, at the height valve tip + roller + base circle.
+6. **Timing** for a petrol engine: inlet opens about 10 degrees before 0 and closes about 40 after 180; exhaust opens about 40 before 540 and closes about 10 after 720; the spark comes 10 to 25 degrees before 360. These overlaps are real.
 7. **Drive the camshafts** at half the crank's speed, in view: a `chain` round a wheel on each shaft, twice the teeth on the cams.
 8. **Colour as the books do**: block and cylinder grey (`casing`), the moving set in one warm colour (`forged` crank and rod), a bright piston and bright valves, cut faces left to the page. One painted cover is enough.
-9. **Steps** are the strokes, in a child's words: suck, squeeze, bang, blow. Give each its `crank` stretch and a `moment` in which its valve is well open or its flame is burning.
+9. **Steps** are the strokes, in a child's words: suck, squeeze, bang, blow. Give each its `crank` stretch and a `moment` with its valve well open or its flame burning.
 10. **Say what is left out**: the intro or a box tells that most cars have several cylinders.
 
-**Other machines with a crank** (a steam engine, a piston pump) follow the same order without strokes and spark: `"kind": "turn"`, one `slider`, at most an eccentric for a slide valve. `reference/spec.md`, A second example, has the numbers.
+**Other machines with a crank** (a steam engine, a piston pump) go the same way without strokes and spark: `"kind": "turn"`, one `slider`, at most an eccentric for a slide valve. `reference/spec.md`, A second example, has the numbers.
 
-A steam engine pushes from both sides, and that is its story: describe the valve once (`slide`), fill both rooms from it, and tell the two strokes in two steps with one view, so that the reader sees the warm steam change sides. Draw the valve cut open. Never write the times of the ports by hand: `port` quantities take them from the valve.
+A steam engine pushes from both sides, and that is its story: describe the valve once (`slide`), fill both rooms from it, and tell the two strokes in two steps with one view: the warm steam changes sides. Draw the valve cut open. Never write the times of the ports by hand: `port` quantities take them from the valve.
 
 ## 5d. A body with rooms
 
@@ -150,27 +150,27 @@ A drill, a vacuum cleaner or a leaf blower is a round case with something at its
 
 ## 6. Motion
 
-One control (`drive`), a target from a table, a `lag` toward it, a few derived quantities (`pos` for running forward, `pow` for something that rises with speed squared), and the spools reading them. A heavy rotor gets a slow lag and a long `coast`. Gauges show percent of full.
+One control (`drive`), a target from a table, a `lag` toward it, a few derived quantities (`pos` for running forward, `pow` for what rises with speed squared), and spools that read them. A heavy rotor gets a slow lag and a long `coast`. Gauges show percent of full.
 
-**What changes while it works** is half the story, so let the reader see it: bread browns, water warms, a spring stretches, a tank fills. Ask of every step "what is different now?" and draw that, with the quantities the machine really has.
+**What changes while it works** is half the story, so show it: bread browns, water warms, a spring stretches, a tank fills. Ask of every step "what is different now?" and draw that, with the quantities the machine really has.
 
 - One change a step, slow enough to watch: `sweep` runs a quantity from one value to the other while the step shows.
 - Colour stays calm: a role that turns into its darker or paler neighbour (`becomes`). Only what glows in life glows here.
 - <!-- guide: box jar -->What is used up or done stays done until something new comes in: a `latch`, set back by an event.<!-- /guide -->
-- A labelled part that moves keeps its line: the line's end goes with it. Word the label so that it is true at both ends of the travel ("Lowers the bread", not "Sits at the bottom").
-- A close-up of a step that sweeps shows its part where the sweep ends; name in the caption what is there to see then.
+- The line of a label goes along with a part that moves. Word the label so that it is true at both ends of the travel ("Lowers the bread", not "Sits at the bottom").
+- The close-up of a step that sweeps shows the end of the sweep; caption what is there to see then.
 - <!-- guide: box hand-pump jar crank -->A spring is drawn at the length it has while the machine is at rest (all `move` at 0); about 15 to 20 turns of thin wire look right and leave room to close.<!-- /guide -->
 
 ## 7. Steps and the lens
 
-- Four to six steps, each one idea in one sentence. Name the parts in `zone`; the rest steps back. Open a layer wider (`cut`) where the part hides behind a casing. Small camera nudges (`camera`, `pan`) are optional; the default view works.
-- <!-- guide: crank rooms -->`systems` colours the machine by what its parts do ("Leads the steam", "Turns the wheel", "Moves the valve") and adds a small legend. It suits a machine in which two to four jobs run side by side and their parts lie mixed: an engine, a boat, a gearbox. Name each system by its job in one to three plain words that a child would use, put into it only the parts that do this job, and leave out what merely holds or covers: a frame and a casing in plain metal make the colours speak. Leave `systems` out where one thing simply follows the other along a pipe, or where the real colours of the thing matter.<!-- /guide -->
-- <!-- guide: crank rooms -->`"outsideStep": "white"` draws what a step is not about in white paper and ink instead of paler colours. It suits a machine whose systems have colours of their own (a boat with its tanks, its batteries and its motor; an engine with a copper rod in a green frame), and pages where many small parts stand close together. Then colour says one thing only, "this is what we are talking about": keep each `zone` to the one or two parts of the sentence, and give those parts a material with a colour. Leave it out where the parts are nearly all bare metal: with little colour to keep, the step stands out less; and where the machine is mostly glass or pale (a kettle): in white nothing is left to frame it.<!-- /guide -->
-- Write only the close-up's caption, naming the subject plainly: `"lens": {"caption": "The toothed coupling"}`. The build searches about fifty views of the step's parts and keeps the one a reader can read (subject big, unobstructed, seen from its face, with a little context, housings cut open, a turn arrow or flow dots on it), then measures it; if no view reads, the error says why and gives a fix it has tried. Steer only when needed (`look`, `hide`, `recipe`, `from`, `zoom`); write `eye`, `at`, `fov` only as a last resort.
+- Four to six steps, each one idea in one sentence. Name the parts in `zone`; the rest steps back. Open a layer wider (`cut`) where the part hides behind a casing. `camera` and `pan` (small nudges) are optional.
+- <!-- guide: crank rooms -->`systems` colours the machine by what its parts do ("Leads the steam", "Turns the wheel", "Moves the valve") and adds a small legend. It suits two to four jobs that run side by side with their parts mixed: an engine, a boat, a gearbox. Name each by its job in one to three words that a child would use, and put in only the parts that do it: a frame and a casing left in plain metal make the colours speak. Leave `systems` out where one thing simply follows the other along a pipe, or where the thing's real colours matter.<!-- /guide -->
+- <!-- guide: crank rooms -->`"outsideStep": "white"` draws what a step is not about in white paper and ink instead of paler colours. It suits a machine whose systems have their own colours (a boat with its tanks, batteries and motor; an engine with a copper rod in a green frame), and many small parts close together. Colour then says only "this is what we are talking about": keep each `zone` to the one or two parts of the sentence, in a material with a colour. Leave it out where nearly all is bare metal (the step stands out less), or glass or pale (a kettle: in white nothing is left to frame it).<!-- /guide -->
+- Write only the close-up's caption, naming the subject plainly: `"lens": {"caption": "The toothed coupling"}`. The build tries about fifty views and keeps the one that reads best (subject big and free, seen from its face, a little context, housings cut open, a turn arrow or flow dots on it); if none reads, the error says why and gives a fix it has tried. Steer only when needed (`look`, `hide`, `recipe`, `from`, `zoom`); `eye`, `at`, `fov` are the last resort.
 - <!-- guide: - -->`look` lists what must be in the picture, the caption names what it is about: with a frame in `look` and "The crank and its rod" as the caption, the build finds a side from which the frame does not cover the crank.<!-- /guide -->
-- Put into the step's `zone` what the reader should see beside the subject: for a piston, the chest with the ports the steam comes through. The close-up keeps those pieces and lets go of strangers.
-- Name in the caption the piece that matters. A long part is then shown from its side, a switch from its face; `"from": "above"` or `"front"` asks for the end of a long part when the end is the point (the mouth of a pipe).
-- The top-level `lens` picks which step's close-up the opening page and the switched-off page show.
+- Put into the step's `zone` what the reader should see beside the subject: for a piston, the chest with the ports the steam comes through. The close-up keeps those and drops strangers.
+- The caption names the piece that matters: a long part is then shown from its side, a switch from its face; `"from": "above"` or `"front"` shows a long part's end when that is the point (the mouth of a pipe).
+- The top-level `lens` picks the step whose close-up the opening and the switched-off page show.
 
 ## 8. Framing and labels
 
