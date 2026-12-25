@@ -20,7 +20,7 @@ import sys
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parent
 STARTERS = ROOT / "starters"
-HOLD = re.compile(r"\[[^\[\]]{3,}\]")      # a text that still says what belongs there
+HOLD = re.compile(r"\[[^\[\]]{3,}\]|^\s*\[[^\[\]]*\]\s*$")      # a text that still says what belongs there, or is nothing but a bracket
 SAME = 0.6          # so many of its shapes untouched, and the machine is still the starter's
 # what each starter is a true, plain drawing of as it stands: under such a title its shapes may stay, sizes changed only for the
 # sake of change make nothing better. (`round` and `crank` are no machine in particular)
@@ -99,6 +99,33 @@ ADVICE = {
     "(?:[a-z0-9-]+ )*(?:printer|washing machine|dishwasher|sewing machine|typewriter)": "Choose the one round of its work and the parts that take part in it; what only controls them can be one closed box with a name. Cranks, rods, belts and cams drive one another (`pinned`, `belt`, `rests`), and a thread goes through points on moving parts.",
     ".*(?:cylinder|boxer|radial|inline|straight|flat|v ?\\d+).* engine": "Several cylinders are a `repeat` that cannot move each its own way: cut open the first one and give it its own parts, or draw one cylinder from the kind `crank` and say so.",
 }
+# worked by hand, by foot or by a wound spring: none of the motor, the case and the gears that a kind starts from
+BY_HAND = r"(?:hand|manual(?:ly)?|crank|foot|pedal|treadle|spring|human)[- ]?(?:crank(?:ed)?|power(?:ed)?|driven|operated|turned|worked|wound)|crank(?:ed)?|wind[- ]?up|clockwork|manual|treadle|mechanical|non[- ]electric"
+# the last word is that of a kind, the thing is another; each with what to draw it from
+OTHERS = {
+    "(?:hand|breast|egg ?beater|push|bow|pump|archimedes) drills?": "",
+    "(?:pepper|salt) grinders?|(?:meat|hand) grinders?": "Its crank or its cap turns a ridged cone in a ridged ring: both are `turned` shapes, the ridges a `repeat` of small boxes round them.",
+    "(?:safety|straight|cut-?throat|disposable|cartridge) razors?|(?:hand|folding|paper) fans?": "Nothing in it turns by itself: say what the hand moves, and show the edge or the ribs large in a close-up.",
+    "(?:seed|pneumatic|air|dentists?|dental|rock) drills?|(?:blow ?|gas |welding )torch(?:es)?|(?:pump|reed) organs?|vacuum (?:tube|gauge|valve)s?|(?:heat|petrol|gas|fuel station) pumps?": "It shares a word with a machine of another build: draw it as it is really made.",
+    "(?:drill|screwdriver) (?:bit|chuck)s?": "",
+    "(?:artificial|mechanical|prosthetic|bionic) (?:heart(?: valve)?|hip|knee|elbow|shoulder|hand|eye|lung|kidney|bladder|joint)s?(?: joints?)?|needles? eyes?": "It is a made thing and no tissue: plain solids, each where it really sits.",
+    "(?:universal|cv|constant[- ]velocity|cardan|expansion|ball(?: and socket)? pipe|swivel|dovetail|mortise(?: and tenon)?|mitre|miter|welded|solder(?:ed)?|riveted|bolted|rail|lap|butt|box|timber|wood(?:en|working)?) joints?": "It joins made pieces and no bones: draw both sides apart enough to see how one holds the other, and let what turns turn about its own `hinge`.",
+    "(?:wing|lock|hex|cap|castle|rivet|t-?) ?nuts?": "",
+}
+OTHER_DRILL = "Its large wheel has teeth on its face (`crown`), and the small ones that turn round a corner run on them by `meshes`; the crank is the one part with a `turns`. Turn it as a whole with \"seen\": 40."
+
+
+def by_hand(t):
+    """a thing that shares its word with a kind and is built otherwise: what to watch when it is drawn, or None"""
+    for w, say_ in OTHERS.items():
+        if re.fullmatch(r"(?:[a-z0-9-]+ )*(?:%s)" % w, t):
+            return say_ or (OTHER_DRILL if re.search(r"(?:hand|breast|beater) drills?$", t) else "")
+    k = named(t)
+    if k in ("hand-tool", "round", "canister", "jar", "open-blades", "hanging", "box", *ORGANS) and re.match(r"(?:[a-z0-9-]+ )*?(?:%s) " % BY_HAND, t + " "):
+        return OTHER_DRILL if re.search(r"drills?$", t) else ""
+    return None
+
+
 # what to make of one that is less obvious
 HINTS = {
     "eye(?: ?ball)?": "It lies: write \"orientation\": \"horizontal\" and take out `floats`; the light comes in at s = 0. Read examples/eye.json, a finished one: its wall of three `coats`, `vessels` from one point, `folds` and `threads` round the lens, flat muscles, a pupil that `swells`.",
@@ -416,7 +443,7 @@ def keys_of(v):
 
 
 # keys that only a file placed by x, y and z has: no other kind's guide speaks of them
-SPACE = {"top": {"space", "seen", "lean"}, "part": {"rides", "fade", "shift"}, "cut": {"boxes"}, "motion": {"play"}, "step": {"play"}, "likeness": {"size"}, "flow-path": {"sharp"}, "shape:tube": {"tied"}}
+SPACE = {"top": {"space", "seen", "lean"}, "part": {"rides", "fade", "shift"}, "cut": {"boxes"}, "motion": {"play", "position"}, "gauge": {"words", "from", "to", "unit"}, "step": {"play"}, "likeness": {"size"}, "flow-path": {"sharp"}, "shape:tube": {"tied"}}
 
 ONLY_ROUND = {"top": {"walls", "spools", "face", "hangs", "detail", "systems"}, "cut": {"layers"}, "motion": {"hand"}, "part": {"air", "detail"}, "step": {"cut", "crank", "moment", "pan", "thumb"}, "lens-look": {"marks", "section", "recipe", "from"}, "likeness": {"proportions"}, "label": {"slot"}, "glow": {"s", "r"}}      # and keys it has no use for
 
@@ -451,8 +478,8 @@ def table(key, shared=(), crank=True, kind=None, uses=()):
     rows = [r for r in rows if not (kind and kind not in XYZ and r[0] in SPACE.get(key, ()) or kind in XYZ and r[0] in ONLY_ROUND.get(key, ()))]
     rows = [r for r in rows if not (kind and key == "top" and r[0] in ("floats", "likeness") and kind not in ("still", *ORGANS))]
     if kind and kind not in XYZ:
-        rows = [(r[0], re.sub(r" \(32 with `space`\)|; with `space` also a list of up to 6", "", r[1]), r[2], re.sub(r"; with `space` leave s and r out: `hot-wire` glows wherever it is" + ("" if kind == "still" else r"|; only with a control \(`motion.drive`\)"), "", r[3])) for r in rows]
-    spare = [r[0] for r in rows if r[0] in SPARE.get(key, ()) and r[0] not in uses and r[0] not in NEEDS.get(kind, ())] if kind else []
+        rows = [(r[0], re.sub(r" \(32 with `space`\)|; with `space` also a list of up to 6", "", r[1]), r[2], re.sub(r"; with `space` leave s and r out: `hot-wire` glows wherever it is" + ("" if kind == "still" else r"|; only with a control \(`motion.drive`\)") + "|; with `space` also a part: its swing in degrees", "", r[3])) for r in rows]
+    spare = [r[0] for r in rows if (r[0] in SPARE.get(key, ()) or kind == "free" and key == "motion" and r[0] in ("drive", "running", "events")) and r[0] not in uses and r[0] not in NEEDS.get(kind, ())] if kind else []
     rows = [r for r in rows if r[0] not in spare and not (kind and r[0] in PLAIN.get(key, ()))]
     also = [r[0] for r in rows if r in shared]
     return "**%s**%s\n" % (title, " and " + ", ".join("`%s`" % k for k in also) if also else "") + "\n".join(line(r) for r in rows if r not in shared) + ("\n- rarely: %s" % ", ".join("`%s`" % k for k in spare) if spare else "")
@@ -502,17 +529,17 @@ For %s.
 4. Give it its own colours (`material`), then the pieces the starter lacks, one or two at a time.
 5. End the wedge in `cut` beside whatever sits on the wall (a handle at phi -90: `[-75, 35]`), else that piece loses its hold.
 
-**Build after every one of these.** While the title stands in [square brackets] each build makes a draft. When a change makes the picture worse or the message long, take it back.
+**Build after every one of these.** While the title stands in [square brackets] each build is a draft. When a change makes the picture worse, take it back.
 
-**Then read on as far as `## Field tables`** (about %d KB); the tables and the props after it are for looking up: search this file for a key, or `py scripts/start.py --table loft coil`, `--props soap box`, `--section "Side pictures"`. (they print what is not here too). Leave `reference/`, `examples/` and the code closed until a build message names a section. Delete this file when the page is done.
+**Then read on as far as `## Field tables`** (about %d KB); the tables and the props after it are for looking up: search this file for a key, or `py scripts/start.py --table loft coil`, `--props soap box`, `--section "Side pictures"`. Leave `reference/`, `examples/` and the code closed until a build message names a section. Delete this file when the page is done.
 
-**Is this the right kind?** If your machine only shares a part with the ones above (a bin, a handle, a motor), run `py scripts/start.py "name of the machine"`. A page that is still this starter under another machine's name is refused, and so is one with 6 in 10 pieces untouched. Only the very machine that the starter draws may keep its pieces: then change what the real one has otherwise, never a size for the sake of change.
+**Is this the right kind?** If your machine only shares a part with the ones above (a bin, a handle, a motor), run `py scripts/start.py "name of the machine"`. A page that is still this starter under another machine's name is refused, and so is one with 6 in 10 pieces untouched. Only the very machine that the starter draws may keep its pieces: then change only what the real one has otherwise.
 
 **Then the words**
 
 1. Every text in [square brackets] says what belongs there.
 2. Boxes and facts: **first look at what can be drawn** (the props at the end; `py scripts/start.py --props word word`), then look for a true story about one of these things. `py scripts/quotes.py "ADDRESS" word word` prints a page's own sentences, `py scripts/quotes.py %s` checks your quotes.
-3. Lengths: intro four lines, about 28 words; title 6 words; box title 4; box caption 14; fact 18; label 16 with its name; close-up caption 6; step name 1 or 2.
+3. Lengths: intro four lines, about 28 words; title 6 words; box title 4, some 20 letters; box caption 14; fact 18; label 16 with its name; close-up caption 6; step name 1 or 2.
 4. The title last. From then on the build refuses what is left of the starter: brackets, cardboard boxes, untouched pieces.
 """ % (kind, about, subject, subject, out, next(("`%s`" % s["name"] for p in d["parts"] for s in p["shapes"] if s.get("name") and (s.get("outer") or s["type"] == "housing")), "its largest piece"), 0, subject)
     if kind in ("still", "organ"):
@@ -529,12 +556,12 @@ For %s.
     return text.replace("(about 0 KB)", "(about %d KB)" % round(len(text[:text.index("\n## Field tables")].encode("utf-8")) / 1000), 1)
 
 
-FREE_TABLES = ["top", "meta", "cut", "cut-box", "material", "motion", "drive", "q-table", "q-lag", "gauge", "part", "move-free", "glow", "flow-path", "label", "name", "step", "step-flow", "mark-push", "lens-look", "lens-top", "likeness"]
-SELDOM = {"iris", "belt", "lens", "crown", "worm", "spiral", "pins"}, {"drive", "q-lag", "gauge"}          # forms and tables that few things need: the guide names them, --table prints them
+FREE_TABLES = ["top", "meta", "cut", "cut-box", "material", "motion", "drive", "q-table", "q-lag", "gauge", "position", "part", "move-free", "glow", "flow-path", "label", "name", "step", "step-flow", "mark-push", "lens-look", "lens-top", "likeness"]
+SELDOM = {"iris", "belt", "lens", "crown", "worm", "spiral", "pins", "figures"}, {"drive", "q-lag", "gauge", "position"}          # forms and tables that few things need: the guide names them, --table prints them
 WORD_TABLES = ["box", "box-wide", "frame-strip", "frame-row", "source", "book-scene", "book-note", "solid", "fact"]
 
 
-FLESH_TABLES = ["top", "meta", "cut", "cut-box", "motion", "drive", "q-clock", "q-table", "part", "move-free", "shape:body", "body-limb", "body-hollow", "body-inlay", "shape:units", "shape:vessels", "shape:folds", "shape:tube", "sheath", "flow-path", "label", "name", "step", "step-flow", "mark-push", "lens-look", "lens-top", "likeness"]
+FLESH_TABLES = ["top", "meta", "cut", "cut-box", "motion", "position", "gauge", "drive", "q-clock", "q-table", "part", "move-free", "shape:body", "body-limb", "body-hollow", "body-inlay", "shape:units", "shape:vessels", "shape:folds", "shape:tube", "sheath", "flow-path", "label", "name", "step", "step-flow", "mark-push", "lens-look", "lens-top", "likeness"]
 SPLIT = ("free",) + ORGANS          # kinds with a guide for the drawing and one for the words
 
 
@@ -558,7 +585,7 @@ For %s.
 **`%s` is for later**: texts, side boxes, facts and their pictures. Open it when the drawing stands. Leave `reference/`, `examples/` and the code closed until a build message names a section. Delete both guides when the page is done.
 """ % (kind, KINDS[kind][0], subject, "joint of two bones" if kind == "joint" else "organ", subject, name.with_suffix(".html").name, name.with_suffix(".html").name, "%d", name.stem + "-words.md")
     limits = "## Limits\n\nTitle 6 words on one line; intro four lines, about 28 words; 4 to 6 steps, step name 1 or 2 words, step caption one sentence of about 85 letters; labels 7, each 16 words with its name; names 8, each 3 words; close-up caption 6 words; parts 32; a body has up to 24 limbs."
-    tabs = [k for k in FLESH_TABLES if not (kind == "solid-organ" and k == "move-free")]
+    tabs = [k for k in FLESH_TABLES if not (kind == "solid-organ" and k in ("move-free", "position", "gauge"))]
     text = "\n\n".join([top, F, roles, limits, "## Field tables\n\nEach line: the key, its type or range, required or its default, what it does. A solid (a pin, a plate, a screw) may stand among the tissue: `py scripts/start.py --table solid`."] + [table(k, (), False, kind) for k in tabs])
     text = re.sub(r"\n{3,}", "\n\n", text) + "\n"
     return text.replace("(about %d KB)", "(about %d KB)" % round(len(text[:text.index("\n## Field tables")].encode("utf-8")) / 1000), 1)
@@ -574,7 +601,7 @@ def free_guide(subject="subject.json", kind="free"):
     S, name = sections("spec.md", "free"), pathlib.PurePath(subject)
     forms = [(k[6:], title, rows) for k, title, rows, _ in fields.SECTIONS if k.startswith("solid:")]
     every = forms[0][2][-9:]        # (the keys that all forms take)
-    solids = "**Every solid**\n" + "\n".join(line(r) for r in every) + "\n\n" + "\n\n".join("**%s**\n" % title + "\n".join(line(r) for r in rows[3:-9]) for k, title, rows in forms if k not in SELDOM[0]) + "\n\nThe others: `py scripts/start.py --table %s`. For a page with a control: `--table %s`." % (" ".join(sorted(SELDOM[0])), " ".join(sorted(SELDOM[1])))
+    solids = "**Every solid**\n" + "\n".join(line(r) for r in every) + "\n\n" + "\n\n".join("**%s**\n" % title + "\n".join(line(r) for r in rows[3:-9]) for k, title, rows in forms if k not in SELDOM[0]) + "\n\nThe others: `py scripts/start.py --table %s`. For a page with a slider or a control: `--table %s`." % (" ".join(sorted(SELDOM[0])), " ".join(sorted(SELDOM[1])))
     top = """# Guide: free
 
 For %s.
@@ -585,7 +612,7 @@ For %s.
 2. Read on as far as `## Field tables` (about @@ KB); the tables are for looking up: search this file for a key.
 3. Write your own thing in place of the lever and its box. None of the starter's pieces may stay.
 
-**Build after every change.** While the title stands in [square brackets] each build makes a draft. When a change makes the picture worse, take it back. Write the file by hand: no script of your own is needed, places are plain [x, y, z].
+**Build after every change.** While the title stands in [square brackets] each build makes a draft: side boxes and facts that are not ready are shown as placeholders. When a change makes the picture worse, take it back. Write the file by hand, without a script.
 
 **`%s` is for later**: texts, side boxes, facts and their pictures. Open it when the drawing stands. Leave `reference/`, `examples/` and the code closed until a build message names a section. Delete both guides when the page is done.
 """ % (KINDS["free"][0], subject, subject, name.with_suffix(".html").name, name.with_suffix(".html").name, name.stem + "-words.md")
@@ -604,7 +631,7 @@ def words_guide(subject="subject.json", kind="free"):
 
 For when the drawing stands. How the texts should sound is in SKILL.md, Writing like the book.
 
-1. Every text in [square brackets] says what belongs there. Lengths: intro four lines, about 28 words; box title 4, of a strip or a row 6; box caption 14; fact 18.
+1. Every text in [square brackets] says what belongs there. Lengths: intro four lines, about 28 words; box title 4 words and about 20 letters, of a strip or a row 6 and 35 (it must fit its line by width); box caption 14; fact 18.
 2. Boxes and facts: **first look at what can be drawn** (the props at the end; `py scripts/start.py --props word word`), then look for a true story about one of these things. `py scripts/quotes.py "ADDRESS" word word` prints a page's own sentences, `py scripts/quotes.py %s` checks your quotes. What the props lack is put together with `made` from solids.
 3. The title last. From then on the build refuses what is left of the starter: brackets, cardboard boxes, untouched pieces.""" % (kind, subject)
     xyz = lambda t: t.replace("(points `[r, s, phi]`)", "(points `[x, y, z]`)").replace("each with two or three anchors facing the reader (phi between -70 and -20 is the upper front; through the cut, inner parts show at phi near -40; on a part at phi 90, its side is at about phi 80). Leave `slot` out.", "without `anchors` and `slot`: the build finds a point the reader sees.")
@@ -621,6 +648,11 @@ def find(title):
         return 1
     if hard:
         say(free(title, t))
+        return 0
+    other = by_hand(t)
+    if other is not None:
+        say(free(title, t, other))
+        library(title)
         return 0
     k = named(title)
     if k == "box":
@@ -653,9 +685,9 @@ def library(title):
         say("\nFor the side pictures the library has, near these words: %s. More: py scripts/start.py --props word word" % ", ".join("`%s` (%s)" % (p, re.split(r"[:,;]", scenes.PROPS[p]["about"])[0]) for p in got))
 
 
-def free(title, t):
+def free(title, t, more=""):
     """the way in for everything that no kind describes"""
-    word = next((" " + h for w, h in ADVICE.items() if re.fullmatch(r"(?:%s)s?" % w, t)), "")
+    word = " " + more if more else next((" " + h for w, h in ADVICE.items() if re.fullmatch(r"(?:%s)s?" % w, t)), "")
     return """%s: begin from `free`: you place plain solids in space (boxes, outlines with a depth, turned shapes, rods, springs, lenses), and labels, steps, close-ups and the cutaway work on them.%s
 First look at a section drawing of one, if you can open one, and answer in a line each:
   What does everything in it follow: a way through (light, water, a key), one action (a push), layers, or a round?

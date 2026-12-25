@@ -125,6 +125,7 @@ SECTIONS = [
   ("hand", "object", "none", "lets the reader turn one rotor by hand while off"),
   ("events", "list of up to 8", "none", "when a quantity passes a value, set the drive or a state (a kettle switches itself off)"),
   ("play", "{seconds: 1..30}", "none", "with `space`: a clock called play that goes round from 0 to 1; the `when` of a move and the `play` of a step follow it"),
+  ("position", "object", "none", "with `space`: a slider that sets where the thing stands"),
  ], '{"drive": {...}, "quantities": {...}, "running": "flow"}'),
  ("event", "motion.events[]", [
   ("when", Q + " or drive", "required", "the quantity to watch"),
@@ -183,8 +184,17 @@ SECTIONS = [
   ("r", "[a, b]", "required, but left out with `space`", "radius where the glow is none (a) and full (b); either order"),
  ], '{"by": "heat", "s": [7, 8, 16, 17], "r": [1.0, 2.2]}'),
  ("gauge", "motion.gauges[]", [
-  ("name", "text, up to 3 words", "required", ""), ("of", Q, "required", "shown as percent of 1"),
+  ("name", "text, up to 3 words", "required", ""), ("of", Q, "required", "shown as percent of 1; with `space` also a part: its swing in degrees"),
+  ("words", "list of texts, one for each stop", "none", "with a `position`, in place of `of`: the word of the nearest stop, no dial"),
+  ("from", N, "0", "of a part: what the gauge reads where the part is at rest"), ("to", N, "the swing in degrees", "of a part: what it reads where the part has moved all the way; required for one that slides"),
+  ("unit", "text", "\"\u00b0\"", "of a part: what stands after the number; required for one that slides"),
  ], '{"name": "Fan speed", "of": "speed"}'),
+ ("position", "motion.position", [
+  ("name", "text, up to 3 words", "required", "the slider's name: what the hand moves"),
+  ("stops", "2 to 4 names, or [[name, moment], ...]", "required", "the first at the foot. Names alone are spread evenly along the first way out of the part that moves; moments of the clock play, rising, are for several motions in a row"),
+  ("of", "part id", "the first part that moves", "whose way the names are spread along"),
+  ("opens", "a stop's name, or 0..1", "the first stop", "where the page opens"),
+ ], '{"name": "Knee", "stops": ["Straight", "Half", "Bent"], "opens": "Half"}'),
  ("hand", "motion.hand", [
   ("spool", "spool name", "required", "the rotor the reader may turn"),
   ("parts", "list of part ids", "required", "where the reader can grab it"),
@@ -687,7 +697,7 @@ SECTIONS = [
  ], '{"opening": {"step": 2, "caption": "The motor, close up"}, "off": {"step": 2, "caption": "The motor, switched off"}}'),
  ("lens-pick", "lens.opening and lens.off", [("step", "step number from 1", "1", ""), ("caption", "up to 6 words", "that step's", "")], '{"step": 2, "caption": "The motor, close up"}'),
  ("box", "boxes[]", [
-  ("title", "up to 4 words, one line", "required", ""), ("kind", "related object, another use, kinds, strip, row", "required", "strip and row have keys of their own, see below"),
+  ("title", "up to 4 words, about 20 letters", "required", "one line, measured by its width"), ("kind", "related object, another use, kinds, strip, row", "required", "strip and row have keys of their own, see below"),
   ("part", "part id", "none", "draws a leader to it"), ("anchors", "points", "required with part", "where the leader meets the part"),
   ("captions", "1 or 2 texts of up to 14 words (kinds: up to 3, each may open with **Name:**)", "required", ""),
   ("bookPicture", "book picture", "required", "the thing the box is about"), ("picture", "scene", "none", "older: the same subject as a scene; required with \"sidePictures\": \"scene\""), ("sources", "1 to 3", "required", ""),
@@ -733,7 +743,7 @@ SECTIONS = [
 
 # the forms of a solid in a file with "space": each with its own keys, then those that every solid takes
 _SHARED = [("toward", "right, left, up, down, front, back or [x, y, z]", "by its form", "the way its depth, its turning axis or its lens points"), ("spin", "degrees", "0", "turned about `toward`, anticlockwise as seen with it pointing at you"),
-           ("cut", "a box of cut.boxes", "none", "cut through where that box is taken away"), ("with", "a box of cut.boxes", "none", "taken away whole when its middle lies in that box"), ("material", "material or role", "required", ""),
+           ("cut", "a box of cut.boxes", "none", "cut through where that box is taken away"), ("with", "a box of cut.boxes", "none", "taken away whole if that box reaches it; of a `repeat` only the copies it reaches"), ("material", "material or role", "required", ""),
            ("repeat", "{count, step} or {count, round, about, angle}, or a list of two; or {scatter, in, round, seed, tumbled}", "none", "the same again in a row, or in a ring round a line through `about`; or strewn about, `scatter` of them in a room of the size `in` [x, y, z] round the first, `round` when that room is, `tumbled` each its own way"), ("mirror", "\"x\", \"y\" or \"z\"", "none", "the same again on the other side of 0"),
            ("loose", "a reason in words", "none", "only for a thing that really lies apart"), ("pluck", "{by, swing, hinge, soft}", "none", "each piece of a `repeat` gives way when a pin of `by` comes to it, and springs back; soft: is lifted and let down")]
 _FORMS = [
@@ -771,7 +781,11 @@ _FORMS = [
    ("ends", "{from: part id, to: part id}, one or both", "none", "from: the shaft that winds it, to: what its outer end pulls round; it winds tighter and looser as they turn. Its own part has no move")],
   '{"type": "solid", "form": "spiral", "name": "mainspring", "at": [0, 0, 0], "toward": "right", "inner": 0.3, "radius": 1.5, "turns": 5, "depth": 2.6, "material": "steel"}'),
  ("pins", "the pins of a drum, set by a tune", [("at", "[x, y, z]", "required", "on the drum's line, at the first row"), ("radius", N, "required", "of the drum"), ("tall", N, "required", "how far a pin stands out"), ("wire", N, "required", "radius of a pin"), ("rows", "1..80", "required", "side by side along the drum"), ("step", N, "required", "from row to row, along `toward`"), ("tune", "list of rows, 0 to rows - 1", "strewn", "which row each pin stands in, evenly round the drum; a list in it: together, null: a rest")],
-  '{"type": "solid", "form": "pins", "name": "pins", "at": [-3, 0, 0], "toward": "right", "radius": 1.2, "tall": 0.25, "wire": 0.05, "rows": 9, "step": 0.7, "tune": [0, 4, 2, null, [5, 7], 3], "material": "steel"}')]
+  '{"type": "solid", "form": "pins", "name": "pins", "at": [-3, 0, 0], "toward": "right", "radius": 1.2, "tall": 0.25, "wire": 0.05, "rows": 9, "step": 0.7, "tune": [0, 4, 2, null, [5, 7], 3], "material": "steel"}'),
+ ("figures", "numbers and capital letters on a face", [("at", "[x, y, z]", "required", "a point on the face: the middle of the text, of the dial, or of the first in a row; on a drum the middle of its line"), ("text", "text, or a list of texts and numbers", "required", "figures, capital letters, - + . : / % \u00b0"), ("size", N, "required", "how high a figure is"), ("thick", N, "an eighth of size", "how broad its lines are"),
+   ("radius", N, "none", "a list: they stand round a circle, the first at the top, on clockwise"), ("angle", "degrees or [from, to]", "360", "how far round; 0 is up: [-135, 135] for a gauge open at its foot"), ("turned", "true", "false", "each with its head outward; otherwise all stand upright"), ("rim", "true", "false", "on the outside of a drum of that radius about `toward`, heads along it, the first one facing the reader"), ("step", "[to the right, up]", "none", "a list in a row: from one to the next"),
+   ("marks", "{every, off, size}", "none", "with a list: the lines of a scale, `every` 5 parts from one text to the next, beginning `off` from the texts' middles (outward, below 0 inward; in a row upward), the long ones `size` long")],
+  '{"type": "solid", "form": "figures", "name": "numbers", "at": [0, 0, 3.2], "text": [0, 10, 20, 30, 40, 50], "radius": 4.6, "size": 0.9, "material": "black"}')]
 for f_, say_, rows_, snip_ in _FORMS:
     SECTIONS.append(("solid:" + f_, "solid: %s (%s)" % (f_, say_), [("type", "\"solid\"", "required", ""), ("form", "\"%s\"" % f_, "required", ""), ("name", "text", "partid-N", "")] + rows_ + _SHARED, snip_))
 

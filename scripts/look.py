@@ -4,6 +4,7 @@ one picture; or one view alone, larger. What the page's own check finds is print
     py scripts/look.py subject.html                 writes subject-look.png beside it      (python elsewhere)
     py scripts/look.py subject.html --step 3        that step alone, at full size: subject-step3.png
     py scripts/look.py subject.html --play 0.34     the opening page at that moment of the clock `play` (with --step: that step)
+    py scripts/look.py subject.html --position Half  with the page's own slider at that stop, or at a place from 0 to 1
     py scripts/look.py subject.html --shut          the thing with its cutaway closed, alone
     ... -o there.png                                writes there
 
@@ -76,12 +77,12 @@ def take(exe, page, views, out, **how):
 MEND = [
     (r"^name:(.+?) / 3D object", "the drawing comes into the small label's place at that moment: a part moves there, or a muscle or cord goes along with one",
      "Give that name an `anchors` point on a side that stays free, move it further down in `names`, or take it out."),
-    (r"^label:(.+?) / 3D object|^(.+?) / 3D object", "the drawing comes too near this text at that moment", "Let the part that reaches there go less far, shorten that text, or shorten what sticks out on that side."),
+    (r"^label:(.+?) / 3D object|^(.+?) / 3D object", "the drawing comes too near this text at that moment", "Shorten that text, or give its label another place in the list. Making the drawing smaller does not help: the build enlarges it again. If it is a joint or an arm, let it swing less far."),
     (r"the label of (.+?) has lost its line", "the build had a line for it, and on the real drawing something hides the place it leads to", "Give that label an `anchors` point that is seen from where the reader stands (right, up, toward the reader), cut open what stands before it, or let the part begin its round where it can be seen."),
     (r"close-up shows next to nothing", "the circle is filled by one plain face", "Look from less near (\"zoom\": 0.6), name a piece with an edge or a shape of its own in \"look\", or \"hide\" the large one."),
     (r"(?:line|cross|passes|touch)", "lines or texts come into one another's way as a part moves", "Make one of the two labels a small name, give it an `anchors` point on the other side, or change the order of the labels."),
     (r" gap ", "two blocks of the page stand too near one another", "Shorten the longer text."),
-    (r"page edge", "the drawing runs to the edge of the page", "Let the part that reaches there go less far."),
+    (r"page edge", "the drawing runs to the edge of the page", "Let a part that swings out there turn less, or write \"view\": {\"distance\": ...} a tenth above the one the build names in its note on the framing."),
 ]
 
 
@@ -103,11 +104,26 @@ def advice(said):
     return "\n".join(out)
 
 
+def moment_of(pos, said):
+    """the moment of the clock at a place of the page's slider: a stop's name, or 0 to 1. A text when it has none such"""
+    if not pos:
+        return "this page has no slider that sets a position (motion.position in the subject file)"
+    k = next((k for n, k in pos["stops"] if n.lower() == said.strip().lower()), None)
+    if k is None and re.fullmatch(r"0?\.\d+|[01](\.0*)?", said):
+        k = float(said)
+    if k is None:
+        return "--position is one of %s, or a place between them from 0 to 1" % ", ".join(n for n, _ in pos["stops"])
+    W = pos["way"]
+    i = next((i for i in range(1, len(W)) if k <= W[i][0]), len(W) - 1)
+    (a, s), (b, t) = W[i - 1], W[i]
+    return s + (t - s) * max(0.0, min(1.0, (k - a) / ((b - a) or 1)))
+
+
 def main(argv):
     args, ask, i = [], {}, 1
     while i < len(argv):
         a = argv[i]
-        if a in ("-o", "--step", "--play"):
+        if a in ("-o", "--step", "--play", "--position"):
             ask[a] = argv[i + 1] if i + 1 < len(argv) else ""
             i += 1
         elif a == "--shut":
@@ -125,14 +141,21 @@ def main(argv):
     if not page.is_file():
         print("ERROR: there is no page %s; build it first" % page)
         return 2
-    name = "-look" if not alone else ("-shut" if "--shut" in ask else "") + ("-step" + ask["--step"] if "--step" in ask else "") + ("-at" + ask["--play"].replace(".", "_") if "--play" in ask else "")
+    name = "-look" if not alone else ("-shut" if "--shut" in ask else "") + ("-step" + ask["--step"] if "--step" in ask else "") + ("-at" + ask["--play"].replace(".", "_") if "--play" in ask else "") + ("-" + re.sub(r"[^a-z0-9]+", "-", ask["--position"].lower()) if "--position" in ask else "")
     out = pathlib.Path(ask.get("-o") or page.with_name(page.stem + name + ".png")).resolve()
     exe = browser()
     if not exe:
         print("No Chrome or Edge was found, so no picture was taken. Open %s in any browser and step through it, or go by what the build says." % page)
         return 0
     text = page.read_text(encoding="utf-8")
-    steps = len(json.JSONDecoder().raw_decode(text[text.index('{"format":"illustrate/1"'):])[0]["steps"]) if '{"format":"illustrate/1"' in text else 6
+    data = json.JSONDecoder().raw_decode(text[text.index('{"format":"illustrate/1"'):])[0] if '{"format":"illustrate/1"' in text else {}
+    steps = len(data.get("steps") or range(6))
+    if "--position" in ask:
+        t = moment_of((data.get("motion") or {}).get("position"), ask["--position"])
+        if isinstance(t, str) or "--play" in ask or "--step" in ask:
+            print("ERROR: " + (t if isinstance(t, str) else "--position is a moment of the opening page: leave --play and --step out"))
+            return 2
+        ask["--play"] = "%.5f" % t
     if int(ask.get("--step", 1)) > steps:
         print("ERROR: the page has %d steps" % steps)
         return 2

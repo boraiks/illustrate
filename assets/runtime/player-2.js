@@ -716,7 +716,7 @@ STEPS.forEach((S, i) => {
 const LV = {top:12, bot:112, x:16};
 const leverY = l => LV.bot - (LV.bot - LV.top)*l;
 const DL = DRV.labels || ['Off', 'Idle', 'Full'];
-$('thrT').textContent = DRV.name;
+$('thrT').textContent = POS ? POS.name : DRV.name;
 const SWITCH = DRV.kind === 'switch';
 function drawSwitch(){
   const on = eng.fuelOn, k = clamp(eng.lever/Math.max(START_L, 1e-6), 0, 1), y = LV.bot - 22 - (LV.bot - LV.top - 44)*k;
@@ -728,7 +728,24 @@ function drawSwitch(){
   const lv = $('lever'); lv.setAttribute('role', 'switch'); lv.setAttribute('aria-checked', on ? 'true' : 'false');
   lv.setAttribute('aria-valuenow', Math.round(eng.lever*100)); lv.setAttribute('aria-valuetext', (on ? DL[DL.length-1] : DL[0]).toLowerCase());
 }
+// the slider of a position: a tick and a name at each stop, the first at the foot; no off and no idle
+let posDrawn = '';
+function drawPosition(){
+  const y = leverY(POS.k), key = y.toFixed(1); if (key === posDrawn) return; posDrawn = key;
+  const near = POS.stops.reduce((a, b) => Math.abs(b[1] - POS.k) < Math.abs(a[1] - POS.k) ? b : a), at = Math.abs(near[1] - POS.k) < 0.02, i = POS.stops.findIndex(s => s[1] > POS.k), lv = $('lever');
+  let s = '<rect x="'+(LV.x-4.5)+'" y="'+(LV.top-6)+'" width="9" height="'+(LV.bot-LV.top+12)+'" rx="4.5" fill="#f4f4f7" stroke="#8d8d95" stroke-width="0.8"/>';
+  s += '<rect x="'+(LV.x-1.2)+'" y="'+(LV.top-2)+'" width="2.4" height="'+(LV.bot-LV.top+4)+'" rx="1.2" fill="#6a6874"/>';
+  POS.stops.forEach(([n, k]) => { const ty = leverY(k), on = at && near[1] === k;
+    s += '<path d="M'+(LV.x+12)+','+ty.toFixed(1)+' L'+(LV.x+17)+','+ty.toFixed(1)+'" stroke="#7a7a82" stroke-width="0.8"/>';
+    s += '<text data-stop="'+k+'" x="'+(LV.x+20)+'" y="'+(ty+4).toFixed(1)+'" font-size="12" fill="'+(on ? '#1a1a1a' : '#6e6e6e')+'" font-family="inherit" style="cursor:pointer">'+esc(n)+'</text>'; });
+  s += knobSvg(y); $('leverSvg').innerHTML = s;
+  lv.setAttribute('aria-valuenow', Math.round(POS.k*100)); lv.setAttribute('aria-valuetext', at ? near[0].toLowerCase() : 'between '+POS.stops[i-1][0].toLowerCase()+' and '+POS.stops[i][0].toLowerCase());
+}
+const knobSvg = y => '<rect x="'+(LV.x-10.5)+'" y="'+(y-5.4).toFixed(1)+'" width="21" height="11" rx="3.4" fill="#2c2838" opacity="0.18" transform="translate(0.8,1.2)"/>'
+  + '<rect x="'+(LV.x-10.5)+'" y="'+(y-5.5).toFixed(1)+'" width="21" height="11" rx="3.4" fill="url(#b3metal)" stroke="#4a4656" stroke-width="0.7"/>'
+  + '<path d="M'+(LV.x-6)+','+(y-1.2).toFixed(1)+' L'+(LV.x+6)+','+(y-1.2).toFixed(1)+' M'+(LV.x-6)+','+(y+1.4).toFixed(1)+' L'+(LV.x+6)+','+(y+1.4).toFixed(1)+'" stroke="#5a5668" stroke-width="0.6" stroke-linecap="round" opacity="0.8"/>';
 function drawLever(){
+  if (POS) return drawPosition();
   if (SWITCH) return drawSwitch();
   const y = leverY(eng.lever), idleY = leverY(IDLE_L);
   let s = '<rect x="'+(LV.x-4.5)+'" y="'+(LV.top-6)+'" width="9" height="'+(LV.bot-LV.top+12)+'" rx="4.5" fill="#f4f4f7" stroke="#8d8d95" stroke-width="0.8"/>';
@@ -738,15 +755,12 @@ function drawLever(){
     s += '<path d="M'+(LV.x+13)+','+ty.toFixed(1)+' L'+(LV.x+18)+','+ty.toFixed(1)+'" stroke="#7a7a82" stroke-width="0.8"/>';
     s += '<text x="'+(LV.x+23)+'" y="'+(ty+4).toFixed(1)+'" font-size="12" fill="#6e6e6e" font-family="inherit">'+esc(t)+'</text>';
   });
-  s += '<rect x="'+(LV.x-10.5)+'" y="'+(y-5.4).toFixed(1)+'" width="21" height="11" rx="3.4" fill="#2c2838" opacity="0.18" transform="translate(0.8,1.2)"/>';
-  s += '<rect x="'+(LV.x-10.5)+'" y="'+(y-5.5).toFixed(1)+'" width="21" height="11" rx="3.4" fill="url(#b3metal)" stroke="#4a4656" stroke-width="0.7"/>';
-  s += '<path d="M'+(LV.x-6)+','+(y-1.2).toFixed(1)+' L'+(LV.x+6)+','+(y-1.2).toFixed(1)+' M'+(LV.x-6)+','+(y+1.4).toFixed(1)+' L'+(LV.x+6)+','+(y+1.4).toFixed(1)+'" stroke="#5a5668" stroke-width="0.6" stroke-linecap="round" opacity="0.8"/>';
-  $('leverSvg').innerHTML = s;
+  $('leverSvg').innerHTML = s + knobSvg(y);
   const lv = $('lever'), thr = clamp((eng.lever - IDLE_L)/(1 - IDLE_L), 0, 1);
   lv.setAttribute('aria-valuenow', Math.round(eng.lever*100));
   lv.setAttribute('aria-valuetext', !eng.fuelOn ? DL[0].toLowerCase() : thr < 0.01 ? DL[1].toLowerCase() : Math.round(thr*100)+' percent');
 }
-function gaugeSvg(v){
+function gaugeSvg(v, said){
   const cx = 38, cy = 38, r = 30, a = Math.PI*(1 - clamp(v,0,100)/100);
   const P2 = (b, rr) => (cx+Math.cos(b)*rr).toFixed(1)+','+(cy-Math.sin(b)*rr).toFixed(1);
   let s = '<path d="M'+(cx-r)+','+cy+' A'+r+','+r+' 0 0 1 '+(cx+r)+','+cy+' Z" fill="#f6f6f9"/>';
@@ -754,23 +768,47 @@ function gaugeSvg(v){
   for (let k=0;k<=20;k++){ const b = Math.PI*(1 - k/20), L = k % 5 ? 2.6 : 5; s += '<path d="M'+P2(b, r-L)+' L'+P2(b, r)+'" stroke="#6a6a72" stroke-width="'+(k % 5 ? 0.5 : 0.8)+'"/>'; }
   s += '<path d="M'+P2(a + Math.PI, 4)+' L'+P2(a, r-3)+'" stroke="#b3261e" stroke-width="1.3" stroke-linecap="round"/>';
   s += '<circle cx="'+cx+'" cy="'+cy+'" r="2.6" fill="url(#b3metal)" stroke="#4a4656" stroke-width="0.6"/>';
-  s += '<text x="'+(cx+r+7)+'" y="'+(cy-1)+'" font-size="16" fill="#1a1a1a" font-family="inherit" style="font-variant-numeric:tabular-nums">'+Math.round(v)+'%</text>';
+  s += '<text x="'+(cx+r+7)+'" y="'+(cy-1)+'" font-size="16" fill="#1a1a1a" font-family="inherit" style="font-variant-numeric:tabular-nums">'+(said ?? Math.round(v)+'%')+'</text>';
   return s;
 }
 const GAUGES = (MO.gauges || []).slice(0, 2);
 (function(){ const host = $('gauges');
   host.innerHTML = GAUGES.map((g, i) => '<div class="g"><div class="t">'+esc(g.name)+'</div><svg id="gauge'+i+'" width="118" height="44" viewBox="0 0 118 44" role="img" aria-label="'+esc(g.name)+'"></svg></div>').join(''); })();
-if (STILL){ $('lever').parentElement.style.display = 'none'; if (!GAUGES.length) $('power').style.display = 'none'; }
+if (POS){ const w = GAUGES.length ? 86 : 200; $('lever').style.width = w+'px'; $('leverSvg').setAttribute('width', w); $('leverSvg').setAttribute('viewBox', '0 0 '+w+' 128'); $('power').style.gap = '8px'; }
+if (STILL && !POS){ $('lever').parentElement.style.display = 'none'; if (!GAUGES.length) $('power').style.display = 'none'; }
 const gaugeShown = GAUGES.map(() => -1);
 const gaugeVal = i => 100*(Q[GAUGES[i].of] || 0);
+// a gauge of a part reads in its own unit; one of words says the word of the nearest stop
+const gaugeSays = (g, v) => g.words ? g.words[POS.stops.reduce((a, s, i) => Math.abs(s[1] - POS.k) < Math.abs(POS.stops[a][1] - POS.k) ? i : a, 0)] : Math.round(v*g.most/100)+g.unit;
 function updateGauges(){
   GAUGES.forEach((g, i) => { const v = gaugeVal(i), n = Math.round(v);
+    if (g.words || g.unit !== undefined){ const t = gaugeSays(g, v), k = t + (g.words ? '' : v.toFixed(1)), e = $('gauge'+i); if (k === gaugeShown[i]) return; gaugeShown[i] = k; e.setAttribute('aria-label', g.name+': '+t);
+      if (g.words){ e.setAttribute('height', 20); e.setAttribute('viewBox', '0 0 118 20'); e.innerHTML = '<text x="0" y="14" font-size="15" fill="#1a1a1a" font-family="inherit">'+esc(t)+'</text>'; } else e.innerHTML = gaugeSvg(v, esc(t)); return; }
     if (n !== gaugeShown[i]){ $('gauge'+i).innerHTML = gaugeSvg(v); $('gauge'+i).setAttribute('aria-label', g.name+' '+n+' percent'); gaugeShown[i] = n; } });
 }
 (function(){
   const lv = $('lever'); let drag = null;
   const yOf = e => { const r = $('leverSvg').getBoundingClientRect(); return (e.clientY - r.top)/(r.height/128); };
   const flip = () => { eng.leverAnim = {from:eng.lever, to:eng.fuelOn ? 0 : START_L, t0:clock(), dur:RM ? 0 : 220}; HOLD = null; if (!eng.fuelOn && stepIdx < 0) setStepUI(0); };
+  if (POS){
+    const at = e => (LV.bot - yOf(e))/(LV.bot - LV.top), end = () => { drag = null; lv.classList.remove('drag'); };
+    lv.addEventListener('pointerdown', e => {
+      const x = (e.clientX - $('leverSvg').getBoundingClientRect().left)/(lv.getBoundingClientRect().height/128); e.preventDefault();
+      if (x > LV.x + 13){ const s = POS.stops.reduce((a, b) => Math.abs(b[1] - at(e)) < Math.abs(a[1] - at(e)) ? b : a); if (Math.abs(leverY(s[1]) - yOf(e)) < 14) setPosition(s[1], true); return; }      // on a stop's name: gently there
+      try { lv.setPointerCapture(e.pointerId); } catch (err) {}
+      lv.classList.add('drag'); const off = at(e) - POS.k; drag = {off:Math.abs(off) < 0.09 ? off : 0}; setPosition(at(e) - drag.off);
+    });
+    lv.addEventListener('pointermove', e => { if (drag) setPosition(at(e) - drag.off); });
+    lv.addEventListener('pointerup', end); lv.addEventListener('pointercancel', end);
+    lv.addEventListener('keydown', e => {
+      const k = POS.to ?? POS.k, up = POS.stops.find(s => s[1] > k + 0.01), down = POS.stops.slice().reverse().find(s => s[1] < k - 0.01);
+      if (e.key === 'ArrowUp' || e.key === 'ArrowRight') setPosition(k + 0.05); else if (e.key === 'ArrowDown' || e.key === 'ArrowLeft') setPosition(k - 0.05);
+      else if (e.key === 'PageUp') setPosition(up ? up[1] : 1, true); else if (e.key === 'PageDown') setPosition(down ? down[1] : 0, true);
+      else if (e.key === 'Home') setPosition(0, true); else if (e.key === 'End') setPosition(1, true); else return;
+      e.preventDefault(); e.stopPropagation();
+    });
+    return;
+  }
   if (SWITCH){
     lv.addEventListener('click', e => { flip(); e.preventDefault(); });
     lv.addEventListener('keydown', e => {
@@ -825,6 +863,7 @@ function goStep(i){
   hand = null;
   const back = overview; overview = false;
   if (opening){ opening = false; if (LENS) LENS.openingDone(i); anew(i); }
+  else if (POS) anew(i);      // (the reader had taken over: the step shows its moment again)
   home1();   // a step brings the page back
   setStepUI(i);
   if (back && uiReady) setStepCut(i);
@@ -835,6 +874,7 @@ const PLAY_SVG = '<path d="M5,2.5 L15.5,9 L5,15.5 Z" fill="currentColor"/>', PAU
 function stopPlay(){ playing = false; clearInterval(playTimer); $('playIcon').innerHTML = PLAY_SVG; $('play').setAttribute('aria-label','Play'); }
 // Pause opens the whole model again: nothing picked, no step spotlight, the base cut and the base view
 function showAll(){
+  if (POS) letGo();
   overview = true; pinned = null; pinnedSpool = null; hover = null; hoverSpool = null; home1();
   setStepCut(-1); const v = stepView(-1); camTo(v.az, v.el, 900, v.pan); bump();
 }

@@ -4,7 +4,7 @@
 "space": "xyz",
 "meta": {"title": "[Name of the thing]", "intro": "A [name of the thing] is [what it is, in a few plain words]. [Then the one idea of how it works, warm and direct, as if you told it to a child.]", "drawingLabel": "[One sentence that describes the drawing for a screen reader.]"},
 "cut": {"boxes": {"case": {"front": 0}}},
-"motion": {"play": {"seconds": 6}},
+"motion": {"play": {"seconds": 6}, "position": {"name": "Lever", "stops": ["Up", "Half", "Down"], "opens": "Up"}},
 "parts": [
  {"id": "case", "name": "Case", "shapes": [
   {"type": "solid", "form": "box", "name": "shell", "at": [0, 0, 0], "size": [16, 9, 8], "wall": 0.4, "round": 1.2, "holes": [{"side": "front", "at": [0, 0, 4], "size": [3, 3]}], "cut": "case", "material": "plastic-blue"},

@@ -1582,9 +1582,9 @@ function updateMovers(dt){
   Object.values(MOVERS).forEach(M0 => {
     const mv = M0.mv, t = clamp(qInput(mv.by), 0, 1);
     const v0 = M0.v, K = QDEF[mv.by], own = !!K && (!!mv.each && K.type === 'clock' || K.type === 'table' && K.of === 'play');      // (timed by the clock itself: nothing runs back through the round when it begins again, and parts that touch stay together)
-    if (mv.each && !SWEEP && !HOLD && v0 - t > 0.5) mv.each.forEach(e => { if (e.on) e.base = ((e.base || 0) + partWay(e, 1) - partWay(e, 0)) % (360/Math.abs(e.turn)); });      // (a wheel goes on from where it stood when the round begins again)
+    if (mv.each && !SWEEP && !HOLD && !POS && v0 - t > 0.5) mv.each.forEach(e => { if (e.on) e.base = ((e.base || 0) + partWay(e, 1) - partWay(e, 0)) % (360/Math.abs(e.turn)); });      // (a wheel goes on from where it stood when the round begins again)
     M0.v = M0.v < 0 || RM || own ? t : M0.v + (t - M0.v)*(1 - Math.exp(-dt/0.07)); M0.calm = v0 < 0 || dt <= 0 || apart(mv, M0.v, v0)/dt < 0.15;
-    if (mv.each && !RM && dt > 0) mv.each.forEach(e => { if (e.turns) e.gone = AT !== null && AT > 0 && mv.by === 'play' && QDEF.play ? (e.turns*QDEF.play.seconds*soFar(e.when, AT)) % 1 : ((e.gone || 0) + (AT !== null ? 0 : e.turns*partWay(e, M0.v)*dt)) % 1; });      // (a picture of one moment shows it as far round as it would be then)
+    if (mv.each && !RM && dt > 0) mv.each.forEach(e => { if (e.turns) e.gone = POS && mv.by === 'play' ? (e.turns*QDEF.play.seconds*soFar(e.when, M0.v)) % 1 : AT !== null && AT > 0 && mv.by === 'play' && QDEF.play ? (e.turns*QDEF.play.seconds*soFar(e.when, AT)) % 1 : ((e.gone || 0) + (AT !== null ? 0 : e.turns*partWay(e, M0.v)*dt)) % 1; });      // (a picture of one moment shows it as far round as it would be then, and so does a place of the slider)
     M0.g.matrix.copy(moverPose(mv, M0.v)); M0.g.matrixWorldNeedsUpdate = true; M0.each.forEach(f => f(M0.v));
   });
   PLUCKS.forEach(f => f(clamp(Q.play || 0, 0, 1)));
@@ -1692,6 +1692,39 @@ let SWEEP = null;  // a step that shows something filling or emptying: its quant
 const AT = (m => m ? (m[1] === undefined ? -1 : clamp(+m[1], 0, 1)) : null)(/[#&,]at(?:=([\d.]+))?(?:$|[&,])/.exec(location.hash));
 function sweepOn(dt){ if (!SWEEP || !HOLD) return; SWEEP.t += dt; const w = SWEEP.w, T1 = w.seconds || 4; if (AT !== null && AT >= 0 && w.of === 'play'){ HOLD.play = AT; return; } const u = AT !== null ? 1 : RM ? 0.5 : clamp((SWEEP.t % (T1 + 2.7) - 1.1)/T1, 0, 1); HOLD[w.of] = w.from + (w.to - w.from)*u; }
 const eng = {lever:START_L, fuelOn:true, leverAnim:null};
+/* A position that the reader sets by hand (motion.position). The slider's knob stands at k, 0..1; each place of it is a moment of
+   the clock play (way), and each moment of the round has its place on the slider (shows: [moment, place, does the thing stand alike
+   there?]). One rule: the knob and the thing always go together. A step that shows a stretch of the clock moves both; when nothing
+   plays, the thing stands where the knob is; a hand on the slider ends the playing and takes over from there. */
+const POS = MO.position ? Object.assign({}, MO.position, {k:MO.position.opens, to:null, go:null, glide:''}) : null;
+const posAt = k => interp(POS.way, k), knobOf = t => interp(POS.shows, t), alikeAt = t => { const S = POS.shows; let i = 0; while (i < S.length - 1 && S[i+1][0] <= t) i++; return !!S[i][2]; };
+function letGo(){ HOLD = null; SWEEP = null; POS.glide = ''; }      // what the step shows is over: the thing stands where it is
+// the reader moves the knob: at once with the hand (a breath behind it, so that no jump shows), or gently to a named stop
+function setPosition(k, gently){
+  if (playing) stopPlay();
+  letGo(); k = clamp(k, 0, 1);
+  if (RM){ POS.k = k; POS.to = POS.go = null; Q.play = posAt(k); return; }
+  POS.go = gently ? {from:POS.k, to:k, t0:clock(), dur:260 + 420*Math.abs(k - POS.k)} : null; POS.to = gently ? null : k;
+}
+// where the clock play stands on a page with a slider
+function positionStep(dt){
+  let t = Q.play ?? QDEF.play.start; const near = tau => 1 - Math.exp(-dt/tau), h = HOLD && HOLD.play;
+  if (AT !== null) t = AT >= 0 ? AT : h ?? QDEF.play.start;
+  else if (h !== undefined && h !== null){      // the step's moment: from another place it glides there, the way the slider goes
+    POS.to = POS.go = null;
+    if (RM) t = h;
+    else if (!POS.glide && Math.abs(h - t) <= 0.03) t += (h - t)*near(0.08);
+    else {
+      if (!POS.glide){ POS.glide = 'way'; POS.k = knobOf(t); }
+      if (POS.glide === 'way'){ const k = knobOf(h); POS.k += (k - POS.k)*near(0.14); t = posAt(POS.k); if (Math.abs(k - POS.k) < 0.004) POS.glide = alikeAt(h) || h < t ? 'there' : 'on'; }
+      if (POS.glide === 'on'){ t += (h - t)*near(0.14); if (h - t < 0.01) POS.glide = 'there'; }      // (a moment that no place of the slider shows: on through the round)
+      if (POS.glide === 'there'){ t = h; POS.glide = ''; }
+    }
+  } else if (POS.go){ const G = POS.go, u = clamp((clock() - G.t0)/G.dur, 0, 1); POS.k = G.from + (G.to - G.from)*ease(u); t = posAt(POS.k); if (u >= 1) POS.go = null; }
+  else if (POS.to !== null){ POS.k += (POS.to - POS.k)*near(0.04); if (Math.abs(POS.to - POS.k) < 5e-4){ POS.k = POS.to; POS.to = null; } t = posAt(POS.k); }
+  if (POS.glide !== 'way' && !POS.go && POS.to === null && (AT !== null || h !== undefined && h !== null)) POS.k = knobOf(t);
+  return t;
+}
 function qInput(name){ return name === 'drive' ? eng.lever : Q[name] || 0; }
 function qTarget(d){
   switch (d.type){
@@ -1718,6 +1751,7 @@ function motionStep(dt){
   sweepOn(dt);
   QORDER.forEach(k => {
     const d = QDEF[k];
+    if (POS && k === 'play'){ Q[k] = positionStep(dt); return; }
     if (HOLD && HOLD[k] !== undefined){ const h = HOLD[k], v = Q[k] ?? h; Q[k] = k === 'play' && d.type === 'clock' && SWEEP && h < v ? h : v + (h - v)*(RM ? 1 : 1 - Math.exp(-dt/0.3)); return; }      // (a clock's stretch begins again from its beginning, not backwards)
     if (d.type === 'clock' && AT !== null){ Q[k] = k === 'play' && AT >= 0 ? AT : d.start || 0; return; }
     if (d.type === 'clock'){ const v = Q[k] ?? (d.start || 0), T1 = Array.isArray(d.seconds) ? d.seconds[0] + (d.seconds[1] - d.seconds[0])*clamp(qInput(d.by), 0, 1) : d.seconds; Q[k] = RM ? d.start || 0 : (v + dt/T1) % 1; return; }

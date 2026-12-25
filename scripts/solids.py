@@ -728,11 +728,19 @@ def fix_for(p):
         if t in ("revolve", "lathe", "loft", "housing"):
             return "Something must carry it: extend it by %s to meet %s, or give the housing a shelf or a floor there (\"housing\" with \"shelves\"), or add a ring or plate between them." % (g, near)
         return "Close the gap of %s to %s: a part of a machine is always held by something." % (g, near)
+    if t == "solid" and (n.pid, sh.get("name")) in FR.APART:
+        box = FR.APART[(n.pid, sh.get("name"))]
+        return "Of a `repeat` only the copies that the box '%s' reaches are taken away; this one lies outside it and stays, but what held it is gone. Let what holds it be cut through (\"cut\": \"%s\") and not taken away whole (`with`), or let this copy reach something that stays." % (box, box)
     if p["near"] and p["near"].win:
         return "It sits on skin that a window takes away. Move it, or draw the window's outline round it."
     w = p["cuts"].get((p["near"].layer or p["near"].clip) if p["near"] else None)
     if isinstance(w, dict):
         lo, hi, z = min(q[2] for q in n.pts), max(q[2] for q in n.pts), w["lo"][2]
+        if all(v is None for v in w["lo"][:2] + w["hi"]) and lo >= z - 1e-6 and t == "tube" and sh.get("radii"):
+            k = float("%.1g" % (p["tol"] / TOUCH / 80))
+            return ("All of it lies before the cut (from %.2g to %.2g in front of it), where '%s' has taken the rest away; behind the cut the reader would not see it. Lay it on the cut face, as a band with a face of its own: every z of its path %.3g in front of that cut, "
+                    "\"radius\": [[how broad, %g], ...], \"cut\": \"band\", \"loose\": \"it lies on the cut face\", and beside the other box \"band\": {\"front\": the same cut and %g more} (py scripts/start.py --section \"Bones that turn\"). Or leave it out and say so on the page.") % (
+                lo - z, hi - z, p["near"].clip, 1.1 * k, k, k)
         if all(v is None for v in w["lo"][:2] + w["hi"]) and lo >= z - 1e-6 and not (n.layer or n.clip):
             return "All of it lies before the cut (from %.2g to %.2g in front of it), where '%s' has taken the rest away. Move it back by %.2g, so that it reaches behind the cut face and into what stays, or write \"cut\": \"%s\"%s." % (
                 lo - z, hi - z, p["near"].clip, lo - z + 2 * p["tol"], p["near"].clip, " and let it reach through" if n.sh["type"] in ("solid", "tube") else "")

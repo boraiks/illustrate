@@ -13,6 +13,7 @@ import forms as FM
 import gearing as GE
 import joint as JT
 import moves as MV
+import position as PO
 import soft as SF
 import solids as SO
 
@@ -31,10 +32,12 @@ FORMS = {"box": ({"at", "size", "round", "wall", "open", "holes"}, {"at", "size"
          "crown": ({"at", "teeth", "radius", "tooth", "width", "depth", "bore", "both"}, {"at", "teeth", "radius", "depth"}),
          "worm": ({"from", "to", "radius", "turns", "tooth"}, {"from", "to", "radius", "turns"}),
          "spiral": ({"at", "inner", "radius", "turns", "depth", "thick", "ends"}, {"at", "inner", "radius", "turns", "depth"}),
-         "pins": ({"at", "radius", "tall", "wire", "rows", "step", "tune"}, {"at", "radius", "tall", "wire", "rows", "step"})}
+         "pins": ({"at", "radius", "tall", "wire", "rows", "step", "tune"}, {"at", "radius", "tall", "wire", "rows", "step"}),
+         "figures": ({"at", "text", "size", "thick", "radius", "angle", "turned", "rim", "step", "marks"}, {"at", "text", "size"})}
 SHARED = {"type", "form", "name", "material", "toward", "spin", "cut", "with", "repeat", "mirror", "loose", "pluck"}
-FACES_ON = {"box": "front", "plan": "front", "turned": "up", "lens": "left", "gear": "front", "ball": "up", "iris": "left", "belt": "front", "crown": "front", "spiral": "front", "pins": "right"}      # toward, when it is not said
+FACES_ON = {"box": "front", "plan": "front", "turned": "up", "lens": "left", "gear": "front", "ball": "up", "iris": "left", "belt": "front", "crown": "front", "spiral": "front", "pins": "right", "figures": "front"}      # toward, when it is not said
 MOST = 400          # copies of one solid
+APART = {}          # {(part, name): the box that took its other copies away}, for a message (with_box)
 
 
 def is_num(v):
@@ -87,6 +90,14 @@ def basis(w):
     u = cross(v, w)
     lead = u[0] if abs(u[0]) > 1e-9 else u[2]
     return (u if lead > 0 else tuple(-x for x in u)), v
+
+
+def reading(w):
+    """the two directions of a text on a face that points along w: to the right and up, as one reads it from before that face"""
+    if abs(w[1]) > 1 - 1e-9:
+        return (1.0, 0.0, 0.0), cross(w, (1.0, 0.0, 0.0))
+    v = basis(w)[1]
+    return cross(v, w), v
 
 
 # ---------------- outlines ----------------
@@ -508,6 +519,8 @@ def pieces(R, path, sh):
     elif form == "pins":
         sh["_pins"] = FM.pins(R, path, sh, w, basis)
         got = [{"k": "turned", "loop": [[0, 0.0], [sh["wire"], 0.0], [sh["wire"], sh["tall"] + 0.04 * sh["radius"]], [0, sh["tall"] + 0.04 * sh["radius"]]]}] if sh["_pins"] else []
+    elif form == "figures":
+        got = FM.figures(R, path, sh, w, reading(w), fillet)
     elif form == "iris":
         n, r, a = sh["blades"], sh["radius"], sh["opening"]
         if not (isinstance(n, int) and 5 <= n <= 12) or not is_num(a) or not 0 < a < 0.9 * r:
@@ -595,7 +608,7 @@ def pieces(R, path, sh):
         got = [{"k": "ball", "r": [math.sqrt(sum((d[k] * r[k]) ** 2 for k in range(3))) for d in (U, V, w)]}]
     if len(R.errors) > n0 or not got:
         return None
-    U, V = basis(w) if form != "tube" else ((1.0, 0.0, 0.0), (0.0, 1.0, 0.0))
+    U, V = reading(w) if form == "figures" else basis(w) if form != "tube" else ((1.0, 0.0, 0.0), (0.0, 1.0, 0.0))
     a = sh.get("spin", 0)
     if a:
         U, V = about(U, w, a), about(V, w, a)
@@ -700,6 +713,8 @@ def expand(R, d, check_keys):
             R.err("cut/boxes", "a box is cut away in a file whose places are x, y and z", "Write \"space\": \"xyz\", or cut by `layers`.")
         if isinstance(d.get("motion"), dict) and "play" in d["motion"] or any(isinstance(s, dict) and "play" in s for s in (d.get("steps") if isinstance(d.get("steps"), list) else [])):
             R.err("motion/play", "play belongs to a file whose places are x, y and z", "Write a quantity of type \"clock\", and let a step `sweep` it.")
+        if isinstance(d.get("motion"), dict) and "position" in d["motion"]:
+            R.err("motion/position", "a position set by hand belongs to a file whose places are x, y and z", "Here the control is a `drive`.")
         return not R.errors
     if "seen" in d and not (isinstance(d["seen"], str) and d["seen"] in ("left", "right", "front", "above") or seen_at(d["seen"])):
         R.err("seen", "seen is \"left\" (the usual), \"right\", \"front\", \"above\", or how many degrees the reader walks round the thing, -85 to 85", "Choose the side on which the cut lies open: with the near right corner taken away, \"right\". 45 looks from halfway round to the right; [45, 25] from higher up as well (0 to 50).")
@@ -747,6 +762,9 @@ def expand(R, d, check_keys):
             m = sh.get("mirror")
             if m is not None and m not in ("x", "y", "z"):
                 R.err(path + "/mirror", "mirror is \"x\", \"y\" or \"z\": the same again on the other side of 0", "\"mirror\": \"z\" makes the far wall of a pair.")
+            if m is not None and sh["form"] == "figures":
+                R.err(path + "/mirror", "a text that is mirrored cannot be read", "Write it out a second time, `toward` the other side.")
+                continue
             if all_:
                 solids.append((p, sh, got[0], all_, m))
     if twice:
@@ -819,10 +837,14 @@ def expand(R, d, check_keys):
             if q.get("name"):
                 q["name"] += "-far"         # (solids.label says where it comes from)
             p["shapes"].append(q)
+    for _, _, sh in JT.flesh(d):         # one radius for a whole tied limb: one for each of its points, as the rest of the build has it
+        if sh["type"] == "tube" and "tied" in sh and is_num(sh.get("radius")) and "bore" not in sh and isinstance(sh.get("path"), list):
+            sh["radius"] = [sh["radius"]] * len(sh["path"])
     JT.place(R, d, S)
     points(R, d, S, check_keys)
     ways(R, d, S, check_keys)
     boxes(R, d, S, check_keys)
+    with_box(d)
     return True         # (errors in these three: the rest can still be looked at)
 
 
@@ -993,22 +1015,16 @@ def ways(R, d, S, check_keys):
     part that rides on another, follow the clock (or the control) together: each has its own moments in it. They are put in
     one row, the outermost first: what carries the part, then its slides, then its turns, about hinges that go along with it"""
     clock = "play" in ((d.get("motion") or {}).get("quantities") or {})
-    base, own, n0 = "play" if clock else "drive", {}, len(R.errors)
+    base, own, n0, begins = "play" if clock else "drive", {}, len(R.errors), {}
     JT.together(R, d)
     P = {p["id"]: (i, p) for i, p in enumerate(d["parts"]) if isinstance(p, dict) and isinstance(p.get("id"), str)}
     GE.tie(R, d, P)
-    hidden = []
     for i, p in P.values():
         if "fade" in p:
             T = p["fade"]
             if not clock or not isinstance(T, list) or len(T) < 2 or not all(isinstance(q, list) and len(q) == 2 and all(is_num(x) and 0 <= x <= 1 for x in q) for q in T) or any(a[0] >= b[0] for a, b in zip(T, T[1:])):
                 R.err("parts/%d/fade" % i, "fade lists [moment, how much of the part shows], both 0 to 1, along the clock `play`", "A key that is drawn out and gone: [[0.8, 1], [0.95, 0], [1, 0]]. What is driven out and starts anew: the same, so that it does not jump back.")
                 p.pop("fade")
-            elif MV.shows(p, 0.0) < 0.3:
-                hidden.append(p["id"])
-    if hidden:          # what builds up, or takes another's place, has every right to: say only what it means for the opening page
-        R.notes.append("%s not show at the moment 0, where the page opens. That is right for what builds up in the round, or takes another's place; `likeness.knownBy` cannot name it then. If it should be there from the first, begin the round at another moment" % (
-            " and ".join("'%s'" % k for k in hidden) + (" does" if len(hidden) == 1 else " do")))
     done, asked, open_ = {}, set(), []
 
     def own_of(pid):
@@ -1039,6 +1055,10 @@ def ways(R, d, S, check_keys):
         if len(by) > 1:
             R.err(path, "the motions of one part follow different things: %s" % ", ".join(sorted(by)), "Give them all the same `by`, or leave it out: then each has its moments in the clock `play`.")
             return
+        if clock and by == {"play"} and not any(k in m for m in L for k in GE.LINKS if k != "sways"):
+            own_when = [{"when": e["when"], **({"turn": e["turn"]} if "turn" in e else {})} for _, E in got for e in E if "when" in e and "turns" not in e and "on" not in e]
+            if own_when:
+                begins[pid] = own_when
         if len(got) == 1 and not isinstance(mv, list) and "rides" not in p and "fade" not in p and "turns" not in mv and "on" not in mv and not any(k in mv for k in GE.LINKS):       # one motion alone
             b, E = got[0]
             new = {"by": b}
@@ -1105,6 +1125,12 @@ def ways(R, d, S, check_keys):
             elif isinstance(sh, dict) and sh.get("type") == "solid" and ("riders" in sh or "runs" in sh):
                 follows(R, "parts/%d/shapes/%d" % (i, j), p, sh, done)
     JT.ties(R, d, S, done)
+    PO.compile_(R, d, begins, check_keys)
+    t0 = d["motion"]["quantities"]["play"].get("start", 0.0) if clock else 0.0
+    hidden = [p["id"] for _, p in P.values() if p.get("fade") and MV.shows(p, t0) < 0.3]
+    if hidden:          # what builds up, or takes another's place, has every right to: say only what it means for the opening page
+        R.notes.append("%s not show at the moment %g, where the page opens. That is right for what builds up in the round, or takes another's place; `likeness.knownBy` cannot name it then. If it should be there from the first, %s" % (
+            " and ".join("'%s'" % k for k in hidden) + (" does" if len(hidden) == 1 else " do"), t0, "let the slider open at another stop (motion.position.opens)" if "position" in d["motion"] else "begin the round at another moment"))
 
 
 def follows(R, path, p, sh, rows):
@@ -1236,6 +1262,37 @@ def boxes(R, d, S, check_keys):
                     m, sg = (a, 1) if S.up else ((1, 1) if a == 0 else (0, -1) if a == 1 else (2, 1))
                     ends[e if sg > 0 else 1 - e][m] = round(sg * q, 5)
         b[k] = {"lo": ends[0], "hi": ends[1]}
+
+
+def with_box(d):
+    """a repeated solid that is taken away `with` a box: each copy by itself. Those that the box reaches go, the others stay, as a
+    second solid of the same name"""
+    APART.clear()
+    cuts = (d.get("cut") or {}).get("boxes") or {}
+    used = {sh.get("name") for p in d["parts"] for sh in p.get("shapes") or [] if isinstance(sh, dict)}
+    for p in d["parts"]:
+        for sh in list(p.get("shapes") or []):
+            if not isinstance(sh, dict) or sh.get("type") != "solid" or len(sh.get("places") or []) < 2 or not isinstance(cuts.get(sh.get("with")), dict) or "pluck" in sh or "plucks" in sh:
+                continue
+            goes = [out_of(dict(sh, places=[M]), cuts[sh["with"]]) for M in sh["places"]]
+            if all(goes) or not any(goes):
+                continue
+            stay = dict(sh, places=[M for M, g in zip(sh["places"], goes) if not g])
+            stay.pop("with")
+            sh["places"] = [M for M, g in zip(sh["places"], goes) if g]
+            if sh.get("name"):
+                k = 2
+                while "%s--%d" % (plain_name(sh["name"]), k) in used:
+                    k += 1
+                stay["name"] = "%s--%d" % (plain_name(sh["name"]), k)
+                used.add(stay["name"])
+                for s in d.get("steps") or [] if isinstance(d.get("steps"), list) else []:       # a close-up that names it means both
+                    L = s.get("lens") if isinstance(s, dict) else None
+                    for key in ("look", "hide"):
+                        if isinstance(L, dict) and isinstance(L.get(key), list) and sh["name"] in L[key]:
+                            L[key].append(stay["name"])
+            APART[(p.get("id"), stay.get("name"))] = sh["with"]
+            p["shapes"].append(stay)
 
 
 # ---------------- what the build measures ----------------

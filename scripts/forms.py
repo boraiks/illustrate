@@ -1,6 +1,6 @@
 """Forms of a solid that take a rule to draw: a crown wheel, whose teeth stand on its face; a worm; a clock spring, which is wound
-tighter or looser as the parts at its two ends turn; the pins of a drum, set by a tune, and the row of teeth that they pluck; and
-like pieces strewn about at no even distance. Each becomes the plain pieces and places of free.py; what moves in them the page
+tighter or looser as the parts at its two ends turn; the pins of a drum, set by a tune, and the row of teeth that they pluck;
+like pieces strewn about at no even distance; and figures and capital letters that stand on a face. Each becomes the plain pieces and places of free.py; what moves in them the page
 works out by the same rules (assets/runtime/solid.js, the twin of what is measured here). Python standard library only."""
 import math
 import random
@@ -270,6 +270,109 @@ def plucked(R, path, sh, S, FR, P, rows, seconds):
     turn = abs(q["swing"]) * (1 if sg * dot(cross(line0[1], tuple(tip[k] - line0[0][k] for k in range(3))), v) > 0 else -1)
     sh["plucks"] = {"axis": [round(v_, 6) for v_ in line0[1]], "at": at, "turn": turn, "when": tables}
     R.notes.append("the pins of '%s' %s '%s' %d times in a round" % (q["by"], "lift" if q.get("soft") else "pluck", name, sum(sum(1 for a, b in t if b == 1.0) for t in tables)))
+
+
+# ---------------- figures and letters on a face ----------------
+def _arc(x, y, a, b, t0, t1):
+    n = max(2, int(math.ceil(abs(t1 - t0) / 22)))
+    return [(x + a * math.cos(math.radians(t0 + (t1 - t0) * i / n)), y + b * math.sin(math.radians(t0 + (t1 - t0) * i / n))) for i in range(n + 1)]
+
+
+def _strokes():
+    """each sign as the lines of a pen, one high on its foot line: {sign: (how wide, [line of points])}"""
+    A, bowl = _arc, [(0, 0), (0, 1), (0.28, 1)] + _arc(0.28, 0.74, 0.26, 0.26, 90, -90) + [(0, 0.48)]
+    six = [_arc(0.28, 0.3, 0.27, 0.3, 0, 360), _arc(0.5, 0.3, 0.49, 0.7, 180, 95)]
+    G = {"0": (0.56, [A(0.28, 0.5, 0.28, 0.5, 0, 360)]), "1": (0.34, [[(0.04, 0.8), (0.27, 1), (0.27, 0)]]), "2": (0.54, [A(0.27, 0.72, 0.26, 0.28, 165, -35) + [(0, 0), (0.54, 0)]]),
+         "3": (0.53, [A(0.25, 0.75, 0.24, 0.25, 150, -90), A(0.25, 0.25, 0.28, 0.25, 90, -150)]), "4": (0.58, [[(0.42, 0), (0.42, 1), (0, 0.3), (0.58, 0.3)]]),
+         "5": (0.54, [[(0.5, 1), (0.1, 1), (0.06, 0.56)] + A(0.26, 0.32, 0.28, 0.32, 130, -140)]), "6": (0.56, six), "7": (0.54, [[(0, 1), (0.54, 1), (0.18, 0)]]),
+         "8": (0.54, [A(0.27, 0.75, 0.22, 0.25, -90, 270), A(0.27, 0.25, 0.27, 0.25, 90, 450)]), "9": (0.56, [[(0.56 - x, 1 - y) for x, y in L] for L in six]),
+         "A": (0.64, [[(0, 0), (0.32, 1), (0.64, 0)], [(0.11, 0.34), (0.53, 0.34)]]), "B": (0.56, [[(0, 0), (0, 1), (0.28, 1)] + A(0.28, 0.76, 0.23, 0.24, 90, -90) + [(0, 0.52)], [(0.2, 0.52), (0.3, 0.52)] + A(0.3, 0.26, 0.26, 0.26, 90, -90) + [(0, 0)]]),
+         "C": (0.62, [A(0.36, 0.5, 0.36, 0.5, 45, 315)]), "D": (0.62, [[(0, 0), (0, 1), (0.22, 1)] + A(0.22, 0.5, 0.4, 0.5, 90, -90) + [(0, 0)]]), "E": (0.5, [[(0.48, 1), (0, 1), (0, 0), (0.5, 0)], [(0, 0.52), (0.42, 0.52)]]),
+         "F": (0.48, [[(0.48, 1), (0, 1), (0, 0)], [(0, 0.52), (0.42, 0.52)]]), "G": (0.72, [A(0.36, 0.5, 0.36, 0.5, 45, 350) + [(0.72, 0.46), (0.42, 0.46)]]), "H": (0.58, [[(0, 0), (0, 1)], [(0.58, 0), (0.58, 1)], [(0, 0.52), (0.58, 0.52)]]),
+         "I": (0.0, [[(0, 0), (0, 1)]]), "J": (0.36, [[(0.36, 1), (0.36, 0.25)] + A(0.18, 0.25, 0.18, 0.25, 0, -160)]), "K": (0.56, [[(0, 0), (0, 1)], [(0.52, 1), (0, 0.4)], [(0.17, 0.58), (0.56, 0)]]), "L": (0.46, [[(0, 1), (0, 0), (0.46, 0)]]),
+         "M": (0.72, [[(0, 0), (0.04, 1), (0.36, 0.3), (0.68, 1), (0.72, 0)]]), "N": (0.58, [[(0, 0), (0, 1), (0.58, 0), (0.58, 1)]]), "O": (0.76, [A(0.38, 0.5, 0.38, 0.5, 0, 360)]), "P": (0.54, [bowl]),
+         "Q": (0.76, [A(0.38, 0.5, 0.38, 0.5, 0, 360), [(0.46, 0.22), (0.76, -0.04)]]), "R": (0.56, [bowl, [(0.24, 0.48), (0.56, 0)]]), "S": (0.54, [A(0.27, 0.75, 0.25, 0.25, 35, 270) + A(0.27, 0.25, 0.27, 0.25, 90, -145)[1:]]),
+         "T": (0.6, [[(0, 1), (0.6, 1)], [(0.3, 1), (0.3, 0)]]), "U": (0.56, [[(0, 1), (0, 0.28)] + A(0.28, 0.28, 0.28, 0.28, 180, 360) + [(0.56, 1)]]), "V": (0.6, [[(0, 1), (0.3, 0), (0.6, 1)]]), "W": (0.86, [[(0, 1), (0.21, 0), (0.43, 0.75), (0.65, 0), (0.86, 1)]]),
+         "X": (0.56, [[(0, 0), (0.56, 1)], [(0, 1), (0.56, 0)]]), "Y": (0.58, [[(0, 1), (0.29, 0.48), (0.58, 1)], [(0.29, 0.48), (0.29, 0)]]), "Z": (0.54, [[(0, 1), (0.54, 1), (0, 0), (0.54, 0)]]),
+         " ": (0.2, []), "-": (0.32, [[(0, 0.48), (0.32, 0.48)]]), "+": (0.44, [[(0, 0.48), (0.44, 0.48)], [(0.22, 0.26), (0.22, 0.7)]]), ".": (0.02, [[(0, 0.01), (0.02, 0.01)]]), ":": (0.02, [[(0, 0.2), (0.02, 0.2)], [(0, 0.68), (0.02, 0.68)]]),
+         "/": (0.42, [[(0, 0), (0.42, 1)]]), "%": (0.7, [[(0.1, 0), (0.6, 1)], A(0.14, 0.8, 0.13, 0.17, 0, 360), A(0.56, 0.2, 0.13, 0.17, 0, 360)]), "\u00b0": (0.24, [A(0.12, 0.86, 0.12, 0.13, 0, 360)])}
+    dots, tail = lambda m: [[(m + s * 0.12 - 0.01, 1.2), (m + s * 0.12 + 0.01, 1.2)] for s in (-1, 1)], lambda m: [(m, 0), (m, -0.1)] + A(m, -0.18, 0.1, 0.08, 60, -130)
+    for sign, base, more in (("\u00c4", "A", dots(0.32)), ("\u00d6", "O", dots(0.38)), ("\u00dc", "U", dots(0.28)), ("\u0130", "I", [[(-0.01, 1.2), (0.01, 1.2)]]), ("\u011e", "G", [A(0.36, 1.26, 0.15, 0.12, 200, 340)]),
+                             ("\u00c7", "C", [tail(0.36)]), ("\u015e", "S", [tail(0.27)]), ("\u00c9", "E", [[(0.2, 1.12), (0.32, 1.3)]])):
+        G[sign] = (G[base][0], G[base][1] + more)
+    return G
+
+
+SIGNS = _strokes()
+
+
+def figures(R, path, sh, w, UV, fillet):
+    """figures and capital letters as raised lines on a face: one text, or a list of them round a dial, in a row, or round the
+    outside of a drum. In the solid's own measures: u to the right as one reads, v up, w out of the face"""
+    text, h, thick = sh["text"], sh["size"], sh.get("thick", 0)
+    many = [text] if not isinstance(text, list) else text
+    T = [str(t) if isinstance(t, (str, int)) and not isinstance(t, bool) else None for t in many]
+    if not T or None in T or not any(t.strip() for t in T) or sum(len(t) for t in T) > 120:
+        R.err(path + "/text", "text is what stands there, or a list of such texts; 120 signs at most", "\"text\": \"ON\", or for a dial \"text\": [12, 1, 2, 3], \"radius\": 4.")
+        return []
+    odd = sorted({c for t in T for c in t if c not in SIGNS})
+    if odd:
+        R.err(path + "/text", "there is no sign for %s" % " ".join("'%s'" % c for c in odd[:8]), "Figures, capital letters and - + . : / % \u00b0 can be drawn: write small letters as capitals.")
+        return []
+    if not num(h) or h <= 0 or not num(thick) or not 0 <= thick < 0.35 * h:
+        R.err(path + "/size", "size is how high a figure is, and `thick` how broad its lines are, less than a third of that", "On a dial of radius 5 figures about 0.9 high look right; `thick` may be left out.")
+        return []
+    rad, step, rim = sh.get("radius"), sh.get("step"), sh.get("rim", False)
+    if rad is not None and not (num(rad) and rad > 0) or rad is not None and step is not None or rim not in (True, False) or rim and rad is None or len(T) > 1 and rad is None and step is None or step is not None and not (isinstance(step, list) and len(step) == 2 and all(num(x) for x in step)):
+        R.err(path + "/radius", "several texts stand round a circle (`radius`) or in a row (`step`, [to the right, up] from one to the next)", "A dial: \"text\": [0, 10, 20, 30, 40, 50], \"radius\": 4.5; a ruler: \"text\": [0, 1, 2, 3], \"step\": [2, 0]. \"rim\": true sets them on the outside of a drum of that radius.")
+        return []
+    ang = sh.get("angle", 360)
+    if not (num(ang) and ang or isinstance(ang, list) and len(ang) == 2 and all(num(x) for x in ang) and ang[0] != ang[1]):
+        R.err(path + "/angle", "angle is how far round the circle the texts go, or [from, to]; 0 is up, and it counts clockwise as one reads", "A gauge that is open at its foot: \"angle\": [-135, 135]. Left out they go all the way round.")
+        return []
+    a0, a1 = ang if isinstance(ang, list) else (0.0, ang)
+    full, n = abs(a1 - a0) >= 360, len(T)
+    turns = [a0 + (a1 - a0) * k / (n if full else max(1, n - 1)) for k in range(n)]
+    r, U, V = (thick or 0.13 * h) / 2, *UV
+    front = (0.0, 0.0, 1.0) if abs(w[2]) < 0.9 else V
+    first = math.atan2(dot(front, V), dot(front, U))      # (round a drum the first one faces the reader)
+    out = []
+    for k, t in enumerate(T):
+        wide = sum(SIGNS[c][0] for c in t) + 0.22 * (len(t) - 1)
+        x, a = -wide / 2, math.radians(turns[k]) if rad else 0.0
+        for c in t:
+            for L in SIGNS[c][1]:
+                P = [((x + p[0]) * h, (p[1] - 0.5) * h) for p in L]
+                if rim:      # laid round the drum, its longer lines in short pieces
+                    P = [P[0]] + [(p[0] + (q[0] - p[0]) * i / m, p[1] + (q[1] - p[1]) * i / m) for p, q in zip(P, P[1:]) for m in [max(1, int(math.ceil(abs(q[0] - p[0]) / (0.15 * rad))))] for i in range(1, m + 1)]
+                    P = [(rad * math.cos(first + a + p[0] / rad), rad * math.sin(first + a + p[0] / rad), p[1]) for p in P]
+                else:
+                    if rad and sh.get("turned"):
+                        P = [(p[0] * math.cos(a) + p[1] * math.sin(a), p[1] * math.cos(a) - p[0] * math.sin(a)) for p in P]
+                    o = (rad * math.sin(a), rad * math.cos(a)) if rad else (step[0] * k, step[1] * k) if step else (0.0, 0.0)
+                    P = [(p[0] + o[0], p[1] + o[1], 0.0) for p in P]
+                out.append({"k": "tube", "path": [list(q) for q in fillet(P, 1.5 * r)], "r": r})
+            x += SIGNS[c][0] + 0.22
+    m = sh.get("marks")
+    if m is None:
+        return out
+    if not isinstance(m, dict) or set(m) - {"every", "off", "size"} or not (isinstance(m.get("every", 1), int) and not isinstance(m.get("every", 1), bool) and 1 <= m.get("every", 1) <= 20) or not num(m.get("off")) or not (num(m.get("size")) and m["size"] > 0) or n < 2:
+        R.err(path + "/marks", "marks are the lines of a scale beside a list of texts: {\"every\": 5, \"off\": 0.8, \"size\": 0.5}", "`every`: into how many parts they divide the way from one text to the next; they begin `off` from the middle of the texts, outward on a circle (below 0 inward), upward in a row; `size` is the length of the long ones.")
+        return []
+    e, off = m.get("every", 1), m["off"]
+    for k in range((n if rad and full else n - 1) * e + (0 if rad and full else 1)):
+        long, t, sg = m["size"] * (1 if k % e == 0 else 0.6), k / e, 1 if off >= 0 else -1
+        if rad:
+            a = math.radians(a0 + (a1 - a0) * t / (n if full else n - 1))
+        ends = (off, off + sg * long)
+        if rim:
+            P = [(rad * math.cos(first + a), rad * math.sin(first + a), v) for v in ends]
+        elif rad:
+            P = [((rad + v) * math.sin(a), (rad + v) * math.cos(a), 0.0) for v in ends]
+        else:
+            P = [(step[0] * t, step[1] * t + v, 0.0) for v in ends]
+        out.append({"k": "tube", "path": [list(q) for q in P], "r": r * (1 if k % e == 0 else 0.75)})
+    return out
 
 
 # ---------------- like pieces strewn about ----------------

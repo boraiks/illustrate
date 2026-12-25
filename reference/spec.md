@@ -922,6 +922,7 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 | `hand` | object | none | lets the reader turn one rotor by hand while off |
 | `events` | list of up to 8 | none | when a quantity passes a value, set the drive or a state (a kettle switches itself off) |
 | `play` | {seconds: 1..30} | none | with `space`: a clock called play that goes round from 0 to 1; the `when` of a move and the `play` of a step follow it |
+| `position` | object | none | with `space`: a slider that sets where the thing stands |
 
 ```json
 {"drive": {...}, "quantities": {...}, "running": "flow"}
@@ -1095,10 +1096,27 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 | key | type and range | default | meaning |
 |---|---|---|---|
 | `name` | text, up to 3 words | required |  |
-| `of` | quantity name | required | shown as percent of 1 |
+| `of` | quantity name | required | shown as percent of 1; with `space` also a part: its swing in degrees |
+| `words` | list of texts, one for each stop | none | with a `position`, in place of `of`: the word of the nearest stop, no dial |
+| `from` | number | 0 | of a part: what the gauge reads where the part is at rest |
+| `to` | number | the swing in degrees | of a part: what it reads where the part has moved all the way; required for one that slides |
+| `unit` | text | "°" | of a part: what stands after the number; required for one that slides |
 
 ```json
 {"name": "Fan speed", "of": "speed"}
+```
+
+### motion.position
+
+| key | type and range | default | meaning |
+|---|---|---|---|
+| `name` | text, up to 3 words | required | the slider's name: what the hand moves |
+| `stops` | 2 to 4 names, or [[name, moment], ...] | required | the first at the foot. Names alone are spread evenly along the first way out of the part that moves; moments of the clock play, rising, are for several motions in a row |
+| `of` | part id | the first part that moves | whose way the names are spread along |
+| `opens` | a stop's name, or 0..1 | the first stop | where the page opens |
+
+```json
+{"name": "Knee", "stops": ["Straight", "Half", "Bent"], "opens": "Half"}
 ```
 
 ### motion.hand
@@ -2676,7 +2694,7 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 
 | key | type and range | default | meaning |
 |---|---|---|---|
-| `title` | up to 4 words, one line | required |  |
+| `title` | up to 4 words, about 20 letters | required | one line, measured by its width |
 | `kind` | related object, another use, kinds, strip, row | required | strip and row have keys of their own, see below |
 | `part` | part id | none | draws a leader to it |
 | `anchors` | points | required with part | where the leader meets the part |
@@ -2913,7 +2931,7 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 | `toward` | right, left, up, down, front, back or [x, y, z] | by its form | the way its depth, its turning axis or its lens points |
 | `spin` | degrees | 0 | turned about `toward`, anticlockwise as seen with it pointing at you |
 | `cut` | a box of cut.boxes | none | cut through where that box is taken away |
-| `with` | a box of cut.boxes | none | taken away whole when its middle lies in that box |
+| `with` | a box of cut.boxes | none | taken away whole if that box reaches it; of a `repeat` only the copies it reaches |
 | `material` | material or role | required |  |
 | `repeat` | {count, step} or {count, round, about, angle}, or a list of two; or {scatter, in, round, seed, tumbled} | none | the same again in a row, or in a ring round a line through `about`; or strewn about, `scatter` of them in a room of the size `in` [x, y, z] round the first, `round` when that room is, `tumbled` each its own way |
 | `mirror` | "x", "y" or "z" | none | the same again on the other side of 0 |
@@ -2943,7 +2961,7 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 | `toward` | right, left, up, down, front, back or [x, y, z] | by its form | the way its depth, its turning axis or its lens points |
 | `spin` | degrees | 0 | turned about `toward`, anticlockwise as seen with it pointing at you |
 | `cut` | a box of cut.boxes | none | cut through where that box is taken away |
-| `with` | a box of cut.boxes | none | taken away whole when its middle lies in that box |
+| `with` | a box of cut.boxes | none | taken away whole if that box reaches it; of a `repeat` only the copies it reaches |
 | `material` | material or role | required |  |
 | `repeat` | {count, step} or {count, round, about, angle}, or a list of two; or {scatter, in, round, seed, tumbled} | none | the same again in a row, or in a ring round a line through `about`; or strewn about, `scatter` of them in a room of the size `in` [x, y, z] round the first, `round` when that room is, `tumbled` each its own way |
 | `mirror` | "x", "y" or "z" | none | the same again on the other side of 0 |
@@ -2968,7 +2986,7 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 | `toward` | right, left, up, down, front, back or [x, y, z] | by its form | the way its depth, its turning axis or its lens points |
 | `spin` | degrees | 0 | turned about `toward`, anticlockwise as seen with it pointing at you |
 | `cut` | a box of cut.boxes | none | cut through where that box is taken away |
-| `with` | a box of cut.boxes | none | taken away whole when its middle lies in that box |
+| `with` | a box of cut.boxes | none | taken away whole if that box reaches it; of a `repeat` only the copies it reaches |
 | `material` | material or role | required |  |
 | `repeat` | {count, step} or {count, round, about, angle}, or a list of two; or {scatter, in, round, seed, tumbled} | none | the same again in a row, or in a ring round a line through `about`; or strewn about, `scatter` of them in a room of the size `in` [x, y, z] round the first, `round` when that room is, `tumbled` each its own way |
 | `mirror` | "x", "y" or "z" | none | the same again on the other side of 0 |
@@ -2995,7 +3013,7 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 | `toward` | right, left, up, down, front, back or [x, y, z] | by its form | the way its depth, its turning axis or its lens points |
 | `spin` | degrees | 0 | turned about `toward`, anticlockwise as seen with it pointing at you |
 | `cut` | a box of cut.boxes | none | cut through where that box is taken away |
-| `with` | a box of cut.boxes | none | taken away whole when its middle lies in that box |
+| `with` | a box of cut.boxes | none | taken away whole if that box reaches it; of a `repeat` only the copies it reaches |
 | `material` | material or role | required |  |
 | `repeat` | {count, step} or {count, round, about, angle}, or a list of two; or {scatter, in, round, seed, tumbled} | none | the same again in a row, or in a ring round a line through `about`; or strewn about, `scatter` of them in a room of the size `in` [x, y, z] round the first, `round` when that room is, `tumbled` each its own way |
 | `mirror` | "x", "y" or "z" | none | the same again on the other side of 0 |
@@ -3020,7 +3038,7 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 | `toward` | right, left, up, down, front, back or [x, y, z] | by its form | the way its depth, its turning axis or its lens points |
 | `spin` | degrees | 0 | turned about `toward`, anticlockwise as seen with it pointing at you |
 | `cut` | a box of cut.boxes | none | cut through where that box is taken away |
-| `with` | a box of cut.boxes | none | taken away whole when its middle lies in that box |
+| `with` | a box of cut.boxes | none | taken away whole if that box reaches it; of a `repeat` only the copies it reaches |
 | `material` | material or role | required |  |
 | `repeat` | {count, step} or {count, round, about, angle}, or a list of two; or {scatter, in, round, seed, tumbled} | none | the same again in a row, or in a ring round a line through `about`; or strewn about, `scatter` of them in a room of the size `in` [x, y, z] round the first, `round` when that room is, `tumbled` each its own way |
 | `mirror` | "x", "y" or "z" | none | the same again on the other side of 0 |
@@ -3046,7 +3064,7 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 | `toward` | right, left, up, down, front, back or [x, y, z] | by its form | the way its depth, its turning axis or its lens points |
 | `spin` | degrees | 0 | turned about `toward`, anticlockwise as seen with it pointing at you |
 | `cut` | a box of cut.boxes | none | cut through where that box is taken away |
-| `with` | a box of cut.boxes | none | taken away whole when its middle lies in that box |
+| `with` | a box of cut.boxes | none | taken away whole if that box reaches it; of a `repeat` only the copies it reaches |
 | `material` | material or role | required |  |
 | `repeat` | {count, step} or {count, round, about, angle}, or a list of two; or {scatter, in, round, seed, tumbled} | none | the same again in a row, or in a ring round a line through `about`; or strewn about, `scatter` of them in a room of the size `in` [x, y, z] round the first, `round` when that room is, `tumbled` each its own way |
 | `mirror` | "x", "y" or "z" | none | the same again on the other side of 0 |
@@ -3073,7 +3091,7 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 | `toward` | right, left, up, down, front, back or [x, y, z] | by its form | the way its depth, its turning axis or its lens points |
 | `spin` | degrees | 0 | turned about `toward`, anticlockwise as seen with it pointing at you |
 | `cut` | a box of cut.boxes | none | cut through where that box is taken away |
-| `with` | a box of cut.boxes | none | taken away whole when its middle lies in that box |
+| `with` | a box of cut.boxes | none | taken away whole if that box reaches it; of a `repeat` only the copies it reaches |
 | `material` | material or role | required |  |
 | `repeat` | {count, step} or {count, round, about, angle}, or a list of two; or {scatter, in, round, seed, tumbled} | none | the same again in a row, or in a ring round a line through `about`; or strewn about, `scatter` of them in a room of the size `in` [x, y, z] round the first, `round` when that room is, `tumbled` each its own way |
 | `mirror` | "x", "y" or "z" | none | the same again on the other side of 0 |
@@ -3097,7 +3115,7 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 | `toward` | right, left, up, down, front, back or [x, y, z] | by its form | the way its depth, its turning axis or its lens points |
 | `spin` | degrees | 0 | turned about `toward`, anticlockwise as seen with it pointing at you |
 | `cut` | a box of cut.boxes | none | cut through where that box is taken away |
-| `with` | a box of cut.boxes | none | taken away whole when its middle lies in that box |
+| `with` | a box of cut.boxes | none | taken away whole if that box reaches it; of a `repeat` only the copies it reaches |
 | `material` | material or role | required |  |
 | `repeat` | {count, step} or {count, round, about, angle}, or a list of two; or {scatter, in, round, seed, tumbled} | none | the same again in a row, or in a ring round a line through `about`; or strewn about, `scatter` of them in a room of the size `in` [x, y, z] round the first, `round` when that room is, `tumbled` each its own way |
 | `mirror` | "x", "y" or "z" | none | the same again on the other side of 0 |
@@ -3121,7 +3139,7 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 | `toward` | right, left, up, down, front, back or [x, y, z] | by its form | the way its depth, its turning axis or its lens points |
 | `spin` | degrees | 0 | turned about `toward`, anticlockwise as seen with it pointing at you |
 | `cut` | a box of cut.boxes | none | cut through where that box is taken away |
-| `with` | a box of cut.boxes | none | taken away whole when its middle lies in that box |
+| `with` | a box of cut.boxes | none | taken away whole if that box reaches it; of a `repeat` only the copies it reaches |
 | `material` | material or role | required |  |
 | `repeat` | {count, step} or {count, round, about, angle}, or a list of two; or {scatter, in, round, seed, tumbled} | none | the same again in a row, or in a ring round a line through `about`; or strewn about, `scatter` of them in a room of the size `in` [x, y, z] round the first, `round` when that room is, `tumbled` each its own way |
 | `mirror` | "x", "y" or "z" | none | the same again on the other side of 0 |
@@ -3147,7 +3165,7 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 | `toward` | right, left, up, down, front, back or [x, y, z] | by its form | the way its depth, its turning axis or its lens points |
 | `spin` | degrees | 0 | turned about `toward`, anticlockwise as seen with it pointing at you |
 | `cut` | a box of cut.boxes | none | cut through where that box is taken away |
-| `with` | a box of cut.boxes | none | taken away whole when its middle lies in that box |
+| `with` | a box of cut.boxes | none | taken away whole if that box reaches it; of a `repeat` only the copies it reaches |
 | `material` | material or role | required |  |
 | `repeat` | {count, step} or {count, round, about, angle}, or a list of two; or {scatter, in, round, seed, tumbled} | none | the same again in a row, or in a ring round a line through `about`; or strewn about, `scatter` of them in a room of the size `in` [x, y, z] round the first, `round` when that room is, `tumbled` each its own way |
 | `mirror` | "x", "y" or "z" | none | the same again on the other side of 0 |
@@ -3174,7 +3192,7 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 | `toward` | right, left, up, down, front, back or [x, y, z] | by its form | the way its depth, its turning axis or its lens points |
 | `spin` | degrees | 0 | turned about `toward`, anticlockwise as seen with it pointing at you |
 | `cut` | a box of cut.boxes | none | cut through where that box is taken away |
-| `with` | a box of cut.boxes | none | taken away whole when its middle lies in that box |
+| `with` | a box of cut.boxes | none | taken away whole if that box reaches it; of a `repeat` only the copies it reaches |
 | `material` | material or role | required |  |
 | `repeat` | {count, step} or {count, round, about, angle}, or a list of two; or {scatter, in, round, seed, tumbled} | none | the same again in a row, or in a ring round a line through `about`; or strewn about, `scatter` of them in a room of the size `in` [x, y, z] round the first, `round` when that room is, `tumbled` each its own way |
 | `mirror` | "x", "y" or "z" | none | the same again on the other side of 0 |
@@ -3203,7 +3221,7 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 | `toward` | right, left, up, down, front, back or [x, y, z] | by its form | the way its depth, its turning axis or its lens points |
 | `spin` | degrees | 0 | turned about `toward`, anticlockwise as seen with it pointing at you |
 | `cut` | a box of cut.boxes | none | cut through where that box is taken away |
-| `with` | a box of cut.boxes | none | taken away whole when its middle lies in that box |
+| `with` | a box of cut.boxes | none | taken away whole if that box reaches it; of a `repeat` only the copies it reaches |
 | `material` | material or role | required |  |
 | `repeat` | {count, step} or {count, round, about, angle}, or a list of two; or {scatter, in, round, seed, tumbled} | none | the same again in a row, or in a ring round a line through `about`; or strewn about, `scatter` of them in a room of the size `in` [x, y, z] round the first, `round` when that room is, `tumbled` each its own way |
 | `mirror` | "x", "y" or "z" | none | the same again on the other side of 0 |
@@ -3229,7 +3247,7 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 | `toward` | right, left, up, down, front, back or [x, y, z] | by its form | the way its depth, its turning axis or its lens points |
 | `spin` | degrees | 0 | turned about `toward`, anticlockwise as seen with it pointing at you |
 | `cut` | a box of cut.boxes | none | cut through where that box is taken away |
-| `with` | a box of cut.boxes | none | taken away whole when its middle lies in that box |
+| `with` | a box of cut.boxes | none | taken away whole if that box reaches it; of a `repeat` only the copies it reaches |
 | `material` | material or role | required |  |
 | `repeat` | {count, step} or {count, round, about, angle}, or a list of two; or {scatter, in, round, seed, tumbled} | none | the same again in a row, or in a ring round a line through `about`; or strewn about, `scatter` of them in a room of the size `in` [x, y, z] round the first, `round` when that room is, `tumbled` each its own way |
 | `mirror` | "x", "y" or "z" | none | the same again on the other side of 0 |
@@ -3257,7 +3275,7 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 | `toward` | right, left, up, down, front, back or [x, y, z] | by its form | the way its depth, its turning axis or its lens points |
 | `spin` | degrees | 0 | turned about `toward`, anticlockwise as seen with it pointing at you |
 | `cut` | a box of cut.boxes | none | cut through where that box is taken away |
-| `with` | a box of cut.boxes | none | taken away whole when its middle lies in that box |
+| `with` | a box of cut.boxes | none | taken away whole if that box reaches it; of a `repeat` only the copies it reaches |
 | `material` | material or role | required |  |
 | `repeat` | {count, step} or {count, round, about, angle}, or a list of two; or {scatter, in, round, seed, tumbled} | none | the same again in a row, or in a ring round a line through `about`; or strewn about, `scatter` of them in a room of the size `in` [x, y, z] round the first, `round` when that room is, `tumbled` each its own way |
 | `mirror` | "x", "y" or "z" | none | the same again on the other side of 0 |
@@ -3285,7 +3303,7 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 | `toward` | right, left, up, down, front, back or [x, y, z] | by its form | the way its depth, its turning axis or its lens points |
 | `spin` | degrees | 0 | turned about `toward`, anticlockwise as seen with it pointing at you |
 | `cut` | a box of cut.boxes | none | cut through where that box is taken away |
-| `with` | a box of cut.boxes | none | taken away whole when its middle lies in that box |
+| `with` | a box of cut.boxes | none | taken away whole if that box reaches it; of a `repeat` only the copies it reaches |
 | `material` | material or role | required |  |
 | `repeat` | {count, step} or {count, round, about, angle}, or a list of two; or {scatter, in, round, seed, tumbled} | none | the same again in a row, or in a ring round a line through `about`; or strewn about, `scatter` of them in a room of the size `in` [x, y, z] round the first, `round` when that room is, `tumbled` each its own way |
 | `mirror` | "x", "y" or "z" | none | the same again on the other side of 0 |
@@ -3294,6 +3312,37 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 
 ```json
 {"type": "solid", "form": "pins", "name": "pins", "at": [-3, 0, 0], "toward": "right", "radius": 1.2, "tall": 0.25, "wire": 0.05, "rows": 9, "step": 0.7, "tune": [0, 4, 2, null, [5, 7], 3], "material": "steel"}
+```
+
+### solid: figures (numbers and capital letters on a face)
+
+| key | type and range | default | meaning |
+|---|---|---|---|
+| `type` | "solid" | required |  |
+| `form` | "figures" | required |  |
+| `name` | text | partid-N |  |
+| `at` | [x, y, z] | required | a point on the face: the middle of the text, of the dial, or of the first in a row; on a drum the middle of its line |
+| `text` | text, or a list of texts and numbers | required | figures, capital letters, - + . : / % ° |
+| `size` | number | required | how high a figure is |
+| `thick` | number | an eighth of size | how broad its lines are |
+| `radius` | number | none | a list: they stand round a circle, the first at the top, on clockwise |
+| `angle` | degrees or [from, to] | 360 | how far round; 0 is up: [-135, 135] for a gauge open at its foot |
+| `turned` | true | false | each with its head outward; otherwise all stand upright |
+| `rim` | true | false | on the outside of a drum of that radius about `toward`, heads along it, the first one facing the reader |
+| `step` | [to the right, up] | none | a list in a row: from one to the next |
+| `marks` | {every, off, size} | none | with a list: the lines of a scale, `every` 5 parts from one text to the next, beginning `off` from the texts' middles (outward, below 0 inward; in a row upward), the long ones `size` long |
+| `toward` | right, left, up, down, front, back or [x, y, z] | by its form | the way its depth, its turning axis or its lens points |
+| `spin` | degrees | 0 | turned about `toward`, anticlockwise as seen with it pointing at you |
+| `cut` | a box of cut.boxes | none | cut through where that box is taken away |
+| `with` | a box of cut.boxes | none | taken away whole if that box reaches it; of a `repeat` only the copies it reaches |
+| `material` | material or role | required |  |
+| `repeat` | {count, step} or {count, round, about, angle}, or a list of two; or {scatter, in, round, seed, tumbled} | none | the same again in a row, or in a ring round a line through `about`; or strewn about, `scatter` of them in a room of the size `in` [x, y, z] round the first, `round` when that room is, `tumbled` each its own way |
+| `mirror` | "x", "y" or "z" | none | the same again on the other side of 0 |
+| `loose` | a reason in words | none | only for a thing that really lies apart |
+| `pluck` | {by, swing, hinge, soft} | none | each piece of a `repeat` gives way when a pin of `by` comes to it, and springs back; soft: is lifted and let down |
+
+```json
+{"type": "solid", "form": "figures", "name": "numbers", "at": [0, 0, 3.2], "text": [0, 10, 20, 30, 40, 50], "radius": 4.6, "size": 0.9, "material": "black"}
 ```
 
 <!-- fields:end -->

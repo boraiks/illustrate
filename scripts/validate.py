@@ -5,6 +5,7 @@
 Every problem is reported with where it is (a JSON path), what is wrong and what to do. Exit code 1 when there is
 any error. build.py runs the same checks and builds nothing when one fails.
 """
+import copy
 import functools
 import json
 import math
@@ -245,7 +246,7 @@ def structure(R, d):
                 here = "%s/%s" % (path, k) if path else str(k)
                 if path in ("motion/quantities", "materials", "spools", "walls", "cut/layers", "axes", "links") or path.endswith("/change"):   # keys here are names the author chose
                     kinds(x, here)
-                elif k in STR_KEYS and not isinstance(x, str) and not (k == "wall" and v.get("type") == "solid") and not (k == "kind" and isinstance(x, bool)) and not (k == "quote" and isinstance(x, list) and all(isinstance(y, str) for y in x)):
+                elif k in STR_KEYS and not isinstance(x, str) and not (k in ("wall", "text") and v.get("type") == "solid") and not (k == "kind" and isinstance(x, bool)) and not (k == "quote" and isinstance(x, list) and all(isinstance(y, str) for y in x)):
                     R.err(here, "should be text in quotes", "See reference/spec.md for this member.")
                 elif k == "of" and not (isinstance(x, str) or (isinstance(x, list) and all(isinstance(y, str) for y in x))):
                     R.err(here, "should name a quantity (or, for mul, a list of them)", "Write \"of\": \"speed\".")
@@ -436,6 +437,11 @@ def check_shape(R, C, path, sh, pid, extents):
         if isinstance(sh.get("name"), str):
             C.names.setdefault(sh["name"], []).append((t, sh))
         mat_ok(R, C, path + "/material", sh.get("material"))
+        if t == "body" and "space" in C.d:
+            for key, m in (("material", sh.get("material")), *[(k + "/material", sh[k].get("material")) for k in ("skin", "lining") if isinstance(sh.get(k), dict)]):
+                v = (C.d.get("materials") or {}).get(m) if isinstance(m, str) and isinstance(C.d.get("materials"), dict) else None
+                if (v.get("role") if isinstance(v, dict) else v if isinstance(v, str) else m) == "oil":
+                    R.warn("%s/%s" % (path, key), "`oil` is thick amber, for oil that stands in a machine: as a coat it paints all that it covers brown", "For a film between two bones write `jelly`, which lets them show through; for fat `fat`.")
         for q in (sh.get("lining"), sh.get("skin"), sh.get("cords"), sh.get("ring"), *[r for h in sh.get("hollows") or [] for r in h.get("ridges") or []]):
             if isinstance(q, dict) and "material" in q:
                 mat_ok(R, C, path + "/material", q["material"])
@@ -645,7 +651,16 @@ def check_shape(R, C, path, sh, pid, extents):
         num(R, path + "/count", sh.get("count"), 1, 80, True)
         num(R, path + "/radius", sh.get("radius"), 0.001)
         num(R, path + "/length", sh.get("length"), 0.001)
-    if t in ("tube", "coil") and sh.get("clip"):
+    if t == "tube" and sh.get("clip") and "space" in C.d:
+        box, thin, p = (((C.d.get("cut") or {}).get("boxes") or {}).get(sh["clip"])), sh.get("radius"), sh.get("path")
+        if isinstance(box, dict) and "lo" in box and is_num(thin) and isinstance(p, list) and len(p) > 1 and all(isinstance(q, list) and len(q) == 3 and all(is_num(x) for x in q) for q in p):
+            line, r_ = [OL.loc(*q) for q in p], max([thin] + [x for x in sh.get("radii") or [] if is_num(x)])
+            wider = lambda e: {"lo": [None if x is None else x - e for x in box["lo"]], "hi": [None if x is None else x + e for x in box["hi"]]}
+            clear = lambda q: 1 if SO.taken(q, wider(-r_)) else 0 if not SO.taken(q, wider(r_)) else None         # (a tube that lies in the cut's own plane is cut along its length: right as it is)
+            on = [v for a, b in zip(line, line[1:]) for q in [tuple(a[k] + (b[k] - a[k]) * i / 8 for k in range(3)) for i in range(8)] for v in [clear(q)] if v is not None]
+            if sum(a != b for a, b in zip(on, on[1:])) > 1:
+                R.warn(path + "/cut", "the thin tube '%s' goes in and out of the box '%s', so the open view shows only loose pieces of it" % (sh.get("name", "it"), sh["clip"]), "Leave `cut` out: then it stays whole and runs over the cut face.")
+    elif t in ("tube", "coil") and sh.get("clip"):
         thin = sh.get("radius") if t == "tube" else sh.get("wire")
         p = sh.get("path")
         phis = [q[2] for q in p if isinstance(q, list) and len(q) == 3 and is_num(q[2])] if isinstance(p, list) else []
@@ -1163,7 +1178,7 @@ def page_blocks(d, step_index=None):
             hgt = 9 + 23.1 + 6 + SC.height_of(bx, 108) + max(lines or [0]) * size * 1.28 + 5 + 10 + 2
             b["the side box %d" % (i + 1)] = [x0, y0, x0 + w, y0 + hgt]
     mo = d.get("motion") or {}
-    if mo.get("still") and not mo.get("gauges"):
+    if mo.get("still") and not mo.get("gauges") and not mo.get("position"):
         del b["the control and gauges"]
     if d.get("facts"):
         b["the fun-fact card"] = [40, 446, 284, 688]
@@ -1176,6 +1191,35 @@ def caption_lines(b, i):
     col = ((244, 272)[i] - 30 - (12 if n == 2 else 16 if n == 3 else 0)) / n
     size = 11.5 if n == 3 else 12
     return [wrap_lines(c.replace("**", ""), col * 0.94, size) for c in b.get("captions") or []], size     # wrap a little early: the page's font runs wider than the table
+
+
+def stand_in(d, key, i, errors):
+    """a draft is for the drawing: a side box or a fact whose words, picture or source are not ready yet does not stop it. The
+    starter's own takes its place on the page. Returns what is said of it"""
+    s, own = SR.load("free"), d[key][i] if i < len(d[key]) else None
+    d[key][i:i + 1] = [copy.deepcopy(s["facts"][0] if key == "facts" else s["boxes"][1 if i and SC.is_wide(own) else 0])]
+    more = len(errors) - 1
+    return "%s/%d: not ready yet, so this draft shows a placeholder in its place. Once the title is written this stops the build: %s%s" % (key, i, errors[0], " (and %d more)" % more if more > 0 else "")
+
+
+def drafted(d):
+    """(a draft with side boxes and facts that can be looked at, what is said of those that were put in)"""
+    d, said = copy.deepcopy(d), []
+    for key, n in (("boxes", 2), ("facts", 1)):
+        if d.get("facts") == "offline":
+            continue
+        if not isinstance(d.get(key), list):
+            d[key] = []
+        d[key] = d[key][:n if key == "boxes" else LIMITS["facts"][1]]
+        for i in range(max(n, len(d[key]))):
+            T, there = Report(), i < len(d[key])
+            if there:
+                structure(T, {key: [d[key][i]]})
+            else:
+                T.err("%s/%d" % (key, i), "there is none", "A page has two side boxes and one to three facts.")
+            if T.errors:
+                said.append(stand_in(d, key, i, [e.replace(key + "/0", "%s/%d" % (key, i), 1) for e in T.errors]))
+    return d, said
 
 
 def fit_pictures(d):
@@ -1331,6 +1375,8 @@ def round_ends(parts):
             if sh.get("type") != "tube" or not sh.get("radii"):
                 continue
             q = JT.now(sh) if sh.get("tied") else sh
+            if not q.get("radii"):
+                continue
             P, ends = [OL.loc(*a[:3]) for a in q["path"]], sh.get("ends") or ["round", "round"]
             for k, (a, b) in enumerate(((P[0], P[1]), (P[-1], P[-2]))):
                 if ends[k] == "cut":
@@ -1355,11 +1401,14 @@ def _sample(d, ext, dist, fine):
     held = [dict(p, shapes=S) for p in d["parts"] if m for S in [[sh for sh in p["shapes"] if sh.get("_ends")]] if S]
     if held:            # and what is tied to moving parts, wherever they take it: a muscle, a rod, a thread
         V = sorted({v for k in m.mv for v in MV.moments(m.mv[k], 6)} | {0.25, 0.5, 0.75})
-        there = {json.dumps(q, sort_keys=True): q for q in [{k: v for k in m.mv} for v in V[:: len(V) // 12 + 1]] + [q for s in [None] + d["steps"] for q in MV.stands(d, s)]}       # (all the way, and every place where a view rests)
+        V = V[:: len(V) // 12 + 1] + V[-1:]
+        if all(MV.is_free(m.mv[k]) for k in m.mv):
+            V = sorted({round(v, 4) for k in {q for sh in (s_ for p in held for s_ in p["shapes"]) for q in MV.held(sh) if q in m.mv} for v in OL.on_its_way(m.mv[k], V, 12.0)}) or V
+        there = {json.dumps(q, sort_keys=True): q for q in [{k: v for k in m.mv} for v in V] + [q for s in [None] + d["steps"] for q in MV.stands(d, s)]}       # (all the way, and every place where a view rests)
         for q in there.values():
             with MV.resting(d, q):
                 parts = parts + OL.sample_parts(dict(d, parts=held), step_len, max(12, n_round // 6)) + round_ends(held)
-    gone = {p["id"] for p in d["parts"] if p.get("fade") and MV.shows(p, 0.0) < 0.3 and p.get("move")}
+    gone = {p["id"] for p in d["parts"] if p.get("fade") and MV.shows(p, (((d.get("motion") or {}).get("quantities") or {}).get("play") or {}).get("start", 0.0)) < 0.3 and p.get("move")}
     if gone:
         parts = [q for q in parts if q[3] not in gone] + [q for q in OL.moved(d, parts, 0.1 * max(ext[1] - ext[0], 2 * ext[2])) if q[3] in gone]
     if d.get("_free"):
@@ -1530,9 +1579,9 @@ def spread_of(scene, slots=None):
     return max(0.0, min(max(xs), st[2]) - max(min(xs), st[0])) / (st[2] - st[0]), max(0.0, min(max(ys), st[3]) - max(min(ys), st[1])) / (st[3] - st[1])
 
 
-def slender(scene):
-    """is the thing long and thin on the page? (its length as a share of the longest that the stage takes along that line,
-    how many times longer than thick), or None"""
+def slender(scene, least=3.5):
+    """is the thing long and thin on the page, at least so many times longer than thick? (its length as a share of the longest
+    that the stage takes along that line, how many times longer than thick), or None"""
     P = [q for cell in scene.views[0]["occ"].values() for q in cell if not str(q[2]).startswith("flow ")]
     if len(P) < 3:
         return None
@@ -1542,7 +1591,7 @@ def slender(scene):
     u, v = [(q[0] * c + q[1] * s) for q in P], [(q[1] * c - q[0] * s) for q in P]
     L, B = max(u) - min(u), max(max(v) - min(v), 1e-6)
     st = stage_now()
-    return (L / min((st[2] - st[0]) / max(abs(c), 1e-6), (st[3] - st[1]) / max(abs(s), 1e-6)), L / B) if L > 3.5 * B else None
+    return (L / min((st[2] - st[0]) / max(abs(c), 1e-6), (st[3] - st[1]) / max(abs(s), 1e-6)), L / B) if L > least * B else None
 
 
 def overhang(scene):
@@ -2381,7 +2430,7 @@ def few_names(R, C, d, labels):
         for sh in p.get("shapes") or []:
             if isinstance(sh, dict) and isinstance(sh.get("name"), str) and sh["name"] not in shown and sh.get("type") not in ("charge", "spark") and not (len(p["shapes"]) == 1):
                 more.append('{"part": "%s", "shape": "%s", "name": "%s"}' % (p["id"], sh["name"], " ".join(re.findall(r"[A-Z]?[a-z]+", sh["name"])).capitalize()))
-    R.err("names" if len(labels) >= min(4, len(parts)) else "labels", "only %d things on the drawing are named (%d labels, %d small labels); a reader looks for at least %d here" % (len(labels) + len(names), len(labels), len(names), want),
+    (R.warn if SR.held((d.get("meta") or {}).get("title")) else R.err)("names" if len(labels) >= min(4, len(parts)) else "labels", "only %d things on the drawing are named (%d labels, %d small labels); a reader looks for at least %d here" % (len(labels) + len(names), len(labels), len(names), want),
           "Add a label for every part that does something in a step, and small labels for the pieces a reader would ask about%s." % (", for example \"names\": [%s]" % ", ".join(more[:3]) if more else ": name the shapes they are (\"name\": \"neck\"), then list them under names"))
 
 
@@ -3773,6 +3822,10 @@ def resolve(R, d, ext):
                 pid = sorted(on)[0]
                 h = m.home(pid, OL.loc(*OL.Frame(d).point(view["spot"])))
                 view["spot"] = [round(math.hypot(h[0], h[2]), 3), round(h[1], 3), round(math.degrees(math.atan2(h[0], h[2])), 1), "move " + pid]
+            who = view.pop("_who", None)
+            along = LN.track(d, view, who) if who else None
+            if along:
+                view["track"] = along
             s_["lens"] = L = view
         if isinstance(L, dict) and "show" in L:
             L["show"] = expand_show(d, L["show"])
@@ -3846,6 +3899,28 @@ def without_control(R, d):
     return still
 
 
+def beside_slider(R, mo):
+    """the words at the top right of the page, beside the slider of a position: is there room for them?"""
+    P, G = mo["position"], [g for g in mo.get("gauges") or [] if isinstance(g, dict)]
+    check_text(R, "motion/position/name", P["name"], 3, name="control name")
+    room = SLIDER["room"] - (SLIDER["gauge"] + SLIDER["gap"] if G else 0)
+    if isinstance(P["name"], str) and text_width(P["name"], 13, True) > room:
+        R.err("motion/position/name", "'%s' is too wide for its place beside the gauges" % P["name"] if G else "'%s' is too wide" % P["name"], "One short word: \"Bend\", \"Key\", \"Handle\".")
+    for i, (n, _) in enumerate(P["stops"]):
+        w = text_width(n, 12)
+        if w > room - SLIDER["words"]:
+            R.err("motion/position/stops/%d" % i, "the stop '%s' is %d px wide, and beside the slider%s there is room for %d" % (n, w, " and its gauges" if G else "", room - SLIDER["words"]), "One short word (\"Bent\", \"Half\")%s." % (", or leave the gauges out" if G else ""))
+    for i, g in enumerate(G):
+        if str(g.get("name")).strip().lower() == str(P["name"]).strip().lower():
+            R.warn("motion/gauges/%d/name" % i, "the slider and the gauge beside it are both called '%s'" % g["name"], "Call the slider by what the hand moves (\"Knee\", \"Key\", \"Handle\"), and the gauge by what it shows (\"Bend\").")
+        for n, size in [(g.get("name"), 13)] + [(w, 15) for w in g.get("words") or []]:
+            if isinstance(n, str) and text_width(n, size, size == 13) > SLIDER["gauge"]:
+                R.err("motion/gauges/%d" % i, "'%s' is %d px wide, and a gauge has %d" % (n, text_width(n, size, size == 13), SLIDER["gauge"]), "A shorter word.")
+
+
+SLIDER = {"room": 208, "gauge": 112, "gap": 8, "words": 36}      # px: the control's block, a gauge, the space between, and where the words beside the slider begin
+
+
 def idle_control(R, d):
     """a control has to change something in the drawing: turn, move, fill, colour, swell or make something flow"""
     mo = d["motion"]
@@ -3897,10 +3972,12 @@ def _validate(d):
         R.err("detail", "detail is \"auto\" (the default) or \"off\"", "Leave it out to get the automatic detail.")
     if d.get("format") != "illustrate/1":
         R.err("format", "format should be \"illustrate/1\"", "Write \"format\": \"illustrate/1\".")
+    if isinstance(d.get("meta"), dict) and isinstance(d["meta"].get("title"), str) and SR.HOLD.search(d["meta"]["title"]):
+        d, said_ = drafted(d)
+        R.notes += said_
     if not structure(R, d):
         return R, None
     draft = SR.still(R, d)
-    import copy
     d = copy.deepcopy(d)       # housings and stands become plain shapes; the author's data stays as it is
     if not FR.expand(R, d, check_keys):
         return R, None
@@ -3983,7 +4060,7 @@ def _validate(d):
                 numlist(R, mp + "/rivets", v["rivets"], 4)
     # motion
     mo = d["motion"]
-    if check_keys(R, "motion", mo, {"drive", "quantities", "running", "glow", "gauges", "hand", "events", "play"}, {"drive", "quantities", "running"}):
+    if check_keys(R, "motion", mo, {"drive", "quantities", "running", "glow", "gauges", "hand", "events", "play", "position"}, {"drive", "quantities", "running"}):
         dr = mo.get("drive") or {}
         if check_keys(R, "motion/drive", dr, {"name", "idle", "start", "off", "labels", "kind"}, {"name", "idle", "start"}):
             if dr.get("kind", "lever") not in ("lever", "switch"):
@@ -4104,12 +4181,18 @@ def _validate(d):
             R.err("motion/gauges", "at most two gauges", "Keep the two readings that matter most.")
         else:
             for i, x in enumerate(g):
-                if check_keys(R, "motion/gauges/%d" % i, x, {"name", "of"}, {"name", "of"}):
+                if check_keys(R, "motion/gauges/%d" % i, {k: v for k, v in x.items() if k != "most"} if isinstance(x, dict) else x, {"name", "of", "words", "unit", "from", "to"}, {"name", "of"}):
+                    if "space" not in d and set(x) & {"words", "unit", "from", "to"}:
+                        R.err("motion/gauges/%d" % i, "`words`, `unit`, `from` and `to` belong to a file whose places are x, y and z", "Leave them out: here a gauge shows a quantity as a percentage.")
                     if isinstance(mo.get("drive"), dict) and str(x.get("name")).strip().lower() == str(mo["drive"].get("name", "")).strip().lower():
                         R.warn("motion/gauges/%d/name" % i, "the control and the gauge beside it are both called '%s'" % x.get("name"), "Call the gauge by what it shows ('Fan speed', 'Air flow', 'Turning'), and the control by what the hand moves ('Switch', 'Speed').")
                     check_text(R, "motion/gauges/%d/name" % i, x.get("name"), 3, name="gauge name")
                     if x.get("of") not in C.quantities:
-                        R.err("motion/gauges/%d/of" % i, "unknown quantity %r" % x.get("of"), "Name a quantity (0..1, shown as a percentage).")
+                        R.err("motion/gauges/%d/of" % i, "unknown quantity %r" % x.get("of"), "Name a quantity (0..1, shown as a percentage)%s." % (", or a part with a `when` of its own" if "space" in d else ""))
+                    elif "words" not in x and "most" not in x and set(x) & {"from", "to", "unit"}:
+                        R.err("motion/gauges/%d" % i, "`from`, `to` and `unit` are for a gauge of a part, and '%s' is a quantity" % x["of"], "Leave them out: a quantity is shown as a percentage.")
+        if isinstance(mo.get("position"), dict):
+            beside_slider(R, mo)
     for k, sp in (d.get("spools") or {}).items():
         if isinstance(sp, dict) and "axis" in sp and "speed" not in sp:     # timed by a link: it has no speed of its own
             check_keys(R, "spools/" + k, sp, {"axis"}, {"axis"})
@@ -4526,6 +4609,7 @@ def _validate(d):
                 if "caption" in lens[k]:
                     check_text(R, "lens/%s/caption" % k, lens[k]["caption"], LIMITS["lensCaption"], name="lens caption")
     # boxes
+    checked, R = R, Report() if draft else R        # (in a draft what is wrong with them is only mentioned: stand_in)
     fit_pictures(d)
     boxes = d.get("boxes") or []
     long_, wide_ = ext_t[1] - ext_t[0], 2 * ext_t[2]
@@ -4547,8 +4631,9 @@ def _validate(d):
                           {"title", "kind", "frames", "sources"} if wide else {"title", "kind", "captions", "sources"}):
             continue
         check_text(R, bp + "/title", b.get("title"), 6 if wide else 4, name="box title")
-        if text_width(str(b.get("title")), 21, True) > ((330 if b.get("toScale") is False else 420) if wide else 214 if i == 0 else 242):
-            R.err(bp + "/title", "the title does not fit on one line", "Use two or three short words.")
+        long_t, room_t = text_width(str(b.get("title")), 21, True), (330 if b.get("toScale") is False else 420) if wide else 214 if i == 0 else 242
+        if long_t > room_t:
+            R.err(bp + "/title", "the title does not fit on one line: it is %d wide, and there is room for %d" % (math.ceil(long_t), room_t), "Take out about %d letters: the width counts as well as the number of words, and this line holds about %d letters." % (math.ceil((long_t - room_t) / 9.6), 5 * int(room_t / 9.6 / 5 + 0.5)))
         if b.get("kind") not in ("related object", "another use", "kinds", "strip", "row"):
             R.err(bp + "/kind", "kind should be related object, another use, kinds, strip or row", "A box is a neighbouring topic, not the main explanation again.")
         caps = b.get("captions")
@@ -4620,6 +4705,17 @@ def _validate(d):
             check_source(R, fp + "/source", f["source"])
         if isinstance(f["source"], dict) and isinstance(f["source"].get("name"), str) and text_width("Source: " + f["source"]["name"], 11.5) > 204:
             R.err(fp + "/source/name", "the source's name does not fit on one line of the card", "Name the site and the page in a few words: \"Wikipedia, Kettle\".")
+    if checked is not R:
+        for key in ("boxes", "facts"):
+            for i in range(len(d[key]) if isinstance(d.get(key), list) else 0):
+                own_ = [e for e in R.errors if e.startswith("%s/%d/" % (key, i)) or e.startswith("%s/%d:" % (key, i))]
+                if own_:
+                    checked.notes.append(stand_in(d, key, i, own_))
+        checked.errors += [e for e in R.errors if not re.match(r"(?:boxes|facts)/\d+[/:]", e)]
+        checked.warnings += R.warnings
+        checked.notes += R.notes
+        R = checked
+        fit_pictures(d)
     # then what the build decides: lens shorthand, the framing, the label slots
     check_scope(R, d)
     if not any(e.startswith("parts/") for e in R.errors):
@@ -4792,7 +4888,7 @@ def _validate(d):
     fill = fill_of(scene)
     if "distance" not in (d.get("view") or {}):
         across, high = spread_of(scene, slots)
-        tight = "" if across * high > 0.66 or max(across, high) < 0.88 else ". It is as %s as the stage allows: its telling parts stand larger if a long plain stretch (a shaft, a grip, a cord) is drawn shorter than in life, or what lies beyond them is left out" % ("tall" if high > across else "wide")
+        tight = "" if across * high > 0.66 or max(across, high) < 0.88 or not slender(scene, 2.2) else ". It is as %s as the stage allows: its telling parts stand larger if a long plain stretch (a shaft, a grip, a cord) is drawn shorter than in life, or what lies beyond them is left out" % ("tall" if high > across else "wide")
         R.notes.append("framing chosen: distance %.1f (the default would be %.1f), centre at s = %.2f%s; the drawing fills %.0f%% of the stage (%.0f%% of its width, %.0f%% of its height)%s" % (
             dist, OL.auto_distance(ext_t), center, "".join([", moved %d px %s" % (abs(off[0]), "left" if off[0] < 0 else "right") if off[0] else "",
                                                            ", raised %d px" % -off[1] if off[1] < 0 else ", lowered %d px" % off[1] if off[1] > 0 else ""]), across * high * 100, across * 100, high * 100, tight))

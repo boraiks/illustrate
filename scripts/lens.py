@@ -190,7 +190,7 @@ def _solid(d, pid, sh, size):
         cuts = (d.get("cut") or {}).get("boxes") or {}
         off, gone, pts = cuts.get(sh.get("clip")), cuts.get(sh.get("with")), []
         if not (gone and FR.out_of(sh, gone)):
-            lo, hi = zip(*[(min(q[k] for q in c), max(q[k] for q in c)) for c in [[p for g in sh["pieces"] for p in FR.corners(g)]] for k in range(3)])
+            lo, hi = zip(*[(min(q[k] for q in c), max(q[k] for q in c)) for c in [[p for g in (sh["pieces"] if sh.get("form") != "figures" else sh["pieces"][:1]) for p in FR.corners(g)]] for k in range(3)])       # (figures: thin lines far apart, no plate)
             sp = max(1.1 * step, max(b - a for a, b in zip(lo, hi)) / 38)
             pts = [(q[:3], "", sp) for q in OL.sample_parts({"walls": None, "parts": [{"id": pid, "shapes": [sh]}]}, step, 36, solid=True) if not (off and SO.taken(q, off))]
             if off:
@@ -666,6 +666,7 @@ def _glass(d, target, hints, L, order=(), least=1.0, piece=None):
         if q["types"] & {"body", "inlay", "units"}:        # what tissue shows is its cut face
             q["caps"] = 0
         q["left"] = sorted({it[1]["name"] for it in items} - {it[1]["name"] for it in its})
+        view["_who"] = [sh["name"] for _, sh in target if sh.get("name") and sh.get("type") != "inlay"]
         f = gate_fails(q)
         if first_only:          # (say what was measured: only what the caption names first)
             f = [(k, t.replace("the subject", "'%s', which the caption names first," % first_only)) for k, t in f]
@@ -1660,20 +1661,28 @@ def caption_check(d, step, look, cap):
     return None
 
 
+# words that say where on a thing or how much of it: as an id they name nothing that a caption speaks of
+PLACES = {"side", "back", "top", "bottom", "end", "front", "middle", "centre", "center", "edge", "face", "inside", "outside", "inner", "outer", "left", "right", "upper", "lower", "far", "near", "rear", "half", "part", "piece",
+         "one", "two", "way", "place", "line", "row", "set", "rest", "group", "main", "other", "extra", "detail", "thing"}
+
+
 def said_in(d, cap):
     """the parts and shapes that a caption speaks of by the last word of their names, wherever it stands in it: {word: (what it
-    is called, [shape names])}. A word that several things share names none of them"""
+    is called, [shape names])}. A word that several things share names none of them, and neither does one that says a place
+    ("the far side"): of a name that ends so all words must be there, two at least"""
     said = words_of(cap)
     ws, have = [w for w in said if w not in STOP | PREP and len(w) > 2], {}
     after = {w: said[i - 1] if i else "" for i, w in enumerate(said)}
     for p in d.get("parts", []):
         mine = [sh["name"] for sh in p["shapes"] if sh.get("name") and sh["type"] not in ("hollow", "contents") and not sh.get("auto")]
         for title in {p.get("name", ""), p["id"]}:
-            if words_of(title) and mine:
+            if words_of(title) and mine and (words_of(title)[-1] not in PLACES or len(words_of(title)) > 1 and all(w in said for w in words_of(title))):
                 have.setdefault(words_of(title)[-1], {})[p["id"]] = (p["id"], mine)
         for n in mine:
             own = FR.plain_name(n)
             q = words_of(own)
+            if q and len(q) == 1 and q[0] in PLACES:
+                continue
             if (q[:-1] and all(w in said for w in q) or len(q) == 1 and after.get(q[0]) in STOP | PREP | {"", "s"}) and not re.match(r"^%s-\d+$" % re.escape(p["id"]), own):
                 at = have.setdefault(q[-1], {})
                 if p["id"] not in at:
@@ -1716,6 +1725,42 @@ def whole_mover(d, step, view, look, cap, hints, prev, ext):
         if v and m["crop"] <= 0.2 and m["share"] >= 0.05 and all(f[0] in ("small", "flat") for f in fails):
             return dict(v, way=True), m
     return None
+
+
+def track(d, view, who, n=32):
+    """a close-up whose subject goes out of the circle as it moves goes along with it: [[moment of the clock play, how far the
+    camera is shifted], ...], or None where the subject stays in sight by itself. It is shifted no more than it takes to keep
+    the subject inside, so that a view with the whole way in it, or a small move, stands still"""
+    m, play = d.get("_move"), ((d.get("motion") or {}).get("quantities") or {}).get("play") or {}
+    items = [(pid, sh) for pid, sh in _shapes(d) if sh.get("name") in who]
+    if not m or play.get("type") != "clock" or not any(sh.get("_ends") or pid in m.mv for pid, sh in items):
+        return None
+    L = OL.extent(d)
+    step = max(L[1] - L[0], 2 * L[2]) / 40
+    firm = [q for q in _extent(d, [(pid, sh) for pid, sh in items if not sh.get("_ends")], step)]
+    firm = [(q[3] if len(q) > 3 and q[3] in m.mv else None, q[:3]) for q in firm[:: max(1, len(firm) // 1500)]]
+    firm = [(k, m.home(k, q) if k else q) for k, q in firm]
+    tied = [(pid, sh) for pid, sh in items if sh.get("_ends")]
+    now = lambda: [MV.at(m.pose(k), q) if k else q for k, q in firm] + [q[:3] for q in _extent(d, tied, 2 * step)]
+    mid = lambda P: tuple((a + b) / 2 for a, b in zip(*_bbox(P)))
+    F = OL.Frame(d)
+    at, eye = [OL.loc(*F.point(view[k])) for k in ("at", "eye")]
+    see = _n(tuple(eye[k] - at[k] for k in range(3)))
+    flat = lambda q: tuple(q[k] - see[k] * _dot(q, see) for k in range(3))         # across the view: nearer or further is still in the circle
+    off = lambda a, b: flat(tuple(a[k] - b[k] for k in range(3)))
+    size = lambda q: math.sqrt(_dot(q, q))
+    P = now()
+    if not P:
+        return None
+    c, R = mid(P), math.dist(eye, at) * math.tan(math.radians(view["fov"] / 2))
+    room = max(0.5 * (0.95 * R - max(size(off(q, c)) for q in P)), size(off(c, at)), 0.1 * R)
+    out = []
+    for i in range(n + 1):
+        with MV.resting(d, (MV.stands(d, {"hold": {"play": i / n}}) or [None])[0]):
+            D = off(mid(now()), at)
+        k = max(0.0, 1 - room / (size(D) or 1e-9))
+        out.append([round(i / n, 5), [round(x * k, 3) + 0.0 for x in D]])
+    return out if max(size(v) for _, v in out) > 0.15 * R else None
 
 
 def on_the_way(marks):

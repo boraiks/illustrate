@@ -167,6 +167,18 @@ def auto_distance(ext):
     return 4.023 * max(s1 - s0, 3.4 * R)
 
 
+def on_its_way(mv, V, step=10.0):
+    """these moments of a part placed by x, y and z, with more between them wherever it turns further than `step` degrees from one to
+    the next: a long arm reaches out furthest somewhere on its way, and there too the drawing keeps its distance"""
+    E, V = mv.get("each") or [mv], sorted(set(V) | {0.0, 1.0})
+    out = []
+    for a, b in zip(V, V[1:]):
+        turn = max((abs(e.get("turn") or 0) * abs(MV.place_of(e, b) - MV.place_of(e, a)) for e in E if "turns" not in e), default=0.0)
+        n = max(1, min(36, math.ceil(turn / step)))
+        out += [a + (b - a) * i / n for i in range(n)]
+    return out + [1.0]
+
+
 def moved(d, pts, far=None):
     """the same points of every part that moves, where it stands at the end of its move (the page's moverPose). One that
     shifts further than far is also looked at three times on its way: it passes what stands beside its path"""
@@ -177,7 +189,7 @@ def moved(d, pts, far=None):
             continue
         if MV.is_free(mv):        # placed by x, y and z
             way, mine = mv.get("way") or (0, 0, 0), [q for q in pts if q[3] == p["id"]]
-            for M in [MV.free_pose(mv, f) for f in ([v for v in sorted(set(MV.moments(mv, 12)) | {q[0] for q in p.get("fade") or []} | ({i / 24 for i in range(25)} if p.get("fade") else set())) if MV.shows(p, v) >= 0.3] if "each" in mv else (0.25, 0.5, 0.75, 1.0) if far and math.hypot(*way) > far else (1.0,))] + MV.swept(mv):
+            for M in [MV.free_pose(mv, f) for f in ([v for v in on_its_way(mv, set(MV.moments(mv, 12)) | {q[0] for q in p.get("fade") or []} | ({i / 24 for i in range(25)} if p.get("fade") else set())) if MV.shows(p, v) >= 0.3] if "each" in mv else on_its_way(mv, (0.25, 0.5, 0.75) if far and math.hypot(*way) > far else ())[1:])] + MV.swept(mv):
                 out += [MV.at(M, q) + (q[3],) for q in mine]
             continue
         r, s, ph = F.point(mv.get("pivot") or [0, 0, 0])

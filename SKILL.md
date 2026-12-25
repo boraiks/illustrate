@@ -39,7 +39,7 @@ Leave the references closed; a build message names the section you need, and `py
 - **Things that stand still**, cut open: a thermos, a light bulb, a volcano. No control and no `motion` are needed. Starter `still`.
 - Round bodies with rooms (a submarine), opened by stepped windows. Starter `rooms`; `examples/submarine.json` is a finished one.
 
-- **Any other physical thing**, from solids placed in space: boxes and cases, outlines with a depth, turned shapes, rods, tubes, springs, lenses, wheels, each where it really is; cut flat through the middle so that the outline stays whole; parts that swing on a hinge or slide, each at its moment; light, current, air and water along their way. A camera, a lock, a stapler, a loudspeaker, a sewing machine. Starter `free`.
+- **Any other physical thing**, from solids placed in space: boxes and cases, outlines with a depth, turned shapes, rods, tubes, springs, lenses, wheels, each where it really is; cut flat through the middle so that the outline stays whole; parts that swing or slide, in turn or by hand; light, current, air and water along their way. A camera, a lock, a stapler, a loudspeaker, a sewing machine. Starter `free`.
 
 **Does roughly** (readable and true, but plainer)
 
@@ -112,7 +112,7 @@ The jet page is the model. Its words, as examples:
 
 ## Content rules
 
-- Limits: intro four lines (28 to 35 words); label (name and text) 16 words at most, about 7 after the name where labels stand close; small label 3 words; one sentence per step caption; lens caption 6 words; step name 1 or 2 words, one short word when six steps stand beside a strip or a row; box title 4 words (strip, row 6), caption 14; a strip's or a row's frame caption 12 words; fact 18 words. The validator enforces them.
+- Limits: intro four lines (28 to 35 words); label (name and text) 16 words at most, about 7 after the name where labels stand close; small label 3 words; one sentence per step caption; lens caption 6 words; step name 1 or 2 words, one short word when six steps stand beside a strip or a row; box title 4 short words (strip, row 6), caption 14; a strip's or a row's frame caption 12 words; fact 18 words. The validator enforces them.
 - No invented numbers anywhere, and no unsourced magnitudes either ("thousands of times a minute"): compare with something familiar, or put the number in a sourced fun fact. Gauges show percent of full.
 - Side pictures (`bookPicture`) are drawn from library props (or `made` from simple solids), floating on the paper with no setting. Never draw a real, named person or a brand. Of a historical thing draw only what the source describes; where it says nothing about the looks, show a plain, general one of its kind.
 - No emoji, no long dashes, no HTML in text.

@@ -10,7 +10,9 @@
   "drawingLabel": "[One sentence that describes the drawing for a screen reader.]"},
 "cut": {"boxes": {"front": {"front": 0}}},
 "motion": {
-  "play": {"seconds": 6}},
+  "play": {"seconds": 6},
+  "position": {"name": "Joint", "stops": ["Straight", "Half", "Bent"], "opens": "Straight"},
+  "gauges": [{"name": "Bend", "of": "lower"}, {"name": "Muscle", "words": ["long", "shorter", "short"]}]},
 "parts": [
   {"id": "upper", "name": "Upper bone", "shapes": [
     {"type": "body", "name": "upper-bone", "cut": "front", "material": "bone", "limbs": [{"path": [[0, 8, 0], [0, 3.4, 0], [0, 0, 0]], "radius": [0.95, 0.85, 1.7], "ends": ["cut", "round"]}], "inlays": [{"name": "upper-sponge", "inset": 0.28, "material": "bone", "pattern": "sponge", "limbs": [{"path": [[0, 2.6, 0], [0, 0, 0]], "radius": [1, 2]}]}, {"name": "upper-marrow", "inset": 0.36, "material": "fat", "limbs": [{"path": [[0, 9, 0], [0, 3, 0]], "radius": [0.6, 0.4]}]}]}]},

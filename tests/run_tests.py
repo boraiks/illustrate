@@ -1054,6 +1054,68 @@ def body_tests():
     return failed
 
 
+def position_tests():
+    """a position that the reader sets by hand: its stops, the way of its knob, the gauges beside it, and a close-up that goes along"""
+    import look
+    import position as PO
+    import start
+    failed = 0
+
+    def say(ok, text, why=""):
+        nonlocal failed
+        failed += not ok
+        print(("PASS" if ok else "FAIL") + "  position: " + text + ("" if ok else ": %s" % (why,)))
+    R, out = validate.validate(start.load("joint"))
+    pos, Q = out["motion"]["position"], out["motion"]["quantities"]
+    say([n for n, _ in pos["stops"]] == ["Straight", "Half", "Bent"] and Q["play"]["start"] == 0.08 and "still" in out["motion"], "a joint opens at the stop it names, and needs no drive", pos)
+    g = out["motion"]["gauges"][0]
+    read = lambda k: PO.line(Q[g["of"]]["points"], PO.line(pos["way"], k)) * g["most"]
+    say(g["unit"] == "\u00b0" and abs(read(0)) < 0.1 and abs(read(0.5) - 45) < 0.5 and abs(read(1) - 90) < 0.1, "names alone lie evenly along the swing, whatever way it goes in time, and the gauge reads it in degrees", [read(k) for k in (0, 0.5, 1)])
+    say(max(abs(read(k / 20) - 90 * k / 20) for k in range(21)) < 9, "the thing goes evenly with the knob", [round(read(k / 10)) for k in range(11)])
+    knob = lambda t: PO.line([q[:2] for q in pos["shows"]], t)
+    say(knob(0.55) == 1 and knob(0.99) == 0 and all(q[2] for q in pos["shows"]) and abs(read(knob(0.75)) - PO.line(Q[g["of"]]["points"], 0.75) * 90) < 1.5, "on the way back the knob stands where the joint does", (knob(0.55), knob(0.99)))
+    say("the control and gauges" in validate.page_blocks(out), "the page keeps room for the slider")
+    say(look.moment_of(pos, "bent") == 0.45 and look.moment_of(pos, "0") == 0.08 and isinstance(look.moment_of(pos, "Folded"), str) and isinstance(look.moment_of(None, "0.5"), str), "look.py finds the moment of a stop")
+
+    def motion(change, kind="free"):
+        d = start.load(kind)
+        change(d)
+        R, out = validate.validate(d)
+        return R.errors, out and out["motion"]
+    two = [{"when": [[0.1, 0], [0.3, 1]], "slide": [0.2, 0, 0]}, {"when": [[0.4, 0], [0.6, 1]], "swing": 10, "hinge": {"at": [4.6, 0.4, 0], "toward": "front"}}]
+    d = start.load("free")
+    d["parts"][1]["move"] = two
+    d["motion"]["position"] = {"name": "Lever", "stops": [["Out", 0.1], ["In", 0.35], ["Up", 0.6]], "opens": 0.5}
+    R = validate.Report()
+    import free as FR
+    FR.expand(R, d, validate.check_keys)
+    pos = d["motion"].get("position", {})
+    say(not R.errors and [k for _, k in pos["stops"]] == [0, 0.5, 1] and abs(d["motion"]["quantities"]["play"]["start"] - 0.35) < 1e-3 and pos["way"] == sorted(pos["way"]), "two motions in a row take their stops by moments, and the page may open between or at any of them", (R.errors[:1], pos))
+    at = lambda **more: (lambda d: d["motion"]["position"].update(more))
+    for change, want, text in ((at(stops=["Up"]), "two to four names", "one stop"), (at(stops=[["Up", 0.4], ["Down", 0.2]]), "does not come after", "stops that go backwards"),
+                               (at(stops=[["Up", 0.45], ["Down", 0.6]]), "nothing moves between", "two stops at one place"), (at(opens="Middle"), "opens is the name", "an unknown stop to open at"),
+                               (at(of="board"), "has no `when` of its own", "a part that does not move"), (at(stops=["Up", "Pressed right down as far as it goes"]), "px wide", "a name too wide for its place"),
+                               (lambda d: d["motion"].pop("play"), "there is none", "no clock"),
+                               (lambda d: d["motion"].update(drive={"name": "Speed", "idle": 0.2, "start": 0.6}), "one control", "a drive as well"),
+                               (lambda d: d["motion"].update(gauges=[{"name": "Tilt", "words": ["a", "b"]}]), "one word for each of its stops", "too few words"),
+                               (lambda d: d["motion"].update(gauges=[{"name": "Tilt", "of": "board"}]), "or a part with a `when`", "a gauge of a part that stands still")):
+        e = motion(change)[0]
+        say(any(want in x for x in e), text + " is refused, and told why", e[:2])
+    turned = json.loads((ROOT / "examples" / "kettle.json").read_text(encoding="utf-8"))
+    turned["motion"]["position"] = {"name": "Lid", "stops": ["Shut", "Open"]}
+    say(any("motion/position" in x and "x, y and z" in x for x in validate.validate(turned)[0].errors), "a file described round an axis keeps its drive")
+    # a close-up that goes along: only as far as it takes, and not at all where the subject stays in sight
+    import lens as LN
+    tracks = [s["lens"].get("track") for s in out["steps"]]
+    far = [t for t in tracks if t]
+    say(far and all(t[0][0] == 0 and t[-1][0] == 1 and len(t) == 33 for t in far), "a close-up of a bone that swings away goes along with it", [bool(t) for t in tracks])
+    jet = validate.validate(json.loads((ROOT / "examples" / "jet-engine.json").read_text(encoding="utf-8")))[1]
+    say(not any("track" in s["lens"] or "_who" in s["lens"] for s in jet["steps"]) and "position" not in jet["motion"], "a machine without a clock has none of this")
+    js = {f: (ROOT / "assets" / "runtime" / f).read_text(encoding="utf-8") for f in ("player-1.js", "player-2.js", "player-3.js")}
+    say("if (playing) stopPlay();" in js["player-1.js"][js["player-1.js"].index("function setPosition"):][:200] and "if (POS) letGo();" in js["player-2.js"], "page: a hand on the slider ends the playing, and Pause leaves the thing where it stands")
+    return failed
+
+
 def forms_tests():
     """the forms that a rule draws (crown, worm, clock spring, pins and what they pluck, pieces strewn about), several pieces under one
     name, limbs drawn taut round a joint, rods through a layer, where the reader stands, and what is said about each"""
@@ -1314,6 +1376,118 @@ def flesh_tests():
     return failed
 
 
+def face_and_draft_tests():
+    """figures on a face; repeated pieces that a box takes away; drafts whose words are not ready; a way that is long; and what the
+    build says of names, titles and bands"""
+    import contextlib
+    import io
+    import free as FR
+    import lens as LN
+    import outline as OL
+    import start
+    failed = 0
+
+    def say(ok, text, why=""):
+        nonlocal failed
+        failed += not ok
+        print(("PASS" if ok else "FAIL") + "  faces and drafts: " + text + ("" if ok else ": %s" % (why,)))
+
+    def page(shapes, **more):
+        d = copy.deepcopy(dict({"format": "illustrate/1", "space": "xyz", "orientation": "upright", "cut": {"boxes": {"c": {"front": 0}}}, "parts": [{"id": "p", "name": "P", "shapes": [dict({"type": "solid", "material": "casing"}, **s) for s in shapes]}]}, **more))
+        R = validate.Report()
+        FR.expand(R, d, validate.check_keys)
+        return R, d
+    strokes = lambda sh: [[FR.placed(M, q) for q in g["path"]] for M in sh["places"] for g in sh["pieces"]]
+
+    # an L read from before its face: its foot runs to the reader's right, its stem up, whichever way the face points
+    reads = {"front": ((1, 0, 0), (0, 1, 0)), "back": ((-1, 0, 0), (0, 1, 0)), "right": ((0, 0, -1), (0, 1, 0)), "left": ((0, 0, 1), (0, 1, 0)), "up": ((1, 0, 0), (0, 0, -1)), "down": ((1, 0, 0), (0, 0, 1))}
+    bad = []
+    for way, (right, up) in reads.items():
+        R, d = page([{"form": "figures", "at": [0, 0, 0], "text": "L", "size": 2, "toward": way}])
+        P = strokes(d["parts"][0]["shapes"][0])[0]
+        a = tuple(P[-1][k] - P[0][k] for k in range(3))        # from the head of the stem to the end of the foot
+        if R.errors or not (FR.dot(a, right) > 0.8 and FR.dot(a, up) < -1.8):
+            bad.append((way, R.errors, a))
+    say(not bad, "letters read the right way round on every face", bad)
+    # a dial, a gauge open at its foot, a drum, a row
+    mid = lambda P: tuple((min(q[k] for q in P) + max(q[k] for q in P)) / 2 for k in range(3))
+    R, d = page([{"form": "figures", "at": [0, 0, 0], "text": ["I", "I", "I", "I"], "radius": 5, "size": 1, "marks": {"every": 5, "off": 1, "size": 0.5}},
+                 {"form": "figures", "at": [0, 0, 0], "text": ["I", "I", "I"], "radius": 5, "angle": [-90, 90], "size": 1},
+                 {"form": "figures", "at": [0, 0, 0], "toward": "up", "text": ["I", "I", "I", "I"], "radius": 5, "rim": True, "size": 1},
+                 {"form": "figures", "at": [0, 0, 0], "text": ["I", "I"], "step": [3, 0], "size": 1}])
+    S = [strokes(sh) for sh in d["parts"][0]["shapes"]] if not R.errors else []
+    o = [d["parts"][0]["shapes"][0]["places"][0][9 + k] for k in range(3)] if S else (0, 0, 0)
+    where = [[tuple(round(mid(P)[k] - o[k], 2) + 0.0 for k in range(3)) for P in L] for L in S]
+    want = [[(0, 5, 0), (5, 0, 0), (0, -5, 0), (-5, 0, 0)], [(-5, 0, 0), (0, 5, 0), (5, 0, 0)], [(0, 0, 5), (5, 0, 0), (0, 0, -5), (-5, 0, 0)], [(0, 0, 0), (3, 0, 0)]]
+    say(S and len(S[0]) == 24 and all(math.dist(p, q) < 0.05 for L, M in zip(where, want) for p, q in zip(L, M)), "a list stands round a dial clockwise from the top, round a drum from the front, or in a row, with the lines of a scale", (R.errors[:2], where))
+    said = [page([dict({"form": "figures", "at": [0, 0, 0], "text": "AB", "size": 1}, **k)])[0].errors for k in ({"text": "on"}, {"text": [1, 2]}, {"mirror": "z"}, {"marks": {"off": 1, "size": 1}}, {"text": []}, {"text": "A" * 121})]
+    say(all(said) and "capital" in said[0][0] and "radius" in said[1][0] and "mirror" in said[2][0], "what cannot be written on a face is refused with what to do", said)
+
+    # of a repeated solid only the copies that a box reaches go with it
+    ring = {"form": "rod", "name": "stud", "from": [0, 3, 0], "to": [1, 3, 0], "radius": 0.2, "repeat": {"count": 8, "round": "right", "about": [0, 0, 0]}, "with": "c"}
+    R, d = page([ring, {"form": "box", "name": "body", "at": [0, 0, 0], "size": [2, 6, 6]}], steps=[{"lens": {"look": ["stud"]}}])
+    got = [(sh["name"], len(sh["places"]), sh.get("with")) for sh in d["parts"][0]["shapes"] if sh["name"] != "body"]
+    say(not R.errors and got == [("stud", 5, "c"), ("stud--2", 3, None)] and d["steps"][0]["lens"]["look"] == ["stud", "stud--2"], "of a ring only the copies in the box are taken away, and a close-up still means all", (R.errors, got, d["steps"]))
+    one = page([dict(ring, repeat={"count": 3, "step": [2, 0, 0]}, **{"from": [0, 3, 2], "to": [1, 3, 2]}), {"form": "box", "name": "body", "at": [0, 0, 0], "size": [2, 6, 6]}])[1]["parts"][0]["shapes"]
+    say([(len(s["places"]), s.get("with")) for s in one if s["name"] != "body"] == [(3, "c")], "a row that lies in the box altogether stays one solid", len(one))
+
+    # a draft builds before its words and pictures exist; a page with a title does not
+    d = start.load("free")
+    d["boxes"] = [{"title": "[t]", "kind": "related object", "captions": ["[c]"], "bookPicture": "[picture]", "sources": ["[q]"]},
+                  {"title": "[A very long placeholder title indeed]", "kind": "related object", "captions": ["[c]"], "bookPicture": {"items": [{"prop": "nothing"}]}, "sources": [{"name": "[n]", "url": "[u]", "quote": "[q]"}]}]
+    d["facts"], d["names"] = [{"text": "[f]", "bookPicture": {"items": []}, "source": {"name": "[n]", "url": "https://example.org/a", "quote": "[q]"}}], []
+    R, out = validate.validate(d)
+    R2, out2 = validate.validate({k: v for k, v in start.load("free").items() if k not in ("boxes", "facts")})
+    d["meta"]["title"] = "A lever box"
+    R3, out3 = validate.validate(d)
+    say(out and sum("placeholder in its place" in n for n in R.notes) == 3 and out2 and len(out2["boxes"]) == 2 and out3 is None and any(e.startswith("boxes/") for e in R3.errors), "a draft builds with side boxes, facts and names that are not ready, and says so", (R.errors[:3], R2.errors[:3], R3.errors[:2]))
+    d = start.load("free")
+    d["boxes"][0]["title"] = "Mmmmmm wwwwww mmmmm wwww"
+    R = validate.validate(d)[0]
+    say(any("wide" in n and "letters" in n for n in R.notes), "a title that is too wide is said to be so by its width", R.notes)
+
+    # what a caption speaks of: the reader's names, not an id that says a place
+    d = {"parts": [{"id": "side", "name": "Loose wheel", "shapes": [{"type": "solid", "name": "disc"}]}, {"id": "back", "name": "Cover plate", "shapes": [{"type": "solid", "name": "top"}]}, {"id": "x", "name": "Hammer", "shapes": [{"type": "solid", "name": "striker"}]}]}
+    got = [set(LN.said_in(d, c)) for c in ("Loose wheel on the far side", "The hammer at the top, back again", "The cover plate and the striker")]
+    say(got == [{"wheel"}, {"hammer"}, {"plate", "striker"}], "an id like `side` or `top` is not taken for a word of the caption", got)
+
+    # a thing worked by hand shares its word with a kind, and is built otherwise
+    def told(t):
+        with contextlib.redirect_stdout(io.StringIO()) as s:
+            start.main(["", t])
+        return s.getvalue()
+    bad = [t for t in ("hand-cranked drill", "hand drill", "manual coffee grinder", "pepper grinder", "safety razor", "wind-up torch", "pneumatic drill", "universal joint", "wing nut", "vacuum tube", "artificial heart") if "begin from `free`" not in told(t)]
+    bad += [t for t, k in (("drill", "hand-tool"), ("cordless drill", "hand-tool"), ("coffee grinder", "jar"), ("electric razor", "round"), ("hand mixer", "jar"), ("bicycle pump", "hand-pump"), ("knee joint", "joint"), ("ball and socket joint", "joint"), ("heart", "organ")) if "begin from `%s`" % k not in told(t)]
+    say(not bad and "`crown`" in told("hand-cranked drill"), "a thing worked by hand, or that only shares a word with a kind, begins from solids", bad)
+
+    # an arm reaches out furthest on its way, not at its ends
+    mv, a = {"turn": 120, "line": [[0, 0, 0], [0, 0, 1]]}, math.radians(-60)
+    V = OL.on_its_way(mv, ())
+    far = max(q[0] for q in OL.moved({"parts": [{"id": "arm", "move": mv}]}, [(10 * math.cos(a), 10 * math.sin(a), 0.0, "arm")]))
+    say(len(V) == 13 and V[0] == 0.0 and V[-1] == 1.0 and far > 9.95 and len(OL.on_its_way({"way": [1, 0, 0]}, ())) == 2, "the drawing keeps its distance all along the way of a part that swings", (V, far))
+
+    # a joint: a band on the near side, a coat of oil
+    def joint(change):
+        d = start.load("joint")
+        for p in d["parts"]:
+            for sh in p["shapes"]:
+                if sh.get("name") == "side-strap":
+                    sh.pop("tied", None)
+        change(d, {p["id"]: p for p in d["parts"]})
+        return validate.validate(d)
+    band = {"type": "tube", "name": "near-band", "path": [[0.07, 0.35, 1.8], [0.2, -3.9, 1.8]], "radius": [[0.45, 0.2], [0.35, 0.2]], "material": "tendon", "tied": {"to": "lower"}}
+    R, _ = joint(lambda d, P: P["straps"]["shapes"].append(copy.deepcopy(band)))
+    ok = any("Lay it on the cut face" in e and "Move it back" not in e for e in R.errors)
+
+    def laid(d, P):
+        d["cut"]["boxes"]["band"] = {"front": 0.2}
+        P["straps"]["shapes"].append(dict(band, path=[[0.07, 0.35, 0.22], [0.2, -3.9, 0.22]], cut="band", loose="it lies on the cut face"))
+        P["upper"]["shapes"][0]["skin"] = {"thickness": 0.14, "material": "oil"}
+    R2, out = joint(laid)
+    say(ok and out and any("jelly" in w for w in R2.warnings) and not any("loose pieces" in w for w in R2.warnings), "a ligament before the cut is told how to lie on the cut face, and builds so; oil as a coat is warned of", (R.errors[:2], R2.errors[:2], R2.warnings))
+    return failed
+
+
 def outline_frame(d):
     import outline
     return outline.Frame(d)
@@ -1356,7 +1530,7 @@ def main():
         n = sum(x.startswith("=") for x in names) + 40
         lines, bare = [ex.submit(one, x) for x in names[:n]], [ex.submit(build_one, (x, {"names": None})) for x in NAMED]
         ready = dict([(x[1:] + "{}", r.result()[3]) for x, r in zip(names, lines) if x.startswith("=")] + [r.result() for r in bare])
-        longer = [ex.submit(aside, (t, ready)) for t in ("word_tests", "link_tests", "rod_tests", "face_tests", "height_tests", "starter_tests", "quote_tests", "name_tests", "lens_gate_tests", "window_tests", "line_tests", "runtime_checks", "mech_tests", "turning_tests", "change_tests", "follow_tests", "steam_tests", "closeup_tests", "surround_tests", "hidden_tests", "system_tests", "still_tests", "tissue_tests", "body_tests", "free_tests", "flesh_tests", "forms_tests")]
+        longer = [ex.submit(aside, (t, ready)) for t in ("word_tests", "link_tests", "rod_tests", "face_tests", "height_tests", "starter_tests", "quote_tests", "name_tests", "lens_gate_tests", "window_tests", "line_tests", "runtime_checks", "mech_tests", "turning_tests", "change_tests", "follow_tests", "steam_tests", "closeup_tests", "surround_tests", "hidden_tests", "system_tests", "still_tests", "tissue_tests", "body_tests", "free_tests", "flesh_tests", "forms_tests", "face_and_draft_tests", "position_tests")]
         lines += [ex.submit(one, x) for x in names[n:]]
         for line, bad, sets, _ in (r.result() for r in lines):
             print(line, flush=True)

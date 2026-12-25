@@ -83,14 +83,22 @@ A joint has one bone that stands still and one that `move`s, and everything betw
 
 - **`swing`**: the real range of the joint, in degrees (a knee 130, an elbow 145, a finger's middle joint 100, a hip 120). A little less is no fault where the bones would run into one another. With `"toward": "front"` it turns anticlockwise as you look at it; below 0 the other way: a foot that hangs down swings to the right.
 - **Put the hinge at x = 0, y = 0**: the middle of the round end that the other bone glides about. Then the two ends keep touching. The build says when they run into one another, and how far.
-- **`play`** is a clock from 0 to 1; `when` lists [moment, place]: 0 as you wrote it, 1 turned all the way. A step shows a stretch of it with `"play": [0.08, 0.5]`, or one moment. A joint that the reader should bend has a `drive` instead, and `"by": "drive"` in every `move`.
+- **`play`** is a clock from 0 to 1; `when` lists [moment, place]: 0 as you wrote it, 1 turned all the way. A step shows a stretch of it with `"play": [0.08, 0.5]`, or one moment. 
+- **The reader bends the joint by hand** with a slider of two to four named stops, spread evenly along the way of the first bone that moves:
+
+```json
+{"motion": {"play": {"seconds": 6}, "position": {"name": "Knee", "stops": ["Straight", "Half", "Bent"], "opens": "Straight"}, "gauges": [{"name": "Bend", "of": "lower"}, {"name": "Thigh muscle", "words": ["short", "longer", "stretched"]}]}}
+```
+
+  All that is tied, rides or lies over goes along. The knob moves with what a step plays; a hand on it stops the playing; a step without `play` leaves the joint as it stands. A gauge `of` a part reads its swing in degrees; for a muscle write a word for each stop, never a number. Let the first step's close-up have a caption that is true at every stop. `py scripts/look.py subject.html --position Half` takes its picture.
 - **A third bone** (a kneecap) has its own `move` about the same hinge with a smaller `swing`, 0.8 to 0.9 of the other. A bone carried by another (a finger's second joint) says `"rides": "lower"` and adds its own.
 - **`tied`**: `{"from": part}` holds the first point of a tube's path, `{"to": part}` its last; an end that is not named stays. Two points: a **straight** ligament between its two ends. Three or more: it **passes the hinge**, as a tendon, a muscle, an artery, the skin. On the outside of the bend it is drawn taut round the joint's round end; on the inside a muscle or a tendon goes straight to where it is fixed, and a muscle grows short and thick; vessels fold softly. Give a muscle its whole length, from its beginning on the one bone to the point on the other that it pulls. `"bend": [0.6, 1]` takes this over by hand: that stretch of its length bends, the rest lies still.
 - **A ligament keeps its length**: fix it near the hinge line on one bone. The build measures how long it gets on the way.
+- **A band on the near side** (a side ligament) lies before the cut and would go with it. Lay it on the cut face, with a cut of its own a little further forward: `"boxes": {"front": {"front": 0}, "band": {"front": 0.2}}` and `{"type": "tube", "name": "near-strap", "path": [[0.1, 0.4, 0.22], [0.2, -3.9, 0.22]], "radius": [[0.45, 0.2], [0.35, 0.2]], "cut": "band", "loose": "it lies on the cut face", "material": "tendon", "tied": {"to": "lower"}}`. Its z is its depth and a little more; its pale face then crosses the joint. Uncut it looks like a grey bar.
 - Tied tubes belong to a part that does not move. Hollows, inlays, vessels and cartilage `over` a moving bone go along with it; put them into its part, or into one that `rides` on it.
 - **Room**: a bent limb needs as much room as a straight one. Draw the bones short, about three times as long as the joint is wide.
 
-What a joint has: two bone ends (a firm shell, `pattern` "sponge" inside, marrow of `fat` in the shaft), `cartilage` `over` each end, a film of `jelly` or the socket's own hollow between them, ligaments at the side and in the middle, the muscle that bends it and the one that stretches it, with their tendons, an artery, a capsule.
+What a joint has: two bone ends (a firm shell, `pattern` "sponge" inside, marrow of `fat` in the shaft), `cartilage` `over` each end, a film of `jelly` (never `oil`, which is thick and brown) or the socket's own hollow between them, ligaments at the side and in the middle, the muscle that bends it and the one that stretches it, with their tendons, an artery, a capsule.
 <!-- /guide -->
 <!-- guide: solid-organ -->
 ### Which organ, which means
@@ -136,7 +144,7 @@ A reader must know the organ before reading a word. Take a section drawing and w
 
 - Up to seven labels, one for each part that does something, about seven words after its name. Leave out `slot` and `anchors`. Pieces that need only a name go under `names`, by part and shape.
 - A step has a `zone` (its one or two parts) and a close-up with a caption that **begins with the name of what it shows**. `"look": ["knots"]` aims it at shapes by name. The close-up is the drawing itself, seen larger: all that its caption names stays in it, what else stands before them is left out.
-- A page has no control unless a hand could move something, and needs no gauges.
+- A page has a slider or a control only where a hand could move something.
 
 ### In this order
 
