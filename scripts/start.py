@@ -59,10 +59,15 @@ KINDS = {
                   ["A piston moved by hand", "Moments, events and parts that move"], ["3.", "5."], ["shape:contents"]),
     "still": ("a made or natural thing that is cut open and stands still, with walls, layers and hollows and no motor: a thermos, a light bulb, a battery, a volcano",
               ["A body that stands still"], ["3.", "5g."], ["shape:tube", "shape:sphere", "shape:coil", "swells", "drive", "q-state", "event"]),
-    "organ": ("an organ of the body, or a joint, a bone, a tooth, the skin, cut open: an eye, a heart, a stomach, a knee joint, a tooth",
-              ["A body that stands still", "Tissue and limbs", "Bodies with rooms", "Likeness"], ["3.", "5h."], ["shape:body", "body-limb", "body-hollow", "shape:valve", "valve-cords", "q-clock", "sheath", "drive", "likeness", "proportion"]),
+    "organ": ("an organ that is round about one line, or beats in rooms: an eye, a heart, a bladder, an artery",
+              ["A body that stands still", "Tissue and limbs", "Bodies with rooms", "Likeness"], ["3.", "5h."], ["shape:body", "body-limb", "body-hollow", "body-inlay", "shape:units", "shape:valve", "valve-cords", "q-clock", "sheath", "drive", "likeness", "proportion"]),
+    "solid-organ": ("an organ with an outline of its own, cut flat through its middle: a kidney, a lung, a liver, a brain, a stomach, an ear, a tooth, a bone, the skin", [], [], []),
+    "joint": ("two or more bones that turn on one another, with all that holds and moves them: a knee, a hip, an elbow, a finger, a jaw, a spine", [], [], []),
     "free": ("any other physical thing, put together from plain solids placed by x, y and z: a camera, a lock, a stapler, a loudspeaker, a sewing machine, a piano's hammer", [], [], []),
 }
+XYZ = ("free", "solid-organ", "joint")          # the kinds whose files write every place as x, y and z
+FLESH = ("solid-organ", "joint")
+ORGANS = ("organ",) + FLESH
 # the machines that belong to each kind, as a request or a title names them (the last of these words in it counts)
 WORDS = {
     "round": "hair ?dryer|blow ?dryer|heat gun|(?:leaf |air )?blower|(?:water |garden |pool |centrifugal |fuel |electric |submersible |circulation )?pump|motor|generator|dynamo|alternator|(?:jet |rocket |turbofan |turbojet |turboprop )engine|turbofan|turbojet|turboprop|ducted fan|duct fan|exhaust fan|extractor fan|(?:gas |steam |water )turbine|turbine|turbocharger|compressor|torch|flashlight|(?:electric |sonic )*toothbrush|(?:electric |beard )*(?:shaver|razor|trimmer)|(?:electric )?hair clipper|(?:milk )?frother",
@@ -70,7 +75,9 @@ WORDS = {
     "canister": "(?:canister |cylinder |household |electric |hand-?held |hand |cordless )*vacuum(?: cleaner)?|hoover|shop ?vac|dust extractor",
     "jar": "blender|smoothie maker|kettle|mixer|(?:coffee |spice |pepper )?grinder|juicer|food processor|coffee (?:maker|machine)|humidifier|water heater|boiler|percolator",
     "still": "thermos(?: flask| bottle)?|(?:steel )?vacuum (?:flask|bottle)|insulated bottle|volcano|geyser|(?:light |incandescent |halogen )*bulb|(?:alkaline |car |aa |dry )*battery|candle|fire extinguisher|(?:aerosol|spray|drinks?) can|chimney|fireplace|(?:pizza |brick |bread )*oven|cool ?box|(?:hen's |chicken |bird's )?egg|bee ?hive|ant ?hill|(?:the )?earth|planet|glacier|iceberg|seed|nut|(?:water )?well|pencil|snow globe|hourglass",
-    "organ": "(?:human |animal |mammal |left |right )*(?:heart(?: valve)?|eye(?: ?ball)?|(?:inner |middle )?ear|cochlea|lung|kidney|liver|stomach|brain|(?:urinary |gall )?bladder|(?:small |large )?intestine|gut|tongue|nose|larynx|voice ?box|windpipe|trachea|skull|tooth|teeth|molar|skin|bone|femur|(?:knee|hip|elbow|shoulder|finger|ankle|wrist|ball and socket|hinge)(?: joint)?|joint|spine|backbone|vertebrae?|spinal cord|artery|arteries|vein|blood vessel|capillary|capillaries|muscle|nerve|neurone?|gland|pancreas|spleen|womb|uterus|placenta|hair follicle|finger ?nail|diaphragm|oesophagus|esophagus|gill)",
+    "organ": "(?:human |animal |mammal |left |right )*(?:heart(?: valve)?|eye(?: ?ball)?|(?:urinary |gall )?bladder|artery|arteries|vein|blood vessel|capillary|capillaries|womb|uterus)",
+    "solid-organ": "(?:human |animal |mammal |left |right )*(?:(?:inner |middle )?ear|cochlea|lung|kidney|liver|stomach|brain|(?:small |large )?intestine|gut|tongue|nose|larynx|voice ?box|windpipe|trachea|skull|tooth|teeth|molar|skin|bone|femur|spinal cord|muscle|nerve|neurone?|gland|pancreas|spleen|placenta|hair follicle|finger ?nail|diaphragm|oesophagus|esophagus|gill|thyroid|appendix|tonsil)",
+    "joint": "(?:human |animal |mammal |left |right )*(?:(?:knee|hip|elbow|shoulder|finger|thumb|ankle|wrist|jaw|toe|ball and socket|hinge)(?: joint)?|(?<!pipe )joint|spine|backbone|vertebrae?)",
     "box": "(?:steam |clothes |electric |flat )*iron(?!ing)|toaster|radio|door ?(?:chime|bell)|space heater|fan heater",
     "crank": "(?:petrol|gasoline|diesel|gas|steam|stirling|four-stroke|combustion|piston) engine|(?:piston|reciprocating|steam) (?:water )?pump",
     "rooms": "submarine|submersible|airship|zeppelin|tank wagon|space ?station|bathyscaphe",
@@ -81,21 +88,26 @@ WORDS = {
 # things without a kind that need a word: what to watch when they are put together from solids
 ADVICE = {
     "(?:[a-z0-9-]+ )*(?:car|automobile|lorry|truck|van|bus|tractor|motor ?bike|motorcycle|moped|scooter|bicycle|bike|train|locomotive|tram|digger|excavator|bulldozer|forklift|aeroplane|airplane|aircraft|plane|airliner|helicopter|ship|boat|rocket)": "It is large: show its eight to twelve main parts and leave the rest out, and say so. Its skin is one hollow `plan` or `box`, cut at the front.",
-    "(?:[a-z0-9-]+ )*(?:clock|watch|stopwatch|metronome|music box|kitchen timer)": "Show three or four of its wheels, the part that lets them go one tooth at a time, and what drives them; say that there are more.",
-    "(?:[a-z0-9-]+ )*(?:lock|padlock)": "Lay the way of the key from left to right and cut the lock through the middle of its pins: a `repeat` cannot move each pin its own way, so every pin that moves by itself is a part.",
+    "(?:[a-z0-9-]+ )*(?:clock|watch|stopwatch|metronome|music box|kitchen timer)": "Show three or four of its wheels, the part that lets them go one tooth at a time, and what drives them; say that there are more. The wheels drive each other by `meshes`, the escapement by `sways` and `steps`: no angles to work out.",
+    "(?:[a-z0-9-]+ )*(?:lock|padlock)": "Lay the way of the key from left to right and cut the lock through the middle of its pins: a `repeat` cannot move each pin its own way, so every pin that moves by itself is a part, and `rests` on the key. Its chambers are `holes` drilled through shell and plug.",
     "(?:[a-z0-9-]+ )*(?:angle grinder|(?:right[ -]angle|angle) (?:drill|driver|wrench|impact driver|polisher)|stand mixer|garage door opener)": "Its motor is that of a drill; what is its own is the pair of slanting wheels that lead the turning round a corner. Draw them as two short cones with teeth (`turned`, and small boxes in a ring).",
+    "(?:[a-z0-9-]+ )*toaster": "Cut it from the side: the rack with its bread goes down against a spring, a magnet holds it; the wires glow (`hot-wire`) and the bread `becomes` toast.",
     "(?:[a-z0-9-]+ )*(?:camera)": "Lay it on its side view with the lens to the left; the light's way is the story. A reflex camera has a mirror that moves, a compact one or a telephone has not.",
     "(?:[a-z0-9-]+ )*(?:loudspeaker|speaker|headphones?|microphone)": "Cut it through its axis: cone, coil and magnet are `turned` shapes about one line; cone and coil are one part that goes to and fro.",
-    "(?:[a-z0-9-]+ )*(?:printer|washing machine|dishwasher|sewing machine|typewriter)": "Choose the one round of its work and the parts that take part in it; what only controls them can be one closed box with a name.",
+    "(?:[a-z0-9-]+ )*(?:printer|washing machine|dishwasher|sewing machine|typewriter)": "Choose the one round of its work and the parts that take part in it; what only controls them can be one closed box with a name. Cranks, rods, belts and cams drive one another (`pinned`, `belt`, `rests`), and a thread goes through points on moving parts.",
     ".*(?:cylinder|boxer|radial|inline|straight|flat|v ?\\d+).* engine": "Several cylinders are a `repeat` that cannot move each its own way: cut open the first one and give it its own parts, or draw one cylinder from the kind `crank` and say so.",
 }
 # what to make of one that is less obvious
 HINTS = {
     "eye(?: ?ball)?": "It lies: write \"orientation\": \"horizontal\" and take out `floats`; the light comes in at s = 0. Read examples/eye.json, a finished one: its wall of three `coats`, `vessels` from one point, `folds` and `threads` round the lens, flat muscles, a pupil that `swells`.",
     "heart": "Four rooms in one muscle: replace the starter's turned wall by a `body` with a hollow for each room, the right ventricle `beside` the left one's wall. Two valves of `leaves` on cords, two of `pockets`, one `clock` for the whole beat. Blue blood goes through the right side to the lungs, red blood through the left side to the body. Read examples/heart.json, a finished one. Say what is left out.",
-    "(?:knee|hip|elbow|shoulder|finger|ankle|wrist|hinge|ball and socket|joint)(?: joint)?": "Bones are limbs (`tube` with a list of radii), their ends capped with `cartilage`; ligaments are thin limbs in `tendon`, a clear film between the ends is `jelly`. One bone may `move` about a pivot, 20 to 60 degrees.",
-    "lung|kidney|stomach|liver|bladder|intestine|gut": "Its outline is no turned shape: a `body` of one or more limbs with a hollow in it, `clip` to open it, a `lining` and a `skin` as its thin coats, `folds` along the hollow, `vessels` over the outside. What squeezes or breathes `swells` by a `clock`.",
-    "tooth|teeth|molar|skin|bone|femur": "Layers one inside the other: each a turned shape or a limb with a cut layer of its own, a little narrower than the one round it.",
+    "(?:knee|hip|elbow|shoulder|finger|thumb|ankle|wrist|jaw|toe|hinge|ball and socket|joint)(?: joint)?": "One bone stands still, the other has a `move` that swings through its whole real range about the middle of the round end; ligaments, tendons and muscles are tubes `tied` to it, and follow.",
+    "spine|backbone|vertebrae?": "Draw three to five vertebrae: each a bone of its own that `rides` on the one below and swings a little, a soft disc between each two, the cord and its nerves behind them.",
+    "kidney": "Cones are one inlay in the wall, `knots` and `tubes` are its fine filters, the funnel is a hollow with a branch to each cone, arteries run over the cut face.",
+    "lung|liver|brain|spleen|pancreas|gland": "Its outline is a body of a few limbs; what differs inside it are `inlays`, and its smallest pieces are `units` (`sacs` of a lung, `cells` of a liver); vessels run over the cut face.",
+    "stomach|intestine|gut": "A body whose hollow follows it with a smaller radius: a `lining` and a `skin` as thin coats, `folds` along the hollow, `vessels` over the outside, `units` for the glands in its wall. What squeezes `swells` by a `clock`.",
+    "bladder": "It is round: a wall in `coats` as in the starter, its lining in folds, the two pipes that lead in and the one that leads out.",
+    "tooth|teeth|molar|skin|bone|femur": "Layers one inside the other: one body, and an inlay by `inset` or by limbs for each tissue in it, the innermost last.",
     "volcano": "The mountain is one thick turned shape in `rock`, with the pipe and the chamber as its hollow; the lava is `contents` in `lava`, its level by the control. Name the mountain's own layers.",
     "thermos|vacuum (?:flask|bottle)": "The gap between the two walls is empty: say so in a label, and draw nothing in it.",
     "(?:light |incandescent |halogen )*bulb": "The glass is a turned shape in `glass`; the filament a `coil` in `hot-wire` with `motion.glow`, and then a switch as control.",
@@ -140,7 +152,7 @@ def named(title, kind=None):
     t, best = mech.heads(title), None
     for k, w in WORDS.items():
         for m in re.finditer(r"\b(?:%s)(?=e?s?\b)" % w, t):
-            if k in ("still", "organ") and not re.fullmatch(r"e?s?", t[m.end():]):       # an ear thermometer is no ear
+            if k in ("still", *ORGANS) and not re.fullmatch(r"e?s?", t[m.end():]):       # an ear thermometer is no ear
                 continue
             if best is None or (m.end(), m.end() - m.start()) > best[:2]:
                 best = (m.end(), m.end() - m.start(), k)
@@ -182,9 +194,9 @@ def places(d):
             pass
         warn = err
     d = copy.deepcopy({k: d[k] for k in ("walls", "cut", "parts", "spools", "axes", "links", "cycle", "orientation") if k in d})
-    any_keys, known = lambda *a: True, dict(body.KNOWN)      # (the bodies of the subject in hand stay known)
+    any_keys, known, cuts = lambda *a: True, dict(body.KNOWN), dict(body.CUTS)      # (the bodies of the subject in hand stay known)
     for p in d["parts"]:        # (vessels lie on a wall that is compared itself)
-        p["shapes"] = [sh for sh in p["shapes"] if sh["type"] != "vessels"]
+        p["shapes"] = [sh for sh in p["shapes"] if sh["type"] not in ("vessels", "units", "inlay")]
     tissue.coats(Quiet(), d, any_keys)
     if not any("radii" in l for p in d["parts"] for sh in p["shapes"] if sh["type"] == "body" for l in sh["limbs"]):      # (else they have been worked out already)
         body.expand(Quiet(), d, any_keys)
@@ -207,6 +219,8 @@ def places(d):
     L = max(max(b - a for a, b in zip(lo, hi)), 1e-6)
     body.KNOWN.clear()
     body.KNOWN.update(known)
+    body.CUTS.clear()
+    body.CUTS.update(cuts)
     return [(t, n, [(b[j] - lo[j // 2]) / L for j in range(6)]) for t, n, b in got]
 
 
@@ -237,7 +251,7 @@ def another(R, d):
     if not right and not own:
         return
     now = places(d)
-    for k in [own] if own else [k for k in KINDS if k not in (right, "still", "organ", "free")]:      # (these two have few and plain pieces: any round body is like them by chance)
+    for k in [own] if own else [k for k in KINDS if k not in (right, "still", "free", *ORGANS)]:      # (these two have few and plain pieces: any round body is like them by chance)
         was = places(load(k))
         same = kept(now, was)
         if len(same) < ALIKE * len(was):
@@ -315,7 +329,7 @@ def sections(name, kind=None):
 
 def section(words):
     """the sections of the references whose heading begins with these words"""
-    got = [t for f in ("spec.md", "authoring.md", "free.md") for h, t in sections(f).items() if re.sub(r"^\d+[a-z]?\. ", "", h).lower().startswith(words.lower())]
+    got = [t for f in ("spec.md", "authoring.md", "free.md", "flesh.md") for h, t in sections(f).items() if re.sub(r"^\d+[a-z]?\. ", "", h).lower().startswith(words.lower())]
     return "\n\n".join(re.sub(r"<!--.*?-->", "", t, flags=re.S) for t in got[:3])
 
 
@@ -372,14 +386,14 @@ def linked(kind, d):
 # named in one line under their table, unless the kind's own starter uses them
 PLAIN = {"top": {"format", "starter", "meta", "walls", "cut", "materials", "spools", "motion"}, "lens-top": {"openCaption", "offCaption", "offView"}, "box": {"picture"}, "fact": {"picture"}}
 SPARE = {"top": {"hangs", "systems", "outsideStep", "likeness", "floats"}, "meta": {"language"}, "motion": {"glow", "hand"}, "part": {"air", "detail"}, "shape:revolve": {"swells", "curved", "holes", "materials", "faces", "segments", "inner", "windows", "clip", "vents", "scallop"},
-         "shape:lathe": {"spline", "segments", "paint"}, "shape:array": {"merge", "phase"}, "small": {"offset", "sides"}, "shape:coil": {"phase", "sides", "clip", "former", "squeeze"}, "shape:tube": {"segments", "sides", "clamps", "wound", "bundles", "tendon", "ends", "roll", "hugs", "sheath", "swells"},
+         "shape:lathe": {"spline", "segments", "paint"}, "shape:array": {"merge", "phase"}, "small": {"offset", "sides"}, "shape:coil": {"phase", "sides", "clip", "former", "squeeze"}, "shape:tube": {"segments", "sides", "clamps", "wound", "bundles", "tendon", "ends", "roll", "hugs", "sheath", "swells", "tied"},
          "shape:blades": {"chordStep", "thicknessRatio", "mesh", "phase", "follow", "sweep"}, "shape:port": {"name", "fillet", "loose"}, "shape:gear": {"loose"}, "shape:cylinder": {"sides", "offset", "part"}, "shape:sphere": {"offset"}, "shape:box": {"offset"},
          "flow-band": {"entry", "heat"}, "flow-path": {"spread"}, "step": {"thumb", "crank", "moment", "pan"}, "lens-look": {"marks", "section"}, "box": {"part", "anchors"}, "box-wide": {"part", "anchors"}, "fact": {"part"}, "frame-strip": {"notes"},
          "book-scene": {"fov", "fit", "zoom", "shade", "patch"}, "solid": {"patternSize", "color2"}, "drive": {"off"}, "q-lag": {"off", "snap"}, "material": {"seams", "ribs", "rivets"}, "name": {"anchors"}}
-NEEDS = {"crank": {"systems", "outsideStep", "hand", "crank", "moment"}, "rooms": {"systems", "outsideStep"}, "still": {"swells", "curved"}, "free": {"anchors", "glow"}, "organ": {"swells", "curved", "likeness", "floats", "scallop", "bundles", "tendon", "ends", "roll", "hugs", "sheath"}}
+NEEDS = {"crank": {"systems", "outsideStep", "hand", "crank", "moment"}, "rooms": {"systems", "outsideStep"}, "still": {"swells", "curved"}, "free": {"anchors", "glow"}, **{k: {"likeness", "floats", "swells", "bundles", "tendon", "ends", "roll", "sheath", "tied", "anchors"} for k in ("solid-organ", "joint")}, "organ": {"swells", "curved", "likeness", "floats", "scallop", "bundles", "tendon", "ends", "roll", "hugs", "sheath"}}
 
 FEWER = {"organ": {"spool", "flow-band", "flow-part", "mark-turn", "radius-wall"}}      # tables that a kind has no use for: nothing in an organ turns
-FAR = {"organ": {"Vehicles and engines", "Tools and appliances", "Outdoors", "Water"}}        # props that are far from its topics; --props finds them
+FAR = {k: {"Vehicles and engines", "Tools and appliances", "Outdoors", "Water"} for k in ("organ", "solid-organ", "joint")}        # props that are far from its topics; --props finds them
 
 
 def keys_of(v):
@@ -388,9 +402,13 @@ def keys_of(v):
 
 
 # keys that only a file placed by x, y and z has: no other kind's guide speaks of them
-SPACE = {"top": {"space", "seen", "lean"}, "part": {"rides"}, "cut": {"boxes"}, "motion": {"play"}, "step": {"play"}, "likeness": {"size"}, "flow-path": {"sharp"}}
+SPACE = {"top": {"space", "seen", "lean"}, "part": {"rides", "fade", "shift"}, "cut": {"boxes"}, "motion": {"play"}, "step": {"play"}, "likeness": {"size"}, "flow-path": {"sharp"}, "shape:tube": {"tied"}}
 
 ONLY_ROUND = {"top": {"walls", "spools", "face", "hangs", "detail", "systems"}, "cut": {"layers"}, "motion": {"hand"}, "part": {"air", "detail"}, "step": {"cut", "crank", "moment", "pan", "thumb"}, "lens-look": {"marks", "section", "recipe", "from"}, "likeness": {"proportions"}, "label": {"slot"}, "glow": {"s", "r"}}      # and keys it has no use for
+
+
+# keys of tissue that belong to a file described round one axis
+TURNED = {"shape:tube": {"segments", "sides", "clamps", "wound", "about", "rides", "hugs", "with", "clip"}, "shape:vessels": {"clip"}, "shape:folds": {"outline", "side", "clip"}, "cut-box": set()}
 
 
 def rows_of(key, crank=True):
@@ -409,12 +427,16 @@ def table(key, shared=(), crank=True, kind=None, uses=()):
     """one field table, a line for each key; the keys that many shapes share only by their names, and in a guide (kind) the
     keys that hardly any page needs too"""
     title, rows, _ = rows_of(key, crank)
-    if kind == "free":          # there a place is always x, y and z
-        xyz = lambda t: t.replace("points [r, s, phi]", "points [x, y, z]").replace("[r, s, phi]", "[x, y, z]").replace("; any inside the cut wedge are skipped, and with none left the build picks a visible point of the part", "")
-        rows = [(r[0], "point [x, y, z]" if r[1] == "point" else xyz(r[1]).replace("1 to 16 (32 with `space`)", "1 to 32").replace("object; with `space` also a list", "object, or a list"), r[2], xyz(r[3]).replace("with `space`: ", "").replace(" with `space` also", "").replace("in a file with `space`", "here")) for r in rows]
-    rows = [r for r in rows if not (kind and kind != "free" and r[0] in SPACE.get(key, ()) or kind == "free" and r[0] in ONLY_ROUND.get(key, ()))]
-    rows = [r for r in rows if not (kind and key == "top" and r[0] in ("floats", "likeness") and kind not in ("still", "organ"))]
-    if kind and kind != "free":
+    if kind in FLESH:
+        spare_ = TURNED.get(key, set())
+        rows = [("cut", "name of one of cut.boxes", r[2], r[3].replace("cut open by this layer", "cut open by that box")) if r[0] == "clip" and key != "shape:vessels" else r for r in rows if r[0] == "clip" or r[0] not in spare_]
+        rows = [(r[0], r[1], r[2], r[3].replace("deep points out from the axis; this turns", "deep runs toward the reader; this turns").replace("; only with a control (`motion.drive`)", "")) for r in rows if not (r[0] == "cut" and key == "shape:folds") and not (r[0] == "clip")]
+    if kind in XYZ:          # there a place is always x, y and z
+        xyz = lambda t: t.replace("points [r, s, phi]", "points [x, y, z]").replace("[r, s, phi, how wide]", "[x, y, z, how wide]").replace("[r, s, phi]", "[x, y, z]").replace("; any inside the cut wedge are skipped, and with none left the build picks a visible point of the part", "")
+        rows = [(r[0], "point [x, y, z]" if r[1] == "point" else xyz(r[1]).replace("1 to 16 (32 with `space`)", "1 to 32").replace("object; with `space` also a list", "object, or a list"), r[2], xyz(r[3]).replace("with `space`: ", "").replace(" with `space` also", "").replace("in a file with `space`", "here").replace("a small nudge (turn -22..12 with the face at the end)", "a small nudge to the reader's place")) for r in rows]
+    rows = [r for r in rows if not (kind and kind not in XYZ and r[0] in SPACE.get(key, ()) or kind in XYZ and r[0] in ONLY_ROUND.get(key, ()))]
+    rows = [r for r in rows if not (kind and key == "top" and r[0] in ("floats", "likeness") and kind not in ("still", *ORGANS))]
+    if kind and kind not in XYZ:
         rows = [(r[0], re.sub(r" \(32 with `space`\)|; with `space` also a list of up to 6", "", r[1]), r[2], re.sub(r"; with `space` leave s and r out: `hot-wire` glows wherever it is" + ("" if kind == "still" else r"|; only with a control \(`motion.drive`\)"), "", r[3])) for r in rows]
     spare = [r[0] for r in rows if r[0] in SPARE.get(key, ()) and r[0] not in uses and r[0] not in NEEDS.get(kind, ())] if kind else []
     rows = [r for r in rows if r[0] not in spare and not (kind and r[0] in PLAIN.get(key, ()))]
@@ -427,7 +449,7 @@ def props(kind=""):
     P = json.loads((HERE / "props.json").read_text(encoding="utf-8"))
     drinks, groups = P["props"]["mug"]["params"]["drink"], {}
     for n, p in P["props"].items():
-        if p["group"] != "People" and p["group"] not in FAR.get(kind, ()) and (kind in ("", "organ") or p["group"] != "The body"):
+        if p["group"] != "People" and p["group"] not in FAR.get(kind, ()) and (kind in ("", *ORGANS) or p["group"] != "The body"):
             own = ", ".join(k + (" (%s)" % v[5:].replace("|", ", ") if v.startswith("enum:") and v != drinks else "") for k, v in p["params"].items() if isinstance(v, str) and k != "color")
             plain = set(re.findall(r"[a-z]+", p["about"])) <= {w.lower() for w in re.findall(r"[A-Z]?[a-z]+", n)} | {"a", "an", "some"}        # `mug`: a mug
             groups.setdefault(p["group"], []).append("`%s`%s%s" % (n, "" if plain else " " + p["about"], " [%s]" % own if own else ""))
@@ -435,15 +457,16 @@ def props(kind=""):
 
 
 def guide(kind, subject="subject.json"):
-    if kind == "free":
-        return free_guide(subject)
+    if kind in XYZ:
+        return free_guide(subject, kind)
     about, spec, authoring, more = KINDS[kind]
     d, S, A = load(kind), sections("spec.md", kind), sections("authoring.md", kind)
     uses = keys_of(d)
-    s_, a_ = pick(S, SPEC[:-3] + spec + SPEC[-3:]), pick(A, AUTHORING[:2] + authoring + AUTHORING[2:])
+    two = kind in SPLIT         # its words and pictures stand in a second file
+    s_, a_ = pick(S, SPEC[:-3] + spec + (SPEC[-1:] if two else SPEC[-3:])), pick(A, [h for h in AUTHORING[:2] + authoring + AUTHORING[2:] if not (two and h in ("8.", "10."))])
     tabs = []
     for k in TABLES[:TABLES.index("part") + 1] + used(d) + more + TABLES[TABLES.index("part") + 1:]:
-        if k not in tabs and k not in FEWER.get(kind, ()):
+        if k not in tabs and k not in FEWER.get(kind, ()) and not (two and k in WORD_TABLES):
             tabs.append(k)
     count = {}
     for k in tabs:
@@ -480,20 +503,56 @@ For %s.
 """ % (kind, about, subject, subject, out, next(("`%s`" % s["name"] for p in d["parts"] for s in p["shapes"] if s.get("name") and (s.get("outer") or s["type"] == "housing")), "its largest piece"), 0, subject)
     if kind in ("still", "organ"):
         top = top.replace("machine", "thing")
+    if two:
+        a, b = top.index("**Then the words**"), top.index("**Is this the right kind?**")
+        top = top[:a].replace("the tables and the props after it are for looking up: search this file for a key, or `py scripts/start.py --table loft coil`, `--props soap box`, `--section \"Side pictures\"`. (they print what is not here too).", "the tables after it are for looking up: search this file for a key, or `py scripts/start.py --table vessels tube` (it prints what is not here too).") \
+            + "**`%s` is for later**: texts, side boxes, facts and their pictures. Open it when the drawing stands; the title comes last.\n" % (pathlib.PurePath(subject).stem + "-words.md")
     bare = lambda t: re.sub(r"^(#+ )\d+[a-z]?\. ", r"\1", t)        # (the numbers of authoring.md's sections: a guide has only some of them)
     near = lambda t: re.sub(r"`reference/spec\.md`, ([^,.]+)[,.]", lambda m: "%she section %s above" % ("T" if m.start() == 0 or t[m.start() - 2:m.start()] == ". " else "t", m.group(1)) if m.group(1) in s_ else m.group(0), t)
     parts = [top] + [S[h] for h in s_] + [near(bare(A[h])) for h in a_] + ["## Field tables\n\nEach line: the key, its type or range, required or its default, what it does. Every shape begins with its `type`. What the starter already shows is left out; what is needed `rarely` is only named (--table prints it).\n\n**Keys that many shapes share** (each shape's line says which it takes)\n" + "\n".join(line(r) for r in shared) + "\n\n" + "\n\n".join(table(k, shared if k.startswith("shape:") else (), linked(kind, d), kind, uses) for k in tabs),
-                                                              "## Props for the pictures\n\nEach as `{\"prop\": \"name\", \"at\": [x, z], \"turn\": degrees, \"scale\": 1}` with its own keys; sizes are the real ones, in metres.\n\n" + props(kind)]
+                                                              "" if two else "## Props for the pictures\n\nEach as `{\"prop\": \"name\", \"at\": [x, z], \"turn\": degrees, \"scale\": 1}` with its own keys; sizes are the real ones, in metres.\n\n" + props(kind)]
     text = re.sub(r"\n{3,}", "\n\n", "\n\n".join(parts)) + "\n"
     return text.replace("(about 0 KB)", "(about %d KB)" % round(len(text[:text.index("\n## Field tables")].encode("utf-8")) / 1000), 1)
 
 
-FREE_TABLES = ["top", "meta", "cut", "cut-box", "motion", "drive", "q-table", "q-lag", "gauge", "part", "move-free", "glow", "flow-path", "label", "name", "step", "step-flow", "mark-push", "lens-look", "lens-top", "likeness"]
+FREE_TABLES = ["top", "meta", "cut", "cut-box", "material", "motion", "drive", "q-table", "q-lag", "gauge", "part", "move-free", "glow", "flow-path", "label", "name", "step", "step-flow", "mark-push", "lens-look", "lens-top", "likeness"]
 WORD_TABLES = ["box", "box-wide", "frame-strip", "frame-row", "source", "book-scene", "book-note", "solid", "fact"]
 
 
-def free_guide(subject="subject.json"):
+FLESH_TABLES = ["top", "meta", "cut", "cut-box", "motion", "drive", "q-clock", "q-table", "part", "move-free", "shape:body", "body-limb", "body-hollow", "body-inlay", "shape:units", "shape:vessels", "shape:folds", "shape:tube", "sheath", "flow-path", "label", "name", "step", "step-flow", "mark-push", "lens-look", "lens-top", "likeness"]
+SPLIT = ("free",) + ORGANS          # kinds with a guide for the drawing and one for the words
+
+
+def flesh_guide(subject, kind):
+    """the guide for an organ with an outline of its own, or for a joint"""
+    F, S, name = sections("flesh.md", kind), sections("spec.md", kind), pathlib.PurePath(subject)
+    roles = re.sub(r"(?m)^- (?:Plastic|Paint on|Metal|Blades).*\n", "", S["Materials and roles"]) + "\n- Plastics, metals and paint: `py scripts/start.py --section \"Materials and roles\"`."
+    F = re.sub(r"(?m)^### ", "## ", "\n\n".join(t for h, t in F.items()))
+    top = """# Guide: %s
+
+For %s.
+
+**Make a first build before you read on.** `%s` is a complete, valid file, a plain %s that is none in particular:
+
+1. `py scripts/build.py %s -o %s` (`python3` elsewhere), then `py scripts/look.py %s` for a picture of all its views.
+2. Read on as far as `## Field tables` (about %s KB); the tables are for looking up: search this file for a key.
+3. Trace your own outline over its body, then its hollows and inner tissues. None of the starter's pieces may stay.
+
+**Build after every change.** While the title stands in [square brackets] each build makes a draft. When a change makes the picture worse, take it back. Write the file by hand: places are plain [x, y, z], as you read them off a section drawing.
+
+**`%s` is for later**: texts, side boxes, facts and their pictures. Open it when the drawing stands. Leave `reference/`, `examples/` and the code closed until a build message names a section. Delete both guides when the page is done.
+""" % (kind, KINDS[kind][0], subject, "joint of two bones" if kind == "joint" else "organ", subject, name.with_suffix(".html").name, name.with_suffix(".html").name, "%d", name.stem + "-words.md")
+    limits = "## Limits\n\nTitle 6 words on one line; intro four lines, about 28 words; 4 to 6 steps, step name 1 or 2 words, step caption one sentence of about 85 letters; labels 7, each 16 words with its name; names 8, each 3 words; close-up caption 6 words; parts 32; a body has up to 24 limbs."
+    tabs = [k for k in FLESH_TABLES if not (kind == "solid-organ" and k == "move-free")]
+    text = "\n\n".join([top, F, roles, limits, "## Field tables\n\nEach line: the key, its type or range, required or its default, what it does. A solid (a pin, a plate, a screw) may stand among the tissue: `py scripts/start.py --table solid`."] + [table(k, (), False, kind) for k in tabs])
+    text = re.sub(r"\n{3,}", "\n\n", text) + "\n"
+    return text.replace("(about %d KB)", "(about %d KB)" % round(len(text[:text.index("\n## Field tables")].encode("utf-8")) / 1000), 1)
+
+
+def free_guide(subject="subject.json", kind="free"):
     """the guide for things put together from solids: how to draw one"""
+    if kind in FLESH:
+        return flesh_guide(subject, kind)
     import fields
     F = (ROOT / "reference" / "free.md").read_text(encoding="utf-8")
     F = re.sub(r"(?m)^### ", "## ", F[F.index("### "):])
@@ -508,7 +567,7 @@ For %s.
 **Make a first build before you read on.** `%s` is a complete, valid file, a box with a lever that means nothing by itself:
 
 1. `py scripts/build.py %s -o %s` (`python3` elsewhere), then `py scripts/look.py %s` for a picture of all its views.
-2. Read on as far as `## Field tables` (about 18 KB); the tables are for looking up: search this file for a key.
+2. Read on as far as `## Field tables` (about 23 KB); the tables are for looking up: search this file for a key.
 3. Write your own thing in place of the lever and its box. None of the starter's pieces may stay.
 
 **Build after every change.** While the title stands in [square brackets] each build makes a draft. When a change makes the picture worse, take it back. Write the file by hand: no script of your own is needed, places are plain [x, y, z].
@@ -520,19 +579,20 @@ For %s.
     return re.sub(r"\n{3,}", "\n\n", text) + "\n"
 
 
-def words_guide(subject="subject.json"):
+def words_guide(subject="subject.json", kind="free"):
     """its second file: the words, the boxes and the pictures beside the drawing"""
-    S, A = sections("spec.md", "free"), sections("authoring.md", "free")
+    S, A = sections("spec.md", kind), sections("authoring.md", kind)
     bare = lambda t: re.sub(r"^(#+ )\d+[a-z]?\. ", r"\1", t)
     a_ = pick(A, ["8.", "10."])
-    top = """# Words and pictures: free
+    top = """# Words and pictures: %s
 
 For when the drawing stands. How the texts should sound is in SKILL.md, Writing like the book.
 
-1. Every text in [square brackets] says what belongs there. Lengths: intro four lines, about 28 words; box title 4; box caption 14; fact 18.
+1. Every text in [square brackets] says what belongs there. Lengths: intro four lines, about 28 words; box title 4, of a strip or a row 6; box caption 14; fact 18.
 2. Boxes and facts: **first look at what can be drawn** (the props at the end; `py scripts/start.py --props word word`), then look for a true story about one of these things. `py scripts/quotes.py "ADDRESS" word word` prints a page's own sentences, `py scripts/quotes.py %s` checks your quotes. What the props lack is put together with `made` from solids.
-3. The title last. From then on the build refuses what is left of the starter: brackets, cardboard boxes, untouched pieces.""" % subject
-    text = "\n\n".join([top] + [S[h] for h in pick(S, ["Pictures", "Strips and rows"])] + [bare(A[h]) for h in a_] + ["## Field tables\n\n" + "\n\n".join(table(k, (), False, "free") for k in WORD_TABLES), "## Props for the pictures\n\nEach as `{\"prop\": \"name\", \"at\": [x, z], \"turn\": degrees, \"scale\": 1}` with its own keys; sizes are the real ones, in metres.\n\n" + props("free")])
+3. The title last. From then on the build refuses what is left of the starter: brackets, cardboard boxes, untouched pieces.""" % (kind, subject)
+    xyz = lambda t: t.replace("(points `[r, s, phi]`)", "(points `[x, y, z]`)").replace("each with two or three anchors facing the reader (phi between -70 and -20 is the upper front; through the cut, inner parts show at phi near -40; on a part at phi 90, its side is at about phi 80). Leave `slot` out.", "without `anchors` and `slot`: the build finds a point the reader sees.")
+    text = "\n\n".join([top] + [xyz(S[h]) for h in pick(S, ["Pictures", "Strips and rows"])] + [xyz(bare(A[h])) for h in a_] + ["## Field tables\n\n" + "\n\n".join(table(k, (), False, kind) for k in WORD_TABLES), "## Props for the pictures\n\nEach as `{\"prop\": \"name\", \"at\": [x, z], \"turn\": degrees, \"scale\": 1}` with its own keys; sizes are the real ones, in metres.\n\n" + props(kind)])
     return re.sub(r"\n{3,}", "\n\n", text) + "\n"
 
 
@@ -547,17 +607,19 @@ def find(title):
         print(free(title, t))
         return 0
     k = named(title)
+    if k == "box":
+        print(free(title, t))
+        print("(For a plain case with little in it that moves there is a smaller starter, `box`: py scripts/start.py box subject.json. With much inside or parts that swing and slide, `free`.)")
+        library(title)
+        return 0
     if k:
         import validate
         up = validate.stands_up(title) and load(k).get("orientation") != "upright"
         print("%s: begin from `%s`.%s%s\nThen: py scripts/start.py %s subject.json" % (title, k, "".join(" " + h for w, h in list(HINTS.items()) if re.search(r"\b(?:%s)\b" % w, t))[:600],
                                                                    " It stands up, and the starter lies: write \"orientation\": \"upright\" (guide, A slender machine that stands)." if up else "", k))
-        if k != "organ":
+        if k not in ORGANS:
             print("This kind is for %s. If yours is built otherwise, or its parts hang on levers and hinges, begin from `free`, which takes any solids." % KINDS[k][0].split(": ")[0])
-        import scenes
-        got = scenes.nearest(title, 6)
-        if got:
-            print("\nFor the side pictures the library has, near these words: %s. More: py scripts/start.py --props word word" % ", ".join("`%s` (%s)" % (p, re.split(r"[:,;]", scenes.PROPS[p]["about"])[0]) for p in got))
+        library(title)
         return 0
     if idea(title)[0]:
         thing = idea(title)[1]
@@ -566,6 +628,13 @@ def find(title):
         return 1
     print(free(title, t))
     return 0
+
+
+def library(title):
+    import scenes
+    got = scenes.nearest(title, 6)
+    if got:
+        print("\nFor the side pictures the library has, near these words: %s. More: py scripts/start.py --props word word" % ", ".join("`%s` (%s)" % (p, re.split(r"[:,;]", scenes.PROPS[p]["about"])[0]) for p in got))
 
 
 def free(title, t):
@@ -590,7 +659,9 @@ CHOOSE = """
   Do its blades turn in free air?                                                            open-blades, or hanging
   Is it a long round hull with rooms or tanks in it?                                         rooms
   Is it round, with layers, walls or hollows, and nothing in it that moves?                  still
-  Is it an organ, a joint, a bone or a tooth?                                                organ
+  Is it an eye, a heart, or another organ round about one line?                              organ
+  Is it any other organ, a bone or a tooth?                                                  solid-organ
+  Do two bones turn on one another in it?                                                    joint
   Anything else, or does none of these fit it plainly?                                       free
 
 An idea (pressure, inflation) is not a thing: say so in one sentence and offer a named object in which it is at work. A starter
@@ -617,7 +688,8 @@ def main(argv):
         have = [s[0] for s in fields.SECTIONS]
         for k in argv[2:]:
             got = sorted(tables(k), key=lambda q: not q.startswith("shape:"))
-            print("\n".join(table(q) + "\nExample: %s\n" % rows_of(q)[2] for q in got) if got else "There is no table %s. There are: %s\n" % (k, ", ".join(h.replace("shape:", "") for h in have)))
+            inside = [] if got else [(title, r) for key, title, rows, _ in fields.SECTIONS for r in rows if r[0].lower() == k.lower() and not key.startswith("solid:")]
+            print("\n".join(table(q) + "\nExample: %s\n" % rows_of(q)[2] for q in got) if got else "`%s` is a key in these tables (py scripts/start.py --table prints each by its name):\n%s\n" % (k, "\n".join("**%s**\n%s" % (t_, line(r)) for t_, r in inside)) if inside else "There is no table %s. There are: %s\n" % (k, ", ".join(h.replace("shape:", "") for h in have)))
         return 0
     if argv[1] == "--props" and len(argv) > 2:
         import scenes
@@ -635,7 +707,7 @@ def main(argv):
         return 2
     to = pathlib.Path(argv[2])
     g = to.with_name(to.stem + "-guide.md")
-    w = to.with_name(to.stem + "-words.md") if argv[1] == "free" else None
+    w = to.with_name(to.stem + "-words.md") if argv[1] in SPLIT else None
     for p in (to, g) + ((w,) if w else ()):
         if p.exists():
             print("ERROR: %s is there already; nothing was written" % p)
@@ -645,7 +717,7 @@ def main(argv):
     text = guide(argv[1], to.name)
     g.write_text(text, encoding="utf-8", newline="\n")
     if w:
-        w.write_text(words_guide(to.name), encoding="utf-8", newline="\n")
+        w.write_text(words_guide(to.name, argv[1]), encoding="utf-8", newline="\n")
         print("OK: wrote %s (the starter), %s (%d KB: how to draw; read it as far as its field tables) and %s (%d KB: texts, boxes and pictures, for when the drawing stands). They are yours to delete when the page is done" % (to, g, round(len(text.encode("utf-8")) / 1000), w, round(w.stat().st_size / 1000)))
         return 0
     print("OK: wrote %s (the starter) and %s (%d KB: its first page is enough for a first build; then read as far as its field tables and look the rest up; it is yours to delete when the page is done)" % (to, g, round(len(text.encode("utf-8")) / 1000)))

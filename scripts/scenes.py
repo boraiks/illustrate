@@ -205,14 +205,14 @@ def fit(k, W):
     return q + len(W & name) / len(name) if q else 0
 
 
-def nearest(text, n=3, but=(), used=()):
+def nearest(text, n=3, but=(), used=(), strict=False):
     """the props of the library that these words name or nearly name, best first: [name]. but: words that do not count;
     used: props that the page shows already (all but those that change with a key of their own)"""
     W = told(text) - {w.rstrip("s") for w in COMMON} - set(but)
     score = {}
     for k in PROPS:
         q = 0 if k in HELPERS | HOLDS | {"made", "machine", "box", "pipe", "hose"} or k in used else fit(k, W)
-        if q >= 2:
+        if q >= 2 and (not strict or W & (told(k) | told(PROPS[k].get("words", "")) | told(re.split(r"[:,;]| with | in | of | for | on ", PROPS[k]["about"])[0].split()[-1]))):      # (strict: the words name the thing itself, not only something said of it)
             score[k] = q / 2 if PROPS[k].get("needs") and len(W) > 1 and not told(PROPS[k]["needs"]) & W else q
     return [k for k in sorted(score, key=lambda k: -score[k]) if score[k] >= 0.5 * max(score.values())][:n]
 
@@ -222,7 +222,7 @@ VAGUE = {"hand", "power", "powered", "people", "person", "down", "back", "air", 
 
 def offer(text, but=(), used=()):
     """a sentence for a message: what the library has for these words and the page does not show yet"""
-    got = nearest(text, but=set(but) | VAGUE, used=used)
+    got = nearest(text, but=set(but) | VAGUE, used=used, strict=True)
     return "For these words the library has %s." % ", ".join("`%s` (%s)" % (k, re.split(r"[:,;]", PROPS[k]["about"])[0]) for k in got) if got else \
         "The library has nothing that these words name (py scripts/start.py --props word word lists what it has for other words)."
 

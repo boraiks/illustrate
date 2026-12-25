@@ -72,8 +72,53 @@ const SOLID = (function(){
       for (let i=0;i<q.count;i++){ const c = coil ? mid(i) : 0, z = P[3*i + 2]; v.set(P[3*i], P[3*i + 1], coil ? p.wire + (c - p.wire)*f + (z - c) : z*f).applyMatrix4(m); q.setXYZ(i, v.x, v.y, v.z); v.set(N[3*i], N[3*i + 1], N[3*i + 2]).applyMatrix3(nm); n.setXYZ(i, v.x, v.y, v.z); }
       q.needsUpdate = n.needsUpdate = true; g.boundingSphere = g.boundingBox = null; };
   }
-  return {stretch, geo(sh){
-    const own = mergeGeos(sh.pieces.map(piece)), at = M => { const g = own.clone(); g.applyMatrix4(new T.Matrix4().set(M[0], M[1], M[2], M[9], M[3], M[4], M[5], M[10], M[6], M[7], M[8], M[11], 0, 0, 0, 1)); return g; };
+  // the wall of a hole drilled through a solid, as far as it lies in it, and the bottom of a blind one (free.lining)
+  function lining(h){
+    const g = h.lining, a = V3(...h.axis), u = V3(...h.u), v = a.clone().cross(u), o = V3(...h.at), pos = [], n = g.rim.length, at = (j, t, k) => { const [x, y] = g.rim[j % n]; return o.clone().addScaledVector(u, x*k).addScaledVector(v, y*k).addScaledVector(a, t); }, tri = (...P) => P.forEach(p => pos.push(p.x, p.y, p.z));
+    for (let j=0;j<n;j++) g.runs[j].forEach(([s0, s1]) => { const m = g.runs[(j + 1) % n].find(q => q[0] < s1 && q[1] > s0); if (!m) return; const A = at(j, s0, 1), B = at(j + 1, m[0], 1), C = at(j, s1, 1), D = at(j + 1, m[1], 1); tri(A, C, B, B, C, D); });
+    g.caps.forEach(([t, K]) => { const c = at(0, t, 0); for (let j=0;j<n;j++){ const A = at(j, t, K[j]), B = at(j + 1, t, K[(j + 1) % n]); if (t < 0) tri(c, A, B); else tri(c, B, A); } });
+    return pos.length ? smoothed(plain(pos), 24) : null;
+  }
+  // a line through points in space with its corners rounded: as many points whatever the corners (free.fillet)
+  function fillet(P, r){
+    const out = [P[0]];
+    for (let i=1;i<P.length-1;i++){ const b = P[i], p = P[i-1].clone().sub(b), q = P[i+1].clone().sub(b), lp = Math.max(1e-6, p.length()), lq = Math.max(1e-6, q.length()), half = Math.acos(clamp(p.dot(q)/(lp*lq), -1, 1))/2, t = Math.max(1e-3*Math.min(lp, lq), Math.min(r/Math.tan(Math.max(half, 0.05)), 0.48*lp, 0.48*lq)), A = b.clone().addScaledVector(p, t/lp), B = b.clone().addScaledVector(q, t/lq);
+      for (let j=0;j<9;j++){ const k = j/8; out.push(A.clone().multiplyScalar((1-k)*(1-k)).addScaledVector(b, 2*k*(1-k)).addScaledVector(B, k*k)); } }
+    return out.concat([P[P.length-1]]);
+  }
+  // a thread, a cord or a wire through points that go with moving parts: laid anew through them wherever they are
+  function thread(sh, mesh, at){
+    const M = sh.places[0], base = new T.Matrix4().set(M[0], M[1], M[2], M[9], M[3], M[4], M[5], M[10], M[6], M[7], M[8], M[11], 0, 0, 0, 1), P0 = sh.line.points.map(p => V3(...p).applyMatrix4(base)), p = sh.pieces[0], g = mesh.geometry; let was = '';
+    mesh.userData.flex = true; mesh.frustumCulled = false;
+    return () => { const P = P0.map((q, i) => sh.riders[i] ? q.clone().applyMatrix4(at(sh.riders[i])) : q), key = P.map(q => q.toArray().map(t => t.toFixed(4))).join(); if (key === was) return; was = key;
+      const n = along(fillet(P, sh.line.bend).map(q => [q.x, q.y, q.z]), p.r, p.r > 0.02*EXTENT.R ? 24 : 10, p.bore);
+      if (g.attributes.position.count !== n.attributes.position.count){ ['position', 'normal'].forEach(k => g.setAttribute(k, n.attributes[k])); g.setIndex(n.index); } else ['position', 'normal'].forEach(k => { g.attributes[k].array.set(n.attributes[k].array); g.attributes[k].needsUpdate = true; });
+      g.boundingSphere = g.boundingBox = null; };
+  }
+  // the ribs across a belt, which show that it runs: they go along its line as fast as the rim of the wheel that drives it
+  function ribs(sh){ const own = new T.BoxGeometry(1, 1, 1).toNonIndexed(), one = plain(Array.from(own.attributes.position.array)); one.setAttribute('normal', own.attributes.normal.clone()); return mergeGeos(Array.from({length:sh.runs.count}, () => one.clone())); }
+  function running(sh, mesh, wheel){
+    const R = sh.runs, M = sh.places[0], base = new T.Matrix4().set(M[0], M[1], M[2], M[9], M[3], M[4], M[5], M[10], M[6], M[7], M[8], M[11], 0, 0, 0, 1), rot = new T.Matrix3().setFromMatrix4(base), W = V3(...R.axis), g = mesh.geometry, q = g.attributes.position, nq = g.attributes.normal;
+    let L = sh.pieces[0].outline.map(p => p.slice()); if (L.reduce((a, p, i) => { const r = L[(i + 1) % L.length]; return a + p[0]*r[1] - r[0]*p[1]; }, 0) < 0) L.reverse();
+    const len = L.map((p, i) => Math.hypot(L[(i + 1) % L.length][0] - p[0], L[(i + 1) % L.length][1] - p[1])), all = len.reduce((a, b) => a + b, 0), P = q.array.slice(), N = nq.array.slice(), per = q.count/R.count, w0 = (sh.pieces[0].w[0] + sh.pieces[0].w[1])/2, v = V3(), turn = new T.Quaternion(); let gone = 0, last = null, was = null;
+    mesh.userData.flex = true; mesh.frustumCulled = false;
+    return () => { turn.setFromRotationMatrix(wheel()); const a = 2*Math.atan2(turn.x*W.x + turn.y*W.y + turn.z*W.z, turn.w); if (last !== null){ let d = a - last; d -= 2*Math.PI*Math.round(d/(2*Math.PI)); gone = (gone + d*R.r) % all; } last = a; if (was === gone) return; was = gone;
+      for (let k=0;k<R.count;k++){ let s = (((gone + all*k/R.count) % all) + all) % all, i = 0; while (s > len[i] && i < len.length - 1) s -= len[i++]; const p = L[i], r = L[(i + 1) % L.length], f = len[i] ? s/len[i] : 0, tx = (r[0] - p[0])/(len[i] || 1), ty = (r[1] - p[1])/(len[i] || 1), cx = p[0] + (r[0] - p[0])*f, cy = p[1] + (r[1] - p[1])*f;
+        for (let j=k*per;j<(k + 1)*per;j++){ const x = P[3*j]*R.rib[1], y = P[3*j + 1]*R.rib[0]; v.set(cx + x*tx + y*ty, cy + x*ty - y*tx, w0 + P[3*j + 2]*R.width).applyMatrix4(base); q.setXYZ(j, v.x, v.y, v.z); v.set(N[3*j]*tx + N[3*j + 1]*ty, N[3*j]*ty - N[3*j + 1]*tx, N[3*j + 2]).applyMatrix3(rot); nq.setXYZ(j, v.x, v.y, v.z); } }
+      q.needsUpdate = nq.needsUpdate = true; g.boundingSphere = g.boundingBox = null; };
+  }
+  // the room round a wire, a coil or a rod that its glow fills
+  function haze(sh){
+    const L = sh.pieces.map(p => p.k === 'tube' ? along(p.path, p.r*3.2, 10) : p.k === 'coil' ? (() => { const n = Math.ceil(p.turns*24), P = []; for (let i=0;i<=n;i++){ const a = p.turns*TA*i/n; P.push([p.r*Math.cos(a), p.r*Math.sin(a), p.w[0] + (p.w[1] - p.w[0])*i/n]); } return along(P, p.wire*3.2, 8); })() : p.k === 'turned' && sh.form === 'rod' ? along([[0, 0, Math.min(...p.loop.map(q => q[1]))], [0, 0, Math.max(...p.loop.map(q => q[1]))]], Math.max(...p.loop.map(q => q[0]))*2.6, 16) : null).filter(Boolean);
+    return L.length ? placedAt(mergeGeos(L), sh) : null;
+  }
+  return {stretch, thread, ribs, running, haze, geo(sh){
+    const walls = (sh.voids || []).filter(h => h.lining).map(lining).filter(Boolean); if (walls.length) return mergeGeos([body(sh)].concat(walls)); return body(sh); }};
+  function body(sh){
+    return placedAt(mergeGeos(sh.pieces.map(piece)), sh);
+  }
+  function placedAt(own, sh){
+    const at = M => { const g = own.clone(); g.applyMatrix4(new T.Matrix4().set(M[0], M[1], M[2], M[9], M[3], M[4], M[5], M[10], M[6], M[7], M[8], M[11], 0, 0, 0, 1)); return g; };
     return sh.places.length > 1 ? mergeGeos(sh.places.map(at)) : at(sh.places[0]);
-  }};
+  }
 })();

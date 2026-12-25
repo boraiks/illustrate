@@ -61,6 +61,11 @@ def free_pose(mv, v):
     return M, tuple(t[i] + s[i] * v for i in range(3))
 
 
+def shows(p, v):
+    """how much of a part shows at a moment of the clock: 1, or what its `fade` says"""
+    return place_of({"when": p["fade"]}, v) if p.get("fade") else 1.0
+
+
 FAR = 0.015
 
 
@@ -72,7 +77,7 @@ def moments(mv, most=24):
     """the values of its quantity at which a part is looked at to know its whole way: 1, or every moment that its motions name"""
     if "each" not in mv:
         return [1.0]
-    V = sorted({round(q[0], 4) for e in mv["each"] for q in e.get("when") or [[0.0], [0.5], [1.0]]} | {0.0, 1.0})
+    V = sorted({round(q[0], 4) for e in mv["each"] if not e.get("on") for q in e.get("when") or [[0.0], [0.5], [1.0]]} | {0.0, 1.0})
     V = sorted(set(V) | {round((a + b) / 2, 4) for a, b in zip(V, V[1:])})
     return V[:: len(V) // most + 1]
 
@@ -80,13 +85,14 @@ def moments(mv, most=24):
 def swept(mv):
     """where a part gets to that turns on and on: [pose], one for each twelfth of a turn, wherever its other motions take it"""
     out, L = [], mv.get("each") or []
-    if any("turns" in e for e in L):
+    round_ = lambda e: "turns" in e or e.get("on")      # (one that goes on from round to round gets everywhere as well)
+    if any(round_(e) for e in L):
         for v in moments(mv, 6):
             for i in range(1, 12):
                 P = STILL
                 for e in L:
-                    q = {k: x for k, x in e.items() if k not in ("when", "turns")}
-                    P = times(P, free_pose(dict(q, turn=30.0 * i), 1.0) if "turns" in e else free_pose(q, place_of(e, v)))
+                    q = {k: x for k, x in e.items() if k not in ("when", "turns", "on")}
+                    P = times(P, free_pose(dict(q, turn=30.0 * i), 1.0) if round_(e) else free_pose(q, place_of(e, v)))
                 out.append(P)
     return out
 
@@ -139,6 +145,12 @@ class Moves:
         return [k for k in self.mv if self.by[k] == self.by[pid]]
 
 
+def held(sh):
+    """the moving parts that hold the ends of a spring, a rod or a limb"""
+    e = sh.get("tied") or (sh.get("ends") if isinstance(sh.get("ends"), dict) else {})
+    return [e[k] for k in ("from", "to") if k in e] + (list(sh["riders"].values()) if sh.get("riders") else [])
+
+
 def attach(d, F, size=None):
     """tell every shape of a part that moves far enough (size: the machine's) which part it goes with"""
     import outline as OL
@@ -151,7 +163,7 @@ def attach(d, F, size=None):
             return None
         m = Moves(d, F)
         for p in [p for p in d["parts"] if p["id"] in m.mv]:
-            pts, ends = OL.sample_parts({"walls": d.get("walls"), "parts": [p]}, max(size / 40, 1e-3), 12, solid=True), [m.pose(p["id"], v) for v in moments(p["move"])]
+            pts, ends = OL.sample_parts({"walls": d.get("walls"), "parts": [p]}, max(size / 40, 1e-3), 12, solid=True), [m.pose(p["id"], v) if "each" not in p["move"] else free_pose({"each": [e for e in p["move"]["each"] if not e.get("on")]}, v) for v in moments(p["move"])]
             if max((math.dist(at(end, q[:3]), q[:3]) for end in ends for q in pts), default=0.0) < FAR * size:
                 del m.mv[p["id"]], m.v[p["id"]], m.by[p["id"]]
         if not m.mv:
@@ -161,7 +173,7 @@ def attach(d, F, size=None):
         for sh in p["shapes"]:
             if p["id"] in m.mv:
                 sh["_move"] = (m, p["id"])
-            if sh.get("ends") and any(k in m.mv for k in sh["ends"].values()):
+            if any(k in m.mv for k in held(sh)):
                 sh["_ends"] = m
             if sh.get("type") == "coil" and sh.get("squeeze") in m.mv:
                 sh["_drawn"] = (m, sh["squeeze"])

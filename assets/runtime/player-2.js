@@ -319,7 +319,9 @@ function lineWorld(){
 // is this hit in the part of a solid that the cut has taken away? (rays know nothing of clipping planes). Asked where whole
 // walls are clipped: in machines with a crank, in those whose size the build gives (DATA.extent), and wherever a plate is cut
 const CUT_WALLS = !!(MECH || DATA.extent || DATA.parts.some(p => (p.shapes || []).some(s => s.type === 'plate' && s.clip)));
-function cutAway(h){ const m = Array.isArray(h.object.material) ? h.object.material[0] : h.object.material; if (m && m.userData.windows){ const p = h.object.worldToLocal(h.point.clone()); return inWindow(m.userData.windows, p.y, Math.atan2(p.x, p.z)); } if (!CUT_WALLS) return false; const C = m && m.clippingPlanes, v = m && m.userData.voids; if (v){ const p = h.object.worldToLocal(h.point.clone()); return v.A.some((a, i) => { const b = v.B[i], d = new T.Vector3(b.x - a.x, b.y - a.y, b.z - a.z), t = p.clone().sub(a).dot(d)/d.dot(d); return !(b.w > 0.5 && (t < 0 || t > 1)) && p.distanceTo(d.multiplyScalar(clamp(t, 0, 1)).add(a)) < a.w; }); } return !!(C && C.length && C.every(q => q.distanceToPoint(h.point) < 1e-4)); }
+// a point in a hole through a solid: the twin of the shader's test
+function inHole(q, p){ const d = p.clone().sub(V3(...q.at)), a = V3(...q.axis), u = V3(...q.u), x = d.dot(u), y = d.dot(a.clone().cross(u)); return Math.abs(d.dot(a)) <= q.deep && (q.r ? x*x + y*y < q.r*q.r : Math.abs(x) < q.half[0] && Math.abs(y) < q.half[1]); }
+function cutAway(h){ const m = Array.isArray(h.object.material) ? h.object.material[0] : h.object.material; if (m && m.userData.windows){ const p = h.object.worldToLocal(h.point.clone()); return inWindow(m.userData.windows, p.y, Math.atan2(p.x, p.z)); } if (m && m.userData.holed){ const p = h.object.worldToLocal(h.point.clone()); if (m.userData.holed.some(q => inHole(q, p))) return true; } if (!CUT_WALLS) return false; const C = m && m.clippingPlanes, v = m && m.userData.voids; if (v){ const p = h.object.worldToLocal(h.point.clone()); return v.A.some((a, i) => { const b = v.B[i], d = new T.Vector3(b.x - a.x, b.y - a.y, b.z - a.z), t = p.clone().sub(a).dot(d)/d.dot(d); return !(b.w > 0.5 && (t < 0 || t > 1)) && p.distanceTo(d.multiplyScalar(clamp(t, 0, 1)).add(a)) < a.w; }); } return !!(C && C.length && C.every(q => q.distanceToPoint(h.point) < 1e-4)); }
 // where a point on a moving part is now, and where it is at the crank angle this view was planned for
 // (a point's fourth member names the body it is fixed to: one that the crank moves, or "move part", a part between two positions)
 const RIDERS = Object.values(DATA.routes || {}).some(R => R.at), moverOf = a => typeof a[3] === 'string' && a[3].startsWith('move ') ? MOVERS[a[3].slice(5)] : null;
@@ -330,11 +332,11 @@ const rideOf = (P, ends) => { if (!P) return null; const e = P[P.length-1], E = 
 // the line of a moving part's label goes with it: only its far end moves. Where parts follow different things (MANY), no plan knows
 // every place they can stand in together: a line that would run into something fades there
 const MANY = !!DATA.motion && !!DATA.motion.quantities && !!DATA.motion.quantities.play && new Set(Object.values(MOVERS).map(M0 => M0.mv.by)).size > 1;
-function rideLines(dt){ if (!(MECH || RIDERS) || !linesReady) return; const go = (P, a, l) => { P[P.length-1] = projW(mechPoint(a)); l.setAttribute('d', pathOf(P)); };
+function rideLines(dt){ if (!(MECH || RIDERS) || !linesReady) return; const go = (P, a, l) => { if (l.dataset.stop) return; P[P.length-1] = projW(mechPoint(a)); l.setAttribute('d', pathOf(P)); };
   LABELS.forEach(L => { if (L.ride && L.path) go(L.path, L.ride, L.line); }); NAMES.forEach(N => { if (N.paths) N.paths.forEach((P, k) => { if (N.rides && N.rides[k]) go(P, N.rides[k], N.lines[k]); }); });
   if (!RIDERS) return; BOXES.forEach(B => { if (B.ride && B.path) go(B.path, B.ride, B.line); }); if (LENS && LENS.ride && LENS.path()) LENS.rideTo(projW(mechPoint(LENS.ride)));
   // where a line would run into something, or its point is out of sight, it fades and comes back; nothing is led another way
-  let stray = false; const fade = (o, a, span, set, P) => { const M0 = a && moverOf(a), on = !M0 || (span ? M0.v > span[0] - 0.03 && M0.v < span[1] + 0.03 : linesFrom !== 'page' || !P || wayClear(P)) && (!M0 || !MANY || !P || wayClear(P)), was = o.fa ?? 1; o.fa = RM || dt === undefined ? (on ? 1 : 0) : clamp(was + (on ? 1 : -1)*dt/0.16, 0, 1); if (o.fa !== was) set(o.fa.toFixed(2)); if (!on) stray = true; };
+  let stray = false; const fade = (o, a, span, set, P) => { const M0 = a && moverOf(a), on = !M0 || (span ? M0.v > span[0] - 0.03 && M0.v < span[1] + 0.03 : linesFrom !== 'page' || !P || wayClear(P)) && (!M0 || !MANY || !P || wayClear(P)) && !(M0 && fadedOut(a[3].slice(5))), was = o.fa ?? 1; o.fa = RM || dt === undefined ? (on ? 1 : 0) : clamp(was + (on ? 1 : -1)*dt/0.16, 0, 1); if (o.fa !== was) set(o.fa.toFixed(2)); if (!on) stray = true; };
   LABELS.forEach(L => fade(L, L.ride, L.span, v => { L.line.style.opacity = v; }, L.path)); NAMES.forEach(N => (N.rides || []).forEach((a, k) => { N.fades = N.fades || []; fade(N.fades[k] = N.fades[k] || {}, a, N.spans && N.spans[k], v => { N.lines[k].style.opacity = v; }, N.paths && N.paths[k]); }));
   if (LENS) fade(LENS.fader, LENS.ride, LENS.span, v => LENS.fadeLine(v), LENS.path());
   // a part that has come to rest somewhere else than this view was planned for (a switch that jumped, a lever the reader moved): the lines are placed once more, as after a turn
@@ -418,7 +420,18 @@ function placeLines(){
   if (NAMES.length){ placeNames(world, LABELS.map(L => L.path).concat(LENS ? [LENS.path()] : [], BOXES.map(B => B.path))); showNames(); }
   placeMs.push(performance.now() - t0); if (placeMs.length > 400) placeMs.shift();
   linesReady = true; linesKey = LENS ? LENS.key() : '';
+  stopLines();
   if (RIDERS) rideLines();   // a line that is not right where its part stands now starts faded
+}
+// with the cutaway shut, the line to something inside ends where it comes to the case; it does not run on across it
+function stopLines(){
+  const shut = Object.keys(CUT_BOX).length && cutFrac < 0.02 && shellPick, all = LABELS.map(L => [L.line, L.path, L.id]).concat(...NAMES.map(N => (N.paths || []).map((P, k) => [N.lines[k], P, N.id])), LENS ? [[LENS.line, LENS.path(), null]] : []);
+  const skins = shut ? pickables.filter(o => o.visible && (o.userData.outer || o.userData.gone)) : [], at = new T.Vector2(), hit = p => { at.set((p[0] - VR.x)/VR.w*2 - 1, 1 - (p[1] - VR.y)/VR.h*2); ray.setFromCamera(at, camera); ray.near = 0; ray.far = Infinity; return ray.intersectObjects(skins, false).find(h => { const m = Array.isArray(h.object.material) ? h.object.material[0] : h.object.material; return !(m.userData.holed && cutAway(h)); }); };
+  all.forEach(([l, P, id]) => { if (!l || !P) return; delete l.dataset.stop; if (!shut) return;
+    const end = P[P.length-1], h = hit(end); if (!h || h.object.userData.part === id) return;
+    ray.intersectObjects(pickables.filter(o => o.visible && !skins.includes(o) && !(o.userData.air) && (id === null || o.userData.part === id)), false).some(q => q.distance < h.distance) || (() => {
+      for (let i=0;i<P.length-1;i++){ const a = P[i], b = P[i+1], on = t => [a[0] + (b[0] - a[0])*t, a[1] + (b[1] - a[1])*t]; for (let k=1;k<=14;k++) if (hit(on(k/14))){ let x = (k - 1)/14, y = k/14; for (let j=0;j<5;j++){ const m = (x + y)/2; if (hit(on(m))) y = m; else x = m; }
+        l.dataset.stop = '1'; l.setAttribute('d', pathOf(P.slice(0, i + 1).concat([on(y)]))); return; } } })(); });
 }
 // the twin of the build's rule: no line within the margin of any text, through the magnifier, or against another line
 function lineProblems(){

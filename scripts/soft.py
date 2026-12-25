@@ -70,7 +70,7 @@ def along(F, sh, step):
     was, a = None, math.radians(sh.get("roll", 0))
     for i, q in enumerate(out):
         c, t = q[0], _way(out, i)
-        o = _flat((c[0], 0.0, c[2]) if math.hypot(c[0], c[2]) > 1e-3 else was or (0.0, 0.0, 1.0), t, was)
+        o = _flat((0.0, 0.0, 1.0) if sh.get("_level") else (c[0], 0.0, c[2]) if math.hypot(c[0], c[2]) > 1e-3 else was or (0.0, 0.0, 1.0), t, was)
         if was and sum(x * y for x, y in zip(o, was)) < 0:
             o = tuple(-x for x in o)
         was = o
@@ -197,8 +197,8 @@ def check_limb(R, path, sh):
     if "roll" in sh and not is_num(sh["roll"]):
         R.err(path + "/roll", "roll is an angle in degrees", "It turns a flat limb about its own line.")
         return False
-    if "hugs" in sh and sh["hugs"] is not True:
-        R.err(path + "/hugs", "hugs is true: a flat limb that bends round the body it lies on", "Leave it out for a straight section.")
+    if "hugs" in sh and (sh["hugs"] is not True or sh.get("_level")):
+        R.err(path + "/hugs", "hugs is true: a flat limb that bends round the body it lies on, in a file described round one axis", "Leave it out for a straight section.")
         return False
     w = sh.get("swells")
     if w is not None:

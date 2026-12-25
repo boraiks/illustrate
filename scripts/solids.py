@@ -15,7 +15,7 @@ import soft as SF
 import tissue as TI
 import windows as WN
 
-SKIP = {"contents", "flame", "spray", "charge", "spark", "pool", "vessels", "hollow"}
+SKIP = {"contents", "flame", "spray", "charge", "spark", "pool", "vessels", "hollow", "units", "inlay"}
 TOUCH = 0.006      # solids must come this close, as a share of the machine's length (about 3 px on the page)
 RUN = 0.035        # a turning part may keep this much running clearance from what carries it
 

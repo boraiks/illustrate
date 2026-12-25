@@ -11,7 +11,7 @@ class LimbField {
     const ends = sh.path.map(q => { const a = pointOf(q); return eLocal(a[0], a[1], a[2]*D2R); });      // (cut up alike in both its shapes, so that a place in one is a place in the other)
     for (let i=0;i<n;i++){ const m = clamp(Math.ceil(ends[i].distanceTo(ends[i+1])/step), 3, 40); for (let j=0;j<m;j++) P.push(i + j/m); } P.push(n);
     let was = null; const a = (sh.roll || 0)*D2R;
-    this.C = P.map(u => { const c = curve.getPoint(u/n), t = curve.getTangent(u/n), o = V3(c.x, 0, c.z); if (o.length() < 1e-3) o.copy(was || V3(0, 0, 1)); o.normalize().addScaledVector(t, -o.dot(t)); if (o.length() < 0.15) o.copy(was || V3(1, 0, 0)).addScaledVector(t, -(was || V3(1, 0, 0)).dot(t)); o.normalize(); if (was && o.dot(was) < 0) o.negate(); was = o.clone();
+    this.C = P.map(u => { const c = curve.getPoint(u/n), t = curve.getTangent(u/n), o = sh._level ? V3(0, 0, 1) : V3(c.x, 0, c.z); if (o.length() < 1e-3) o.copy(was || V3(0, 0, 1)); o.normalize().addScaledVector(t, -o.dot(t)); if (o.length() < 0.15) o.copy(was || V3(1, 0, 0)).addScaledVector(t, -(was || V3(1, 0, 0)).dot(t)); o.normalize(); if (was && o.dot(was) < 0) o.negate(); was = o.clone();
       const x = V3().crossVectors(t, o), d = o.clone().multiplyScalar(Math.cos(a)).addScaledVector(x, -Math.sin(a)); return {c, t, r:limbAt(A, u), d:D ? limbAt(D, u) : 0, o:d, x:V3().crossVectors(t, d)}; });
     const S = []; for (let i=0;i<this.C.length-1;i++){ const p = this.C[i], q = this.C[i+1], v = q.c.clone().sub(p.c); S.push(p.c.x, p.c.y, p.c.z, v.x, v.y, v.z, 1/(v.lengthSq() || 1e-12), p.r, q.r - p.r, p.d, q.d - p.d, p.o.x, p.o.y, p.o.z, 0, 0); }
     this.S = new Float64Array(S); this.oval = !!D; const box = new T.Box3().setFromPoints(this.C.map(q => q.c)), m = box.getCenter(V3()); this.mx = m.x; this.my = m.y; this.mz = m.z; this.far = Math.max(...this.C.map(q => q.c.distanceTo(m) + Math.max(q.r, q.d)));
@@ -31,12 +31,14 @@ class LimbField {
 function unionAt(L, x, y, z, k){ let best = 1e9; for (let i=0;i<L.length;i++){ const q = L[i]; if (q.below(x, y, z) < best + k) best = best < 1e8 ? smin2(best, q.at(x, y, z), k) : q.at(x, y, z); } return best; }
 class BodyField {
   constructor(sh, host, on){
-    const size = Math.max(...sh.limbs.map(q => Math.max(...q.radius.flat()))), step = size/4, F = q => new LimbField(q, step, on); this.size = size; this.k = sh.blend ?? 0.25*size; this.host = host; this.limbs = sh.limbs.map(F);
+    const size = Math.max(...sh.limbs.map(q => Math.max(...q.radius.flat()))), step = sh._fine ? size/9 : size/4, F = q => new LimbField(q, step, on); this.size = size; this.k = sh.blend ?? 0.25*size; this.host = host; this.limbs = sh.limbs.map(F);
     this.hollows = (sh.hollows || []).map(h => ({name:h.name, limbs:h.limbs.map(F), beside:(h.beside || []).map(n => this.limbs[sh.limbs.findIndex(q => q.name === n)]), pillars:(h.pillars || []).map(F), ridges:h.ridges || [], cords:null}));
+    this.inlays = (sh.inlays || []).map(h => ({name:h.name, limbs:(h.limbs || []).map(F), inset:h.inset}));
+    if (sh._fine) this.ownEnds = true;
   }
   out(x, y, z){ return unionAt(this.limbs, x, y, z, this.k); }
   // inside of the flat ends of its limbs (above 0), or beyond one of them
-  kept(x, y, z){ let d = 1e9; for (const l of this.limbs) for (const e of l.flat){ const a = x - e[0], b = y - e[1], c = z - e[2]; if (a*a + b*b + c*c < 2*e[6]*e[6]) d = Math.min(d, -(a*e[3] + b*e[4] + c*e[5])); } return d; }
+  kept(x, y, z){ let d = 1e9; for (const l of this.limbs) for (const e of l.flat){ const a = x - e[0], b = y - e[1], c = z - e[2]; if (this.ownEnds && a*e[3] + b*e[4] + c*e[5] > 0 && this.limbs.some(o => o !== l && o.at(x, y, z) < l.at(x, y, z))) continue; if (a*a + b*b + c*c < 2*e[6]*e[6]) d = Math.min(d, -(a*e[3] + b*e[4] + c*e[5])); } return d; }
   skin(x, y, z){ return this.host ? Math.min(this.out(x, y, z), this.host.out(x, y, z)) : this.out(x, y, z); }
   hollow(h, x, y, z, plain){
     let d = unionAt(h.limbs, x, y, z, 0.3*this.k); if (d > 2*this.k) return d;
@@ -138,7 +140,7 @@ function bodyOf(name){
   if (BODIES[name]) return BODIES[name];
   const sh = BODY_OF[name], host = sh.over ? bodyOf(sh.over) : null, by = [...new Set([...(sh.by || []), ...(host ? host.by : [])])], F = {}, B = BODIES[name] = {sh, by, F};
   const field = q => new BodyField(sh, host ? host.F[q] || host.F[''] : null, q); F[''] = field(''); by.forEach(q => { F[q] = field(q); });
-  const F0 = F[''], size = F0.size, box = F0.limbs.flatMap(l => l.C.map(q => [q.c, Math.max(q.r, q.d)])), lo = ['x', 'y', 'z'].map(c => Math.min(...box.map(([p, r]) => p[c] - r))), hi = ['x', 'y', 'z'].map(c => Math.max(...box.map(([p, r]) => p[c] + r))), thin = L => Math.min(...L.map(q => Math.min(...q.radius.flat()))), fine = L => clamp(thin(L)/(sh.hollows && sh.hollows.length ? 1.9 : 1.5), EXTENT.R/38, EXTENT.R/26); B.lo = lo; B.hi = hi;
+  const F0 = F[''], size = F0.size, box = F0.limbs.flatMap(l => l.C.map(q => [q.c, Math.max(q.r, q.d)])), lo = ['x', 'y', 'z'].map(c => Math.min(...box.map(([p, r]) => p[c] - r))), hi = ['x', 'y', 'z'].map(c => Math.max(...box.map(([p, r]) => p[c] + r))), thin = L => Math.min(...L.map(q => Math.min(...q.radius.flat()))), wideAll = Math.max(...hi.map((h, k) => h - lo[k])), fine = L => clamp(thin(L)/(sh.hollows && sh.hollows.length ? 1.9 : 1.5), sh._fine ? Math.min(EXTENT.R/38, Math.max(EXTENT.R/110, wideAll/120)) : EXTENT.R/38, EXTENT.R/26); B.lo = lo; B.hi = hi;
   const ends = F0.limbs.some(l => l.flat.length), nh = F0.hollows.length, S = [], each = f => Object.fromEntries(by.map(q => [q, f(F[q])]));
   { const s = sheet((x, y, z) => F0.out(x, y, z), nh || ends || host ? (x, y, z) => { let d = ends ? F0.kept(x, y, z) : 1e9; if (host && d > 0) d = Math.min(d, F0.host.out(x, y, z)); return d > 0 && nh ? Math.min(d, F0.allHollows(x, y, z, true)) : d; } : null, F0.limbs, fine(sh.limbs), size, false); const L = f => host ? [...f.limbs, ...f.host.limbs] : f.limbs; s.ways = [L(F0), each(L)]; S.push(s); }
   F0.hollows.forEach((h, i) => { const s = sheet((x, y, z) => F0.hollow(h, x, y, z), (x, y, z) => { let d = -F0.out(x, y, z); if (ends) d = Math.min(d, F0.kept(x, y, z)); if (d > 0) F0.hollows.forEach((o, k) => { if (k !== i && d > 0) d = Math.min(d, F0.hollow(o, x, y, z, true)); }); return d; }, h.limbs, h.ridges.length ? EXTENT.R/45 : fine(sh.hollows[i].limbs), size, true), L = f => { const o = f.hollows[i]; return [...o.limbs, ...o.beside, ...o.pillars]; }; s.ways = [L(F0), each(L)];
@@ -228,13 +230,14 @@ function steps01(make, sh, name, g){
 }
 // draws the shapes of this file. True when it was one of them
 function buildBody(part, sh, X){
-  const {id, N, parent, C} = X, own = (g, m) => { const o = new T.Mesh(g, m); o.userData.part = id; o.userData.outer = !!C; o.userData.wall = true; o.userData.open = sh.clip; o.frustumCulled = false; parent.add(o); pickables.push(o); N.meshes.push(o); if (C) outerParts.add(id); return o; };
+  const {id, N, parent, C} = X, own = (g, m) => { const o = new T.Mesh(g, m); o.userData.part = id; o.userData.outer = !!C; o.userData.wall = true; o.userData.open = sh.clip; if (C && CUT_BOX[sh.clip]) o.userData.box = sh.clip; o.frustumCulled = false; parent.add(o); pickables.push(o); N.meshes.push(o); if (C) outerParts.add(id); return o; };
   const dress = (name, o) => { const m = M(id, name, Object.assign(C ? {clip:true, grain:FLAT_GRAIN[roleOf(name)]} : {}, o)); if (C){ m.clippingPlanes = C.planes; m.clipIntersection = true; C.mats.push(m); } return m; };
   if (sh.type === 'body'){
     const B = bodyOf(sh.name), look = roleOf(sh.material) === 'muscle' ? {slant:[Math.round(TAU*B.F[''].size/(0.2*GRAIN_UNIT())), 1.4/GRAIN_UNIT()]} : {}; own(B.sides[0], dress(sh.material, Object.assign({side:T.FrontSide}, look))); B.coats.forEach(([g, name]) => own(g, dress(name, {side:T.DoubleSide})));
-    if (C){ const walls = B.F[''].hollows.length ? {walls:wallMap(B), coats:[sh.lining, sh.skin]} : {}, m = own(B.all, dress(sh.material, Object.assign({side:T.BackSide}, walls))); vaneSets.push({build(cf){ m.visible = cf > 0; }}); }      // (shut, it has no cut face: seen through, its far side would show)
+    if (C){ const walls = B.F[''].hollows.length ? {walls:wallMap(B), coats:[sh.lining, sh.skin]} : {}, m = own(B.all, dress(sh.material, Object.assign({side:T.BackSide}, walls, sh.pattern ? {grain:INLAY_GRAIN[sh.pattern] || (sh.lining || sh.skin ? 'dots' : undefined)} : {}))); vaneSets.push({build(cf){ m.visible = cf > 0; }}); }      // (shut, it has no cut face: seen through, its far side would show)
     return true;
   }
+  if (sh.type === 'inlay'){ buildInlay(sh, X); return true; }
   if (sh.type === 'hollow'){ const B = bodyOf(sh.of), k = (B.sh.hollows || []).findIndex(h => h.name === sh.name), h = B.sh.hollows[k], R = h.ridges || [], F0 = B.F[''], cord = R.length ? R[0].material : null; own(B.sides[k + 1], dress(sh.material, Object.assign({side:T.FrontSide}, B.tinted[k + 1] && cord ? {tint:cord} : {})));
     R.filter(r => r.fine).forEach(r => { const o = own(flatGeo(tubesOf(F0.strands(F0.hollows[k], r).map(([P, w]) => [new T.CatmullRomCurve3(P).getPoints(9), [w, 0.6*w]]), 5)), dress(r.material)); o.userData.noInk = o.userData.fine = true; goesWith(B, F => [...F.hollows[k].limbs, ...F.hollows[k].beside, ...F.hollows[k].pillars], o.geometry, sh.name); });
     return true; }
@@ -250,7 +253,7 @@ function buildBody(part, sh, X){
 function goesWith(B, limbs, g, name){ if (!B.by.length) return; const P = g.attributes.position.array.slice(), keys = B.by.filter(q => limbs(B.F[q]).some(l => l.moves)); if (keys.length) morphs(g, {pos:P}, keys, () => { const to = carriedBy(limbs(B.F['']), Object.fromEntries(keys.map(q => [q, limbs(B.F[q])])), P); return Object.fromEntries(keys.map(q => [q, {pos:to[q]}])); }, name); }
 // what runs over a body, or over the wall of one of its hollows, lies on it and goes along with it
 function carriedOn(name, g){
-  const hole = HOLLOW_OF[name], B = bodyOf(hole || name), k = hole ? B.sh.hollows.findIndex(h => h.name === name) : -1, F0 = B.F[''], skin = hole ? (x, y, z) => -F0.hollow(F0.hollows[k], x, y, z) : (x, y, z) => F0.skin(x, y, z), q = g.attributes.position, a = q.array, e = 0.02*F0.size, cell = 0.08*F0.size, least = (hole ? 0.01 : 0.045)*F0.size, known = new Map();
+  const hole = HOLLOW_OF[name], B = bodyOf(hole || name), k = hole ? B.sh.hollows.findIndex(h => h.name === name) : -1, F0 = B.F[''], skin = hole ? (x, y, z) => -F0.hollow(F0.hollows[k], x, y, z) : (x, y, z) => F0.skin(x, y, z), q = g.attributes.position, a = q.array, e = 0.02*F0.size, cell = 0.08*F0.size, least = (B.sh._fine ? 0.006 : hole ? 0.01 : 0.045)*F0.size, known = new Map();
   for (let i=0;i<a.length;i+=3){ const X = a[i], Y = a[i+1], Z = a[i+2], id = Math.round(X/cell) + 512*(Math.round(Y/cell) + 512*Math.round(Z/cell)); let s = known.get(id); if (!s){ const v = skin(X, Y, Z), x = skin(X + e, Y, Z) - v, y = skin(X, Y + e, Z) - v, z = skin(X, Y, Z + e) - v, l = Math.sqrt(x*x + y*y + z*z) || 1; known.set(id, s = [v, x/l, y/l, z/l, X, Y, Z]); }
     const v = s[0] + (X - s[4])*s[1] + (Y - s[5])*s[2] + (Z - s[6])*s[3]; if (v < least){ a[i] += s[1]*(least - v); a[i+1] += s[2]*(least - v); a[i+2] += s[3]*(least - v); } } q.needsUpdate = true;      // (none of it sinks into the wall: it would show in the cut)
   goesWith(B, F => hole ? [...F.hollows[k].limbs, ...F.hollows[k].beside] : F.host ? [...F.limbs, ...F.host.limbs] : F.limbs, g, name);

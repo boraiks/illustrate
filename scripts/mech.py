@@ -425,7 +425,7 @@ def token(sh):
     """part of a cache key: the pose a moving shape was sampled in"""
     q, w = sh.get("_mech"), sh.get("_move") or sh.get("_drawn")
     if sh.get("_ends"):
-        return tuple(round(sh["_ends"].v.get(k, 0.0), 3) for k in sh["ends"].values())
+        return tuple(round(sh["_ends"].v.get(k, 0.0), 3) for k in MV.held(sh))
     return (round(q[0].theta, 2) if q else None, round(w[0].v[w[1]], 3)) if w else round(q[0].theta, 2) if q else None
 
 

@@ -6,7 +6,7 @@
    Each tissue has a grain of its own on its cut face: muscle its fibres, bone its sponge, fat its lobes, a coat its layers.
    aw: how far a point lies along the wall and across it, in the subject's units; aT: from 0 at one side of the wall to 1 at the
    other, below 0 in a body that is no wall */
-const GRAINS = {fibre:1, lamella:2, strata:3, lumens:4, lobes:5, sponge:6, bundles:7, dots:8};
+const GRAINS = {fibre:1, lamella:2, strata:3, lumens:4, lobes:5, sponge:6, bundles:7, dots:8, strands:9};
 const GRAIN_VS = 'attribute vec2 aw; attribute float aT; varying vec2 vW; varying float vT; void main(){ vW = aw; vT = aT; gl_Position = projectionMatrix*modelViewMatrix*vec4(position, 1.0); }';
 const GRAIN_FN = `uniform float unit;
 float h1(float n){ return fract(sin(n*12.9898)*43758.5453); }
@@ -35,6 +35,8 @@ vec3 grainOf(vec3 own, vec2 W, float T){
   vec3 v = cells(p/0.6); float f = fwidth(p.x/0.6)*pxr, rim = T < 0.0 ? 1.0 : smoothstep(0.08, 0.24, T)*(1.0 - smoothstep(0.76, 0.92, T)), hole = smoothstep(0.14, 0.14 + f, v.y)*rim*(1.0 - smoothstep(0.2, 0.45, f)); ta = 0.6*hole; tint = own*vec3(0.72, 0.5, 0.42); dark = 0.4*pen(abs(v.y - 0.14), f*1.2, 1.0)*rim;
   #elif GRAIN == 7
   vec3 v = cells(p/0.42); float f = fwidth(p.x/0.42)*pxr; pale = 0.65*(1.0 - smoothstep(0.05, 0.12, v.y)); dark = 0.5*pen(abs(v.y - 0.13), f*1.4, 1.0); vec3 u = cells(p/0.105 + 4.0); float f2 = fwidth(p.x/0.105)*pxr; dark += 0.3*pen(u.y, f2*1.4, 1.0)*step(0.14, v.y); ta = 0.2*v.z; tint = own*0.75;
+  #elif GRAIN == 9      // fine tubes side by side, the whole length of the piece
+  { float y = p.y/0.2, id = floor(y + 0.5), d = abs(fract(y + 0.5) - 0.5), f = fwidth(y)*pxr; dark = (0.42 + 0.34*h1(id))*pen(d, f, 1.0); float y2 = p.y/0.075 + 0.3*sin(p.x/1.7 + h1(floor(p.y/0.6))*6.0); dark += 0.22*pen(abs(fract(y2 + 0.5) - 0.5), fwidth(y2)*pxr, 0.8); ta = 0.22*h1(id + 4.0); tint = own*0.72; }
   #else
   vec3 v = cells(p/0.3); float f = fwidth(p.x/0.3)*pxr; dark = 0.4*(1.0 - smoothstep(0.1, 0.1 + f, v.x))*step(0.45, v.z)*(1.0 - smoothstep(0.2, 0.45, f));
   #endif
@@ -105,16 +107,16 @@ function scallopOf(sh, L){
 }
 /* ---------------- limbs: oval, in bundles, ending in a cut face or a tendon ---------------- */
 // the frame of a limb: its middle line, and at each place the way across (along the body's side) and the way out from the axis
-function limbFrames(curve, n, k, roll){
+function limbFrames(curve, n, k, roll, level){
   const F = []; let was = null; const a = (roll || 0)*D2R;
-  for (let i=0;i<=k;i++){ const u = i/k, c = curve.getPoint(u), t = curve.getTangent(u), o = V3(c.x, 0, c.z); if (o.length() < 1e-3) o.copy(was || V3(0, 0, 1)); o.normalize().addScaledVector(t, -o.dot(t)); if (o.length() < 0.15 && was) o.copy(was).addScaledVector(t, -was.dot(t)); if (o.length() < 1e-3) o.set(1, 0, 0).addScaledVector(t, -t.x); o.normalize(); if (was && o.dot(was) < 0) o.negate(); was = o.clone();
+  for (let i=0;i<=k;i++){ const u = i/k, c = curve.getPoint(u), t = curve.getTangent(u), o = level ? V3(0, 0, 1) : V3(c.x, 0, c.z); if (o.length() < 1e-3) o.copy(was || V3(0, 0, 1)); o.normalize().addScaledVector(t, -o.dot(t)); if (o.length() < 0.15 && was) o.copy(was).addScaledVector(t, -was.dot(t)); if (o.length() < 1e-3) o.set(1, 0, 0).addScaledVector(t, -t.x); o.normalize(); if (was && o.dot(was) < 0) o.negate(); was = o.clone();
     const x = V3().crossVectors(t, o); F.push({c, t, u:n*u, x:x.clone().multiplyScalar(Math.cos(a)).addScaledVector(o, Math.sin(a)), o:o.clone().multiplyScalar(Math.cos(a)).addScaledVector(x, -Math.sin(a))}); }
   return F;
 }
 const hash1 = n => { const x = Math.sin(n*12.9898)*43758.5453; return x - Math.floor(x); };
 // {body, ends}: the ends are flat cut faces, drawn with the tissue's own grain
 function limbShape(curve, sh){
-  const n = sh.path.length - 1, B = sh.bundles || 0, k = Math.max(48, n*12), m = Math.max(32, B*8), F = limbFrames(curve, n, k, sh.roll), hug = sh.hugs ? 0.5 : 0, A = sh.radii, D = sh.deeps || A, te = sh.tendon || [0, 1], pos = [], uv = [], idx = [], rows = [];
+  const n = sh.path.length - 1, B = sh.bundles || 0, k = Math.max(48, n*12), m = Math.max(32, B*8), F = limbFrames(curve, n, k, sh.roll, sh._level), hug = sh.hugs ? 0.5 : 0, A = sh.radii, D = sh.deeps || A, te = sh.tendon || [0, 1], pos = [], uv = [], idx = [], rows = [];
   const lobe = (th, v) => { if (!B) return 1; const soft = smooth(clamp((v - te[0])/0.12, 0, 1))*smooth(clamp((te[1] - v)/0.12, 0, 1)), g = 1 - Math.abs(Math.sin(B*th/2 + 0.25*Math.sin(3*th))); return 1 - (0.03 + 0.15*soft)*g*g*g; };
   const ring = (f, a, d, v, shift) => { rows.push(pos.length/3); for (let j=0;j<=m;j++){ const th = j/m*TAU, w = lobe(th, v), x = a*Math.cos(th)*w, y = d*Math.sin(th)*w - hug*x*x/Math.max(a, Math.hypot(f.c.x, f.c.z)); pos.push(f.c.x + f.x.x*x + f.o.x*y + f.t.x*shift, f.c.y + f.x.y*x + f.o.y*y + f.t.y*shift, f.c.z + f.x.z*x + f.o.z*y + f.t.z*shift); uv.push(j/m, v); } };
   const cut = (sh.ends || ['round', 'round']).map(e => e === 'cut'), dome = 5, a0 = A[0], d0 = D[0], a1 = A[n], d1 = D[n];
@@ -130,7 +132,7 @@ function limbShape(curve, sh){
 }
 // a bundle of round cords side by side (the fibres of a nerve): each follows the limb's line at its own place in the section
 function cordsGeo(curve, sh){
-  const n = sh.path.length - 1, N = sh.bundles, k = Math.max(28, n*8), m = 9, F = limbFrames(curve, n, k, sh.roll), A = sh.radii, D = sh.deeps || A, w = 0.94/Math.sqrt(N), pos = [], idx = [];
+  const n = sh.path.length - 1, N = sh.bundles, k = Math.max(28, n*8), m = 9, F = limbFrames(curve, n, k, sh.roll, sh._level), A = sh.radii, D = sh.deeps || A, w = 0.94/Math.sqrt(N), pos = [], idx = [];
   for (let q=0;q<N;q++){ const rr = N === 1 ? 0 : (1 - w)*Math.sqrt((q + 0.2)/(N - 0.8)), th = q*2.3999632 + 0.4, long = 0.6*hash1(q + 1), row0 = pos.length/3; let rows = 0;
     const ring = (f, r, shift) => { const a = limbAt(A, f.u), d = limbAt(D, f.u), sw = th + 0.35*Math.sin(f.u*1.3 + q), x0 = rr*a*Math.cos(sw), y0 = rr*d*Math.sin(sw); for (let j=0;j<m;j++){ const e = j/m*TAU, x = x0 + r*w*1.12*a*Math.cos(e), y = y0 + r*w*1.12*d*Math.sin(e); pos.push(f.c.x + f.x.x*x + f.o.x*y + f.t.x*shift, f.c.y + f.x.y*x + f.o.y*y + f.t.y*shift, f.c.z + f.x.z*x + f.o.z*y + f.t.z*shift); } rows++; };
     const e0 = w*A[0], e1 = w*A[n]; [[0.03, 0.5], [0.7, 0.35]].forEach(([r, s]) => ring(F[0], r, -s*e0)); F.forEach(f => ring(f, 1, 0)); const L = long*A[n]*(sh.ends && sh.ends[1] === 'cut' ? 1 : 0); [[1, 0], [0.7, 0.35], [0.03, 0.5]].forEach(([r, s]) => ring(F[k], r, L + s*e1));
@@ -177,9 +179,9 @@ function buildTissue(part, sh, X){
     const L = limbShape(curve, sh), m = put(L.body, sh.material), big = sh.swells ? limbShape(curve, Object.assign({}, sh, {radii:sh.swells.radii, deeps:sh.swells.deeps})) : null, both = (g, to) => morphs(g, {pos:g.attributes.position.array.slice(), nor:g.attributes.normal.array.slice()}, [sh.swells.by], () => ({[sh.swells.by]:{pos:to.attributes.position.array, nor:to.attributes.normal.array}}), sh.name), look = {c:(ROLES[role] || {}).cap || LOOK.cut.color, grain:role === 'muscle' ? 'bundles' : GRAIN_OF[role]};
     if (big) both(L.body, big.body); L.ends.forEach((g, k) => { if (big) both(g, big.ends[k]); const o = new T.Mesh(g, capOf(id, look)); o.userData.part = id; parent.add(o); pickables.push(o); N.meshes.push(o); }); return true;
   }
-  if (sh.type === 'vessels'){
+  if (sh.type === 'vessels' || sh.type === 'units'){
     const bold = 0.24*GRAIN_UNIT(), wide = sh.lines.map(L => Math.max(...L.map(p => p[3])) >= bold);
-    [wide, wide.map(w => !w)].forEach((only, thin) => { if (!only.some(Boolean)) return; const m = put(vesselGeo(sh.lines, only), sh.material); m.userData.wall = true; if (thin) fine(m); if (BODY_OF[sh.on] || HOLLOW_OF[sh.on]){ m.userData.open = sh.clip; carriedOn(sh.on, m.geometry); } if (!sh.swells) return;      // on a wall that swells they go along with it
+    [wide, wide.map(w => !w)].forEach((only, thin) => { if (!only.some(Boolean)) return; const m = put(vesselGeo(sh.lines, only), sh.material); m.userData.wall = true; if (thin) fine(m); if (sh._face || sh.type === 'units'){ onFace(m); goesWith(bodyOf(sh.on), F => F.limbs, m.geometry, sh.name); } else if (BODY_OF[sh.on] || HOLLOW_OF[sh.on]){ m.userData.open = sh.clip; if (CUT_BOX[sh.clip]) m.userData.box = sh.clip; carriedOn(sh.on, m.geometry); } if (!sh.swells) return;      // on a wall that swells they go along with it
       m.frustumCulled = false; lerped(m.geometry, vesselGeo(sh.swells.lines, only), sh); });
     return true;
   }

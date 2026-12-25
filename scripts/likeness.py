@@ -30,17 +30,19 @@ def check(V, R, d, draft):
     """`likeness` as written"""
     k = d.get("likeness")
     if k is None:
-        if d.get("starter") == "organ" and not draft:
-            R.err("likeness", "the page does not say what this organ is known by", "Look at a section drawing of the real one and write \"likeness\": {\"knownBy\": [parts or shapes], \"proportions\": [...]} (py scripts/start.py --table likeness proportion).")
+        if d.get("starter") in ("organ", "solid-organ", "joint") and not draft:
+            R.err("likeness", "the page does not say what this organ is known by", "Look at a section drawing of the real one and write \"likeness\": {\"knownBy\": [parts or shapes], %s} (py scripts/start.py --table likeness%s)." % (("\"size\": [width, height, depth]", "") if d.get("space") else ("\"proportions\": [...]", " proportion")))
         return
     if not isinstance(k, dict):
         R.err("likeness", "likeness is an object {knownBy, proportions}", "See reference/spec.md, Likeness.")
         return
-    if not V.check_keys(R, "likeness", k, {"knownBy", "proportions", "size"}, {"knownBy"} if d.get("space") else {"knownBy", "proportions"}):
+    if not V.check_keys(R, "likeness", k, {"knownBy", "proportions", "size", "of"}, {"knownBy"} if d.get("space") else {"knownBy", "proportions"}):
         return
     if "size" in k and not (d.get("space") and isinstance(k["size"], list) and len(k["size"]) == 3 and all(is_num(v) and v > 0 for v in k["size"])):
         R.err("likeness/size", "size is the real thing's [x, y, z]: how wide, how high and how deep it is as it is drawn", "In any unit: only the shares count. It belongs to a file with \"space\": \"xyz\".")
     have, K, P = pieces(d), k["knownBy"], k.get("proportions")
+    if "of" in k and (k["of"] not in have if isinstance(k["of"], str) else True):
+        R.err("likeness/of", "no part or shape is called %r" % (k["of"],), "Name the piece whose width, height and depth `size` gives: the body of the organ without its vessels.")
     if not isinstance(K, list) or not 3 <= len(K) <= 8 or not all(isinstance(x, str) for x in K):
         R.err("likeness/knownBy", "knownBy lists 3 to 8 parts or shapes", "Name what a reader of anatomy or of machines would look for first.")
     else:
@@ -94,7 +96,9 @@ def shares(R, d):
     real = (d.get("likeness") or {}).get("size")
     if not real:
         return
-    pts = OL.sample_parts({"walls": d.get("walls"), "parts": [dict(p, shapes=[sh for sh in p["shapes"] if not sh.get("loose")]) for p in d["parts"]]}, 0.5, 24)
+    of = (d.get("likeness") or {}).get("of")
+    mine = {id(sh) for sh in pieces(d)[of][1]} if of else None
+    pts = OL.sample_parts({"walls": d.get("walls"), "parts": [dict(p, shapes=[sh for sh in p["shapes"] if not sh.get("loose") and (mine is None or id(sh) in mine)]) for p in d["parts"]]}, 0.5, 24)
     if d.get("_lean"):      # measured as it is written, not as it slants
         a = math.radians(-d["_lean"])
         pts = [(q[0] * math.cos(a) - q[1] * math.sin(a), q[0] * math.sin(a) + q[1] * math.cos(a), q[2], q[3]) for q in pts]
@@ -111,7 +115,7 @@ def shares(R, d):
         return
     word = (("too wide", "too narrow"), ("too tall", "too low"), ("too deep", "too shallow"))[k][off[k] < 1]
     (R.err if abs(math.log(off[k])) > math.log(1.4) else R.warn)("likeness/size", "it is %s: %s (width : height : depth)" % (word, say),
-        "Its %s should be about %.3g, now it is %.3g; '%s' and '%s' reach furthest that way." % (("width", "height", "depth")[k], real[k] * mid, drawn[k], ends[k][0][3], ends[k][1][3]))
+        "Its %s should be about %.3g, now it is %.3g; '%s' and '%s' reach furthest that way.%s" % (("width", "height", "depth")[k], real[k] * mid, drawn[k], ends[k][0][3], ends[k][1][3], "" if of or not BD.KNOWN else " If the size is that of the organ without its vessels, name its body: \"of\": \"%s\"." % next(iter(BD.KNOWN))))
 
 
 def measure(R, d):
@@ -142,5 +146,5 @@ def seen(V, R, d, center, dist, off, sight):
     for i, x in enumerate(K):
         n = {"part": have[x][0]} if any(p["id"] == x for p in d["parts"]) else {"part": have[x][0], "shape": x}
         if not NM.targets(V, d, n, eye, base, cuts)[0][0]:
-            (R.warn if d.get("_free") else R.err)("likeness/knownBy/%d" % i, "'%s' cannot be seen on the opening page: %s" % (x, sight.hider(d, n["part"], n.get("shape"), base, cuts) if d.get("_free") and sight.hider(d, n["part"], n.get("shape"), base, cuts) else "something stands before it, or the cut has taken it away"),
-                  "Cut open what stands before it, or name what the reader does see." if d.get("_free") else "Open the layer before it wider, give it a narrower cut layer of its own so that more of it stays, or name what the reader does see.")
+            (R.warn if d.get("_free") else R.err)("likeness/knownBy/%d" % i, "'%s' cannot be seen on the opening page: %s" % (x, sight.hider(d, n["part"], n.get("shape"), base, cuts) or "something stands before it, or the cut has taken it away"),
+                  "Cut open what stands before it%s, or name what the reader does see." % (" (a body hides what lies in its solid wall: give it a hollow there)" if BD.KNOWN else "") if d.get("_free") else "Open the layer before it wider, give it a narrower cut layer of its own so that more of it stays, or name what the reader does see.")

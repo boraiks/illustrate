@@ -87,6 +87,7 @@ const ROLES = {
   'black':{c:'#8f8a80', val:0.46, off:0.0, env:0.16, gloss:0.45, spec:0.3},
   'graphite':{c:'#b5b1a8', val:0.62, off:0.02, env:0.2, gloss:0.45, spec:0.3},
   'leather':{c:'#857c72', val:0.44, off:0.02, env:0.04, gloss:0.18, spec:0.08, tex:[0.7, 0.7]},
+  'steel':{c:'#dddbd0', val:0.42, off:0.42, env:0.25, gloss:0.65, spec:0.6},      // plain bright steel, grey and not blue, on flat faces too
   'chrome':{c:'#f2f3f5', val:0.95, off:0.04, env:0.55, gloss:0.95, spec:1.0},
   'circuit-board':{c:'#6fae7a', val:0.8, off:0.06, env:0.2, gloss:0.5, spec:0.3},
   // metals and other materials of everyday things
@@ -110,7 +111,7 @@ const ROLES = {
   'room-green':{c:'#a9c8ae', val:0.95, off:0.12, env:0.22, gloss:0.3, spec:0.15},
   'room-blue':{c:'#9db9dc', val:0.95, off:0.12, env:0.24, gloss:0.3, spec:0.15},
   'forged':{c:'#c4957a', val:0.86, off:0.16, env:0.5, gloss:0.5, spec:0.4},
-  'bread':{c:'#f3e2bf', val:0.95, off:0.17, env:0.1, gloss:0.15, spec:0.04},
+  'bread':{c:'#fbeac4', val:0.2, off:0.8, env:0.05, gloss:0.15, spec:0.04},      // it stays pale where it turns from the light
   'toast':{c:'#d6a062', val:0.95, off:0.17, env:0.1, gloss:0.15, spec:0.05},
   'oil':{c:'#d08f45', val:0.92, off:0.12, env:0.5, gloss:0.7, spec:0.5},
   'mica':{c:'#f2e8cf', val:0.98, off:0.08, env:0.35, gloss:0.4, spec:0.25},
@@ -502,7 +503,11 @@ ${ifWhite(`  float marks = clamp(val/plainVal, 0.0, 1.0);   // ribs, rivets, slo
   col += vec3(0.55, 0.16, 0.02) * glow * warm * gR * gS;
   // a heating element glows red hot as a whole, keeping its form shading lightly
   float eA = emit * clamp(glow/0.4, 0.0, 1.0);
+  #ifdef EMBER
+  col = mix(col, mix(vec3(0.86, 0.07, 0.01), vec3(1.0, 0.36, 0.07), smoothstep(0.3, 1.0, val)), eA);
+  #else
   col = mix(col, mix(vec3(0.97, 0.30, 0.04), vec3(1.0, 0.86, 0.42), smoothstep(0.1, 0.95, val)), eA);
+  #endif
 ${ifWhite(`  vec3 sheet = mix(vec3(0.835, 0.85, 0.895), vec3(1.0), smoothstep(-0.6, 0.3, dot(n, L)))*(1.0 - 0.1*pow(1.0 - ndv, 3.0))*mix(0.5, 1.0, marks);
   col = mix(col, sheet, white*(1.0 - 0.8*eA));
 `)}  #ifdef SEAMS
@@ -535,6 +540,7 @@ function metal(id, sp, o){
   };
   let shared = null; const defines = {}; if (o.blade) defines.BLADE = ''; if (sp.seams) defines.SEAMS = ''; if (sp.ribs) defines.RIBS = ''; if (sp.rivets) defines.RIVETS = ''; if (sp.tex) defines.TEX = '';
   if (o.bores && o.bores.length){ defines.BORE = o.bores.length; u.bore = {value:o.bores.map(b => new T.Vector4(...b))}; }
+  if (o.ember && sp.emit) defines.EMBER = '';
   if (o.cuts){ defines.HOLED = o.cuts.length; Object.assign(u, holeUniforms(o.cuts)); }
   if (o.vents){ const v = o.vents; defines.SLOTS = ''; u.slotA = {value:new T.Vector4(v.phi[0]*D2R, v.phi[1]*D2R, v.s[0], v.s[1])}; u.slotB = {value:new T.Vector3(v.count || 5, v.open ?? 0.5, v.run === 'axial' ? 1 : 0)}; }
   if (o.windows){ const W = o.windows; defines.WIN_N = W.pts.length; defines.WIN_C = W.list.length; u.winP = {value:W.pts}; u.winI = {value:W.idx}; u.winB = {value:W.box}; u.winO = W.open; u.winT = {value:W.table()}; u.winM = {value:W.map}; u.winCol = {value:CUTC.clone()}; }
@@ -1299,7 +1305,7 @@ function buildShape(part, sh){
   const phiSpan = g => { g.computeBoundingBox(); const p = g.attributes.position, A = []; for (let i=0;i<p.count;i++) if (Math.hypot(p.getX(i), p.getZ(i)) > 1e-4) A.push(Math.atan2(p.getX(i), p.getZ(i))); if (!A.length) return [0, 0]; const m = Math.atan2(A.reduce((s, a) => s + Math.sin(a), 0), A.reduce((s, a) => s + Math.cos(a), 0)); return [m, Math.max(...A.map(a => Math.abs(angDiff(a, m))))]; };
   const mats = {};
   function mat(name){
-    if (!mats[name]){ const m = sh.type === 'solid' ? M(id, name, Object.assign({flat:sh.pieces.every(p => p.k === 'box' || p.k === 'plan' || p.k === 'shell')}, sh.voids ? {cuts:sh.voids} : {}, sh.clip ? {clip:true, grain:FLAT_GRAIN[roleOf(name)]} : {})) : M(id, name, sh.clip || sh.bundles ? Object.assign(sh.clip ? {clip:true, grain:FLAT_GRAIN[roleOf(name)]} : {}, sh.bundles && roleOf(name) === 'muscle' ? {fibre:[Math.max(40, sh.bundles*7), ...(sh.tendon || [-1, 2]), 1]} : {}) : undefined); if (sh.clip){ m.clippingPlanes = C.planes; m.clipIntersection = true; } if (fades) C.mats.push(m); mats[name] = m; }
+    if (!mats[name]){ const m = sh.type === 'solid' ? M(id, name, Object.assign({ember:true, flat:sh.pieces.every(p => p.k === 'box' || p.k === 'plan' || p.k === 'shell')}, sh.voids ? {cuts:sh.voids} : {}, sh.clip ? {clip:true, grain:FLAT_GRAIN[roleOf(name)]} : {})) : M(id, name, sh.clip || sh.bundles ? Object.assign(sh.clip ? {clip:true, grain:FLAT_GRAIN[roleOf(name)]} : {}, sh.bundles && roleOf(name) === 'muscle' ? {fibre:[Math.max(40, sh.bundles*7), ...(sh.tendon || [-1, 2]), 1]} : {}) : undefined); if (sh.clip){ m.clippingPlanes = C.planes; m.clipIntersection = true; } if (fades) C.mats.push(m); mats[name] = m; }
     return mats[name];
   }
   const ePt = p => { const q = pointOf(p); return eLocal(q[0], q[1], q[2]*D2R); };
@@ -1328,11 +1334,15 @@ function buildShape(part, sh){
     return g;
   }
   if (sh.type === 'solid'){ const m = put(SOLID.geo(sh), sh.material); if (sh.clip) m.userData.box = sh.clip;
+    const hot = ROLES[roleOf(sh.material)], haze = hot && hot.emit && SOLID.haze(sh);
+    if (haze){ const A = {type:'aura', sh:{by:GLOW.by}, m:glowMat('#ff2a08', '#ff5a1c', 0.5)}; A.mesh = new T.Mesh(haze, A.m); A.mesh.userData.part = id; A.mesh.userData.noInk = true; A.mesh.renderOrder = 1; parent.add(A.mesh); glows.push(A); N.glows.push(A); }      // a soft red haze round a glowing wire
     if (sh.ends){ const set = SOLID.stretch(sh, m, k => MOVERS[k].g.matrix); new Set(Object.values(sh.ends)).forEach(k => MOVERS[k].each.push(set)); }
+    if (sh.riders){ const set = SOLID.thread(sh, m, k => MOVERS[k].g.matrix); new Set(Object.values(sh.riders)).forEach(k => MOVERS[k].each.push(set)); }
+    if (sh.runs){ const r = put(SOLID.ribs(sh), sh.material), set = SOLID.running(sh, r, () => MOVERS[sh.runs.on].g.matrix); if (sh.clip) r.userData.box = sh.clip; MOVERS[sh.runs.on].each.push(set); set(); }
     if (sh.with){ const q = m.geometry.attributes.position, c = V3(); let hit = false; for (let i=0;i<q.count && !hit;i++) hit = inBox(CUT_BOX[sh.with], c.fromBufferAttribute(q, i)); m.userData.gone = hit; if (hit) vaneSets.push({build(cf){ m.visible = cf < 0.02; }}); }
     return; }
-  if ((sh.type === 'body' || sh.type === 'hollow' || sh.type === 'valve') && buildBody(part, sh, {id, N, parent, C})) return;
-  if (sh.type === 'vessels' || sh.type === 'folds' || sh.type === 'threads' || sh.type === 'tube' && (sh.bundles || sh.swells || sh.deeps && !sh.bore)){ buildTissue(part, sh, {id, N, put, mat, parent, C}); return; }
+  if ((sh.type === 'body' || sh.type === 'hollow' || sh.type === 'valve' || sh.type === 'inlay') && buildBody(part, sh, {id, N, parent, C})) return;
+  if (sh.type === 'vessels' || sh.type === 'units' || sh.type === 'folds' || sh.type === 'threads' || sh.type === 'tube' && (sh.bundles || sh.swells || sh.deeps && !sh.bore)){ buildTissue(part, sh, {id, N, put, mat, parent, C}); return; }
   if (sh.type === 'array'){
     const n = sh.count, from = sh.from ?? 0, to = sh.to ?? 360, phase = sh.phase || 0, angle = k => (from + (to - from)*(k + phase)/n);
     if (sh.shapes.length === 1 && !sh.merge){
@@ -1569,17 +1579,25 @@ function updateMovers(dt){
   Object.values(MOVERS).forEach(M0 => {
     const mv = M0.mv, t = clamp(qInput(mv.by), 0, 1);
     const v0 = M0.v, K = QDEF[mv.by], own = !!K && (!!mv.each && K.type === 'clock' || K.type === 'table' && K.of === 'play');      // (timed by the clock itself: nothing runs back through the round when it begins again, and parts that touch stay together)
+    if (mv.each && !SWEEP && !HOLD && v0 - t > 0.5) mv.each.forEach(e => { if (e.on) e.base = ((e.base || 0) + partWay(e, 1) - partWay(e, 0)) % (360/Math.abs(e.turn)); });      // (a wheel goes on from where it stood when the round begins again)
     M0.v = M0.v < 0 || RM || own ? t : M0.v + (t - M0.v)*(1 - Math.exp(-dt/0.07)); M0.calm = v0 < 0 || dt <= 0 || apart(mv, M0.v, v0)/dt < 0.15;
-    if (mv.each && !RM && dt > 0) mv.each.forEach(e => { if (e.turns) e.gone = ((e.gone || 0) + e.turns*partWay(e, M0.v)*dt) % 1; });
+    if (mv.each && !RM && dt > 0) mv.each.forEach(e => { if (e.turns) e.gone = AT !== null && AT > 0 && !e.when && QDEF.play ? (e.turns*QDEF.play.seconds*AT) % 1 : ((e.gone || 0) + (AT !== null ? 0 : e.turns*partWay(e, M0.v)*dt)) % 1; });      // (a picture of one moment shows it as far round as it would be then)
     M0.g.matrix.copy(moverPose(mv, M0.v)); M0.g.matrixWorldNeedsUpdate = true; M0.each.forEach(f => f(M0.v));
   });
 }
+// a part that fades away in the course of the round (parts[].fade: [moment, how much of it shows])
+const FADES = DATA.parts.filter(p => p.fade).map(p => ({id:p.id, T:p.fade, was:1, list:null})), fadedOut = id => FADES.some(F => F.id === id && F.was < 0.5);
+function fadeParts(){ FADES.forEach(F => {
+  const a = clamp(interp(F.T, Q.play || 0), 0, 1); if (Math.abs(a - F.was) < 0.004) return; F.was = a;
+  if (!F.list){ F.list = []; engine.traverse(o => { if (o.isMesh && o.userData.part === F.id && !o.userData.outer && !o.userData.gone) F.list.push(o); }); }
+  const off = a < 0.5; if (F.off !== off){ F.off = off; NAMES.forEach(N => { if (N.id === F.id) N.el.style.visibility = off ? 'hidden' : ''; }); LABELS.forEach(L => { if (L.id === F.id) L.el.style.opacity = off ? '0.35' : ''; }); }
+  F.list.forEach(o => { o.visible = a > 0.02; (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => { if (m.userData.clear) return; m.opacity = a; m.transparent = true; m.depthWrite = a > 0.4; }); }); }); }
 // how far one motion of a part has gone when what it follows stands at v; and how far apart a part is at two such values
 function partWay(e, v){ return e.when ? interp(e.when, v) : v; }
-function apart(mv, a, b){ return mv.each ? Math.max(0, ...mv.each.map(e => e.turns ? 0 : Math.abs(partWay(e, a) - partWay(e, b)))) : Math.abs(a - b); }
+function apart(mv, a, b){ return mv.each ? Math.max(0, ...mv.each.map(e => e.turns || e.on ? 0 : Math.abs(partWay(e, a) - partWay(e, b)))) : Math.abs(a - b); }
 // where a moving part is at v (0 one position, 1 the other), in the machine's own frame
 function moverPose(mv, v){
-  if (mv.each){ const m = new T.Matrix4(); mv.each.forEach(e => m.multiply(e.turns ? moverPose({turn:360, line:e.line}, e.gone || 0) : moverPose({turn:e.turn, line:e.line, way:e.way || [0, 0, 0]}, partWay(e, v)))); return m; }      // several motions of one part, the outermost first
+  if (mv.each){ const m = new T.Matrix4(); mv.each.forEach(e => m.multiply(e.turns ? moverPose({turn:360, line:e.line}, e.gone || 0) : moverPose({turn:e.turn, line:e.line, way:e.way || [0, 0, 0]}, partWay(e, v) + (e.base || 0)))); return m; }      // several motions of one part, the outermost first
   if (mv.line || mv.way){      // placed by x, y and z: a turn about any line, then a shift any way
     const m = new T.Matrix4(); if (mv.turn){ const [o, a] = mv.line; m.makeTranslation(o[0], o[1], o[2]).multiply(new T.Matrix4().makeRotationAxis(V3(a[0], a[1], a[2]), mv.turn*D2R*v)).multiply(new T.Matrix4().makeTranslation(-o[0], -o[1], -o[2])); }
     return mv.way ? m.premultiply(new T.Matrix4().makeTranslation(mv.way[0]*v, mv.way[1]*v, mv.way[2]*v)) : m; }
@@ -1590,6 +1608,7 @@ function moverPose(mv, v){
   return m;
 }
 DATA.parts.forEach(part => { P(part.id); (part.shapes || []).forEach(sh => buildShape(part, sh)); });
+DATA.parts.forEach(part => (part.shapes || []).forEach(sh => { if (sh.tied) tieLimb(sh, NAMED[sh.name].meshes); }));
 engine.traverse(o => { const ms = Array.isArray(o.material) ? o.material : [o.material];
   if (o.isMesh && ms.some(m => m && m.userData && m.userData.glass)){ o.userData.noInk = true; o.renderOrder = 2; const p = parts[o.userData.part]; if (p){ p.capMat.color.set('#c6e4f6'); } } });
 // an air passage the reader can point at: an invisible turned volume between two walls
@@ -1710,7 +1729,7 @@ function motionStep(dt){
     });
     ev.on = on;
   });
-  updateMovers(dt); SWELLS.forEach(w => w.set(qInput(w.by)));
+  updateMovers(dt); if (FADES.length) fadeParts(); SWELLS.forEach(w => w.set(qInput(w.by)));
   if (MECH) crankOn(dt);
   Object.values(SPOOLS).forEach(S => {
     if (S.linked) return;

@@ -5,8 +5,11 @@ place of its own, and all other points of the file are written in the machine's 
 and the checks work on them as on any other shape. The page draws the same pieces (assets/runtime/solid.js, the twin of what is
 measured here). Python standard library only."""
 import math
+import sys
 
 import expand as EX
+import gearing as GE
+import joint as JT
 import moves as MV
 import soft as SF
 import solids as SO
@@ -14,16 +17,17 @@ import solids as SO
 NAMED = {"right": (1.0, 0.0, 0.0), "left": (-1.0, 0.0, 0.0), "up": (0.0, 1.0, 0.0), "down": (0.0, -1.0, 0.0), "front": (0.0, 0.0, 1.0), "back": (0.0, 0.0, -1.0)}
 FORMS = {"box": ({"at", "size", "round", "wall", "open", "holes"}, {"at", "size"}),
          "plan": ({"at", "outline", "depth", "holes", "round", "curved", "bevel", "wall", "open"}, {"at", "outline", "depth"}),
-         "turned": ({"at", "profile", "curved"}, {"at", "profile"}),
-         "rod": ({"from", "to", "radius", "bore", "ends"}, {"from", "to", "radius"}),
+         "turned": ({"at", "profile", "curved", "holes"}, {"at", "profile"}),
+         "rod": ({"from", "to", "radius", "bore", "ends", "holes"}, {"from", "to", "radius"}),
          "tube": ({"path", "radius", "bore", "bend"}, {"path", "radius"}),
          "lens": ({"at", "radius", "edge", "front", "back"}, {"at", "radius", "edge"}),
          "spring": ({"from", "to", "radius", "turns", "wire", "ends"}, {"from", "to", "radius", "turns", "wire"}),
-         "ball": ({"at", "radius"}, {"at", "radius"}),
+         "ball": ({"at", "radius", "holes"}, {"at", "radius"}),
+         "belt": ({"around", "width", "thick"}, {"around", "width"}),
          "iris": ({"at", "radius", "opening", "blades", "depth"}, {"at", "radius", "opening", "blades"}),
          "gear": ({"at", "teeth", "radius", "tooth", "depth", "bore"}, {"at", "teeth", "radius", "depth"})}
 SHARED = {"type", "form", "name", "material", "toward", "spin", "cut", "with", "repeat", "mirror", "loose"}
-FACES_ON = {"box": "front", "plan": "front", "turned": "up", "lens": "left", "gear": "front", "ball": "up", "iris": "left"}      # toward, when it is not said
+FACES_ON = {"box": "front", "plan": "front", "turned": "up", "lens": "left", "gear": "front", "ball": "up", "iris": "left", "belt": "front"}      # toward, when it is not said
 MOST = 400          # copies of one solid
 
 
@@ -165,13 +169,30 @@ def slab(O, w0, w1, holes=(), bevel=0.0):
     return {"k": "plan", "outline": [q[:2] for q in O], "holes": [[q[:2] for q in h] for h in holes], "w": [w0, w1], "bevel": bevel}
 
 
-def hollow(R, path, O, w0, w1, wall, open_, holes):
+def meeting(H):
+    """two openings of one face that overlap, in words, or None: a face can only be drawn round holes that keep apart"""
+    for i, a in enumerate(H):
+        for b in H[i + 1:]:
+            if any(SO.poly_in(b, *q[:2]) for q in a) or any(SO.poly_in(a, *q[:2]) for q in b) or any(SO.cross(p, q, x, y) for p, q in zip(a, a[1:] + a[:1]) for x, y in zip(b, b[1:] + b[:1])):
+                return "one reaches from [%.3g, %.3g] to [%.3g, %.3g] about the middle, the other from [%.3g, %.3g] to [%.3g, %.3g]" % tuple(f(q[k] for q in c) for c in (a, b) for f in (min, max) for k in (0, 1))
+    return None
+
+
+def hollow(R, path, O, w0, w1, wall, open_, holes, sharp=None):
     """an outline pulled up to a closed body with a hollow in it: the wall round it, and an end each side (a "low" and a "high"
     one) with holes, or none where it is open"""
     I = inside(O, wall)
     if I is None or w1 - w0 <= (2 - len(open_)) * wall * 1.05:
-        R.err(path + "/wall", "a wall of %g leaves no hollow in this body" % wall, "Make it thinner: about a twentieth of its size looks right.")
+        rnd = I is None and sharp and inside(sharp, wall) is not None
+        if rnd:
+            R.err(path + "/round", "the edges are rounded less than the wall is thick (%g), so the hollow would get crossed corners" % wall, "Make `round` larger than `wall`, for example %g, or leave it out; or make the wall thinner than `round`." % (1.5 * wall))
+        else:
+            R.err(path + "/wall", "a wall of %g leaves no hollow in this body" % wall, "Make it thinner: about a twentieth of its size looks right.")
         return []
+    for H in holes.values():
+        if meeting(H):
+            R.err(path + "/holes", "two holes in one side run into each other: %s" % meeting(H), "Leave a bar of wall between them, or make them one hole.")
+            return []
     if any(not SO.poly_in(I, *q) for h in holes.values() for c in h for q in c):
         R.err(path + "/holes", "a hole runs into the walls beside it", "Make it smaller, or move it toward the middle: the hollow reaches from %.3g to %.3g and from %.3g to %.3g about the solid's middle." % tuple(f(q[k] for q in I) for k in (0, 1) for f in (min, max)))
         return []
@@ -203,7 +224,7 @@ def box(R, path, sh, w):
         R.err(path + ("/holes" if isinstance(hs, list) and hs else "/open"), "a side is one of %s" % ", ".join(SIDES), "\"open\": \"up\" for a box without a lid; \"holes\": [{\"side\": \"left\", \"at\": [x, y, z], \"radius\": 2}].")
         return [], w
     if (op or hs) and not wall:
-        R.err(path + "/wall", "only a hollow box can be open or have holes", "Write \"wall\": the thickness of its walls.")
+        R.err(path + "/wall", "only a hollow box can be open or have holes in its sides", "Write \"wall\": the thickness of its walls. A solid plate with a hole through it is a `plan` with `holes`; a hole drilled into a solid block goes from one point to another: {\"from\": [x, y, z], \"to\": [x, y, z], \"radius\": 0.5}.")
         return [], w
     axes = {SIDES[q][0] for q in op}
     if len(axes) > 1:
@@ -244,7 +265,96 @@ def box(R, path, sh, w):
             R.err(p, "the hole runs over the edge of its side", "The side reaches from %g to %g and from %g to %g." % (sh["at"][i] - hu, sh["at"][i] + hu, sh["at"][j] - hv, sh["at"][j] + hv))
         elif q:
             holes.setdefault("high" if SIDES[h["side"]][1] * s > 0 else "low", []).append(q)
-    return hollow(R, path, O, -hw, hw, wall, {"high" if SIDES[q][1] * s > 0 else "low" for q in op}, holes), w
+    return hollow(R, path, O, -hw, hw, wall, {"high" if SIDES[q][1] * s > 0 else "low" for q in op}, holes, [[-hu, -hv], [hu, -hv], [hu, hv], [-hu, hv]] if rnd else None), w
+
+
+DRILLED = {"from", "to", "radius", "size", "repeat"}
+
+
+def drilled(R, path, hs, S):
+    """holes drilled through a solid from one point to another, in the machine's own frame. A round one has a radius, a square
+    one a size: how wide and how high, seen along it"""
+    out = []
+    for i, h in enumerate(hs):
+        p, s, r = "%s/holes/%s" % (path, h.get("_n", i)), h.get("size"), h.get("radius")
+        if set(h) - DRILLED - {"_n"} or not triple(h.get("from")) or not triple(h.get("to")) or math.dist(h["from"], h["to"]) < 1e-6 or ("radius" in h) == ("size" in h) or \
+                not (is_num(r) and r > 0 if "radius" in h else isinstance(s, list) and len(s) == 2 and all(is_num(x) and x > 0 for x in s)):
+            R.err(p, "a hole through a solid goes from one point to another, with a radius, or a size [wide, high]", "{\"from\": [3, 0, 0], \"to\": [3, 7, 0], \"radius\": 0.7}; with \"repeat\": {\"count\": 5, \"step\": [2, 0, 0]} a row of them. Let it begin outside the solid where it is open.")
+            continue
+        w = unit(tuple(h["to"][k] - h["from"][k] for k in range(3)))
+        U, V = basis(w)
+        all_ = copies(R, p + "/repeat", h["repeat"], tuple(map(float, h["from"])), (U, V, w)) if "repeat" in h else [(tuple(map(float, h["from"])), (U, V, w))]
+        L = math.dist(h["from"], h["to"])
+        for at, (U_, V_, W_) in all_ or []:
+            if dot(cross(W_, U_), V_) < 0:
+                V_ = tuple(-x for x in V_)
+            mid = tuple(at[k] + W_[k] * L / 2 for k in range(3))
+            out.append({"at": [round(x, 5) for x in S.pt(mid)], "deep": round(L / 2, 5), "axis": [round(x, 6) for x in S.dir(W_)], "u": [round(x, 6) for x in S.dir(U_)], "drilled": True, **({"r": r} if r else {"half": [s[0] / 2, s[1] / 2]})})
+    if len(out) > 24:
+        R.err(path + "/holes", "%d holes in one solid; at most 24" % len(out), "Draw fewer, larger ones, or let a second solid carry some.")
+    return out[:24]
+
+
+def lining(sh, h):
+    """the wall of a drilled hole, as far as it lies in the solid: for each direction round it the stretches [from, to] along the
+    hole, and the bottom of a blind one: {"rim", "runs", "caps"}"""
+    M, far = sh["places"][0], [distance(g) for g in sh["pieces"]]
+    ax, u, D = h["axis"], h["u"], h["deep"]
+    v = cross(ax, u)
+    if h.get("r"):
+        rim = [[b, a] for a, b in circle(0, 0, 1.0002 * h["r"] / math.cos(math.pi / 36), 36)]       # (its sides, not its corners, lie on the hole's edge: the page draws nothing inside that)
+    else:
+        a, b = [x * 1.0002 for x in h["half"]]
+        C = [(-a, -b), (a, -b), (a, b), (-a, b)]
+        rim = [[p[0] + (q[0] - p[0]) * k / 9, p[1] + (q[1] - p[1]) * k / 9] for p, q in zip(C, C[1:] + C[:1]) for k in range(9)]
+    at = lambda a, b, t: tuple(h["at"][k] + a * u[k] + b * v[k] + t * ax[k] for k in range(3))
+    full = lambda a, b, t: (lambda q: any(f(q) <= 1e-7 for f in far))(local(M, at(a, b, t)))
+
+    def edge(f, x, y):       # f holds at x and not at y
+        for _ in range(11):
+            m = (x + y) / 2
+            x, y = (m, y) if f(m) else (x, m)
+        return x
+    n, runs = 40, []
+    for a, b in rim:
+        f, L, was, start = lambda t: full(a, b, t), [], False, None
+        for i in range(n + 1):
+            t = D * (2 * i / n - 1)
+            on = f(t)
+            if on and not was:
+                start = t if i == 0 else edge(f, t, t - 2 * D / n)
+            elif was and not on:
+                L.append([round(start, 4), round(edge(f, t - 2 * D / n, t), 4)])
+            was = on
+        if was:
+            L.append([round(start, 4), round(D, 4)])
+        runs.append(L)
+    caps = []
+    for t in (-D, D):
+        s = t * 1.0002
+        if full(0, 0, s):
+            caps.append([round(s, 5), [1 if full(a, b, s) else round(edge(lambda k: full(a * k, b * k, s), 0.0, 1.0), 3) for a, b in rim]])
+    return {"rim": [[round(a, 4), round(b, 4)] for a, b in rim], "runs": runs, "caps": caps}
+
+
+def lined(sh, step):
+    """points on the walls of the holes drilled through a solid"""
+    out = []
+    for h in sh.get("voids") or []:
+        g = h.get("lining")
+        if g:
+            v = cross(h["axis"], h["u"])
+            put = lambda a, b, t: out.append(tuple(h["at"][k] + a * h["u"][k] + b * v[k] + t * h["axis"][k] for k in range(3)))
+            for (a, b), L in list(zip(g["rim"], g["runs"]))[::2]:
+                for t0, t1 in L:
+                    m = max(1, min(40, int(math.ceil((t1 - t0) / step))))
+                    for i in range(m + 1):
+                        put(a, b, t0 + (t1 - t0) * i / m)
+            for t, K in g["caps"]:
+                for (a, b), k in list(zip(g["rim"], K))[::2]:
+                    for q in (0.0, 0.5, 1.0):
+                        put(a * k * q, b * k * q, t)
+    return out
 
 
 def voids(R, sh, S):
@@ -273,6 +383,17 @@ def in_void(q, h):
         return False
     u, v = dot(d, h["u"]), dot(d, cross(h["axis"], h["u"]))
     return u * u + v * v < h["r"] ** 2 if h.get("r") else abs(u) < h["half"][0] and abs(v) < h["half"][1]
+
+
+def free_of(q, h):
+    """how far a point in a hole is from the hole's wall"""
+    if not h.get("drilled"):
+        return 0.5 * min(h.get("r") or 1e9, *(h.get("half") or [1e9]))
+    d = tuple(q[k] - h["at"][k] for k in range(3))
+    u, v, t = dot(d, h["u"]), dot(d, cross(h["axis"], h["u"])), abs(dot(d, h["axis"]))
+    L = h.get("lining") or {}
+    end = min([abs(c[0]) - t for c in L.get("caps") or [] if c[0] * dot(d, h["axis"]) >= 0] or [1e9])
+    return max(1e-9, min(end, h["r"] - math.hypot(u, v) if h.get("r") else min(h["half"][0] - abs(u), h["half"][1] - abs(v))))
 
 
 def bulge(r, h, n=8):
@@ -361,6 +482,8 @@ def pieces(R, path, sh):
                 return None
             got = hollow(R, path, O, -h, h, wall, {"high" if dot(NAMED[q], w) > 0 else "low" for q in op}, {x: [h for h, e in zip(holes, ends) if e is None or (dot(NAMED[e], w) > 0) == (x == "high")] for x in ("high", "low")})
         else:
+            if form == "plan" and meeting(holes):
+                R.warn(path + "/holes", "two holes run into each other, and the plate is drawn wrong there: %s" % meeting(holes), "Leave a bar between them, or trace them as one outline.")
             got = [slab(O, -h, h, holes, min(sh.get("bevel", 0), 0.45 * sh["depth"]))]
     elif form == "iris":
         n, r, a = sh["blades"], sh["radius"], sh["opening"]
@@ -394,6 +517,13 @@ def pieces(R, path, sh):
         got = [{"k": "turned", "loop": [[b, 0.0], [r[0], 0.0], [r[1], L], [b, L]]}]
     elif form == "tube":
         P = sh["path"]
+        if isinstance(P, list) and any(isinstance(q, dict) for q in P):
+            if not all(triple(q) or isinstance(q, dict) and set(q) == {"at", "on"} and triple(q["at"]) and isinstance(q["on"], str) for q in P):
+                R.err(path + "/path", "a point that goes with a moving part is {\"at\": [x, y, z], \"on\": \"part id\"}", "A thread from a spool to a lever: \"path\": [[0, 9, 0], {\"at\": [3, 6, 0], \"on\": \"lever\"}].")
+                return None
+            sh["riders"] = {str(i): q["on"] for i, q in enumerate(P) if isinstance(q, dict)}
+            P = [q["at"] if isinstance(q, dict) else q for q in P]
+            sh["line"] = {"points": [list(q) for q in P], "bend": sh.get("bend", 2 * sh["radius"])}
         if not (isinstance(P, list) and len(P) >= 2 and all(triple(q) for q in P)):
             R.err(path + "/path", "a path is two or more points [x, y, z]", "The middle line of the pipe or wire.")
             return None
@@ -401,6 +531,22 @@ def pieces(R, path, sh):
         got = [{"k": "tube", "path": [list(q) for q in fillet(P, sh.get("bend", 2 * sh["radius"]))], "r": sh["radius"], **({"bore": sh["bore"]} if sh.get("bore") else {})}]
         if sh.get("bore", 0) >= sh["radius"]:
             R.err(path + "/bore", "the bore is as wide as the tube", "Make it smaller than the radius, %g." % sh["radius"])
+    elif form == "belt":
+        A, U_V, t = sh["around"], basis(w), sh.get("thick")
+        if not (isinstance(A, list) and 2 <= len(A) <= 6 and all(isinstance(q, dict) and {"at", "radius"} <= set(q) <= {"at", "radius", "on"} and triple(q["at"]) and is_num(q["radius"]) and q["radius"] > 0 for q in A)) or not (is_num(sh["width"]) and sh["width"] > 0) or t is not None and not (is_num(t) and t > 0):
+            R.err(path + "/around", "a belt goes round 2 to 6 wheels {\"at\": [x, y, z], \"radius\": r, \"on\": \"part id\"}, and has a width", "The wheel that drives it comes first. `toward` is the way the shafts point; `thick` may be left out.")
+            return None
+        at = A[0]["at"]
+        off = [abs(dot(tuple(q["at"][k] - at[k] for k in range(3)), w)) for q in A]
+        if max(off) > 0.5 * sh["width"]:
+            R.err(path + "/around/%d/at" % off.index(max(off)), "this wheel lies %.2f beside the first one, and the belt would run askew" % max(off), "Put the middles of all its wheels in one plane across `toward`.")
+            return None
+        t = t or 0.12 * min(q["radius"] for q in A)
+        P2 = [[dot(tuple(q["at"][k] - at[k] for k in range(3)), U_V[j]) for j in (0, 1)] for q in A]
+        loops = [GE.hull([(p[0] + x, p[1] + y) for p, q in zip(P2, A) for x, y in circle(0, 0, q["radius"] + e, 72)]) for e in (0.01 * t, t)]
+        got = [slab(loops[1], -sh["width"] / 2, sh["width"] / 2, [loops[0]])]
+        if all(isinstance(q.get("on"), str) for q in A[:1]):
+            sh["runs"] = {"on": A[0]["on"], "r": A[0]["radius"], "thick": t}
     elif form == "lens":
         r, e = sh["radius"], sh["edge"] / 2
         f, b = sh.get("front", 0), sh.get("back", 0)
@@ -515,6 +661,8 @@ def expand(R, d, check_keys):
         R.err("space", "space is \"xyz\"", "x to the right, y up, z toward the reader. Leave it out for a machine described round its axis.")
         return False
     solids, called, n0 = [], {}, len(R.errors)
+    GE.shift(R, d)
+    GE.mesh(R, d, sys.modules[__name__])
     for i, p in enumerate(d["parts"]):
         for j, sh in enumerate(p.get("shapes") or [] if isinstance(p, dict) and isinstance(p.get("shapes"), list) else []):
             path = "parts/%d/shapes/%d" % (i, j)
@@ -530,6 +678,12 @@ def expand(R, d, check_keys):
             may, must = FORMS[sh["form"]]
             if not check_keys(R, path, sh, may | SHARED, must | {"type", "form", "material"}):
                 continue
+            if isinstance(sh.get("holes"), list) and any(isinstance(h, dict) and ("from" in h or sh["form"] in ("turned", "rod", "ball")) for h in sh["holes"]):
+                mine = lambda h: isinstance(h, dict) and ("from" in h or sh["form"] in ("turned", "rod", "ball"))
+                sh["_drill"] = (path, [dict(h, _n=n_) for n_, h in enumerate(sh["holes"]) if mine(h)])
+                sh["holes"] = [h for h in sh["holes"] if not mine(h)]
+                if not sh["holes"]:
+                    sh.pop("holes")
             got = pieces(R, path, sh)
             if not got:
                 continue
@@ -544,7 +698,7 @@ def expand(R, d, check_keys):
     if not solids and not any(sh for p in P for sh in p["shapes"]):
         return True
     # where the thing lies, so that the main axis can run through its middle
-    round_ = any(isinstance(sh, dict) and sh.get("type") != "solid" for p in P for sh in p["shapes"])        # (a shape described round the axis is there: then the axis is where x, y and z are 0)
+    round_, flesh = any(isinstance(sh, dict) and JT.on_axis(sh) for p in P for sh in p["shapes"]), bool(JT.flesh(d))        # (a shape described round the axis is there: then the axis is where x, y and z are 0)
     lo, hi = [1e9] * 3, [-1e9] * 3
     for p, sh, got, all_, m in solids:
         q = [c for g in got for c in corners(g)]
@@ -554,9 +708,12 @@ def expand(R, d, check_keys):
                     v = at[k] + B[0][k] * c[0] + B[1][k] * c[1] + B[2][k] * c[2]
                     for x in (v, -v) if m and "xyz".index(m) == k else (v,):
                         lo[k], hi[k] = min(lo[k], x), max(hi[k], x)
-    if "orientation" not in d and solids:
+    JT.room(d, lo, hi)
+    if "orientation" not in d and (solids or flesh) and hi[0] > lo[0]:
         d["orientation"] = "upright" if hi[1] - lo[1] > 0.95 * (hi[0] - lo[0]) else "horizontal"
     up = d.get("orientation") == "upright"
+    if not up:         # (nothing that lies has a shadow under it)
+        d.pop("floats", None)
     mid = [round((a + b) / 2, 3) for a, b in zip(lo, hi)]
     lean = d.pop("lean", 0)
     if not is_num(lean) or abs(lean) > 45:
@@ -565,16 +722,20 @@ def expand(R, d, check_keys):
         R.err("lean", "a thing that leans is cut by {\"front\": z} only, and made of solids only", "Leave `lean` out, or cut it flat: a box with `from` and `to` stands straight and would run askew through it.")
     if len(R.errors) > n0:
         return False
-    S = Space(up, (0.0, 0.0, 0.0) if round_ or not solids else tuple(mid) if lean else (mid[0], 0.0, mid[2]) if up else (0.0, mid[1], mid[2]), lean)
+    S = Space(up, (0.0, 0.0, 0.0) if round_ or lo[0] > hi[0] else tuple(mid) if lean else (mid[0], 0.0, mid[2]) if up else (0.0, mid[1], mid[2]), lean)
     if lean:
         d["_lean"] = lean
     for p, sh, got, all_, m in solids:
         twin = [tuple(tuple(-v[k] if k == "xyz".index(m) else v[k] for k in range(3)) for v in (at, *B)) for at, B in all_] if m else []
-        keep = {k: sh[k] for k in ("name", "material", "with", "loose", "ends") if k in sh}
+        keep = {k: sh[k] for k in ("name", "material", "with", "loose", "ends", "riders", "line", "runs") if k in sh}
         if "_voids" in sh:
             if len(all_) > 1 or m or sh.get("spin"):
                 R.err("parts", "the box '%s' has holes in sides that do not face each other, and is repeated, mirrored or turned" % sh.get("name", ""), "Write such a box out by itself, without `repeat`, `mirror` and `spin`.")
             keep["voids"] = voids(R, sh, S)
+        if "_drill" in sh:
+            if len(all_) > 1 or m:
+                R.err(sh["_drill"][0] + "/holes", "'%s' has holes drilled from point to point, and is repeated or mirrored" % sh.get("name", "it"), "Write it out by itself. The holes may be repeated: \"repeat\" in the hole.")
+            keep["voids"] = keep.get("voids", []) + drilled(R, *sh["_drill"], S)
         if "cut" in sh:
             keep["clip"] = sh["cut"]
         made = []
@@ -588,16 +749,30 @@ def expand(R, d, check_keys):
                     U, V, W, o = S.dir(tuple(-x for x in U) if turned else U), S.dir(V), S.dir(W), S.pt(at)
                     M.append([round(v, 6) for k in range(3) for v in (U[k], V[k], W[k])] + [round(v, 5) for v in o])
                 made.append(dict(keep, type="solid", form=sh["form"], pieces=[tidy(g) for g in own], places=M))
+        for h in made[0].get("voids") or []:
+            if h.get("drilled"):
+                h["lining"] = lining(made[0], h)
+        if "runs" in made[0]:
+            running(made[0])
         sh.clear()
         sh.update(made[0])
         for k, q in enumerate(made[1:]):
             if q.get("name"):
                 q["name"] += "-far"         # (solids.label says where it comes from)
             p["shapes"].append(q)
+    JT.place(R, d, S)
     points(R, d, S, check_keys)
     ways(R, d, S, check_keys)
     boxes(R, d, S, check_keys)
     return True         # (errors in these three: the rest can still be looked at)
+
+
+def running(sh):
+    """what the page needs to let a belt be seen to run: ribs across its outer side, set along its line"""
+    P, M, w = sh["pieces"][0]["outline"], sh["places"][0], sh["pieces"][0]["w"]
+    L = sum(math.dist(a, b) for a, b in zip(P, P[1:] + P[:1]))
+    t = sh["runs"].pop("thick")
+    sh["runs"].update(count=max(6, min(90, int(L / max(3.2 * t, 0.012 * L)))), width=round(w[1] - w[0], 5), rib=[round(0.5 * t, 5), round(max(1.1 * t, 0.004 * L), 5)], axis=[M[2], M[5], M[8]])
 
 
 def tidy(g):
@@ -710,9 +885,15 @@ def when_of(R, path, t, low):
     return out
 
 
-def motion_of(R, path, mv, S, check_keys):
-    """one motion as written: (what it follows or None, [slide, swing or turning as the page plays them]), or None"""
-    if not check_keys(R, path, mv, {"by", "when", "swing", "hinge", "slide", "turns"}, set()):
+def motion_of(R, path, mv, S, check_keys, row=None, geo=None):
+    """one motion as written: (what it follows or None, [slide, swing or turning as the page plays them]), or None. row, geo:
+    what a motion that comes from another part asks for (gearing.compiled)"""
+    if any(k in mv for k in GE.LINKS):
+        return GE.compiled(R, path, mv, S, sys.modules[__name__], row, geo)
+    if not check_keys(R, path, mv, {"by", "when", "swing", "hinge", "slide", "turns", "on"}, set()):
+        return None
+    if "on" in mv and (mv["on"] is not True or "swing" not in mv or "slide" in mv or "when" not in mv):
+        R.err(path + "/on", "\"on\": true lets a `swing` with a `when` go on from where it stands when the round begins again", "{\"when\": [[0, 0], [1, 1]], \"swing\": 90, \"on\": true, \"hinge\": {...}}: a quarter turn further in every round.")
         return None
     h = mv.get("hinge", {})
     if "turns" in mv and ("swing" in mv or "slide" in mv):
@@ -738,7 +919,7 @@ def motion_of(R, path, mv, S, check_keys):
     if mv.get("slide"):
         out.append(dict({"way": [round(v, 5) for v in S.dir(mv["slide"])]}, **more))
     if mv.get("swing"):
-        out.append(dict({"turn": mv["swing"], "line": line}, **more))
+        out.append(dict({"turn": mv["swing"], "line": line}, **more, **({"on": True} if mv.get("on") else {})))
     if mv.get("turns"):
         out.append(dict({"turns": mv["turns"], "line": line}, **more))
     return mv.get("by"), out
@@ -750,16 +931,39 @@ def ways(R, d, S, check_keys):
     one row, the outermost first: what carries the part, then its slides, then its turns, about hinges that go along with it"""
     clock = "play" in ((d.get("motion") or {}).get("quantities") or {})
     base, own, n0 = "play" if clock else "drive", {}, len(R.errors)
+    JT.together(R, d)
     P = {p["id"]: (i, p) for i, p in enumerate(d["parts"]) if isinstance(p, dict) and isinstance(p.get("id"), str)}
-    for pid, (i, p) in P.items():
+    GE.tie(R, d, P)
+    for i, p in P.values():
+        if "fade" in p:
+            T = p["fade"]
+            if not clock or not isinstance(T, list) or len(T) < 2 or not all(isinstance(q, list) and len(q) == 2 and all(is_num(x) and 0 <= x <= 1 for x in q) for q in T) or any(a[0] >= b[0] for a, b in zip(T, T[1:])):
+                R.err("parts/%d/fade" % i, "fade lists [moment, how much of the part shows], both 0 to 1, along the clock `play`", "A key that is drawn out and gone: [[0.8, 1], [0.95, 0], [1, 0]]. What is driven out and starts anew: the same, so that it does not jump back.")
+                p.pop("fade")
+            elif MV.shows(p, 0.0) < 0.3:
+                R.warn("parts/%d/fade" % i, "'%s' does not show at the moment 0, where the page opens" % p["id"], "Turn the round so that it opens with everything there: begin at another moment.")
+    done, asked, open_ = {}, set(), []
+
+    def own_of(pid):
+        """the motions of one part as written; those that come from another part ask for that one first"""
+        if pid in asked:
+            return
+        asked.add(pid)
+        i, p = P[pid]
         path, mv = "parts/%d/move" % i, p.get("move")
         L = mv if isinstance(mv, list) else [mv] if mv is not None else []
         if mv is not None and (not 1 <= len(L) <= 6 or not all(isinstance(m, dict) for m in L)):
             R.err(path, "move is one motion {...}, or a list of up to 6, each with its own `when`", "For example [{\"when\": [[0.1, 0], [0.2, 1]], \"slide\": [2, 0, 0]}, {\"when\": [[0.2, 0], [0.3, 1]], \"swing\": 45, \"hinge\": {...}}].")
-            continue
-        got = [motion_of(R, "%s/%d" % (path, k) if isinstance(mv, list) else path, m, S, check_keys) for k, m in enumerate(L)]
+            return
+        if any(k in m for m in L for k in GE.LINKS):
+            if not all(isinstance(q.get("shapes"), list) for _, q in P.values()):
+                return
+            open_.append(pid)
+        got = [motion_of(R, "%s/%d" % (path, k) if isinstance(mv, list) else path, m, S, check_keys, row, {"pid": pid, "P": P, "clock": clock}) for k, m in enumerate(L)]
+        if pid in open_:
+            open_.remove(pid)
         if None in got:
-            continue
+            return
         for k, (by, E) in enumerate(got):
             if any("when" in e for e in E) and by is None and not clock and "drive" not in (d.get("motion") or {}):
                 R.err(path + "/when", "there is no clock to follow", "Write \"motion\": {\"play\": {\"seconds\": 6}}, or name a quantity in `by`.")
@@ -767,8 +971,8 @@ def ways(R, d, S, check_keys):
         by = {b or ("always" if still else base) for (b, E), m in zip(got, L)}
         if len(by) > 1:
             R.err(path, "the motions of one part follow different things: %s" % ", ".join(sorted(by)), "Give them all the same `by`, or leave it out: then each has its moments in the clock `play`.")
-            continue
-        if len(got) == 1 and not isinstance(mv, list) and "rides" not in p and "turns" not in mv:       # one motion alone
+            return
+        if len(got) == 1 and not isinstance(mv, list) and "rides" not in p and "fade" not in p and "turns" not in mv and "on" not in mv and not any(k in mv for k in GE.LINKS):       # one motion alone
             b, E = got[0]
             new = {"by": b}
             if "when" in mv:
@@ -782,16 +986,16 @@ def ways(R, d, S, check_keys):
             E = [e for _, L_ in got for e in L_]
             own[pid] = (by.pop(), [e for e in E if "way" in e] + [e for e in E if "way" not in e])
             p["move"] = {"by": own[pid][0], "each": own[pid][1]}
-    for pid, (i, p) in P.items():       # what is wrong has been said: without its move the rest can be looked at
-        if pid not in own:
-            p.pop("move", None)
-    done = {}
 
     def row(pid, below=()):
         """everything that moves a part: (what it follows, its motions with those of what carries it before them)"""
         if pid in done or pid not in P:
             return done.get(pid)
         i, p = P[pid]
+        if pid in open_:
+            R.err("parts/%d/move" % i, "%s take their motion from each other in a ring" % " and ".join("'%s'" % k for k in open_), "One of them has to begin: give it a `turns`, a `sways`, or a `when`.")
+            return None
+        own_of(pid)
         on, mine = p.get("rides"), own.get(pid)
         if on is None:
             done[pid] = mine
@@ -813,14 +1017,46 @@ def ways(R, d, S, check_keys):
         p["move"] = {"by": up[0], "each": done[pid][1]}
         return done[pid]
     for pid in list(P):
+        own_of(pid)
         row(pid)
+    for pid, (i, p) in P.items():       # what is wrong has been said: without its move the rest can be looked at
+        if pid not in own and not ("rides" in p and done.get(pid)):
+            p.pop("move", None)
     for _, p in P.values():
         if p.pop("rides", None) is not None and len(R.errors) > n0 and not (isinstance(p.get("move"), dict) and "each" in p["move"]):
             p.pop("move", None)
     for i, p in P.values():
         for j, sh in enumerate(p["shapes"]):
-            if isinstance(sh, dict) and "ends" in sh:
+            if isinstance(sh, dict) and sh.get("type") == "solid" and "ends" in sh:
                 stretches(R, "parts/%d/shapes/%d" % (i, j), p, sh, done)
+            elif isinstance(sh, dict) and sh.get("type") == "solid" and ("riders" in sh or "runs" in sh):
+                follows(R, "parts/%d/shapes/%d" % (i, j), p, sh, done)
+    JT.ties(R, d, S, done)
+
+
+def follows(R, path, p, sh, rows):
+    """a thread through points that go with moving parts, and a belt that runs with a wheel"""
+    movers = [k for k, v in rows.items() if v and v[1]]
+    if "runs" in sh:
+        on = sh["runs"]["on"]
+        T = [e for e in (rows.get(on) or (0, []))[1] if "turn" in e or "turns" in e]
+        if not T:
+            R.warn(path + "/around/0/on", "'%s' does not turn, so the belt '%s' stands still" % (on, sh.get("name", "")), "Give the part of its first wheel a `move`. Parts that move here: %s." % (", ".join(movers) or "none"))
+            sh.pop("runs")
+        elif p.get("move"):
+            sh.pop("runs")
+        return
+    bad = [k for k in sh["riders"].values() if k not in movers]
+    if bad:
+        R.err(path + "/path", "'%s' does not move, so no point of '%s' goes with it" % (bad[0], sh.get("name", "it")), "Write that point as a plain [x, y, z], or name a part that moves: %s." % (", ".join(movers) or "none"))
+    elif p.get("move"):
+        R.err(path + "/path", "'%s' has points that go with other parts, and its own part '%s' moves too" % (sh.get("name", "it"), p["id"]), "Put it into a part that stands still: its points take it along.")
+    elif len(sh["places"]) > 1:
+        R.err(path + "/path", "'%s' is repeated, and points that go with other parts need a solid that is drawn once" % sh.get("name", "it"), "Write each one out by itself.")
+    else:
+        return
+    sh.pop("riders")
+    sh.pop("line")
 
 
 def length_of(sh):
@@ -850,6 +1086,12 @@ def stretched(sh, pose):
 def now(sh):
     """a solid as it is in the view at hand: one whose ends go with moving parts is longer or shorter there"""
     m = sh.get("_ends")
+    if m and sh.get("riders"):
+        M, P = sh["places"][0], [list(q) for q in sh["line"]["points"]]
+        for i, k in sh["riders"].items():
+            if k in m.mv:
+                P[int(i)] = list(local(M, MV.at(m.pose(k), placed(M, P[int(i)]))))
+        return dict(sh, pieces=[dict(sh["pieces"][0], path=[list(q) for q in fillet(P, sh["line"]["bend"])])])
     return stretched(sh, lambda pid: m.pose(pid) if pid in m.mv else MV.STILL) if m else sh
 
 
@@ -861,7 +1103,7 @@ def stretches(R, path, p, sh, rows):
         R.err(path + "/ends", "ends says which moving part holds an end: {\"to\": \"%s\"}, {\"from\": ...} or both" % (movers[0] if movers else "a part"), "Parts that move here: %s. An end that is not named stays where you wrote it." % (", ".join(movers) or "none"))
         return
     if p.get("move"):
-        R.err(path + "/ends", "'%s' has ends that go with other parts, and its own part '%s' moves too" % (name, p["id"]), "Put it into a part that stands still: its ends take it along.")
+        R.err(path + "/ends", "'%s' has ends that go with other parts, and its own part '%s' moves too%s" % (name, p["id"], " (it rides on another part)" if any(len(rows[k][1]) and rows.get(p["id"]) and rows[p["id"]][1][:len(rows[k][1])] == rows[k][1] and k != p["id"] for k in movers) else ""), "Put it into a part that stands still: its ends take it along.")
         return
     if len(sh["places"]) > 1:
         R.err(path + "/ends", "'%s' is repeated, and `ends` needs a solid that is drawn once" % name, "Write each one out by itself.")
@@ -1018,7 +1260,7 @@ def cloud(sh, step, faces=1):
     """points all over a solid and its copies, in the machine's own frame"""
     own = [q for g in sh["pieces"] for q in surface(g, step, faces)]
     out = [placed(M, q) for M in sh["places"] for q in own]
-    return [q for q in out if not any(in_void(q, h) for h in sh["voids"])] if sh.get("voids") else out
+    return [q for q in out if not any(in_void(q, h) for h in sh["voids"])] + [q for q in lined(sh, step) if not any(in_void(q, h) for h in sh["voids"])] if sh.get("voids") else out
 
 
 def out_of(sh, w):
@@ -1040,7 +1282,8 @@ def nodes(Node, pid, sh, step):
             n.legs = [(a, b, r, [min(a[i], b[i]) - r for i in range(3)], [max(a[i], b[i]) + r for i in range(3)]) for a, b in zip(P, P[1:])]
         if sh.get("voids"):
             n.pts = [q for q in n.pts if not any(in_void(q, h) for h in sh["voids"])]
-            n.dist = lambda p, f=n.dist: next((0.5 * min(h.get("r") or 1e9, *(h.get("half") or [1e9])) for h in sh["voids"] if in_void(p, h)), 0.0) or f(p)
+            n.pts += lined(sh, step)
+            n.dist = lambda p, f=n.dist: min((free_of(p, h) for h in sh["voids"] if in_void(p, h)), default=0.0) or f(p)
         n.box()
         yield n
 

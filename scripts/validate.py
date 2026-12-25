@@ -28,6 +28,8 @@ import names as NM  # noqa: E402
 import systems as SY  # noqa: E402
 import expand as EX  # noqa: E402
 import free as FR  # noqa: E402
+import inner as IN  # noqa: E402
+import joint as JT  # noqa: E402
 import rotor as BL  # noqa: E402
 import likeness as LK  # noqa: E402
 import start as SR  # noqa: E402
@@ -49,10 +51,10 @@ ROLES = ["paint", "paint-cowl", "paint-inner", "acoustic-panel", "casing", "fram
          "plastic-red", "plastic-blue", "plastic-white", "plastic-grey", "plastic-black", "plastic-yellow", "plastic-green",
          "metal-brushed", "brass", "ceramic", "wood", "plastic-clear", "forged", "hull-dark", "hull-plate", "hull-light", "room-ochre", "room-green", "room-blue", "bread", "toast", "oil",
          "muscle", "tendon", "bone", "cartilage", "fat", "skin", "membrane", "tissue", "tissue-dark", "tissue-white", "gland", "nerve", "artery", "vein", "lining-blue", "lining-red", "cords", "leaflet", "iris", "jelly", "clear-tissue",
-         "rock", "rock-dark", "soil", "lava", "water", "black", "graphite", "leather", "chrome", "circuit-board"]
+         "rock", "rock-dark", "soil", "lava", "water", "black", "graphite", "leather", "chrome", "circuit-board", "steel"]
 SHAPE_TYPES = ["revolve", "lathe", "blades", "array", "tube", "coil", "ring", "box", "cylinder", "cone", "sphere", "plate", "loft", "flame", "spray",
                "contents", "knife", "toothed", "knob", "spout", "handle", "housing", "stand", "port", "guard", "cam", "roller", "gear", "charge", "spark", "pool",
-               "coats", "vessels", "folds", "threads", "body", "valve", "hollow", "solid"]
+               "coats", "vessels", "folds", "threads", "body", "valve", "hollow", "solid", "units", "inlay"]
 QTYPES = ["table", "lag", "sum", "pow", "abs", "pos", "mul", "latch", "state", "clock", "cycle", "port"]
 MOVE_SHAPES = {"box", "cylinder", "cone", "sphere", "knob", "spout", "handle", "plate", "tube", "ring", "lathe", "array", "knife", "toothed", "solid"}
 FLOW_KINDS = ["cold", "gas", "hot", "liquid", "electric", "oil", "smoke", "powder", "steam", "blood-red", "blood-blue", "light"]
@@ -111,7 +113,7 @@ def check_keys(R, path, obj, allowed, required):
         R.err(path, "should be an object {...}", "See reference/spec.md.")
         return False
     for k in obj:
-        if k not in allowed:
+        if k not in allowed and k not in JT.OWN:
             R.err(path + "/" + k, "unknown key '%s'" % k, "Remove it or check its spelling against reference/spec.md (allowed here: %s)." % ", ".join(sorted(allowed)))
     for k in sorted(required):
         if k not in obj:
@@ -394,13 +396,14 @@ SHAPE_KEYS["pool"] = ({"type", "name", "outer", "inner", "from", "to", "by", "li
 SHAPE_KEYS["spark"] = ({"type", "name", "at", "size", "by"}, {"type", "at", "size", "by"})
 for k_ in MX.FRAMED[:12]:       # these may stand about another axis or ride a link
     SHAPE_KEYS[k_] = (SHAPE_KEYS[k_][0] | {"about", "rides"}, SHAPE_KEYS[k_][1])
-for k_, more_ in (("revolve", {"clip", "scallop"}), ("tube", {"bore", "bundles", "tendon", "ends", "roll", "hugs", "sheath", "swells"}), ("plate", {"holes"}), ("coil", {"squeeze", "at"})):
+for k_, more_ in (("revolve", {"clip", "scallop"}), ("tube", {"bore", "bundles", "tendon", "ends", "roll", "hugs", "sheath", "swells", "tied"}), ("plate", {"holes"}), ("coil", {"squeeze", "at"})):
     SHAPE_KEYS[k_] = (SHAPE_KEYS[k_][0] | more_, SHAPE_KEYS[k_][1])
 for k_, v_ in (*TI.NEW.items(), *BD.NEW.items()):
     SHAPE_KEYS[k_] = v_
+SHAPE_KEYS["inlay"] = ({"type", "name", "of", "material", "clip"}, {"type", "name", "of", "material"})
 SHAPE_KEYS["hollow"] = ({"type", "name", "of", "material", "clip"}, {"type", "name", "of", "material"})      # written out by the build (body.py)
 for k_ in SHAPE_KEYS:
-    if k_ not in ("contents", "flame", "spray", "charge", "spark", "pool", "hollow", *TI.NEW, *BD.NEW):
+    if k_ not in ("contents", "flame", "spray", "charge", "spark", "pool", "hollow", "inlay", *TI.NEW, *BD.NEW):
         SHAPE_KEYS[k_] = (SHAPE_KEYS[k_][0] | {"loose"}, SHAPE_KEYS[k_][1])
 LIQUID_LOOKS = ["water", "milk", "juice", "smoothie", "soup", "oil", "coffee", "blood", "blood-blue", "lava", "none"]
 MOTIONS = ["still", "vortex", "circulate", "boil", "drain"]
@@ -429,7 +432,7 @@ def check_shape(R, C, path, sh, pid, extents):
             R.err(path + "/loose", "loose says in a few words why this is really apart", "For example \"the paper lies in it, not fixed to it\".")
         return
     allowed, req = SHAPE_KEYS[t]
-    if t in TI.NEW or t in ("body", "valve", "hollow"):         # checked and worked out before (tissue.expand, body.expand)
+    if t in TI.NEW or t in ("body", "valve", "hollow", "inlay"):         # checked and worked out before (tissue.expand, body.expand)
         if isinstance(sh.get("name"), str):
             C.names.setdefault(sh["name"], []).append((t, sh))
         mat_ok(R, C, path + "/material", sh.get("material"))
@@ -482,7 +485,7 @@ def check_shape(R, C, path, sh, pid, extents):
             if v.get("run", "round") not in ("round", "axial"):
                 R.err(path + "/vents/run", "slots run \"round\" the body or \"axial\" along it", "Pick one.")
     for key in ("layer", "cutWith", "clip", "with"):
-        if key in sh and sh[key] not in C.layers and not (t == "contents" and sh[key] in ((C.d.get("cut") or {}).get("boxes") or {})):
+        if key in sh and sh[key] not in C.layers and not ((t == "contents" or "space" in C.d) and sh[key] in ((C.d.get("cut") or {}).get("boxes") or {})):
             R.err(path + "/" + key, "unknown cut layer '%s'" % sh[key], "Use a layer from cut.layers: %s." % ", ".join(sorted(C.layers)))
     if "material" in sh:
         mat_ok(R, C, path + "/material", sh["material"])
@@ -1328,6 +1331,9 @@ def _sample(d, ext, dist, fine):
     with MV.resting(d):
         parts = OL.sample_parts(d, step_len, n_round, sweep=True, outline=True) + NM.bevels(d, step_len, 4 / px)      # a rim of a few pixels is lost in the margin
     parts = parts + OL.moved(d, parts, 0.1 * max(ext[1] - ext[0], 2 * ext[2]))        # a lid that opens takes room when it stands open
+    gone = {p["id"] for p in d["parts"] if p.get("fade") and MV.shows(p, 0.0) < 0.3 and p.get("move")}
+    if gone:
+        parts = [q for q in parts if q[3] not in gone] + [q for q in OL.moved(d, parts, 0.1 * max(ext[1] - ext[0], 2 * ext[2])) if q[3] in gone]
     if fine and any(sh.get("radii") or sh.get("type") == "body" for p in d["parts"] for sh in p["shapes"]):
         parts = TI.outside(d, parts, 0.35 * step_len)
     if fine and d.get("_free"):         # hundreds of small pieces: one point for each small cell is enough
@@ -1982,6 +1988,8 @@ def lens_gate(R, d):
             R.err("steps/%d/lens" % i, "the close-up of step %d is the same picture as step %d's (same view, same marks)" % (i + 1, i),
                   "Make its moment look different: a liquid that only boils near the top of the heat (\"bubbles\": a quantity that rises late), a hold, or another part to look at.")
             continue
+    if not d.get("_free"):
+        away_from_cut(R, d)
     plain_closeups(R, d)
     for i, st in enumerate(d["steps"]):
         if i in done or (R.errors and any(e.startswith("steps/%d/lens" % i) for e in R.errors)):
@@ -1997,6 +2005,19 @@ def lens_gate(R, d):
         fix = ("Leave eye, at and fov out of this step's lens: the build's own view of %s reads (it covers %.0f%% of the circle, %.0f%% unobstructed)."
                % (", ".join(sorted(zone)), m2["share"] * 100, m2["unob"] * 100)) if view and not f2 else "Look at a bigger or more open part in this step."
         R.err("steps/%d/lens" % i, "the close-up of step %d is not readable: %s" % (i + 1, fails[0][1]), fix)
+
+
+def away_from_cut(R, d):
+    """a close-up of a body that is cut open, taken from behind the cut, shows its back"""
+    F = OL.Frame(d)
+    for i, st in enumerate(d["steps"]):
+        L = st.get("lens") or {}
+        named = {sh["name"] for p in d["parts"] for sh in p["shapes"] if sh.get("type") == "body" and (p["id"] in (st.get("zone") or []) or sh["name"] in (st.get("zone") or []))}
+        for it in L.get("show") or []:
+            sh = BD.KNOWN.get(it["use"])
+            w = IN.cut_of(sh) if sh and it["use"] in named and it.get("section") else None
+            if w and L.get("eye") and all(f.flat(OL.loc(*F.point(L["eye"])))[2] <= 0 for f in IN.faces(w)):
+                R.warn("steps/%d/lens" % i, "the close-up of step %d looks at '%s' from behind its cut: the reader sees its closed back" % (i + 1, it["use"]), "Write \"from\": \"front\" in this step's lens (or \"end\"), or name in \"look\" the hollow or the piece that the step is about.")
 
 
 def lens_view_check(R, d):
@@ -2387,6 +2408,18 @@ def check_words(R, d):
             R.warn("meta/intro", "the intro's first sentence does not say what %s is; the machine's name is taken from the title '%s'" % (one, meta["title"]), "Start with what the thing is: '%s is ...'." % (one[0].upper() + one[1:]))
 
 
+def cut_side(d, sh, w):
+    """of a body cut open by a box of space: points of the face that the reader sees of it, where it stands now"""
+    if sh.get("type") != "body" or not isinstance(w, dict):
+        return None
+    S = BD.solid(d, sh)
+    P = [q for q in BD.face(d, sh, w, S.size / 9) if S.at(q) < -0.06 * S.size and all(S.inlay(h, q) > 0.08 * S.size for h in S.inlays)] or BD.face(d, sh, w, S.size / 9)
+    if sh.get("_move"):
+        M = sh["_move"][0].pose(sh["_move"][1])
+        P = [MV.at(M, q) for q in P]
+    return P
+
+
 def tie_of(sh):
     """the moving body a shape belongs to, as the fourth member of a point on it: (body,), or () when it stands still"""
     q = sh.get("_mech")
@@ -2489,7 +2522,7 @@ def _visible_anchor(d, pid, cam):
             except (KeyError, TypeError, ValueError):
                 pass
             continue
-        for q in BL.near_hub(d, sh, OL.sample_parts({"walls": d.get("walls"), "parts": [{"id": pid, "shapes": [sh]}]}, 0.4, 36, solid=True)):
+        for q in BL.near_hub(d, sh, cut_side(d, sh, wedge) or OL.sample_parts({"walls": d.get("walls"), "parts": [{"id": pid, "shapes": [sh]}]}, 0.4, 36, solid=True)):
             r = math.hypot(q[0], q[2])
             ph = math.degrees(math.atan2(q[0], q[2]))
             if wedge and (SO.taken(q, wedge) if isinstance(wedge, dict) else wedge[0] <= ph <= wedge[1]):
@@ -2502,6 +2535,13 @@ def _visible_anchor(d, pid, cam):
                 if mv:
                     h = mv.home(pid, q)
                     best = (face, [round(math.hypot(h[0], h[2]), 3), round(h[1], 3), round(SO.deg(h), 1), "move " + pid])
+                    continue
+                if sh.get("tied") and sh.get("_ends"):
+                    on = JT.held_at(sh, q)
+                    if on is None:
+                        continue
+                    h = d["_move"].home(on[0][5:], q) if on and on[0][5:] in d["_move"].mv else q
+                    best = (face, [round(math.hypot(h[0], h[2]), 3), round(h[1], 3), round(SO.deg(h), 1)] + (["move " + on[0][5:]] if on and h is not q else []))
                     continue
                 best = (face, [round(r, 3), round(q[1], 3), round(ph, 1)] + list(tie_of(sh)))
     return best[1] if best else None
@@ -2723,6 +2763,8 @@ class Sight:
                 q = [MV.at(w.pose(pid, v), x) for v in (0.0, 0.25, 0.5, 0.75, 1.0) for x in n.pts[:: max(1, len(n.pts) // 80)]]
                 e = 0.004 * self.L
                 n.lo, n.hi, n.loop = [min(x[k] for x in q) - e for k in range(3)], [max(x[k] for x in q) + e for k in range(3)], None
+            elif n.sh.get("tied") and n.sh.get("_ends"):
+                JT.follow(n, OL.Frame(d), self.L)
             elif n.sh.get("_drawn") and n.sh.get("held"):       # a spring held by such a part: as long as the part leaves it
                 (a0, b0), (a1, b1) = [MV.ends_of(n.sh, v) for v in (0.0, 1.0)]
 
@@ -2919,6 +2961,7 @@ def _more_points(d, pid, cam, sight, cuts, want=8, side=False):
         wedge = cuts.get(sh.get("layer") or sh.get("clip") or sh.get("with") or sh.get("cutWith") or "")
         pts = OL.sample_parts({"walls": d.get("walls"), "parts": d["parts"] if sh["type"] == "port" else [{"id": pid, "shapes": [sh]}]}, sight.L / 26, 24, solid=True) if sh["type"] != "port" else \
             [q for q in OL.sample_parts({"walls": d.get("walls"), "parts": d["parts"]}, sight.L / 26, 24) if q[3] == pid]
+        pts = cut_side(d, sh, wedge) or pts
         if BL.NEAR[0]:
             pts = BL.near_hub(d, sh, pts)
         if side and sh["type"] == "cylinder":
@@ -2929,7 +2972,9 @@ def _more_points(d, pid, cam, sight, cuts, want=8, side=False):
                 continue
             pr = cam.project([q])[0]
             if pr and 30 < pr[0] < 1250 and 30 < pr[1] < 606:
-                cand.append((pr, q[:3] + tie_of(sh)))
+                on = JT.held_at(sh, q) if sh.get("tied") and sh.get("_ends") else tie_of(sh)
+                if on is not None:
+                    cand.append((pr, q[:3] + on))
     spread = {}         # one candidate for every 14 px of the page, then only those the reader sees
     for pr, q in cand:
         spread.setdefault((int(pr[0] // 14), int(pr[1] // 14)), []).append((pr, q))
@@ -2954,6 +2999,7 @@ def _more_points(d, pid, cam, sight, cuts, want=8, side=False):
                 break
     if d.get("_move") and pid in d["_move"].mv:
         out = [(pr, d["_move"].home(pid, q) + ("move " + pid,)) for pr, q in out]
+    out = [(pr, d["_move"].home(q[3][5:], q) + ("move " + q[3][5:],) if len(q) > 3 and str(q[3]).startswith("tied ") and q[3][5:] in d["_move"].mv else q) for pr, q in out]
     return [[round(math.hypot(q[0], q[2]), 3), round(q[1], 3), round(SO.deg(q), 1)] + [k for k in q[3:] if d.get("_mech") or d.get("_move") and str(k).startswith("move ")] for _, q in out]
 
 
@@ -3181,8 +3227,8 @@ def route_lines(R, d, ext, center, dist, off, slots, scene=None, free=()):
             states[key].update(tied=[q for q in tied if q[0] is not got["lens"]], lens=got["lens"])
         for i, P in enumerate(got["labels"]):
             if P is None and jobs[i]["ends"] and (key == "open" or labels[i]["part"] in (st.get("zone") or [])):
-                R.err("labels/%d" % i, "on %s, no line can lead from the label of '%s' to its part without touching a text or another line" % (where, labels[i]["part"]),
-                      "Give it an anchor on a side of the part that faces the label, shorten the label in the way, or leave slots out so that the build places them.")
+                (R.warn if key != "open" and mv and labels[i]["part"] in mv.mv and d.get("_free") else R.err)("labels/%d" % i, "on %s, no line can lead from the label of '%s' to its part without touching a text or another line" % (where, labels[i]["part"]),
+                      "Its part has moved there, and the label stands without a line: leave out another label or make it a small name, and there is room." if key != "open" and mv and labels[i]["part"] in mv.mv and d.get("_free") else "Give it an anchor on a side of the part that faces the label, shorten the label in the way, or leave slots out so that the build places them.")
             elif P is None and jobs[i]["ends"]:
                 R.notes.append("the line of the label '%s' is left out on %s: no clean way there" % (labels[i]["part"], where))
         if lens and got["lens"] is None:
@@ -3649,7 +3695,7 @@ def resolve(R, d, ext):
                 R.notes.append("the close-up of step %d leaves out what stood before its subject: %s%s" % (i + 1, ", ".join("'%s'" % k for k in m["left"]),
                                ". %s belong%s to the same part: write %s in \"look\" too to keep it whole" % (" and ".join("'%s'" % k for k in sorted(mine)), "s" if len(mine) == 1 else "", " and ".join('"%s"' % k for k in sorted(mine))) if mine else ""))
             if not view or fails:
-                fact, fix = LN.advise(d, set(L["look"]), L, prev, ext, fails, view) if view else ("the parts to look at draw nothing", "Name parts that have shapes.")
+                fact, fix = LN.advise(d, set(L["look"]), L, prev, ext, fails, view, s_) if view else ("the parts to look at draw nothing", "Name parts that have shapes.")
                 R.err("steps/%d/lens" % i, "the close-up of step %d cannot be made readable: %s" % (i + 1, fact), fix)
                 s_["lens"] = {"eye": [10, 0, 0], "at": [0, 0, 0], "fov": 30, "spot": [0, 0, 0], "caption": cap, "show": []}
                 continue
@@ -3800,7 +3846,7 @@ def _validate(d):
               "A blender, kettle or mixer is upright; a jet engine, hair dryer or pump lies down.")
     if "hangs" in d and (d["hangs"] is not True or d.get("orientation") != "upright"):
         R.err("hangs", "hangs is true, for an upright machine that hangs from above", "A ceiling fan: \"orientation\": \"upright\", \"hangs\": true. Leave it out for a machine that stands.")
-    if "floats" in d and (d["floats"] is not True or d.get("orientation") != "upright" or d.get("hangs")):
+    if "floats" in d and (d["floats"] is not True or d.get("orientation", "upright" if "space" in d else "") != "upright" or d.get("hangs")):
         R.err("floats", "floats is true, for an upright thing that rests on nothing", "An organ of the body: \"orientation\": \"upright\", \"floats\": true. It is then drawn without a shadow under it. Leave it out for a thing that stands or lies.")
     if d.get("outsideStep", "faded") not in ("faded", "white"):
         R.err("outsideStep", "outsideStep is \"faded\" (the default) or \"white\"", "Write \"white\" to draw what a step is not about in white paper and ink, or leave it out.")
@@ -3837,6 +3883,7 @@ def _validate(d):
     meta = d.get("meta") or {}
     if check_keys(R, "meta", meta, {"title", "intro", "language", "opening", "offCaption", "drawingLabel"}, {"title", "intro", "drawingLabel"}):
         check_text(R, "meta/title", meta.get("title"), LIMITS["title"], name="title")
+        whole, R = R, Report() if SR.held(meta.get("title")) else R        # (while the title is a draft, too long an intro is only mentioned)
         check_text(R, "meta/intro", meta.get("intro"), LIMITS["intro"], name="intro")
         if isinstance(meta.get("intro"), str) and wrap_lines(meta["intro"], LAYOUT["text"]["introWidth"], LAYOUT["text"]["introSize"]) * LAYOUT["text"]["introLine"] + 92 > LAYOUT["text"]["introMaxBottom"]:
             n_lines = wrap_lines(meta["intro"], LAYOUT["text"]["introWidth"], LAYOUT["text"]["introSize"])
@@ -3846,6 +3893,9 @@ def _validate(d):
                 keep -= 1
             R.err("meta/intro", "the intro takes %d lines; it must fit in four (you have %d words; about %d of them fit)" % (n_lines, len(words), keep),
                   "Cut about %d." % max(1, len(words) - keep))
+        if whole is not R:
+            whole.warnings += R.errors
+        R = whole
         for k, n in (("opening", 14), ("offCaption", 16), ("drawingLabel", 40)):
             if k in meta:
                 check_text(R, "meta/" + k, meta[k], n, name=k)
@@ -4037,8 +4087,11 @@ def _validate(d):
         parts = parts if isinstance(parts, list) else []
     for i, p in enumerate(parts):
         pp = "parts/%d" % i
-        if not check_keys(R, pp, p, {"id", "name", "shapes", "air", "detail", "move", "rides"}, {"id", "name", "shapes"}):
+        if not check_keys(R, pp, p, {"id", "name", "shapes", "air", "detail", "move", "rides", "fade", "shift"}, {"id", "name", "shapes"}):
             continue
+        for k_ in ("fade", "shift"):
+            if k_ in p and "space" not in d:
+                R.err(pp + "/" + k_, "%s belongs to a part of a file whose places are x, y and z" % k_, "Leave it out here.")
         if "rides" in p:
             R.err(pp + "/rides", "a part rides on another in a file whose places are x, y and z", "Write \"space\": \"xyz\"; or in a machine with a crank let a shape ride a link.")
         mv_ = p.get("move")
@@ -4059,9 +4112,9 @@ def _validate(d):
             if "pivot" in mv_:
                 point3(R, C, pp + "/move/pivot", mv_["pivot"])
             for j, x in enumerate(p.get("shapes") or []):
-                if isinstance(x, dict) and (x.get("type") not in MOVE_SHAPES and not (x.get("type") == "revolve" and x.get("whole"))):
+                if isinstance(x, dict) and not ("space" in d and x.get("type") in JT.RIDE) and (x.get("type") not in MOVE_SHAPES and not (x.get("type") == "revolve" and x.get("whole"))):
                     R.err(pp + "/shapes/%d" % j, "a part that moves is made of small pieces; a %s cannot move" % x.get("type"),
-                          "Move a box, cylinder, knob, plate or whole revolve; put turned shells and contents in another part.")
+                          "A joint, whose bones turn on one another, is a file placed by x, y and z: py scripts/start.py joint subject.json; there bodies and limbs move, and ligaments follow." if x.get("type") in JT.RIDE else "Move a box, cylinder, knob, plate or whole revolve; put turned shells and contents in another part.")
                     break
         if p.get("detail", "auto") not in ("auto", "off"):
             R.err(pp + "/detail", "detail is \"auto\" (the default) or \"off\"", "Use off to keep this part plain.")
@@ -4581,6 +4634,8 @@ def _validate(d):
     for q in SO.check(R, out, ext_t):       # one body first: a close-up of a loose part is no use
         if q["node"].sh.get("loose"):
             R.notes.append("left apart on purpose: %s (%s)" % (SO.label(q["node"]), q["node"].sh["loose"]))
+    if "_free" in out and not R.errors:
+        JT.contacts(R, out, ext_t)
     for i, j in shelves:
         out["parts"][i]["shapes"][j].pop("_shelves")
     if mech and not R.errors:
@@ -4600,6 +4655,11 @@ def _validate(d):
     if not R.errors:
         solid_grip(R, out)
         chopped_at_once(R, out)
+    if out.get("_free"):
+        import gearing
+        gearing.said(R, out)
+        if not R.errors and not draft:
+            gearing.pierced(R, out, SO.nodes_of(out, max(ext_t[1] - ext_t[0], 2 * ext_t[2]) / 60), max(ext_t[1] - ext_t[0], 2 * ext_t[2]), SO.label)
     SO.flicker(R, out, ext_t)
     MV.attach(out, OL.Frame(out), max(ext_t[1] - ext_t[0], 2 * ext_t[2]))
     resolve(R, out, ext_t)
@@ -4612,7 +4672,7 @@ def _validate(d):
     bare_ = TI.plain(out, DT.role_of)
     if bare_ is not None:
         R.warn("parts", "this body has little fine structure (%s): beside a machine's blades and pipes it looks empty" % (", ".join(bare_) or "none"),
-               "Give it what the real one has, at least three kinds: `vessels` over a wall, `folds` along it, a wall in `coats`, muscles as limbs, a nerve in its `sheath`, `threads`; each takes a few numbers (spec, Tissue and limbs).")
+               "Give it what the real one has, at least three kinds: `vessels` over a wall or its cut face, `inlays` in it, small `units` in number, `folds` along it, a wall in `coats`, muscles and nerves as limbs, `threads`. They count by their type, whatever tissue they are made of; each takes a few numbers (spec, Tissue and limbs; Bodies with rooms).")
     if n_detail:
         SO.check(Report(), out, ext_t)      # an added detail that the cut would leave hanging is left out
     MV.use(out, (MV.stands(out, None) or [None])[0])

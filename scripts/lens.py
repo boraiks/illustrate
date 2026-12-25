@@ -17,6 +17,7 @@ import free as FR
 import mech as MX
 import moves as MV
 import body as BD
+import inner as IN
 import outline as OL
 import solids as SO
 
@@ -94,6 +95,10 @@ class Pts:
                 continue
             HW = half_of(d, sh) if half else HALF
             own = sh.get("clip") if sh["type"] in ("body", "hollow", "valve") or sh["type"] == "vessels" and sh.get("on") in BD.KNOWN else None      # (opened along its own cut)
+            box = ((d.get("cut") or {}).get("boxes") or {}).get(sh.get("clip")) if sh["type"] in SOFT else None
+            if box or sh["type"] in ("units", "inlay") or sh.get("_face"):       # cut by a box of space, or lying on the face of a cut
+                self.pts += [q[:3] + (sh["name"] + q[3], kind, q[4]) for q in _soft(d, pid, sh, size, box)]
+                continue
             if own and half:
                 HW = d["cut"]["layers"][own]
                 if sh["type"] == "body":
@@ -190,6 +195,25 @@ def _solid(d, pid, sh, size):
             pts = [(q[:3], "", sp) for q in OL.sample_parts({"walls": None, "parts": [{"id": pid, "shapes": [sh]}]}, step, 36, solid=True) if not (off and SO.taken(q, off))]
             if off:
                 pts += [(q, "#cap", 1.1 * step) for q in FR.face(sh, off, step)]
+        _DENSE[key] = pts
+    return _DENSE[key]
+
+
+SOFT = ("body", "hollow", "valve", "vessels", "units", "inlay", "tube")
+
+
+def _soft(d, pid, sh, size, box):
+    """what a box of space leaves of a piece of tissue, and what lies on the face it leaves: [(x, y, z, "#cap" for that face, spacing)]"""
+    key = (id(d), id(sh), "soft", round(size, 3), MX.token(sh))
+    if key not in _DENSE:
+        pts = [q[:3] + ("", size / 30) for q in dense(d, pid, sh, size) if not (box and SO.taken(q, box))]
+        if sh["type"] in ("units", "inlay") or sh.get("_face"):      # they stand a hair before the face they lie on
+            n = IN.nearest(None, IN.cut_of(BD.KNOWN[sh.get("of") or sh["on"]]), pts[0][:3]).n if pts else (0, 0, 0)
+            pts = [tuple(q[k] + n[k] * size / 50 for k in range(3)) + q[3:] for q in pts]
+        if box and sh["type"] == "body":
+            face = [q for q in BD.face(d, sh, box, max(size / 26, BD.solid(d, sh).size / 8))]
+            M = sh["_move"][0].pose(sh["_move"][1]) if sh.get("_move") else None
+            pts += [(MV.at(M, q) if M else q) + ("#cap", size / 24) for q in face]
         _DENSE[key] = pts
     return _DENSE[key]
 
@@ -524,20 +548,49 @@ def through_the_glass(d, target, hints, L, order=()):
         near = _glass(d, target, hints, L, order, 0.3)
         if near and not near[2]:
             return near
+    if got and any(k in ("small", "tiny", "edge", "crop") for k, _ in got[2]):
+        near = stretch_of(d, target, hints, L, order)
+        if near:
+            return near
     return got
 
 
-def _glass(d, target, hints, L, order=(), least=1.0):
+def stretch_of(d, target, hints, L, order):
+    """a long thin thing (a rod, a cord, a hand of a clock) is a line in a circle that holds all of it: then a stretch of it is
+    shown, where the view of it reads best"""
+    if len(target) != 1 or target[0][1].get("type") != "solid" or len(target[0][1]["places"]) > 1:
+        return None
+    sh = FR.now(target[0][1])
+    P = FR.cloud(sh, L / 100)
+    thick = max(sorted(max(c[k] for c in q) - min(c[k] for c in q) for k in range(3))[1] if g["k"] not in ("tube", "coil") else 2 * (g["r"] + g.get("wire", 0)) for g in sh["pieces"] for q in [FR.corners(g)])
+    lo, hi = _bbox(P)
+    k = max(range(3), key=lambda i: hi[i] - lo[i])
+    if hi[k] - lo[k] < 7 * thick:
+        return None
+    P.sort(key=lambda q: q[k])
+    best = None
+    for f in (0.5, 0.1, 0.9, 0.3, 0.7):
+        c = P[int(f * (len(P) - 1))]
+        got = _glass(d, target, dict(hints, zoom=1.0), L, order, 0.3, (c, 3.2 * thick))
+        if got and not got[2] and (best is None or score(got[1], (0.25, 0.75)) > score(best[1], (0.25, 0.75)) + 0.02):
+            best = got
+    return best
+
+
+def _glass(d, target, hints, L, order=(), least=1.0, piece=None):
     """a thing cut by boxes of space is open to the reader from in front: the close-up is then the drawing itself, seen larger, from
     where the reader stands or a little beside it, with all that is round the subject in its place. What still stands before the
     subject is left out when that helps. (view, metrics, what fails) of the best one, or None when the subject draws nothing"""
     hide, m = set(hints.get("hide") or []), d.get("_move")
-    asked = {sh["name"] for _, sh in target}        # all that the close-up was asked to show stays in it
+    asked = {n for _, sh in target for n in (sh["name"], sh.get("of"), sh.get("on"), sh.get("over")) if n}
+    asked |= {sh["name"] for _, sh in _shapes(d) if sh.get("name") and (sh.get("of") in asked or sh["type"] == "units" and sh.get("on") in asked)}        # all that the close-up was asked to show stays in it
     first = [(pid, sh) for pid, sh in target if order and order[0] in (pid, sh.get("name"))]       # what the caption names comes first: a small thing beside a large one is not lost in it
     if first and len(first) < len(target):
         (a0, b0), (a1, b1) = [_bbox(_extent(d, q, L / 60) or [(0, 0, 0)]) for q in (first, target)]
         if max(b1[k] - a1[k] for k in range(3)) > 1.4 * max(b0[k] - a0[k] for k in range(3)):
             target = first
+    whole = {sh["name"] for _, sh in target if sh.get("type") == "body"}
+    target = target + [(pid, sh) for pid, sh in _shapes(d) if sh.get("type") == "inlay" and sh["of"] in whole and all(sh is not x for _, x in target)]        # the inner tissues are part of the cut face that it shows
     ids = {id(sh) for _, sh in target}
     tp = _extent(d, target, L / 60)
     mine = {pid for pid, _ in target if m and pid in m.mv}
@@ -551,11 +604,21 @@ def _glass(d, target, hints, L, order=(), least=1.0):
     cut = lambda p, sh: SO.taken(p, off) if (off := ((d.get("cut") or {}).get("boxes") or {}).get(sh.get("clip"))) else False
     left = [q for pid, sh in target for q in _cached(d, pid, sh, L / 60, True) if not cut(q, sh)] if not mine else tp
     tp = [q[:3] for q in left or tp]
+    every = len(tp)
+    if tp and all(sh.get("mid") for _, sh in target):         # small pieces in number: one of them, with its neighbours
+        c, r = BD.loc_of(target[0][1]["mid"]), 3.2 * max(sh.get("size", 0.12 * BD.solid(d, BD.KNOWN[sh["on"]]).size) for _, sh in target)
+        tp = [q for q in tp if math.dist(q, c) < r] or tp
+    elif tp and all(sh["type"] == "inlay" for _, sh in target):         # and one of many alike pieces of a tissue
+        lines = next(x[1] for x in BD.solid(d, BD.KNOWN[target[0][1]["of"]]).inlays if x[0] == target[0][1]["name"])
+        if len(lines) >= 4 and len(target) == 1 and not target[0][1].get("_move"):
+            tp = [q for q in tp if math.dist(q, lines[len(lines) // 2].mid) < 1.05 * lines[len(lines) // 2].far] or tp
+    if tp and piece:        # (middle, how far to each side): that stretch of it
+        tp = [q for q in tp if math.dist(q, piece[0]) < piece[1]] or [piece[0]]
     if not tp:
         return None
     lo, hi = _bbox(tp)
     T = tuple((lo[k] + hi[k]) / 2 for k in range(3))
-    size = max(max(hi[k] - lo[k] for k in range(3)), 0.03 * least * L)
+    size = max(max(hi[k] - lo[k] for k in range(3)), 0.03 * least * L, 2 * piece[1] if piece else 0.0)
     up = (0.0, 1.0, 0.0) if OL.ORIENT["up"] else (-1.0, 0.0, 0.0)
     a0, e0 = OL.P("AZ0"), OL.P("EL0")
     items = [(pid, sh, "target" if id(sh) in ids else "clear" if role_of(d, sh.get("material")) in CLEAR else "context", False) for pid, sh in _shapes(d)
@@ -567,12 +630,14 @@ def _glass(d, target, hints, L, order=(), least=1.0):
         a, e = math.radians(a0 + da), math.radians(max(-20, min(60, e0 + de)))
         w = (math.cos(e) * math.sin(a), math.sin(e), math.cos(e) * math.cos(a))
         v = _n(w if up[1] else (-w[1], w[0], w[2]))
-        rr = max(math.sqrt(max(0.0, math.dist(p, T) ** 2 - _dot(tuple(p[k] - T[k] for k in range(3)), v) ** 2)) for p in tp[::max(1, len(tp) // 400)])
+        rr = piece[1] if piece else max(math.sqrt(max(0.0, math.dist(p, T) ** 2 - _dot(tuple(p[k] - T[k] for k in range(3)), v) ** 2)) for p in tp[::max(1, len(tp) // 400)])
         for fill in (0.8, 0.6):
             dist = max(rr, 0.05 * least * L) / (math.tan(math.radians(FOV / 2)) * fill * zoom)
             E = tuple(T[k] + v[k] * dist for k in range(3))
             its, P = items, P0
             q = measure(P, E, T)
+            if piece:
+                q["crop"], q["ratio"] = 0.0, 1.0
             for _ in range(3):      # what stands before it, one piece after the other, as long as more of the subject shows
                 over = sorted(((n, k.split("#")[0]) for k, n in q["front"].items() if k.split("#")[0] not in names | asked), reverse=True)
                 if q["unob"] >= 0.65 or not over or over[0][0] < 0.02 * math.pi * (GRID / 2) ** 2:
@@ -580,15 +645,21 @@ def _glass(d, target, hints, L, order=(), least=1.0):
                 less = [it for it in its if it[1]["name"] != over[0][1]]
                 P2 = P.without(over[0][1])
                 q2 = measure(P2, E, T)
+                if piece:
+                    q2["crop"], q2["ratio"] = 0.0, 1.0
                 if q2["unob"] < q["unob"] + 0.12:
                     break
                 its, P, q = less, P2, q2
+            if len(tp) < every:         # (the others of its kind may lie outside the circle)
+                q["crop"] = 0.0
             got.append((score(q, (0.25, 0.75)) - 0.05 * i - 0.6 * (len(items) - len(its)) - 1.5 * max(0.0, q["crop"] - 0.1), v, E, its, q))
     got.sort(key=lambda x: -x[0])
     first = None
     for _, v, E, its, q in got[:6]:
         view = _view_of(d, "whole", v, E, its, T)
         q["types"] = {sh.get("type") for _, sh in target}
+        if q["types"] & {"body", "inlay", "units"}:        # what tissue shows is its cut face
+            q["caps"] = 0
         q["left"] = sorted({it[1]["name"] for it in items} - {it[1]["name"] for it in its})
         f = gate_fails(q)
         first = first or (view, q, f)
@@ -1324,7 +1395,19 @@ def uncovered(d, m, order, hints, prev, ext):
     return (got, m2) if got and not fails and m2["unob"] >= m["unob"] + 0.2 else None
 
 
-def advise(d, target_ids, hints, prev, ext, fails, view):
+def proven(d, step, look, L, prev, ext):
+    """does a close-up of these, with the caption and the other words as they are, really come out? Everything that the build
+    asks of it afterwards is asked here too"""
+    cap = L.get("caption") or ""
+    hints = dict({k: v for k, v in L.items() if k not in ("look", "caption")}, _zone=(step or {}).get("zone") or [])
+    view, m, fails = solve(d, caption_order(d, look, cap), hints, prev, ext)
+    if not view or fails or cap and caption_check(d, step, look, cap):
+        return False
+    view = dict(view, caption=cap)
+    return not walled(d, step, view, set(look)) and not more_checks(d, step, look, cap, view, m, d) and not moment_checks(d, step, look, step_state(d, step), cap)
+
+
+def advise(d, target_ids, hints, prev, ext, fails, view, step=None):
     """one sentence of fact and one fix the build has tried and seen pass"""
     kind, fact = fails[0]
     tried = []
@@ -1335,8 +1418,7 @@ def advise(d, target_ids, hints, prev, ext, fails, view):
         near = set().union(*[(d.get("_touch") or {}).get(id(sh), set()) for _, sh in T_]) if T_ else set()
         hold = [(pid, sh["name"]) for pid, sh in _shapes(d) if id(sh) in near and pid not in target_ids and sh["name"] not in target_ids]
         for pid, nm in hold[:6]:
-            v2, m2, f2 = solve(d, set(target_ids) | {nm}, hints, prev, ext)
-            if v2 and not f2:
+            if step is not None and proven(d, step, sorted(target_ids) + [nm], hints, prev, ext):
                 return fact, "Look at it with what it touches: \"look\": [%s] (the build tried it: it then reads)." % ", ".join('"%s"' % x for x in sorted(target_ids) + [nm])
         return fact, "Draw it larger or give it more shape%s, or let the step look at a larger piece. A close-up can show what is a hundredth of the whole thing, not less." % (", look at it with what holds it (%s)" % ", ".join("'%s'" % n for _, n in hold[:3]) if hold else "")
     if kind in ("hidden",) and view:
@@ -1348,7 +1430,7 @@ def advise(d, target_ids, hints, prev, ext, fails, view):
                 continue
             h = dict(hints, hide=list(hints.get("hide") or []) + [name])
             v2, m2, f2 = solve(d, target_ids, h, prev, ext)
-            if v2 and not f2:
+            if v2 and not f2 and (not d.get("_free") or step is None or proven(d, step, sorted(target_ids), h, prev, ext)):
                 return fact, "Add \"hide\": [\"%s\"] to this step's lens (the build tried it: it then reads)." % name
             tried.append(name)
     if kind in ("lonely", "flat", "edge", "small"):
@@ -1549,6 +1631,8 @@ def caption_check(d, step, look, cap):
         if p["id"] in look or {s.get("name") for s in p.get("shapes", [])} & set(look):       # (looking at pieces of it is looking at it)
             continue
         said = [w for w in words_of(cap) if w not in STOP]
+        if any(q["id"] in look and q.get("name") == p.get("name") for q in d.get("parts", [])) or any(q.get("name") == p.get("name") and {s.get("name") for s in q.get("shapes", [])} & set(look) for q in d.get("parts", [])):
+            continue        # (one of several parts of this name is looked at)
         whole = [w for w in (words_of(p["id"]), words_of(p.get("name", ""))) if w and w[0] == head[0] and said[:len(w)] == w]        # its whole name: "Shutter open" is not the shutter button
         hit = " ".join(max(whole, key=len)) if whole and len(head[0]) > 2 else None
         if hit:
@@ -1774,6 +1858,8 @@ def flow_named(d, step, cap, marks, view=None):
             words |= set(words_of(f.get("id"))) | FLOW_WORDS.get(f.get("kind"), FLOW_WORDS["cold"] | FLOW_WORDS["hot"])
     subj = vocab(d, set((step or {}).get("zone") or []), None)
     named = head[0] if head and head[0] in words else (next((w for w in head[1:] if w in words and w not in ("flow", "stream", "hot", "cold", "warm", "cool")), None) if head and head[0] not in subj else None)
+    if named and d.get("_free") and named in vocab(d, {p["id"] for p in d["parts"]}, None):
+        return None         # (a wire is a thing here, whatever flows in it)
     if named and not any(m.get("type") == "flow" and flow_span(d, view, m.get("points") or []) >= 0.35 for m in marks or []):
         return ("its caption names the %s, but the circle shows no flow of it across the view" % named, "Look at the part the flow passes through, or give the close-up a flow mark (marks).")
     return None

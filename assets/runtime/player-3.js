@@ -401,7 +401,7 @@ const LENS = STEPS.every(S => S.lens) ? (function(){
     circle:[L.cx, L.cy, r], key:() => viewOf(cur) + '|' + cap.textContent, path:() => path,
     target:() => ({only:VIEWS[viewOf(cur)].line === 'spot', spot:VIEWS[viewOf(cur)].spot, zone:VIEWS[viewOf(cur)].zone || STEPS[viewOf(cur)].zone, points:VIEWS[viewOf(cur)].points || []}), captionRect:() => textRect(cap),
     route(P){ path = P; line.setAttribute('d', P ? pathOf(P) : ''); line.style.display = P ? '' : 'none'; },
-    ride:null, span:null, fader:{}, rideTo(p){ path[path.length-1] = p; line.setAttribute('d', pathOf(path)); }, fadeLine(v){ line.style.strokeOpacity = v; },
+    line, ride:null, span:null, fader:{}, rideTo(p){ if (line.dataset.stop) return; path[path.length-1] = p; line.setAttribute('d', pathOf(path)); }, fadeLine(v){ line.style.strokeOpacity = v; },
     step:() => cur, caption:() => cap.textContent, busy:() => phase === 'out' || fade < 1,
     setStep(i){ want = i; if (RM){ cur = i; fade = 1; phase = 'in'; setCap(); } else if (want !== cur) phase = 'out'; },
     jump(i){ want = cur = i; fade = 1; phase = 'in'; openShown = opening; closingOpen = false; setCap(); },
@@ -477,7 +477,7 @@ function tick(now){
   drawArrows();
   renderFrame();
   if (frames > 0) paintNext();   // the side pictures, one per frame from the second on; after that they cost nothing
-  selfCheck(now);
+  selfCheck(now); tellDrawn();
   frames++;
 }
 let frames = 0;
@@ -661,7 +661,15 @@ requestAnimationFrame(frame);
    Only with #check after the address (for the person who built the page): the full 16 px check over every step, cut
    and control setting, shown in a banner. A reader never sees a check, and none runs for one. */
 const CHECKING = /(^#|[#&,])check\b/.test(location.hash), ASKED = +(/[#&,]step=(\d+)/.exec(location.hash) || [])[1] || 0, SHUT = /[#&,]shut\b/.test(location.hash);     // #step=3: the page opens on that step, #shut: with the cutaway closed (for a picture of it)
-const SELF = {seen:new Set(), problems:[], ready:false};
+const SELF = {seen:new Set(), problems:[], ready:false, shown:false};
+// a page that is opened for a picture (#at) says when it stands still and has really drawn: in its own markup, and to the page that frames it
+let told = AT === null;
+function tellDrawn(){
+  if (told || !SELF.shown || viewAnim || cutAnim.to || stepBlend < 1 || (LENS && LENS.busy()) || !linesReady || linesA < 1 || performance.now() < 20000 && PICQ.some(q => !q.shown)) return;
+  updateCamera(); renderFrame(); const gl = renderer.getContext(), w = gl.drawingBufferWidth, h = gl.drawingBufferHeight, px = new Uint8Array(w*h*4); gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px);
+  let n = 0; for (let i=3;i<px.length;i+=64) if (px[i] > 40) n++; if (n*16 < 0.004*w*h) return;
+  told = true; const said = CHECKING ? $('checkBanner').textContent : ''; document.documentElement.dataset.drawn = 'yes'; if (window.parent !== window) window.parent.postMessage({illustrate:'drawn', said}, '*');
+}
 function showBanner(lines, ok){
   const b = $('checkBanner'); if (!b || !CHECKING) return;
   b.textContent = ok ? 'Layout check: no problems.' : 'Layout check found problems (shown for the page\u2019s author; fix the subject file and build again): ' + lines.slice(0, 3).join('; ') + (lines.length > 3 ? '; and ' + (lines.length - 3) + ' more.' : '.');
@@ -680,9 +688,9 @@ function selfCheck(now){
   // the side pictures first: they need the page to be free, and the sweep that follows keeps it busy for seconds
   const t1 = performance.now(), go = () => {
     const blank = document.hidden ? [] : PICQ.filter(q => !q.shown); if (blank.length && performance.now() - t1 < 15000){ setTimeout(go, 100); return; }
-    const show = () => { if (SHUT){ cutS = 0; $('cut').value = 0; applyCut(0); bump(); } if (ASKED) goStep(clamp(ASKED, 1, NSTEP) - 1); }; if (!CHECKING){ show(); return; }      // (the check first: it looks at every step itself)
+    const show = () => { if (SHUT){ cutS = 0; $('cut').value = 0; applyCut(0); linesA = 0; linesReady = false; bump(); } if (ASKED) goStep(clamp(ASKED, 1, NSTEP) - 1); SELF.shown = true; }; if (!CHECKING){ show(); return; }      // (the check first: it looks at every step itself)
     const r = checkAll(), a = agree().bad.concat(blank.map(q => 'side picture (' + q.name + ') is still blank')); showBanner(r.problems.concat(a), !r.problems.length && !a.length); show(); };
-  if (CHECKING || ASKED || SHUT) go();
+  if (CHECKING || ASKED || SHUT) go(); else SELF.shown = true;
 }, 900));
 
 window.__illustrate = {

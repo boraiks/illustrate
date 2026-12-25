@@ -10,6 +10,8 @@ import math
 
 import body as BD
 import free as FR
+import inner as IN
+import joint as JT
 import mech as MX
 import moves as MV
 import soft as SF
@@ -161,7 +163,7 @@ def moved(d, pts, far=None):
             continue
         if MV.is_free(mv):        # placed by x, y and z
             way, mine = mv.get("way") or (0, 0, 0), [q for q in pts if q[3] == p["id"]]
-            for M in [MV.free_pose(mv, f) for f in (MV.moments(mv, 12) if "each" in mv else (0.25, 0.5, 0.75, 1.0) if far and math.hypot(*way) > far else (1.0,))] + MV.swept(mv):
+            for M in [MV.free_pose(mv, f) for f in ([v for v in sorted(set(MV.moments(mv, 12)) | {q[0] for q in p.get("fade") or []} | ({i / 24 for i in range(25)} if p.get("fade") else set())) if MV.shows(p, v) >= 0.3] if "each" in mv else (0.25, 0.5, 0.75, 1.0) if far and math.hypot(*way) > far else (1.0,))] + MV.swept(mv):
                 out += [MV.at(M, q) + (q[3],) for q in mine]
             continue
         r, s, ph = F.point(mv.get("pivot") or [0, 0, 0])
@@ -253,17 +255,23 @@ def sample_parts(d, step_len, n_round, solid=False, sweep=False, outline=False):
         for sh in [x for s_ in part.get("shapes", []) for x in (TI.stand_in(s_) if s_.get("type") in ("folds", "threads") else (s_,))]:
             t = sh.get("type")
             n_before = len(out)
-            if outline and (sh.get("_in") or t == "vessels"):       # they lie on or in a wall that is sampled itself
+            if outline and (sh.get("_in") or t in ("vessels", "units", "inlay")):       # they lie on or in a wall that is sampled itself
                 continue
             if t in ("body", "hollow", "valve"):
                 if t != "hollow" or not outline:
                     for q in BD.stand_in(d, sh) if t == "valve" else BD.points(d, sh, step_len):
                         add(q + (pid,))
-                continue
-            if t == "vessels":
+                t = None
+            elif t == "inlay":
+                for q in IN.points(d, sh, step_len):
+                    add(q + (pid,))
+                t = None
+            if sh.get("tied") and sh.get("_ends"):
+                sh = JT.now(sh)
+            if t in ("vessels", "units"):
                 for q in TI.points(sh, solid):
                     add(q + (pid,))
-                continue
+                t = None
             if t == "pool":          # water in a tank, half full: its outer side and its surface
                 up = lambda r, h: math.acos(max(-1.0, min(1.0, -h / r))) if r > 1e-6 else 0.0
                 rad = lambda x, s: 0.0 if x is None else F.radius(x if not isinstance(x, str) else {"wall": x}, s)

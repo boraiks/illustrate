@@ -59,7 +59,7 @@ A material names a `role` and may add `seams`, `ribs`, `rivets`; a shape may als
 - <!-- guide: round crank -->Hot metal in an engine: `liner`, `disc-warm`, `disc-hot`, `plug` (and the `-hot`, `-warm` blades) warm up inside the `motion.glow` region.<!-- /guide -->
 - <!-- guide: free -->Without a tint: `enamel` (a white painted cabinet that stays white), `black`, `graphite` (dark grey), `leather` (black, dull, grained), `chrome`, `circuit-board`.<!-- /guide -->
 - See-through: `glass`, `plastic-clear`<!-- guide: box still organ -->, `water` (a `plate` or `box` of it in a square tank)<!-- /guide --> are truly transparent, tinted, brighter at the rim; what is inside shows through them and they hide nothing in a close-up.
-- <!-- guide: organ -->Tissue, in the colours of anatomy books, each with a cut face of its own: `muscle` (red-brown), `tendon`, `bone` (ivory), `cartilage` (pale blue-white), `fat` (yellow), `skin`, `membrane` (a thin pink lining), `tissue`, `tissue-dark`, `tissue-white`, `gland`, `nerve` (yellow), `artery` (red), `vein` (blue), `iris`, `leaflet` (the pale leaf of a valve), `cords` (muscle that stands out inside a hollow), `lining-blue` and `lining-red` (the inside of a room with used or fresh blood); the cut face shows the grain of each (fibres in muscle, sponge in bone, lobes in fat, layers in a lining, cut vessels in `tissue-dark`); and see-through: `clear-tissue` (a cornea, a lens), `jelly` (all but invisible).<!-- /guide -->
+- <!-- guide: organ solid-organ joint -->Tissue, in the colours of anatomy books, each with a cut face of its own: `muscle` (red-brown), `tendon`, `bone` (ivory), `cartilage` (pale blue-white), `fat` (yellow), `skin`, `membrane` (a thin pink lining), `tissue`, `tissue-dark`, `tissue-white`, `gland`, `nerve` (yellow), `artery` (red), `vein` (blue), `iris`, `leaflet` (the pale leaf of a valve), `cords` (muscle that stands out inside a hollow), `lining-blue` and `lining-red` (the inside of a room with used or fresh blood); the cut face shows the grain of each (fibres in muscle, sponge in bone, lobes in fat, layers in a lining, cut vessels in `tissue-dark`); and see-through: `clear-tissue` (a cornea, a lens), `jelly` (all but invisible).<!-- /guide -->
 - <!-- guide: still -->Ground: `rock`, `rock-dark`, `soil`, `lava`.<!-- /guide -->
 - Others: `rubber`, `ceramic`, `wood`, `mica`, `bread`, `toast`, `oil` (amber, for oil that stands in a sump or a tray and is drawn as a plate), `hot-wire`. `hot-wire` is a heating element: it glows red, then orange and yellow, with a haze, as `motion.glow.by` rises, wherever it is, in the drawing and in the lens.
 
@@ -150,7 +150,7 @@ A step whose `zone` names every part leaves nothing to turn white; the build say
 
 ## A body that stands still
 
-A thermos, a light bulb, a volcano or an organ has no motor. Take the starter `still` or `organ`, and know what may be left out:
+A thermos, a light bulb, a volcano or an organ has no motor. Take the starter `still` or `organ` (an organ with an outline of its own: `solid-organ`; a joint: `joint`), and know what may be left out:
 
 - **No control, no `motion`**: leave `motion` out and the page has no lever, no gauges and no switched-off state. A step then shows its part, its cut and its close-up.
 - **Something flows by itself** (blood, heat, water): `"rate": "always"` runs a flow all the time and needs no `motion` either.
@@ -226,6 +226,8 @@ An organ that is no turned shape (a heart, a stomach, a kidney, a lung) is a **`
 ```
 
 - The checks see a body at rest (every quantity at 0). Let vessels that stand whole begin just above the cut opening, and keep their stumps short: a wide drawing is a small one.
+- **A second tissue in the wall** is an `inlay` of the body: `{"name": "marrow", "inset": 0.4, "material": "fat"}` (the body's own shape, so much further in) or limbs of its own (the pyramids of a kidney). It shows on the cut face, never beyond the body or in a hollow, and takes a `part`, a label and a `pattern`.
+- **Small pieces in number** (filters, tubules, air sacs, lobules) are `units` `in` a body or an inlay: a kind, a count and a size. `vessels` with `"side": "cut"` branch over the cut face, as they run inside the wall.
 - `examples/heart.json` is a finished one.
 
 ## Likeness
@@ -339,7 +341,8 @@ A file with `"space": "xyz"` writes every place as `[x, y, z]`: x to the right, 
 - **Close-ups** show the drawing itself, larger, from where the reader stands or a little beside it, with all that stands round the subject. What still hides the subject is left out.
 - **`likeness.size`** is the real thing's width, height and depth; the build compares the shares. `proportions` are not asked for.
 - Two solids never share a name. Up to 32 parts. When seven sentences find no room round the drawing, the last label becomes a small one with its anchors, and a warning says so. The copy that `mirror` makes of `wall` is called `wall-far`.
-- Shapes described round the axis (`contents`, `body`, `vessels`) may stand in such a file; their r, s and phi are then measured from x = y = z = 0, along x in a thing that lies and along y in one that stands, and nothing is moved to the middle. A `revolve` with a `layer` keeps its wedge.
+- **Tissue** (`body`, `tube`, `vessels`, `units`, `valve`) stands beside the solids, with all its points as `[x, y, z]`; it names its box as `cut`, and `[across, deep]` of a flat limb is then across the drawing and toward the reader. It moves with its part, and a tube `tied` to moving parts follows them. `reference/flesh.md` tells how to go about organs (starter `solid-organ`) and joints (starter `joint`).
+- Shapes described round the axis (`contents`, `coats`, `revolve`) may stand in such a file; their r, s and phi are then measured from x = y = z = 0, along x in a thing that lies and along y in one that stands, and nothing is moved to the middle. A `revolve` with a `layer` keeps its wedge.
 
 ## Blades in the open
 
@@ -1080,8 +1083,8 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 | key | type and range | default | meaning |
 |---|---|---|---|
 | `by` | quantity name | required | how hot (0..1) |
-| `s` | [rise from, full at, full until, gone at], rising | required | where along the axis hot metal glows; with `space` leave s and r out: `hot-wire` glows wherever it is |
-| `r` | [a, b] | required | radius where the glow is none (a) and full (b); either order |
+| `s` | [rise from, full at, full until, gone at], rising | required, but left out with `space` | where along the axis hot metal glows; with `space` leave s and r out: `hot-wire` glows wherever it is |
+| `r` | [a, b] | required, but left out with `space` | radius where the glow is none (a) and full (b); either order |
 
 ```json
 {"by": "heat", "s": [7, 8, 16, 17], "r": [1.0, 2.2]}
@@ -1122,6 +1125,8 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 | `detail` | "auto" or "off" | the file's detail | automatic detailing for this part |
 | `move` | object; with `space` also a list of up to 6 | none | the part moves between two positions with a quantity (a switch that flips, a disc that snaps) |
 | `rides` | part id | none | with `space`: that part carries this one along; its own `move` then comes on top of it |
+| `fade` | [[moment, how much shows], ...] | none | with `space`: the part fades out and comes back along the clock play, 0 to 1 |
+| `shift` | [x, y, z] | none | with `space`: added to every place in the part, its hinges too |
 
 ```json
 {"id": "fan", "name": "Fan", "shapes": [...]}
@@ -1151,6 +1156,18 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 | `hinge` | {at, toward} | required with swing | a point of the line it turns about, and the way that line points |
 | `slide` | [x, y, z] | none | moves this far |
 | `turns` | turns a second, -5..5 | none | goes round and round about the hinge, without a jump; a motion of its own, beside others in a list |
+| `on` | true | false | with swing and when: goes on from where it stands when the round begins again |
+| `sways` | 1..12 | none | to and fro so many times a round, `swing` or `slide` to each side |
+| `meshes` | part id | none | driven by the teeth of that part's gear; stands alone |
+| `belt` | name of a belt | none | driven by that belt; stands alone |
+| `follows` | part id | none | turns with it, `ratio` times as fast; `radius` when that part is a rack; `slide` so far for each of its turns |
+| `ratio` | number | 1 | with follows; below 0 the other way round |
+| `radius` | number | none | with follows: of a wheel on a rack |
+| `steps` | part id | none | let on by that part's going to and fro: half a tooth at each swing |
+| `teeth` | 3..200 | its gear's | with steps |
+| `stroke` | both, out or back | both | with steps: a whole tooth on the way out, or back |
+| `rests` | part or shape, or a list of up to 4 | none | lies on its outline and is pushed along `slide`, or by `swing` about the hinge, as far as that at most |
+| `pinned` | name of a rod | none | driven by a rod with `ends`, along `slide` or about `hinge` |
 
 ```json
 {"when": [[0.3, 0], [0.4, 1]], "swing": 45, "hinge": {"at": [2, 3, 0], "toward": "front"}}
@@ -1276,7 +1293,7 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 | `type` | "vessels" | required |  |
 | `name` | text | partid-N | another name grows another tree |
 | `on` | name of a revolve, a coat, a limb, a body or a body's hollow | required | the surface they run over (of a body that lies `over` another: the two together); they are cut, and they swell, with it |
-| `side` | "outer" or "inner" | "outer" | inner: the side toward the hollow (not of a limb) |
+| `side` | "outer", "inner" or "cut" | "outer" | inner: the side toward the hollow of a turned wall; cut: over the cut face of a body, as vessels run inside its wall. Over the wall of a body's hollow: name that hollow in `on` |
 | `from` | [r, s, phi] | required | where the trunk enters |
 | `to` | list of 1 to 12 points, or lists of points | required | a trunk runs to each, or through each list; every point is brought onto the surface |
 | `width` | number | required | of the trunk at its root; it thins out to the twigs |
@@ -1288,6 +1305,27 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 
 ```json
 {"type": "vessels", "on": "wall-muscle", "from": [3, 12.6, 100], "to": [[[5, 8, 70], [2.5, 1.5, 60]], [5, 8, 150]], "width": 0.4, "material": "artery"}
+```
+
+### shape: units (small pieces in number on a cut face)
+
+| key | type and range | default | meaning |
+|---|---|---|---|
+| `type` | "units" | required |  |
+| `name` | identifier | required | another name strews them otherwise |
+| `in` | name of a body that is cut, or of an inlay | required | the tissue in which they lie: the wall of a body without its hollows and inlays, or one inlay |
+| `kind` | "knots", "tubes", "sacs", "cells" or "dots" | required | little tangles of a vessel; tubes that wind, run down and come back; bunches of bubbles; fields with a dot; balls |
+| `count` | 1..160 | 24 | how many, spread evenly |
+| `size` | number | an eighth of the body's radius | how far one reaches from its middle |
+| `at` | list of points | none | the places themselves, for one or a few drawn larger |
+| `from` | name of units before this | none | they begin where those stand (tubes that leave knots) |
+| `into` | name of an inlay | none | tubes: they run down along its nearest limb |
+| `width` | number | a fifth of the size | of a tube or a line |
+| `seed` | whole number | 1 | another number strews them otherwise |
+| `material` | material or role | required |  |
+
+```json
+{"type": "units", "name": "filters", "in": "kidney-body", "kind": "knots", "count": 30, "size": 0.15, "material": "artery"}
 ```
 
 ### shape: folds (ridges round a ring)
@@ -1339,6 +1377,8 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 | `name` | identifier | required |  |
 | `limbs` | list of 1 to 24 | required | what its outside is blended from: one for each chamber or lobe that shows |
 | `hollows` | list | none | what is hollow in it. Wall is what the hollows leave, so two of them side by side share one |
+| `inlays` | list | none | other tissues in its wall, seen on its cut face: pyramids, marrow, white matter |
+| `pattern` | as of an inlay | the grain of its tissue | what its own cut face looks like |
 | `blend` | number | a quarter of the largest radius | how far neighbouring limbs flow into one another; less leaves a deeper groove |
 | `material` | material or role | required |  |
 | `clip` | cut layer | none | cut open by this layer, with the grain of its tissue along the wall; whole without it |
@@ -1380,6 +1420,21 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 
 ```json
 {"name": "left-room", "part": "left", "material": "lining-red", "limbs": [{"path": [[4, 12, 90], [6, 5, 90]], "radius": [2, 0.9]}], "pillars": [{"name": "side-pillar", "path": [[7.5, 5, 95], [6, 8.5, 95]], "radius": [0.8, 0.4]}]}
+```
+
+### body.inlays[]
+
+| key | type and range | default | meaning |
+|---|---|---|---|
+| `name` | identifier | required | the inlay is then a shape of that name, for labels and close-ups |
+| `part` | part id | the part of the body | gives it a label and a step of its own |
+| `limbs` | list of 1 to 24 | this or inset | its shape, one limb for each piece; what lies outside the body or in a hollow is not drawn |
+| `inset` | number | this or limbs | the body's own shape, so much further in; with limbs: they come no nearer to the outside |
+| `material` | material or role | required |  |
+| `pattern` | "lines", "fibres", "cords", "lobes", "sponge", "dots" or "plain" | the grain of its tissue | its cut face. Lines and fibres run along each limb and meet where it is thin |
+
+```json
+{"name": "pyramids", "part": "medulla", "material": "muscle", "pattern": "lines", "limbs": [{"path": [[2.3, 1.4, 90], [0.6, 0.8, 90]], "radius": [0.95, 0.2]}]}
 ```
 
 ### shape: valve (thin leaves in a ring)
@@ -1426,6 +1481,7 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 | `knownBy` | list of 3 to 8 part ids or shape names | required | what one knows the real thing by; the build refuses the page when one of them cannot be seen on the opening page |
 | `proportions` | list of 1 to 5 | required; with `space` not | measures of the drawing beside those of the real thing |
 | `size` | [x, y, z] | none | with `space`: how wide, high and deep the real thing is, in any unit; the build compares the shares |
+| `of` | part or shape | the whole drawing | with `size`: the piece that is so large, as an organ's body without its vessels |
 
 ```json
 {"knownBy": ["cornea", "iris", "lens"], "proportions": [{...}]}
@@ -1812,6 +1868,7 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 | `ends` | two of "round", "cut" | cut where it is thick | of a limb: a cut end is flat and shows the bundles |
 | `roll` | degrees | 0 | deep points out from the axis; this turns a flat limb about its own line |
 | `hugs` | true | false | a flat limb bends round the body it lies on |
+| `tied` | {from, to, bend} | none | with `space`: the moving parts that hold the first and the last point of a limb. Of two points it stays straight; of more it bends where it passes the hinge. bend: the stretch that bends, two shares of its length |
 | `swells` | {by, radius, bore} | none | of a limb: its second radius list, and its second bore list if it is hollow, as the quantity goes to 1; vessels and folds go along |
 | `sheath` | object | none | a hollow coat round a limb |
 | `segments` | 8..360 | about 6 per point |  |
@@ -2849,7 +2906,7 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 | `round` | number | 0 | radius of the edges that run along `toward` |
 | `wall` | number | solid | thickness of its walls: hollow then |
 | `open` | a side, or a list | none | sides without a wall: "up" for a box without a lid |
-| `holes` | list of {side, at, radius} or {side, at, size} | none | holes in its sides; `at` is a point in space, `size` two numbers along the other two directions |
+| `holes` | list of {side, at, radius} or {side, at, size} | none | with a wall: holes in its sides; `at` is a point in space, `size` two numbers along the other two directions. Solid: drilled ones, {from, to, radius} |
 | `toward` | right, left, up, down, front, back or [x, y, z] | by its form | the way its depth, its turning axis or its lens points |
 | `spin` | degrees | 0 | turned about `toward`, anticlockwise as seen with it pointing at you |
 | `cut` | a box of cut.boxes | none | cut through where that box is taken away |
@@ -2873,7 +2930,7 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 | `at` | [x, y, z] | required | where the outline's [0, 0] lies, in the middle of the depth |
 | `outline` | [[u, v], ...] | required | drawn across `toward`: [x, y] for front and back, [z, y] for right and left, [x, z] for up and down; may hold arcs |
 | `depth` | number | required |  |
-| `holes` | list of outlines, or {at, radius}, {at, size} | none | measured as the outline is; in a hollow one `side` names the end it is in |
+| `holes` | list of outlines, or {at, radius}, {at, size} | none | measured as the outline is; in a hollow one `side` names the end it is in; or drilled across it: {from, to, radius} |
 | `round` | number | 0 | radius of all corners |
 | `curved` | true | false | points with a third number 1 are passed in a soft curve |
 | `bevel` | number | 0 | softened edges |
@@ -2902,6 +2959,7 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 | `at` | [x, y, z] | required | where way 0 lies on its axis |
 | `profile` | [[r, way], ...] | required | one half of the section, traced once round: r from the axis, way along `toward` |
 | `curved` | true | false | points with a third number 1 are passed in a soft curve |
+| `holes` | drilled ones, as in a rod | none |  |
 | `toward` | right, left, up, down, front, back or [x, y, z] | by its form | the way its depth, its turning axis or its lens points |
 | `spin` | degrees | 0 | turned about `toward`, anticlockwise as seen with it pointing at you |
 | `cut` | a box of cut.boxes | none | cut through where that box is taken away |
@@ -2926,7 +2984,8 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 | `to` | [x, y, z] | required |  |
 | `radius` | number or [at from, at to] | required |  |
 | `bore` | number | solid | radius of the hole along it |
-| `ends` | {from: part id, to: part id}, one or both | none | that end is pinned to a part that moves: a link between two levers |
+| `ends` | {from: part id, to: part id}, one or both | none | that end is pinned to a part that moves: a link between two levers; a part `pinned` to it is driven by it |
+| `holes` | list of {from, to, radius} or {from, to, size} | none | holes drilled through it from point to point; `size` [wide, high] for a square one, `repeat` {count, step} for a row |
 | `toward` | right, left, up, down, front, back or [x, y, z] | by its form | the way its depth, its turning axis or its lens points |
 | `spin` | degrees | 0 | turned about `toward`, anticlockwise as seen with it pointing at you |
 | `cut` | a box of cut.boxes | none | cut through where that box is taken away |
@@ -2947,7 +3006,7 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 | `type` | "solid" | required |  |
 | `form` | "tube" | required |  |
 | `name` | text | partid-N |  |
-| `path` | [[x, y, z], ...] | required | its middle line |
+| `path` | [[x, y, z], ...] | required | its middle line; a point {at: [x, y, z], on: part id} goes with that part |
 | `radius` | number | required |  |
 | `bore` | number | solid | radius of the hole along it |
 | `bend` | number | twice its radius | how wide its corners are rounded |
@@ -3024,6 +3083,7 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 | `name` | text | partid-N |  |
 | `at` | [x, y, z] | required | its middle |
 | `radius` | number or [x, y, z] | required |  |
+| `holes` | drilled ones, as in a rod | none |  |
 | `toward` | right, left, up, down, front, back or [x, y, z] | by its form | the way its depth, its turning axis or its lens points |
 | `spin` | degrees | 0 | turned about `toward`, anticlockwise as seen with it pointing at you |
 | `cut` | a box of cut.boxes | none | cut through where that box is taken away |
@@ -3035,6 +3095,29 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 
 ```json
 {"type": "solid", "form": "ball", "name": "ball", "at": [0, 0, 0], "radius": 0.5, "material": "polished"}
+```
+
+### solid: belt (a belt or a chain round wheels)
+
+| key | type and range | default | meaning |
+|---|---|---|---|
+| `type` | "solid" | required |  |
+| `form` | "belt" | required |  |
+| `name` | text | partid-N |  |
+| `around` | 2 to 6 of {at, radius, on} | required | the wheels, the driving one first: middle, radius, and whose part it is |
+| `width` | number | required | along the shafts |
+| `thick` | number | an eighth of the smallest radius |  |
+| `toward` | right, left, up, down, front, back or [x, y, z] | by its form | the way its depth, its turning axis or its lens points |
+| `spin` | degrees | 0 | turned about `toward`, anticlockwise as seen with it pointing at you |
+| `cut` | a box of cut.boxes | none | cut through where that box is taken away |
+| `with` | a box of cut.boxes | none | taken away whole when its middle lies in that box |
+| `material` | material or role | required |  |
+| `repeat` | {count, step} or {count, round, about, angle}, or a list of two | none | the same again in a row, or in a ring round a line through `about` |
+| `mirror` | "x", "y" or "z" | none | the same again on the other side of 0 |
+| `loose` | a reason in words | none | only for a thing that really lies apart |
+
+```json
+{"type": "solid", "form": "belt", "name": "drive-belt", "toward": "right", "around": [{"at": [0, 0, 0], "radius": 0.6}, {"at": [0, 9, 0], "radius": 1.6}], "width": 0.5, "material": "rubber"}
 ```
 
 ### solid: iris (overlapping blades that leave a round opening)

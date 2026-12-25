@@ -6,6 +6,7 @@ import math
 import random
 
 import body as BD
+import inner as IN
 import soft as SF
 
 COATS = {"type", "name", "outline", "coats", "swells"}
@@ -14,7 +15,8 @@ VESSELS = {"type", "name", "on", "side", "from", "to", "width", "twigs", "branch
 FOLDS = {"type", "name", "count", "outline", "on", "side", "height", "between", "thickness", "material", "clip", "fine", "way", "arc"}
 THREADS = {"type", "name", "count", "from", "to", "width", "material", "clip", "swells"}
 NEW = {"coats": (COATS, {"type", "outline", "coats"}), "vessels": (VESSELS, {"type", "on", "from", "to", "width", "material"}),
-       "folds": (FOLDS, {"type", "count", "thickness", "material"}), "threads": (THREADS, {"type", "count", "from", "to", "width", "material"})}
+       "folds": (FOLDS, {"type", "count", "thickness", "material"}), "threads": (THREADS, {"type", "count", "from", "to", "width", "material"}),
+       "units": (IN.UNITS, IN.MUST)}
 MOST = 420              # lines of one tree
 is_num = SF.is_num
 TISSUE = {"muscle", "tendon", "bone", "cartilage", "fat", "skin", "membrane", "tissue", "tissue-dark", "tissue-white", "gland", "nerve", "artery", "vein", "iris", "jelly", "clear-tissue"}
@@ -320,10 +322,10 @@ def tree(S, sh, start, ways, step, near, avoid, no):
     """the lines of one tree on the surface S: [[(point, half width), ...], ...]"""
     rnd = random.Random("%s/%s" % (sh.get("name"), sh.get("material")))
     W, twigs, depth = sh["width"] / 2, sh.get("twigs", 6), sh.get("branches", 2)
-    lines, least = [], 0.1 * W
+    lines, least, off = [], 0.1 * W, getattr(S, "off", None)
 
     def blocked(p):
-        return any(math.dist(p, c) < r for c, r in avoid)
+        return any(math.dist(p, c) < r for c, r in avoid) or off is not None and off(p)
 
     def side_shoots(L, me, level, long):
         """twigs left and right of a line"""
@@ -442,6 +444,7 @@ def carried(lines, A, B):
 
 def expand(R, d, F, check_keys):
     """check the shapes of this file and work out the vessels. After the turned shapes have their final outlines"""
+    IN.expand(R, d, check_keys)
     byname = {}
     for p in d.get("parts") or []:
         for sh in p.get("shapes") or [] if isinstance(p, dict) else []:
@@ -459,7 +462,7 @@ def expand(R, d, F, check_keys):
                     if not (isinstance(q["count"], int) and 6 <= q["count"] <= 120) or not (is_num(q["depth"]) and q["depth"] > 0) or q.get("end", "start") not in ("start", "end"):
                         R.err(path + "/scallop", "a scalloped edge is {\"count\": 6 to 120, \"depth\": how deep}", "\"end\": \"start\" or \"end\" picks the rim at the smaller or the larger s, for a wall that is open at both.")
                 continue
-            if t not in NEW or t == "coats":
+            if t not in NEW or t in ("coats", "units"):
                 continue
             if not having(check_keys, R, path, sh, *NEW[t]):
                 continue
@@ -554,8 +557,14 @@ def vessels(R, d, F, path, sh, byname, near, no):
         R.err(path + "/on", "nothing turned, no body and no limb is called %r" % (sh["on"],), "Name the wall (a revolve, a coat, a limb or a body) that the vessels run over.")
         return
     side = sh.get("side", "outer")
-    if side not in ("outer", "inner") or (limb or mass) and side != "outer":
-        R.err(path + "/side", "side is \"outer\" (the default) or, on a turned wall, \"inner\"", "Inner: the side toward the hollow.")
+    if mass and host["type"] == "hollow" and side == "inner":       # (the wall of a hollow has no other side)
+        side = "outer"
+    wall = BD.KNOWN[host["of"]] if mass and host["type"] == "hollow" else host
+    if side == "cut" and mass and not IN.cut_of(wall):
+        R.err(path + "/side", "'%s' is not cut open, so it has no cut face to run over" % wall.get("name"), "Give the body its cut, or leave `side` out.")
+        return
+    if side not in ("outer", "inner", "cut") or side == "inner" and (limb or mass) or side == "cut" and not mass:
+        R.err(path + "/side", "side is \"outer\" (the default); \"inner\" on a turned wall, the side toward its hollow; \"cut\" on a body, over its cut face", "Over the wall of a body's hollow: name the hollow in `on` and leave `side` out.")
         return
     point = lambda q: isinstance(q, list) and len(q) == 3 and all(is_num(v) for v in q) and q[0] >= 0
     ways = [w if isinstance(w, list) and w and isinstance(w[0], list) else [w] for w in sh["to"]] if isinstance(sh["to"], list) and sh["to"] and isinstance(sh["to"][0], list) else None
@@ -579,14 +588,19 @@ def vessels(R, d, F, path, sh, byname, near, no):
         R.err(path + "/width", "a vessel %g wide on a body of radius %g" % (sh["width"], size), "About %.2f." % (0.03 * size))
         return
     S = BD.Surface(BD.solid(d, host if host["type"] == "body" else BD.KNOWN[host["of"]]), None if host["type"] == "body" else host["name"]) if mass else Limb(F, host, size / 6) if limb else Turned(host, side)
+    if side == "cut":
+        A = [loc(*q) for q in [sh["from"]] + [q for w in ways for q in w]]
+        S = IN.Flat(S.S, IN.nearest(S.S, IN.cut_of(wall), tuple(sum(p[k] for p in A) / len(A) for k in range(3))))
     if not limb and not mass and len(S.L) < 2:
         R.err(path + "/side", "the wall '%s' has no %s side to run over" % (sh["on"], side), "Take the other side.")
         return
-    step = 0.032 * size
+    step = (0.02 if side == "cut" else 0.032) * size
     start = S.at(loc(*sh["from"]))[0]
     key = (sh["on"], side)
     lines = tree(S, sh, start, [[S.at(loc(*q))[0] for q in w] for w in ways], step, near.setdefault(key, Near(1.2 * step)), [(S.at(loc(*q[:3]))[0], q[3]) for q in av], no)
-    sh["lines"] = [written(S, L, 0.9 if mass else 0.3) for L in lines]
+    sh["lines"] = [written(S, L, 0.9 if mass else 0.3) for L in lines] if side != "cut" else [IN.polar([(go(p, S.F.n, IN.LIFT * size + 0.2 * w), w) for i, (p, w) in enumerate(L) if i % 2 == 0 or i == len(L) - 1]) for L in lines]
+    if side == "cut":
+        sh["on"], sh["_face"] = wall["name"], True
     w = host.get("swells")
     if w and not limb and not mass:
         sh["swells"] = {"by": w["by"], "lines": carried(sh["lines"], P, [q[:2] for q in w["to"]])}
@@ -594,7 +608,7 @@ def vessels(R, d, F, path, sh, byname, near, no):
         sh["swells"] = {"by": w["by"], "lines": S.grown(sh["lines"], w)}
     if "clip" not in sh and (host.get("layer") or mass and host.get("clip")):
         sh["clip"] = host.get("layer") or host["clip"]
-    if sh.get("clip") is None:
+    if sh.get("clip") is None or side == "cut":        # (what lies on the face is not cut itself)
         sh.pop("clip", None)
 
 
@@ -627,6 +641,7 @@ def plain(d, role_of):
     if len(soft) < 0.6 * len(S) or len(soft) < 3:
         return None
     kinds = {t for t in ("vessels", "folds", "threads") if any(sh.get("type") == t for sh in S)}
+    kinds |= {k for k, on in (("inlays", any(sh.get("inlays") for sh in S)), ("small units", any(sh.get("type") == "units" for sh in S)), ("a coat over a body", any(sh.get("over") for sh in S)), ("tied limbs", any(sh.get("tied") for sh in S))) if on}
     kinds |= {"coats"} if len([sh for sh in soft if sh.get("type") == "revolve" and sh.get("layer")]) >= 2 or any(sh.get("lining") or sh.get("skin") for sh in S) else set()
     kinds |= {k for k, r in (("muscles in bundles", "muscle"), ("nerves in cords", "nerve")) if any(sh.get("bundles") and role_of(d, sh["material"]) == r for sh in soft)}
     H = [h for sh in S if sh.get("type") == "body" for h in sh.get("hollows") or []]
@@ -659,7 +674,7 @@ def outside(d, pts, cell):
 
 def on_walls(d):
     """in the close-ups, what lies on a wall goes with that wall: cut open where it is, gone where it is not shown"""
-    lies = {sh["name"]: sh["on"] for p in d["parts"] for sh in p["shapes"] if sh.get("type") in ("vessels", "folds") and sh.get("on")}
+    lies = {sh["name"]: sh["on"] for p in d["parts"] for sh in p["shapes"] if sh.get("type") in ("vessels", "folds", "units") and sh.get("on")}
     for st in d["steps"]:
         show = (st.get("lens") or {}).get("show")
         if not lies or not show:
