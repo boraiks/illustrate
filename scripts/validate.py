@@ -5,6 +5,7 @@
 Every problem is reported with where it is (a JSON path), what is wrong and what to do. Exit code 1 when there is
 any error. build.py runs the same checks and builds nothing when one fails.
 """
+import functools
 import json
 import math
 import pathlib
@@ -44,7 +45,7 @@ ROLES = ["paint", "paint-cowl", "paint-inner", "acoustic-panel", "casing", "fram
          "plug", "polished", "marking", "fan-blade", "blade-light", "blade-dark", "blade-hot", "blade-warm", "vane", "vane-hot", "vane-light",
          "shaft-light", "shaft-light-stripe", "shaft-dark", "shaft-dark-stripe", "fitting-metal", "pipe", "pipe-dark", "pipe-warm", "housing",
          "bolt", "bracket", "clamp-red", "fitting-brass", "copper", "rubber", "glass", "plastic-dark", "paint-red", "paint-blue", "paint-yellow",
-         "paint-white", "paint-green", "plastic-light", "hot-wire", "mica", "wire",
+         "paint-white", "paint-green", "plastic-light", "hot-wire", "mica", "wire", "enamel",
          "plastic-red", "plastic-blue", "plastic-white", "plastic-grey", "plastic-black", "plastic-yellow", "plastic-green",
          "metal-brushed", "brass", "ceramic", "wood", "plastic-clear", "forged", "hull-dark", "hull-plate", "hull-light", "room-ochre", "room-green", "room-blue", "bread", "toast", "oil",
          "muscle", "tendon", "bone", "cartilage", "fat", "skin", "membrane", "tissue", "tissue-dark", "tissue-white", "gland", "nerve", "artery", "vein", "lining-blue", "lining-red", "cords", "leaflet", "iris", "jelly", "clear-tissue",
@@ -65,6 +66,7 @@ LIMITS = {"intro": 35, "label": 16, "caption": 1, "lensCaption": 6, "boxCaption"
 class Report:
     def __init__(self):
         self.errors = []
+        self.held = []          # errors that do not keep the rest of the file from being looked at (free.expand)
         self.warnings = []
         self.notes = []
 
@@ -748,7 +750,7 @@ def check_shape(R, C, path, sh, pid, extents):
         if "squeeze" in sh and sh["squeeze"] in C.moving:
             mv = next(p["move"] for p in C.d["parts"] if p.get("id") == sh["squeeze"])
             if mv.get("turn") or not (isinstance(mv.get("shift"), list) and len(mv["shift"]) == 2 and all(is_num(v) for v in mv["shift"])) or abs(mv["shift"][0]) > 1e-9 or abs(mv["shift"][1]) < 1e-9:
-                R.err(path + "/squeeze", "'%s' does not move straight along the spring" % sh["squeeze"], "A spring follows a part whose move is a \"shift\" of [0, how far along s], without a turn.")
+                R.err(path + "/squeeze", "'%s' does not move straight along the spring" % sh["squeeze"], "Write a solid: {\"type\": \"solid\", \"form\": \"spring\", \"from\": [x, y, z], \"to\": [x, y, z], ..., \"ends\": {\"to\": \"%s\"}}; that end then goes with the part, whichever way it moves." % sh["squeeze"] if "space" in C.d else "A spring follows a part whose move is a \"shift\" of [0, how far along s], without a turn.")
         elif "squeeze" in sh and "axes" not in C.d:
             R.err(path + "/squeeze", "a spring is squeezed by a part with \"move\"; %r is none" % (sh["squeeze"],), "Name the part that holds one of its ends.")
         if "former" in sh and check_keys(R, path + "/former", sh["former"], {"kind", "material", "thickness", "margin"}, {"kind"}):
@@ -1105,6 +1107,7 @@ def wrapped(t, width, size):
     return lines + ([cur] if cur else [])
 
 
+@functools.lru_cache(maxsize=4096)
 def wrap_lines(t, width, size):
     return len(wrapped(t, width, size))
 
@@ -1483,6 +1486,21 @@ def fill_of(scene):
     w = min(max(xs), st[2]) - max(min(xs), st[0])
     h = min(max(ys), st[3]) - max(min(ys), st[1])
     return max(0.0, w) * max(0.0, h) / ((st[2] - st[0]) * (st[3] - st[1]))
+
+
+def slender(scene):
+    """is the thing long and thin on the page? (its length as a share of the longest that the stage takes along that line,
+    how many times longer than thick), or None"""
+    P = [q for cell in scene.views[0]["occ"].values() for q in cell if not str(q[2]).startswith("flow ")]
+    if len(P) < 3:
+        return None
+    mx, my = sum(q[0] for q in P) / len(P), sum(q[1] for q in P) / len(P)
+    a = 0.5 * math.atan2(2 * sum((q[0] - mx) * (q[1] - my) for q in P), sum((q[0] - mx) ** 2 - (q[1] - my) ** 2 for q in P))
+    c, s = math.cos(a), math.sin(a)
+    u, v = [(q[0] * c + q[1] * s) for q in P], [(q[1] * c - q[0] * s) for q in P]
+    L, B = max(u) - min(u), max(max(v) - min(v), 1e-6)
+    st = stage_now()
+    return (L / min((st[2] - st[0]) / max(abs(c), 1e-6), (st[3] - st[1]) / max(abs(s), 1e-6)), L / B) if L > 3.5 * B else None
 
 
 def overhang(scene):
@@ -2249,6 +2267,43 @@ def hidden_flows(R, d):
                    "Make the pipe of plastic-clear, cut it open (\"bore\" and \"clip\"), or give the flow a step whose zone is that pipe alone: its close-up then shows the stream.")
 
 
+def open_side(R, d, sight, cam):
+    """does the reader look into the opening that a box of space has cut, or does the half that stays stand before it?"""
+    lo, hi = [min(n.lo[k] for n in sight.nodes) for k in range(3)], [max(n.hi[k] for n in sight.nodes) for k in range(3)]
+    B = (d.get("cut") or {}).get("boxes") or {}
+    for name, w in B.items():
+        if sum(v is not None for v in w["lo"] + w["hi"]) < 2:         # a flat cut lies open to whoever stands before it
+            continue
+        a, b = [max(x, y) if y is not None else x for x, y in zip(lo, w["lo"])], [min(x, y) if y is not None else x for x, y in zip(hi, w["hi"])]
+        if any(y - x < 1e-6 for x, y in zip(a, b)):
+            continue
+        a[2], b[2] = a[2] - 0.6 * (a[2] - lo[2]), a[2]         # what one looks for through it lies behind it
+        P = [tuple(a[k] + (b[k] - a[k]) * (q[k] + 0.5) / 5 for k in range(3)) for q in ((i, j, l) for i in range(5) for j in range(5) for l in range(5))]
+        skin = Sight.__new__(Sight)         # and only what the box itself opens can turn it away
+        skin.L, skin.nodes = sight.L, [n for n in sight.nodes if name in (n.clip, n.gone)]
+
+        def free(cam):
+            before, n = {}, 0
+            for p in P:
+                if skin.sees(p, None, cam, B):
+                    n += 1
+                else:
+                    k = skin.before.sh.get("name") or skin.before.pid
+                    before[k] = before.get(k, 0) + 1
+            return n / max(1, len(P)), before
+        now, before = free(cam)
+        if now >= 0.4:
+            continue
+        was, best = OL.ORIENT["seen"], (now + 0.2, None)
+        for s_ in ("left", "right", "front", "above"):
+            OL.ORIENT["seen"] = None if s_ == "left" else s_
+            best = max(best, (free(OL.Camera(cam.center, cam.dist, off=cam.off))[0], s_), key=lambda q: q[0])
+        OL.ORIENT["seen"] = was
+        R.warn("cut/boxes/" + name, "the opening turns away from the reader: %d%% of what lies in it is behind %s" % (round(100 * (1 - now)), " and ".join("'%s'" % k for k in sorted(before, key=lambda k: -before[k])[:2])),
+               ("Write \"seen\": \"%s\" in the file: from there %d%% of it is open. " % (best[1], round(100 * best[0])) if best[1] else "") + "Or take the box away on the side where the reader stands (%s), or cut flat with {\"front\": 0}." % (
+                   "the right" if was == "right" else "the left"))
+
+
 def few_names(R, C, d, labels):
     """a page on which hardly anything is named teaches little: labels and small labels together, by the number of parts"""
     names = [n for n in d.get("names") or [] if isinstance(n, dict)] if isinstance(d.get("names"), list) else []
@@ -2321,7 +2376,7 @@ def check_words(R, d):
             R.warn(path, "'%s' is a long, hard word" % long[0], "Say it in plain words a ten-year-old knows, or explain it.")
     for i, l in enumerate(d.get("labels") or []):
         if isinstance(l.get("text"), str) and len(l["text"].split()) < 4:
-            R.warn("labels/%d/text" % i, "the label only names the part or says too little", "Say what it does, with a verb: 'Pulls air in and pushes it forward.'")
+            R.warn("labels/%d/text" % i, "the label only names the part or says too little", "Say what this part does to what, in four words or more that begin with a verb.")
     meta = d.get("meta") or {}
     if isinstance(meta.get("title"), str) and isinstance(meta.get("intro"), str):
         name = MX.heads(meta["title"])          # ("How a vacuum cleaner works" names a vacuum cleaner)
@@ -2590,28 +2645,57 @@ def layout_labels(R, C, d, ext, center, dist, scene, off=(0.0, 0.0), bent=2):
         LINES[0], BENT[0] = best[0] or 0.0, 0
         return best[1]
 
-    def search(k, asg):
-        c = compatible(asg)
-        if c is None:
+    def joins(i, asg):
+        """the label i, just put into its place, beside those that are placed already: its share of the cost, or None"""
+        a = ok_alone(i, asg[i])
+        if a is None:
+            return None
+        cost = math.hypot(a[1][2] - a[1][0], a[1][3] - a[1][1])
+        for j, s_ in asg.items():
+            if j == i:
+                continue
+            k = (j, s_, i, asg[i], pad[0])
+            if k not in pairs:
+                (ra, sa), (rb, sb) = ok_alone(j, s_), a
+                pairs[k] = 2 if gap(ra, rb) < 16 else 1 if seg_cross(sa[:2], sa[2:], sb[:2], sb[2:]) or seg_rect(sa, rb, pad[0] or 6.5) or seg_rect(sb, ra, pad[0] or 6.5) else 0
+            if pairs[k] == 2 or pairs[k] and pad[0] is not None:
+                return None
+            cost += 400 * pairs[k]
+        return cost
+
+    def search(k, asg, so_far=0.0):
+        if best[0] is not None and so_far > best[0] + 1e-6:      # (it only grows)
             return
         if k == len(free):
-            if best[0] is None or c < best[0]:
+            c = compatible(asg)
+            if c is not None and (best[0] is None or c < best[0]):
                 best[0], best[1] = c, dict(asg)
             return
         i = free[k]
-        for s_ in slots:
+        for s_ in can[i]:
             if s_ in asg.values():
                 continue
             asg[i] = s_
-            search(k + 1, asg)
+            c = joins(i, asg)
+            if c is not None:
+                search(k + 1, asg, so_far + c)
             del asg[i]
 
-    search(0, dict(fixed))
+    def begin():
+        if compatible(dict(fixed)) is None:
+            return
+        for i in free:
+            can[i] = [s_ for s_ in slots if ok_alone(i, s_)]
+            if not can[i]:          # no place at all for this one: no need to try the others
+                return
+        search(0, dict(fixed))
+    can = {}
+    begin()
     for p_ in (2, None)[:bent]:        # then closer to the text; then any, for the router to lead round what is in the way
         if best[1] is None:
             pad[0] = p_
             memo.clear()
-            search(0, dict(fixed))
+            begin()
     BENT[0] = 2 if pad[0] is None else int(pad[0] < 6.5)
     return best[1]
 
@@ -2752,6 +2836,7 @@ class Sight:
                                     x = (p[0] + back[0] * t, p[1] + back[1] * t, p[2] + back[2] * t)
                                     if WN.inside(n.sh, x[1], SO.deg(x)):
                                         continue
+                                self.before = n
                                 return False
                 continue
             if n.sh["type"] in ("loft", "body", "solid") or OL.ORIENT["face"] or close:
@@ -2764,6 +2849,7 @@ class Sight:
                     x = (p[0] + back[0] * t, p[1] + back[1] * t, p[2] + back[2] * t)
                     far_ = n.dist(x) - graze
                     if far_ <= hair and not (w and SO.taken(x, w)):
+                        self.before = n
                         return False
                     t += max(0.7 * far_, hair, 0.004 * self.L)
                 continue
@@ -2771,8 +2857,31 @@ class Sight:
                 t = t0 + (t1 - t0) * (i + 0.5) / m
                 x = (p[0] + back[0] * t, p[1] + back[1] * t, p[2] + back[2] * t)
                 if t >= skip and n.dist(x) <= 0 and not (w and SO.taken(x, w)):
+                    self.before = n
                     return False
         return True
+
+
+
+    def hider(self, d, pid, shape, cam, cuts):
+        """what stands before a part (or one shape of it), or why it does not show: words for a message"""
+        count, cut = {}, 0
+        mine = lambda sh: "%s/%s" % (pid, sh.get("name") or "") if self.nodes and "/" in self.nodes[0].pid else pid
+        for sh in next((p["shapes"] for p in d["parts"] if p["id"] == pid), []):
+            if shape and sh.get("name") not in (shape, shape + "-far"):
+                continue
+            w = cuts.get(sh.get("layer") or sh.get("clip") or sh.get("with") or "")
+            pts = OL.sample_parts({"walls": d.get("walls"), "parts": [{"id": pid, "shapes": [sh]}]}, self.L / 20, 16, solid=True)
+            for q in pts[:: max(1, len(pts) // 60)]:
+                if w and (SO.taken(q, w) if isinstance(w, dict) else SO.in_wedge(SO.deg(q), w)):
+                    cut += 1
+                elif not self.sees(q[:3], mine(sh), cam, cuts, True):
+                    k = (self.before.sh.get("name"), self.before.pid.split("/")[0])
+                    count[k] = count.get(k, 0) + 1
+        if cut > sum(count.values()):
+            return "the cut takes away the side of it that faces the reader"
+        most = sorted(count, key=lambda k: -count[k])[:2]
+        return " and ".join("'%s'%s" % (n or p, " of part '%s'" % p if n else "") for n, p in most) + (" stands" if len(most) == 1 else " stand") + " before it" if most else ""
 
 
 def more_points(d, pid, cam, sight, cuts, want=8):
@@ -2912,7 +3021,8 @@ def route_lines(R, d, ext, center, dist, off, slots, scene=None, free=()):
     drawn = base.project(OL.sample_parts(d, sight.L / 90, 48))
     for s in steps:
         if isinstance(s.get("lens"), dict):
-            who = str((s["lens"].get("spot") or [0])[-1])[5:]       # a close-up of a part that moves: its line goes to that part, never to another one of the step
+            who = str((s["lens"].get("spot") or [0])[-1])
+            who = who[5:] if not d.get("_free") or who.startswith("move ") else ""       # a close-up of a part that moves: its line goes to that part, never to another one of the step
             if who in (s.get("zone") or []) and any(z != who and z in (d["_move"].mv if d.get("_move") else ()) for z in s["zone"]):
                 s["lens"]["zone"] = [who]
             else:
@@ -3510,14 +3620,14 @@ def resolve(R, d, ext):
                 R.err("steps/%d/lens/same" % i, "'same' must name another step (1 to %d) that has its own view" % len(steps), "Point it at a step whose lens is written out.")
                 continue
             borrowed[i] = (j, L.get("caption"))
-    prev = None
+    prev, broken = None, bool(R.errors)
     for i, s_ in enumerate(steps):
         if i in borrowed:
             continue
         MX.use(d, MX.ref(d, s_))
         MV.look(d, s_)
         L = s_.get("lens")
-        if R.errors and not (isinstance(L, dict) and "eye" in L):
+        if (broken or R.errors and not d.get("_free")) and not (isinstance(L, dict) and "eye" in L):
             # the file has errors already: do not sample shapes that may be malformed; the build stops after this pass
             s_["lens"] = {"eye": [10, 0, 0], "at": [0, 0, 0], "fov": 30, "spot": [0, 0, 0], "caption": (L or {}).get("caption", "x") if isinstance(L, dict) else "x", "show": []}
             continue
@@ -3534,6 +3644,10 @@ def resolve(R, d, ext):
             if fpts:
                 hints["_flowpts"] = fpts
             view, m, fails = LN.solve(d, LN.caption_order(d, L["look"], cap), hints, prev, ext)
+            if view and m.get("left"):
+                mine = {sh["name"] for p in d["parts"] if p["id"] in {pid for pid, _ in LN.subject_shapes(d, L["look"])} for sh in p["shapes"]} & set(m["left"])
+                R.notes.append("the close-up of step %d leaves out what stood before its subject: %s%s" % (i + 1, ", ".join("'%s'" % k for k in m["left"]),
+                               ". %s belong%s to the same part: write %s in \"look\" too to keep it whole" % (" and ".join("'%s'" % k for k in sorted(mine)), "s" if len(mine) == 1 else "", " and ".join('"%s"' % k for k in sorted(mine))) if mine else ""))
             if not view or fails:
                 fact, fix = LN.advise(d, set(L["look"]), L, prev, ext, fails, view) if view else ("the parts to look at draw nothing", "Name parts that have shapes.")
                 R.err("steps/%d/lens" % i, "the close-up of step %d cannot be made readable: %s" % (i + 1, fact), fix)
@@ -3609,9 +3723,15 @@ def resolve(R, d, ext):
 # ---------------- the whole file ----------------
 def validate(d):
     try:
-        return _validate(d)
+        R, out = _validate(d)
+        if R.held:
+            R.errors, out = R.held + [e for e in R.errors if e not in R.held], None
+        return R, out
     except Exception as e:   # never a traceback for the author; the fuzzer counts these separately
         R = Report()
+        if HELD:
+            R.errors = list(HELD)
+            return R, None
         R.err("(internal)", "the validator could not read this file (%s: %s)" % (type(e).__name__, str(e)[:120]),
               "Check the types of the values near the last change against reference/spec.md.")
         R.internal = True
@@ -3661,7 +3781,11 @@ def idle_control(R, d):
               "Let something follow it (a flow's `rate`, a part's `move`, a level, a `swells`, a material's `by`), or take `drive` out: a thing that stands still needs no control and no `motion`.")
 
 
+HELD = []
+
+
 def _validate(d):
+    HELD.clear()
     for kept in (BLOCK_CACHE, WARM, _FINE):     # these know a subject only by its id, which a later subject may get again
         kept.clear()
     OL.set_orientation(d)
@@ -3669,7 +3793,7 @@ def _validate(d):
     if not isinstance(d, dict):
         R.err("", "the file should hold one JSON object", "See the example in reference/spec.md.")
         return R, None
-    top = {"format", "starter", "space", "orientation", "hangs", "floats", "face", "detail", "sidePictures", "outsideStep", "systems", "likeness", "meta", "view", "walls", "cut", "materials", "spools", "motion", "parts", "flows", "labels", "names", "steps", "lens", "boxes", "facts", "axes", "links", "cycle"}
+    top = {"format", "starter", "space", "seen", "lean", "orientation", "hangs", "floats", "face", "detail", "sidePictures", "outsideStep", "systems", "likeness", "meta", "view", "walls", "cut", "materials", "spools", "motion", "parts", "flows", "labels", "names", "steps", "lens", "boxes", "facts", "axes", "links", "cycle"}
     check_keys(R, "", d, top, {"format", "meta", "parts", "labels", "steps"})
     if d.get("orientation", "horizontal") not in ("horizontal", "upright"):
         R.err("orientation", "orientation is \"horizontal\" (the default: the axis lies left to right) or \"upright\" (the axis stands up, on a base)",
@@ -3693,6 +3817,8 @@ def _validate(d):
     d = copy.deepcopy(d)       # housings and stands become plain shapes; the author's data stays as it is
     if not FR.expand(R, d, check_keys):
         return R, None
+    HELD[:] = R.held = R.errors
+    R.errors = []         # what is wrong with the places of labels, marks and moves does not keep the rest from being looked at
     OL.set_orientation(d)
     within = TI.coats(R, d, check_keys)
     TI.sheaths(R, d, check_keys)
@@ -3906,21 +4032,26 @@ def _validate(d):
     # parts and shapes
     parts = d.get("parts") or []
     ext = []
-    if not isinstance(parts, list) or not (1 <= len(parts) <= (24 if "space" in d else 16)):
-        R.err("parts", "should list 1 to %d parts" % (24 if "space" in d else 16), "Group the shapes into the parts a reader would name.")
+    if not isinstance(parts, list) or not (1 <= len(parts) <= (32 if "space" in d else 16)):
+        R.err("parts", "should list 1 to %d parts" % (32 if "space" in d else 16), "Group the shapes into the parts a reader would name.")
         parts = parts if isinstance(parts, list) else []
     for i, p in enumerate(parts):
         pp = "parts/%d" % i
-        if not check_keys(R, pp, p, {"id", "name", "shapes", "air", "detail", "move"}, {"id", "name", "shapes"}):
+        if not check_keys(R, pp, p, {"id", "name", "shapes", "air", "detail", "move", "rides"}, {"id", "name", "shapes"}):
             continue
+        if "rides" in p:
+            R.err(pp + "/rides", "a part rides on another in a file whose places are x, y and z", "Write \"space\": \"xyz\"; or in a machine with a crank let a shape ride a link.")
         mv_ = p.get("move")
-        if mv_ is not None and check_keys(R, pp + "/move", mv_, {"by", "turn", "line", "way"} if "space" in d else {"by", "turn", "axis", "pivot", "shift"}, {"by"}):
+        if mv_ is not None and "each" in mv_:        # (free.ways has made it)
+            if mv_["by"] not in C.quantities and mv_["by"] != "drive":
+                R.err(pp + "/move/by", "unknown quantity %r" % mv_["by"], "Name a quantity that goes from 0 to 1, or leave `by` out and write \"motion\": {\"play\": {\"seconds\": 6}}: a clock.")
+        elif mv_ is not None and check_keys(R, pp + "/move", mv_, {"by", "turn", "line", "way"} if "space" in d else {"by", "turn", "axis", "pivot", "shift"}, {"by"}):
             if mv_.get("by") not in C.quantities and mv_.get("by") != "drive":
                 R.err(pp + "/move/by", "unknown quantity %r" % mv_.get("by"), "Name the quantity that moves it: 0 one position, 1 the other (a state set by an event, or drive).")
-            if "turn" not in mv_ and "shift" not in mv_ and "way" not in mv_:
+            if "turn" not in mv_ and "shift" not in mv_ and "way" not in mv_ and "space" not in d:
                 R.err(pp + "/move", "a move turns the part (turn, degrees) or shifts it (shift, [out, along]) or both", "For a switch that flips: \"turn\": -25, \"pivot\": [r, s, phi].")
             if "turn" in mv_:
-                num(R, pp + "/move/turn", mv_["turn"], -180, 180)
+                num(R, pp + "/move/turn", mv_["turn"], *((-3600, 3600) if "space" in d else (-180, 180)))
                 if mv_.get("axis", "round") not in ("round", "axial", "radial"):
                     R.err(pp + "/move/axis", "axis is round (tips along the axis), axial (turns round the main axis) or radial (spins about its own outward line)", "A rocker switch tips: round.")
             if "shift" in mv_:
@@ -4154,7 +4285,7 @@ def _validate(d):
                 R.warn(sp + "/zone", "the step names every part, so nothing is left to turn white", "Name only the one or two parts the step is about.")
         if "camera" in s:
             if numlist(R, sp + "/camera", s["camera"], 2):
-                a0, a1 = (-22, 12) if OL.ORIENT["face"] == "end" else (-12, 22)
+                a0, a1 = OL.base_now()[2:4] if OL.ORIENT["seen"] else (-22, 12) if OL.ORIENT["face"] == "end" else (-12, 22)
                 if not (a0 <= s["camera"][0] <= a1 and -5 <= s["camera"][1] <= 5):
                     R.err(sp + "/camera", "the camera nudge %r is outside the turning range [%d..%d, -5..5] degrees" % (s["camera"], a0, a1), "Keep the nudge small.")
         if "pan" in s:
@@ -4418,6 +4549,7 @@ def _validate(d):
     for sh in inner:
         sh["_in"] = True
     out.pop("starter", None)
+    out.pop("seen", None)
     if out.pop("space", None) and not any(sh["type"] in ("revolve", "loft") for p in out["parts"] for sh in p["shapes"]):
         out["_free"] = True
     if "systems" in out:
@@ -4472,7 +4604,7 @@ def _validate(d):
     MV.attach(out, OL.Frame(out), max(ext_t[1] - ext_t[0], 2 * ext_t[2]))
     resolve(R, out, ext_t)
     MV.use(out)
-    if R.errors:
+    if R.errors or R.held:
         return R, None
     n_detail = DT.apply(out, ext_t[2])
     MV.attach(out, OL.Frame(out), max(ext_t[1] - ext_t[0], 2 * ext_t[2]))
@@ -4484,6 +4616,7 @@ def _validate(d):
     if n_detail:
         SO.check(Report(), out, ext_t)      # an added detail that the cut would leave hanging is left out
     MV.use(out, (MV.stands(out, None) or [None])[0])
+    given = {l["part"]: copy.deepcopy(l["anchors"]) for l in out["labels"] if l.get("anchors")}
     while True:
         n_ = len(R.errors)
         fr = _frame(R, C, out, ext_t) if DRAFT[0] else settle(C, out, ext_t, frame_subject(R, C, out, ext_t))
@@ -4494,8 +4627,9 @@ def _validate(d):
         d["labels"] = d["labels"][:-1]
         R.errors[n_:] = []
         for q in (d, out):
-            q["names"] = [{"part": last["part"]}] + [x for x in q.get("names") or [] if x.get("part") != last["part"] or "shape" in x][:LIMITS["names"] - 1]
-        R.notes.append("there is no room for %d labels round this drawing: the last one, '%s', is a small label now, its name alone. Put first what the story needs most" % (len(out["labels"]) + 1, last["part"]))
+            q["names"] = [dict({"part": last["part"]}, **({"anchors": given[last["part"]]} if last["part"] in given else {}))] + [x for x in q.get("names") or [] if x.get("part") != last["part"] or "shape" in x][:LIMITS["names"] - 1]
+        R.warn("labels/%d" % len(out["labels"]), "there is no room for %d labels round this drawing: the last one, '%s', is now a small label, its name without its sentence" % (len(out["labels"]) + 1, last["part"]),
+               "Leave it so, or shorten the others and let the build try again. The order of the labels says which goes first: put what the story needs most at the top.")
     MV.use(out)
     if not fr:
         return R, None
@@ -4518,6 +4652,8 @@ def _validate(d):
         R.err("labels", "the lines of the labels cross as the crank turns, wherever the build puts them", "Leave out one of the labels of the parts that move, or make it a small name under names.")
         return R, None
     states, sight = got
+    if not R.errors and out.get("_free"):
+        open_side(R, out, sight, OL.Camera(center, dist, off=off))
     if not R.errors:
         LK.seen(sys.modules[__name__], R, out, center, dist, off, sight)
         out.pop("likeness", None)
@@ -4532,14 +4668,15 @@ def _validate(d):
     out["view"] = {"center": round(center, 4), "distance": dist}
     if OL.ORIENT["both"] or OL.ORIENT["narrow"]:
         out["view"]["slots"] = "both" if OL.ORIENT["both"] else "narrow"
-    if OL.ORIENT["face"]:
-        out["view"]["base"] = list(OL.FACES[OL.ORIENT["face"]])
+    if OL.ORIENT["face"] or OL.ORIENT["seen"]:
+        out["view"]["base"] = list(OL.base_now())
     if off != (0, 0) and off != (0.0, 0.0):
         out["view"]["offset"] = [off[0], off[1]]
     held = what_holds(R, C, out, ext_t, center, dist, off, free) if fill_of(scene) < FILL_WARN else None
     n_thumbs = TH.make(out, center, dist, off)
     out.pop("_boxy", None)
-    out.pop("_free", None)
+    slim = out.pop("_free", None) and slender(scene)
+    out.pop("_lean", None)
     for sh in inner:
         sh.pop("_in")
     TI.on_walls(out)
@@ -4555,6 +4692,12 @@ def _validate(d):
                                                            ", raised %d px" % -off[1] if off[1] < 0 else ", lowered %d px" % off[1] if off[1] > 0 else ""]), fill * 100))
     if fill < FILL_WARN and OL.ORIENT["up"] and 2 * ext_t[2] < 0.4 * (ext_t[1] - ext_t[0]) and "part '" in held[0]:
         R.notes.append("a slender machine that stands fills the height of the stage, not its breadth: nothing to mend. The room beside it is for the labels")
+    elif fill < FILL_WARN and slim:
+        if slim[0] >= 0.85 or d.get("_lean"):
+            R.notes.append("a long thin thing: it goes across %.0f%% of the stage, and the room beside it is for the labels" % (slim[0] * 100) + ("" if d.get("_lean") else
+                           ". If a hand holds it (a pen, a key), \"lean\": 25 draws it slanting, longer and with more room round it; \"lean\": -25 puts its right end down. A thing that stands on the ground keeps level"))
+        else:
+            R.warn("view", "a long thin thing, and it goes across only %.0f%% of the stage: %s" % (slim[0] * 100, held[0]), "Keep its real length. If a hand holds it, write \"lean\": 25 (or -25): slanting it has more room. Else shorten a flow, a push arrow or the longest labels.")
     elif fill < FILL_WARN:
         R.warn("view", "the drawing fills only %.0f%% of the stage: %s" % (fill * 100, held[0]), held[1])
     far_ = overhang(scene) if "distance" not in (d.get("view") or {}) else None
@@ -4564,7 +4707,7 @@ def _validate(d):
     summ = out.pop("_detail_summary", None)
     if summ:
         R.notes.append("automatic detail added: %s (\"detail\": \"off\" removes it)" % ", ".join("%s (%d)" % (k, n) for k, n in sorted(summ.items())))
-    elif summ is not None:
+    elif summ is not None and "space" not in d:
         R.notes.append("automatic detail added: nothing (no shape here is a kind that gets it: painted or plastic shells, casings, flanges, pipes, shafts, plates, lofts, glass jugs, flat bases)")
     if n_thumbs:
         R.notes.append("step thumbnails drawn from the subject for %d step%s" % (n_thumbs, "" if n_thumbs == 1 else "s"))

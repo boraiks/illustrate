@@ -7,6 +7,7 @@ measured here). Python standard library only."""
 import math
 
 import expand as EX
+import moves as MV
 import soft as SF
 import solids as SO
 
@@ -14,14 +15,15 @@ NAMED = {"right": (1.0, 0.0, 0.0), "left": (-1.0, 0.0, 0.0), "up": (0.0, 1.0, 0.
 FORMS = {"box": ({"at", "size", "round", "wall", "open", "holes"}, {"at", "size"}),
          "plan": ({"at", "outline", "depth", "holes", "round", "curved", "bevel", "wall", "open"}, {"at", "outline", "depth"}),
          "turned": ({"at", "profile", "curved"}, {"at", "profile"}),
-         "rod": ({"from", "to", "radius", "bore"}, {"from", "to", "radius"}),
+         "rod": ({"from", "to", "radius", "bore", "ends"}, {"from", "to", "radius"}),
          "tube": ({"path", "radius", "bore", "bend"}, {"path", "radius"}),
          "lens": ({"at", "radius", "edge", "front", "back"}, {"at", "radius", "edge"}),
-         "spring": ({"from", "to", "radius", "turns", "wire"}, {"from", "to", "radius", "turns", "wire"}),
+         "spring": ({"from", "to", "radius", "turns", "wire", "ends"}, {"from", "to", "radius", "turns", "wire"}),
          "ball": ({"at", "radius"}, {"at", "radius"}),
+         "iris": ({"at", "radius", "opening", "blades", "depth"}, {"at", "radius", "opening", "blades"}),
          "gear": ({"at", "teeth", "radius", "tooth", "depth", "bore"}, {"at", "teeth", "radius", "depth"})}
 SHARED = {"type", "form", "name", "material", "toward", "spin", "cut", "with", "repeat", "mirror", "loose"}
-FACES_ON = {"box": "front", "plan": "front", "turned": "up", "lens": "left", "gear": "front", "ball": "up"}      # toward, when it is not said
+FACES_ON = {"box": "front", "plan": "front", "turned": "up", "lens": "left", "gear": "front", "ball": "up", "iris": "left"}      # toward, when it is not said
 MOST = 400          # copies of one solid
 
 
@@ -308,7 +310,7 @@ def pieces(R, path, sh):
     for k in ("wall", "round", "bevel", "bore", "bend", "tooth"):
         if k in sh and not (is_num(sh[k]) and sh[k] >= 0):
             R.err(path + "/" + k, "should be a number, 0 or more", "Leave it out for none.")
-    for k in ("depth", "edge", "wire", "turns") + (("radius",) if form in ("tube", "lens", "spring", "gear") else ()):
+    for k in ("depth", "edge", "wire", "turns") + (("radius",) if form in ("tube", "lens", "spring", "gear", "iris") else ()):
         if k in sh and not (is_num(sh[k]) and sh[k] > 0):
             R.err(path + "/" + k, "should be a number above 0", "Measure it on the real thing.")
     for k in ("at", "from", "to"):
@@ -360,6 +362,17 @@ def pieces(R, path, sh):
             got = hollow(R, path, O, -h, h, wall, {"high" if dot(NAMED[q], w) > 0 else "low" for q in op}, {x: [h for h, e in zip(holes, ends) if e is None or (dot(NAMED[e], w) > 0) == (x == "high")] for x in ("high", "low")})
         else:
             got = [slab(O, -h, h, holes, min(sh.get("bevel", 0), 0.45 * sh["depth"]))]
+    elif form == "iris":
+        n, r, a = sh["blades"], sh["radius"], sh["opening"]
+        if not (isinstance(n, int) and 5 <= n <= 12) or not is_num(a) or not 0 < a < 0.9 * r:
+            R.err(path + "/blades", "an iris has 5 to 12 blades, and an opening smaller than its radius", "Radius 3 with a small opening: \"radius\": 3, \"opening\": 0.9, \"blades\": 7. `opening` is the distance from the middle to a blade's edge.")
+            return None
+        # each blade: what an edge that passes the opening cuts off a round plate, a little bent, one on top of the other
+        t, h = sh.get("depth", 0.12 * r) / n, math.acos(a / r)
+        B = [[r * math.sin(h * (1 - 2 * k / 16)), r * math.cos(h * (1 - 2 * k / 16))] for k in range(17)]
+        E = [[-r * math.sin(h) * (1 - 2 * k / 8), a + 0.12 * a * (1 - (1 - 2 * k / 8) ** 2)] for k in range(1, 8)]
+        turned_ = lambda P, w: [[x * math.cos(w) - y * math.sin(w), x * math.sin(w) + y * math.cos(w)] for x, y in P]
+        got = [slab(turned_(B + E, 2 * math.pi * i / n), (i - n / 2) * t, (i - n / 2 + 0.9) * t) for i in range(n)]
     elif form == "turned":
         P = outline(R, path + "/profile", sh["profile"], "profile")
         if P and min(q[0] for q in P) < 0:
@@ -453,10 +466,11 @@ def copies(R, path, v, at, B):
 class Space:
     """x, y and z of the file in the machine's own frame. The main axis runs through the middle of the thing: the framing, the
     camera and the turning go by it"""
-    def __init__(self, up, middle=(0.0, 0.0, 0.0)):
-        self.up, self.o = up, middle
+    def __init__(self, up, middle=(0.0, 0.0, 0.0), lean=0.0):
+        self.up, self.o, self.lean = up, middle, lean
 
     def dir(self, p):
+        p = about(p, (0.0, 0.0, 1.0), self.lean) if self.lean else p
         return (p[0], p[1], p[2]) if self.up else (-p[1], p[0], p[2])
 
     def pt(self, p):
@@ -482,6 +496,9 @@ def expand(R, d, check_keys):
     P = [p for p in d.get("parts") or [] if isinstance(p, dict) and isinstance(p.get("shapes"), list)]
     cut = d.get("cut") if isinstance(d.get("cut"), dict) else {}
     if "space" not in d:
+        for k in ("seen", "lean"):
+            if k in d:
+                R.err(k, "%s belongs to a file whose places are x, y and z" % k, "Leave it out.")
         for i, p in enumerate(d.get("parts") or []):
             for j, sh in enumerate(p.get("shapes") or [] if isinstance(p, dict) and isinstance(p.get("shapes"), list) else []):
                 if isinstance(sh, dict) and sh.get("type") == "solid":
@@ -491,6 +508,9 @@ def expand(R, d, check_keys):
         if isinstance(d.get("motion"), dict) and "play" in d["motion"] or any(isinstance(s, dict) and "play" in s for s in (d.get("steps") if isinstance(d.get("steps"), list) else [])):
             R.err("motion/play", "play belongs to a file whose places are x, y and z", "Write a quantity of type \"clock\", and let a step `sweep` it.")
         return not R.errors
+    if "seen" in d and d["seen"] not in ("left", "right", "front", "above"):
+        R.err("seen", "seen is \"left\" (the usual), \"right\", \"front\" or \"above\": where the reader stands", "Choose the side on which the cut lies open: with the near right corner taken away, \"right\".")
+        return False
     if d["space"] != "xyz":
         R.err("space", "space is \"xyz\"", "x to the right, y up, z toward the reader. Leave it out for a machine described round its axis.")
         return False
@@ -538,10 +558,19 @@ def expand(R, d, check_keys):
         d["orientation"] = "upright" if hi[1] - lo[1] > 0.95 * (hi[0] - lo[0]) else "horizontal"
     up = d.get("orientation") == "upright"
     mid = [round((a + b) / 2, 3) for a, b in zip(lo, hi)]
-    S = Space(up, (0.0, 0.0, 0.0) if round_ or not solids else (mid[0], 0.0, mid[2]) if up else (0.0, mid[1], mid[2]))
+    lean = d.pop("lean", 0)
+    if not is_num(lean) or abs(lean) > 45:
+        R.err("lean", "lean is degrees, -45 to 45: how far the whole thing is drawn slanting", "\"lean\": 25 lifts its right end: a pen, a key or a screwdriver then goes across the page from corner to corner.")
+    elif lean and (round_ or any(isinstance(b, dict) and "front" not in b for b in (cut.get("boxes") or {}).values() if isinstance(cut.get("boxes"), dict))):
+        R.err("lean", "a thing that leans is cut by {\"front\": z} only, and made of solids only", "Leave `lean` out, or cut it flat: a box with `from` and `to` stands straight and would run askew through it.")
+    if len(R.errors) > n0:
+        return False
+    S = Space(up, (0.0, 0.0, 0.0) if round_ or not solids else tuple(mid) if lean else (mid[0], 0.0, mid[2]) if up else (0.0, mid[1], mid[2]), lean)
+    if lean:
+        d["_lean"] = lean
     for p, sh, got, all_, m in solids:
         twin = [tuple(tuple(-v[k] if k == "xyz".index(m) else v[k] for k in range(3)) for v in (at, *B)) for at, B in all_] if m else []
-        keep = {k: sh[k] for k in ("name", "material", "with", "loose") if k in sh}
+        keep = {k: sh[k] for k in ("name", "material", "with", "loose", "ends") if k in sh}
         if "_voids" in sh:
             if len(all_) > 1 or m or sh.get("spin"):
                 R.err("parts", "the box '%s' has holes in sides that do not face each other, and is repeated, mirrored or turned" % sh.get("name", ""), "Write such a box out by itself, without `repeat`, `mirror` and `spin`.")
@@ -563,11 +592,12 @@ def expand(R, d, check_keys):
         sh.update(made[0])
         for k, q in enumerate(made[1:]):
             if q.get("name"):
-                q["name"] += "-far"
+                q["name"] += "-far"         # (solids.label says where it comes from)
             p["shapes"].append(q)
     points(R, d, S, check_keys)
+    ways(R, d, S, check_keys)
     boxes(R, d, S, check_keys)
-    return len(R.errors) == n0
+    return True         # (errors in these three: the rest can still be looked at)
 
 
 def tidy(g):
@@ -616,7 +646,10 @@ def points(R, d, S, check_keys):
                 v["anchors"] = [one("%s/%d/anchors/%d" % (key, i, j), a) for j, a in enumerate(v["anchors"])]
     for i, f in lists("flows"):
         if "path" in f:
+            n0 = len(R.errors)
             f["path"] = run("flows/%d/path" % i, f["path"])
+            if len(R.errors) > n0:
+                f["path"] = [[0, 0, 0], [0, 1, 0]]
             if f.get("kind") == "light":
                 f["sharp"] = True
     mo = d.get("motion")
@@ -628,6 +661,8 @@ def points(R, d, S, check_keys):
             play = None
         else:
             mo["quantities"] = dict({"play": {"type": "clock", "seconds": sec}}, **(mo.get("quantities") or {}))
+    if isinstance(mo, dict) and isinstance(mo.get("glow"), dict):       # hot wire glows wherever it is: no place to give
+        mo["glow"] = dict({"s": [-9e4, -8e4, 8e4, 9e4], "r": [0, 0.001]}, **{k: v for k, v in mo["glow"].items() if k not in ("s", "r")})
     for i, s in lists("steps"):
         if "play" in s:
             v = s.pop("play")
@@ -639,44 +674,212 @@ def points(R, d, S, check_keys):
                 s["sweep"] = {"of": "play", "from": v[0], "to": v[1]}
             else:
                 R.err("steps/%d/play" % i, "play is the stretch of the clock this step shows, [from, to] between 0 and 1, or the moment it rests at", "For example \"play\": [0.25, 0.45].")
+        n0 = len(R.errors)
         for j, m in enumerate(s.get("marks") or [] if isinstance(s.get("marks"), list) else []):
             if isinstance(m, dict) and m.get("type") == "push":
                 m["from"], m["to"] = [one("steps/%d/marks/%d/%s" % (i, j, k), m.get(k)) for k in ("from", "to")]
             elif isinstance(m, dict):
                 R.err("steps/%d/marks/%d" % (i, j), "in a file placed by x, y and z a mark is a push", "{\"type\": \"push\", \"from\": [x, y, z], \"to\": [x, y, z]}. A part that swings shows its way in the close-up by itself.")
-    for i, p in enumerate(d.get("parts") or []):
-        mv = p.get("move") if isinstance(p, dict) else None
-        if not isinstance(mv, dict):
+        if len(R.errors) > n0:
+            s.pop("marks")
+
+
+# ---------------- what moves ----------------
+# how a part gets from one moment to the next: the share of the way it has gone at each sixth of the time
+HOW = {"soft": lambda u: u * u * (3 - 2 * u), "faster": lambda u: u * u * u, "slower": lambda u: 1 - (1 - u) ** 3}
+
+
+def when_of(R, path, t, low):
+    """the moments of one motion as [moment, place], with the soft and sudden ones written out; None when they are not right"""
+    if not isinstance(t, list) or len(t) < 2 or not all(isinstance(q, list) and len(q) in (2, 3) and is_num(q[0]) and is_num(q[1]) and (len(q) == 2 or isinstance(q[2], str) and q[2] in HOW) for q in t):
+        R.err(path, "when lists [moment, place]", "For example [[0.3, 0], [0.4, 1], [0.7, 1], [0.8, 0]]. A third member says how it gets there from the moment before: \"faster\" (it speeds up, as a hammer), \"slower\" (it comes to a soft stop) or \"soft\" (both); without one it goes evenly.")
+        return None
+    for i, q in enumerate(t):
+        if not 0 <= q[0] <= 1 or i and q[0] <= t[i - 1][0]:
+            R.err("%s/%d" % (path, i), "the moment %g %s" % (q[0], "is outside the round, which goes from 0 to 1" if not 0 <= q[0] <= 1 else "does not come after the one before it, %g" % t[i - 1][0]), "Moments rise from 0 to 1.")
+            return None
+        if not low <= q[1] <= 1:
+            R.err("%s/%d" % (path, i), "the place %g is outside %g to 1" % (q[1], low), "A place is a share of the full speed `turns`: 1 all of it, 0 none, below 0 the other way." if low < 0 else
+                  "A place is a share of the way: 0 as you wrote the part, 1 all of `swing` and `slide`. To go further make those larger; to go the other way as well, start from the other end.")
+            return None
+    out = [[float(t[0][0]), float(t[0][1])]] if len(t[0]) == 3 else [list(t[0])]
+    for a, b in zip(t, t[1:]):
+        if len(b) == 3:
+            out += [[round(a[0] + (b[0] - a[0]) * k / 6, 5), round(a[1] + (b[1] - a[1]) * HOW[b[2]](k / 6), 5)] for k in range(1, 6)]
+        out.append(list(b[:2]))
+    return out
+
+
+def motion_of(R, path, mv, S, check_keys):
+    """one motion as written: (what it follows or None, [slide, swing or turning as the page plays them]), or None"""
+    if not check_keys(R, path, mv, {"by", "when", "swing", "hinge", "slide", "turns"}, set()):
+        return None
+    h = mv.get("hinge", {})
+    if "turns" in mv and ("swing" in mv or "slide" in mv):
+        R.err(path + "/turns", "`turns` goes on and on, and `swing` and `slide` go between two places: they are two motions", "Write `move` as a list: [{\"turns\": 1, \"hinge\": {...}}, {\"when\": [...], \"slide\": [...]}].")
+        return None
+    if not any(k in mv for k in ("swing", "slide", "turns")) or any(k in mv and not is_num(mv[k]) for k in ("swing", "turns")) or "slide" in mv and not triple(mv["slide"]):
+        R.err(path, "a part swings (degrees) about a hinge, slides [x, y, z], or turns on and on (`turns`, how many times a second)", "{\"when\": [[0, 0], [0.5, 1]], \"swing\": 45, \"hinge\": {\"at\": [x, y, z], \"toward\": \"front\"}}, {\"by\": \"open\", \"slide\": [0, 3, 0]} or {\"turns\": 0.5, \"hinge\": {...}}; `by` names a quantity, `when` lists moments.")
+        return None
+    if abs(mv.get("swing", 0)) > 3600 or abs(mv.get("turns", 0)) > 5:
+        R.err(path, "a part swings 3600 degrees at most, and turns 5 times a second at most", "Faster than about 2 turns a second the reader sees only a blur.")
+        return None
+    w = way(h.get("toward", "front")) if isinstance(h, dict) and not set(h) - {"at", "toward"} else None
+    if ("swing" in mv or "turns" in mv) and (w is None or not triple(h.get("at"))):
+        R.err(path + "/hinge", "a hinge is {\"at\": [x, y, z], \"toward\": a direction}", "The line it turns about: \"front\" for a lever that tips to the right and the left as the reader sees it.")
+        return None
+    t = when_of(R, path + "/when", mv["when"], -1 if "turns" in mv else 0) if "when" in mv else None
+    if "when" in mv and t is None:
+        return None
+    if "turns" in mv and t is None and "by" not in mv:
+        t = [[0, 1], [1, 1]]
+    out, more = [], {"when": t} if t else {}
+    line = [[round(v, 5) for v in S.pt(h["at"])], [round(v, 6) for v in S.dir(w)]] if "swing" in mv or "turns" in mv else None
+    if mv.get("slide"):
+        out.append(dict({"way": [round(v, 5) for v in S.dir(mv["slide"])]}, **more))
+    if mv.get("swing"):
+        out.append(dict({"turn": mv["swing"], "line": line}, **more))
+    if mv.get("turns"):
+        out.append(dict({"turns": mv["turns"], "line": line}, **more))
+    return mv.get("by"), out
+
+
+def ways(R, d, S, check_keys):
+    """every `move` and `rides` as the page plays them. One motion alone follows a quantity of its own; several, and those of a
+    part that rides on another, follow the clock (or the control) together: each has its own moments in it. They are put in
+    one row, the outermost first: what carries the part, then its slides, then its turns, about hinges that go along with it"""
+    clock = "play" in ((d.get("motion") or {}).get("quantities") or {})
+    base, own, n0 = "play" if clock else "drive", {}, len(R.errors)
+    P = {p["id"]: (i, p) for i, p in enumerate(d["parts"]) if isinstance(p, dict) and isinstance(p.get("id"), str)}
+    for pid, (i, p) in P.items():
+        path, mv = "parts/%d/move" % i, p.get("move")
+        L = mv if isinstance(mv, list) else [mv] if mv is not None else []
+        if mv is not None and (not 1 <= len(L) <= 6 or not all(isinstance(m, dict) for m in L)):
+            R.err(path, "move is one motion {...}, or a list of up to 6, each with its own `when`", "For example [{\"when\": [[0.1, 0], [0.2, 1]], \"slide\": [2, 0, 0]}, {\"when\": [[0.2, 0], [0.3, 1]], \"swing\": 45, \"hinge\": {...}}].")
             continue
-        path, h = "parts/%d/move" % i, mv.get("hinge", {})
-        if not check_keys(R, path, mv, {"by", "when", "swing", "hinge", "slide"}, set()):
+        got = [motion_of(R, "%s/%d" % (path, k) if isinstance(mv, list) else path, m, S, check_keys) for k, m in enumerate(L)]
+        if None in got:
             continue
-        if not ("swing" in mv or "slide" in mv) or "swing" in mv and not is_num(mv["swing"]) or "slide" in mv and not triple(mv["slide"]):
-            R.err(path, "a part swings (degrees) about a hinge, or slides [x, y, z], or both", "{\"by\": \"open\", \"swing\": 45, \"hinge\": {\"at\": [x, y, z], \"toward\": \"front\"}} or {\"by\": \"open\", \"slide\": [0, 3, 0]}; `by` names a quantity, or `when` lists its moments.")
-            continue
-        w = way(h.get("toward", "front")) if isinstance(h, dict) and not set(h) - {"at", "toward"} else None
-        if "swing" in mv and (w is None or not triple(h.get("at"))):
-            R.err(path + "/hinge", "a hinge is {\"at\": [x, y, z], \"toward\": a direction}", "The line it turns about: \"front\" for a lever that tips to the right and the left as the reader sees it.")
-            continue
-        if "when" in mv:
-            t = mv["when"]
-            if not (isinstance(t, list) and len(t) >= 2 and all(isinstance(q, list) and len(q) == 2 and all(is_num(x) and 0 <= x <= 1 for x in q) for q in t) and all(a[0] < b[0] for a, b in zip(t, t[1:]))):
-                R.err(path + "/when", "when lists [moment, place]: moments rising from 0 to 1, place 0 at rest and 1 moved", "For example [[0.3, 0], [0.4, 1], [0.7, 1], [0.8, 0]].")
-                continue
-            of = mv.get("by", "play" if play is not None else "drive")
-            if of == "play" and play is None:
+        for k, (by, E) in enumerate(got):
+            if any("when" in e for e in E) and by is None and not clock and "drive" not in (d.get("motion") or {}):
                 R.err(path + "/when", "there is no clock to follow", "Write \"motion\": {\"play\": {\"seconds\": 6}}, or name a quantity in `by`.")
-                continue
-            d.setdefault("motion", {}).setdefault("quantities", {})["%s-moves" % p.get("id")] = {"type": "table", "of": of, "points": [list(q) for q in t]}
-            by = "%s-moves" % p.get("id")
-        else:
-            by = mv.get("by")
-        new = {"by": by}
-        if mv.get("swing"):
-            new.update(turn=mv["swing"], line=[[round(v, 5) for v in S.pt(h["at"])], [round(v, 6) for v in S.dir(w)]])
-        if mv.get("slide"):
-            new["way"] = [round(v, 5) for v in S.dir(mv["slide"])]
-        p["move"] = new
+        still = all("turns" in m and "when" not in m for m in L) and not clock
+        by = {b or ("always" if still else base) for (b, E), m in zip(got, L)}
+        if len(by) > 1:
+            R.err(path, "the motions of one part follow different things: %s" % ", ".join(sorted(by)), "Give them all the same `by`, or leave it out: then each has its moments in the clock `play`.")
+            continue
+        if len(got) == 1 and not isinstance(mv, list) and "rides" not in p and "turns" not in mv:       # one motion alone
+            b, E = got[0]
+            new = {"by": b}
+            if "when" in mv:
+                new["by"] = "%s-moves" % pid
+                d.setdefault("motion", {}).setdefault("quantities", {})[new["by"]] = {"type": "table", "of": b or base, "points": E[0]["when"] if E else [[0, 0], [1, 0]]}
+            for e in reversed(E):
+                new.update({k: v for k, v in e.items() if k != "when"})
+            p["move"] = new
+            own[pid] = (b or base, E)
+        elif L:
+            E = [e for _, L_ in got for e in L_]
+            own[pid] = (by.pop(), [e for e in E if "way" in e] + [e for e in E if "way" not in e])
+            p["move"] = {"by": own[pid][0], "each": own[pid][1]}
+    for pid, (i, p) in P.items():       # what is wrong has been said: without its move the rest can be looked at
+        if pid not in own:
+            p.pop("move", None)
+    done = {}
+
+    def row(pid, below=()):
+        """everything that moves a part: (what it follows, its motions with those of what carries it before them)"""
+        if pid in done or pid not in P:
+            return done.get(pid)
+        i, p = P[pid]
+        on, mine = p.get("rides"), own.get(pid)
+        if on is None:
+            done[pid] = mine
+            return mine
+        path = "parts/%d/rides" % i
+        if not isinstance(on, str) or on not in P or on == pid or on in below:
+            R.err(path, "rides names another part, the one that carries this one" + (": %s ride in a ring" % " and ".join(sorted({pid, on} | set(below))) if on in below else ""), "One of: %s." % ", ".join(k for k in P if k in own and k != pid) if own else "A part with a `move`.")
+            return None
+        n1 = len(R.errors)
+        up = row(on, below + (pid,))
+        if not up:
+            if len(R.errors) == n1:
+                R.err(path, "'%s' rides on '%s', which does not move" % (pid, on), "Give '%s' its `move`, or take `rides` out: a part that stands on a still one needs nothing." % on)
+            return None
+        if mine and mine[0] != up[0]:
+            R.err(path, "'%s' follows %s, and '%s', which carries it, follows %s" % (pid, mine[0], on, up[0]), "Let both have the same `by`: the `when` of each then lists its moments in the same round.")
+            return None
+        done[pid] = (up[0], up[1] + (mine[1] if mine else []))
+        p["move"] = {"by": up[0], "each": done[pid][1]}
+        return done[pid]
+    for pid in list(P):
+        row(pid)
+    for _, p in P.values():
+        if p.pop("rides", None) is not None and len(R.errors) > n0 and not (isinstance(p.get("move"), dict) and "each" in p["move"]):
+            p.pop("move", None)
+    for i, p in P.values():
+        for j, sh in enumerate(p["shapes"]):
+            if isinstance(sh, dict) and "ends" in sh:
+                stretches(R, "parts/%d/shapes/%d" % (i, j), p, sh, done)
+
+
+def length_of(sh):
+    g = sh["pieces"][0]
+    return g["w"][1] + g["wire"] if g["k"] == "coil" else max(q[1] for q in g["loop"])
+
+
+def stretched(sh, pose):
+    """a spring or a rod whose ends go with moving parts, where it stands now. pose(part): the part's place now"""
+    g, L, M = sh["pieces"][0], length_of(sh), sh["places"][0]
+    a, W = (M[9], M[10], M[11]), (M[2], M[5], M[8])
+    b = tuple(a[k] + W[k] * L for k in range(3))
+    a, b = [MV.at(pose(sh["ends"][e]), q) if e in sh["ends"] else q for e, q in (("from", a), ("to", b))]
+    v = tuple(b[k] - a[k] for k in range(3))
+    n = math.sqrt(dot(v, v))
+    w = tuple(x / n for x in v) if n > 1e-9 else W
+    ax, U, V = cross(W, w), (M[0], M[3], M[6]), (M[1], M[4], M[7])
+    s = math.sqrt(dot(ax, ax))
+    if s > 1e-9:
+        t = math.degrees(math.atan2(s, dot(W, w)))
+        U, V = about(U, unit(ax), t), about(V, unit(ax), t)
+    f = max(n, 1e-6) / L
+    g = dict(g, w=[g["wire"], max(n, 2.1 * g["wire"]) - g["wire"]]) if g["k"] == "coil" else dict(g, loop=[[q[0], q[1] * f] for q in g["loop"]])
+    return dict(sh, pieces=[g], places=[[x for k in range(3) for x in (U[k], V[k], w[k])] + list(a)])
+
+
+def now(sh):
+    """a solid as it is in the view at hand: one whose ends go with moving parts is longer or shorter there"""
+    m = sh.get("_ends")
+    return stretched(sh, lambda pid: m.pose(pid) if pid in m.mv else MV.STILL) if m else sh
+
+
+def stretches(R, path, p, sh, rows):
+    """`ends` of a spring or a rod: do the parts move, does the spring keep room for its turns, is the rod really stiff?"""
+    e, name = sh["ends"], sh.get("name") or "it"
+    movers = [k for k, v in rows.items() if v]
+    if not isinstance(e, dict) or not e or set(e) - {"from", "to"} or not all(isinstance(v, str) and v in movers for v in e.values()):
+        R.err(path + "/ends", "ends says which moving part holds an end: {\"to\": \"%s\"}, {\"from\": ...} or both" % (movers[0] if movers else "a part"), "Parts that move here: %s. An end that is not named stays where you wrote it." % (", ".join(movers) or "none"))
+        return
+    if p.get("move"):
+        R.err(path + "/ends", "'%s' has ends that go with other parts, and its own part '%s' moves too" % (name, p["id"]), "Put it into a part that stands still: its ends take it along.")
+        return
+    if len(sh["places"]) > 1:
+        R.err(path + "/ends", "'%s' is repeated, and `ends` needs a solid that is drawn once" % name, "Write each one out by itself.")
+        return
+    rounds, L0 = {rows[k][0] for k in e.values()}, length_of(sh)
+    T = sorted({0.0, 1.0} | {q[0] for k in e.values() for m in rows[k][1] for q in m.get("when") or []})
+    T = sorted(set(T) | {(a + b) / 2 for a, b in zip(T, T[1:])}) if len(rounds) == 1 else [0.0, 1.0]
+    got = [(length_of(stretched(sh, lambda k: MV.free_pose({"each": rows[k][1]}, t))) if sh["form"] != "spring" else
+            (lambda q: q["pieces"][0]["w"][1] + sh["pieces"][0]["wire"])(stretched(sh, lambda k: MV.free_pose({"each": rows[k][1]}, t))), t) for t in T]
+    (lo, t0), (hi, t1) = min(got), max(got)
+    if sh["form"] == "spring":
+        g = sh["pieces"][0]
+        need = 2.05 * g["wire"] * g["turns"]
+        if lo < need:
+            R.err(path + "/turns", "'%s' is only %.2f long at the moment %.2g, and %g turns of a wire of radius %g need %.2f" % (name, lo, t0, g["turns"], g["wire"], need), "At most %d turns, a thinner wire, or a shorter way for what presses it." % max(1, int(lo / (2.05 * g["wire"]))))
+    elif hi - L0 > 0.1 * L0 or L0 - lo > 0.1 * L0:
+        t, L = (t1, hi) if hi - L0 > L0 - lo else (t0, lo)
+        R.warn(path + "/ends", "the rod '%s' is %.2f long as you wrote it and %.2f at the moment %.2g: a stiff rod keeps its length" % (name, L0, L, t), "Change how far one of the two parts goes at that moment, by about %.2f. (A rubber band, or a rod whose end is hidden in a tube, may stay so.)" % abs(L - L0))
 
 
 def boxes(R, d, S, check_keys):
@@ -692,6 +895,7 @@ def boxes(R, d, S, check_keys):
         return
     for k, v in list(b.items()):
         path = "cut/boxes/" + k
+        b[k] = {"lo": [None, None, 9e4], "hi": [None] * 3}        # (nothing, until it is known to be right)
         if k in (c.get("layers") or {}):
             R.err(path, "there is a cut layer of this name too", "Give each its own name.")
         if not check_keys(R, path, v, {"front", "from", "to"}, set()):
@@ -803,6 +1007,13 @@ def distance(g):
     return lambda p: max(solid_(p), g["bore"] - min(SO.rod(p, a, b, 0.0) for a, b in zip(S, S[1:])))
 
 
+def close_to(g):
+    """is a point no further than this from a piece? Asked of the room it takes first: most points are far from most pieces"""
+    f, (lo, hi) = distance(g), [[h(q[k] for q in corners(g)) for k in range(3)] for h in (min, max)]
+    more = g.get("wire", 0) + 1e-9
+    return lambda p, tol: all(lo[k] - tol - more <= p[k] <= hi[k] + tol + more for k in range(3)) and f(p) <= tol
+
+
 def cloud(sh, step, faces=1):
     """points all over a solid and its copies, in the machine's own frame"""
     own = [q for g in sh["pieces"] for q in surface(g, step, faces)]
@@ -817,11 +1028,16 @@ def out_of(sh, w):
 
 def nodes(Node, pid, sh, step):
     """a solid for the check that all is one body: one node for each copy"""
-    own, far = [q for g in sh["pieces"] for q in surface(g, step)], [distance(g) for g in sh["pieces"]]
+    own, far, by = [q for g in sh["pieces"] for q in surface(g, step)], [distance(g) for g in sh["pieces"]], [close_to(g) for g in sh["pieces"]]
     for k, M in enumerate(sh["places"]):
         n = Node(pid, sh, k if len(sh["places"]) > 1 else None)
         n.pts = [placed(M, q) for q in own]
         n.dist = lambda p, M=M: (lambda q: min(f(q) for f in far))(local(M, p))
+        n.near = None if sh.get("voids") else lambda p, tol, M=M: (lambda q: any(f(q, tol) for f in by))(local(M, p))
+        g = sh["pieces"][0]
+        if len(sh["pieces"]) == 1 and g["k"] == "tube" and not g.get("bore") and not sh.get("voids"):       # its straight pieces with their boxes: most points are far from most of them
+            P, r = [placed(M, q) for q in g["path"]], g["r"]
+            n.legs = [(a, b, r, [min(a[i], b[i]) - r for i in range(3)], [max(a[i], b[i]) + r for i in range(3)]) for a, b in zip(P, P[1:])]
         if sh.get("voids"):
             n.pts = [q for q in n.pts if not any(in_void(q, h) for h in sh["voids"])]
             n.dist = lambda p, f=n.dist: next((0.5 * min(h.get("r") or 1e9, *(h.get("half") or [1e9])) for h in sh["voids"] if in_void(p, h)), 0.0) or f(p)
@@ -835,7 +1051,7 @@ def face(sh, w, step):
     for M in sh["places"]:
         c = [placed(M, q) for g in sh["pieces"] for q in corners(g)]
         lo, hi = [min(q[k] for q in c) for k in range(3)], [max(q[k] for q in c) for k in range(3)]
-        far = [distance(g) for g in sh["pieces"]]
+        far = [close_to(g) for g in sh["pieces"]]
         for a in range(3):
             b, c_ = (a + 1) % 3, (a + 2) % 3
             for v in (w["lo"][a], w["hi"][a]):
@@ -847,6 +1063,6 @@ def face(sh, w, step):
                     for j in range(n[1]):
                         q = [0.0] * 3
                         q[a], q[b], q[c_] = v, side[0][0] + (side[0][1] - side[0][0]) * (i + 0.5) / n[0], side[1][0] + (side[1][1] - side[1][0]) * (j + 0.5) / n[1]
-                        if min(f(local(M, q)) for f in far) <= 1e-9 and not any(in_void(q, h) for h in sh.get("voids") or ()):
+                        if any(f(local(M, q), 1e-9) for f in far) and not any(in_void(q, h) for h in sh.get("voids") or ()):
                             out.append(tuple(q))
     return out

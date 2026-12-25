@@ -80,6 +80,8 @@ def build(src_path, out_path):
     if n:
         print("NOTE sources: %d; whether each quote stands on its page is not checked here: py scripts/quotes.py %s" % (n, src_path))
     print("OK: built %s (%d bytes, %d labels placed) in %.2f s" % (out, len(page.encode("utf-8")), len(resolved["labels"]), time.time() - t0))
+    if data.get("space"):
+        print("NEXT: py scripts/look.py %s, then look at the picture and read what the page's own check says of it: lines that cross once parts have moved show only there" % out_path)
     return 0
 
 

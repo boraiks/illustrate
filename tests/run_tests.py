@@ -606,6 +606,60 @@ def free_tests():
     M = MV.free_pose(d["parts"][0]["move"], 1.0)
     q = MV.at(M, (0.0, 7.0, 0.0))       # 2 to the right of the hinge, seen from in front: a quarter turn against the clock lifts it by 2, the shift by 1
     say(not R.errors and max(abs(a - b) for a, b in zip(q, (-3, 5, 0))) < 1e-6 and d["steps"][0]["sweep"] == {"of": "play", "from": 0.2, "to": 0.6} and d["motion"]["quantities"]["p-moves"]["of"] == "play", "a part swings about its hinge against the clock, slides, and follows the clock", (R.errors[:1], q))
+    # several motions of one part, parts that carry others, springs and rods held by them
+    hinge = lambda at, toward="front": {"at": at, "toward": toward}
+
+    def moving(parts, **more):
+        return page([], motion={"play": {"seconds": 5}}, parts=[dict({"id": k, "name": "P", "shapes": [dict({"type": "solid", "material": "casing"}, **s) for s in v.pop("shapes", [box])]}, **v) for k, v in copy.deepcopy(parts).items()], **more)
+    two = {"cam": {"move": [{"when": [[0, 0], [0.5, 1], [1, 0]], "slide": [0, 4, 0]}, {"when": [[0.5, 0], [1, 1]], "swing": 90, "hinge": hinge([5, 2, 1])}]}}
+    R, d = moving(two)
+    mv = d["parts"][0]["move"]
+    at = lambda mv, v, p: tuple(round(x, 6) for x in MV.at(MV.free_pose(mv, v), p))
+    say(not R.errors and mv["by"] == "play" and at(mv, 0.5, (2.0, 2.0, 0.0)) == (2, 6, 0) and at(mv, 0.75, (0.0, 2.0, 0.0)) == (0, 4, 0) and at(mv, 1.0, (2.0, 2.0, 0.0)) == (0, 4, 0), "a part does two motions, each at its own moments, and its hinge goes along", (R.errors[:1], mv))
+    R, d = moving({"lever": {"move": {"when": [[0, 0], [1, 1]], "swing": 90, "hinge": hinge([5, 2, 1])}}, "jack": {"rides": "lever", "move": {"when": [[0.5, 0], [1, 1]], "slide": [1, 0, 0]}}, "pin": {"rides": "jack"}})
+    lever, jack, pin = [p["move"] for p in d["parts"]]
+    say(not R.errors and "each" not in lever and at(jack, 1.0, (0.0, 2.0, 0.0)) == (0, 3, 0) and pin["each"] == jack["each"] and not any("rides" in p for p in d["parts"]), "a part rides on another, and moves on it as if that one stood still", (R.errors[:1], jack))
+    bad = [moving(q)[0].errors for q in ({"a": {"rides": "b"}, "b": {}}, {"a": {"rides": "b"}, "b": {"rides": "a"}}, {"a": {"rides": "b", "move": {"by": "drive", "slide": [1, 0, 0]}}, "b": {"move": {"when": [[0, 0], [1, 1]], "slide": [1, 0, 0]}}})]
+    say(all(any(w in e for e in E) for E, w in zip(bad, ("which does not move", "ride in a ring", "follows drive"))), "what cannot carry a part is refused by its name", bad)
+    drum = {"drum": {"move": {"turns": 1.5, "hinge": hinge([5, 2, 1]), "when": [[0, 0], [0.2, -0.5], [0.4, 1]]}}, "shirt": {"rides": "drum"}}
+    R, d = moving(drum)
+    mv = d["parts"][0]["move"]
+    say(not R.errors and MV.free_pose(mv, 0.3) == MV.STILL and len(MV.swept(mv)) >= 11 and d["parts"][1]["move"]["each"] == mv["each"], "a drum turns on and on, with what lies in it, and takes the room of its whole turn", (R.errors[:1], mv))
+    when = lambda **q: moving({"a": {"move": dict({"hinge": hinge([0, 0, 0])}, **q)}})[0].errors
+    got = when(swing=30, when=[[0, 0], [0.5, 1.4]]) + when(swing=30, when=[[0, 0], [1.2, 1]]) + when(swing=5000) + when(swing=30, turns=1) + when(swing=30, when=[[0, 0], [1, 1, "bouncy"]])
+    say(len(got) == 5 and "when/1: the place 1.4 is outside 0 to 1" in got[0] and "the moment 1.2 is outside the round" in got[1] and "swings 3600" in got[2] and "two motions" in got[3] and "faster" in got[4] and not any("`turn`" in e or "/turn:" in e for e in got), "each wrong number of a move is named by its own key and place", got)
+    P = moving({"a": {"move": {"when": [[0, 0], [0.6, 1, "faster"]], "slide": [1, 0, 0]}}})[1]["motion"]["quantities"]["a-moves"]["points"]
+    say(len(P) == 7 and P[-1] == [0.6, 1] and P[3][1] < 0.2 and all(a[1] <= b[1] for a, b in zip(P, P[1:])), "a hammer speeds up on its way", P)
+    coil = {"form": "spring", "from": [5, 3, 1], "to": [5, 8, 1], "radius": 1, "turns": 8, "wire": 0.1, "ends": {"to": "press"}}
+    press = lambda far: {"press": {"move": {"when": [[0, 0], [0.5, 1], [1, 0]], "slide": [far, -3, 0]}}, "hold": {"shapes": [coil]}}
+    R, d = moving(press(0))
+    sh, up = d["parts"][1]["shapes"][0], d["parts"][0]["move"]
+    pose = lambda v: lambda k: MV.free_pose({"each": [dict(up, when=None)]}, v)
+    short = FR.stretched(sh, pose(1.0))
+    top = max(q[1] for q in FR.cloud(short, 0.5))
+    say(not R.errors and abs(top - 5) < 0.02 and abs(short["pieces"][0]["wire"] - 0.1) < 1e-9 and FR.stretched(sh, pose(0.0))["pieces"][0]["w"] == sh["pieces"][0]["w"], "a spring grows shorter as the part that holds it comes nearer", (R.errors[:1], top))
+    aside_ = FR.stretched(sh, lambda k: (MV.STILL[0], (3.0, 0.0, 0.0)))
+    tip = FR.placed(aside_["places"][0], (0, 0, FR.length_of(aside_)))
+    say(max(abs(a - b) for a, b in zip(tip, (3, 8, 0))) < 1e-6, "and leans after it when it goes aside", tip)
+    tight = moving({**press(0), "hold": {"shapes": [dict(coil, turns=14)]}})[0].errors
+    loose = moving({**press(0), "hold": {"shapes": [dict(coil, ends={"to": "nobody"})]}})[0].errors
+    R = moving({**press(0), "hold": {"shapes": [{"form": "rod", "from": [5, 3, 1], "to": [5, 8, 1], "radius": 0.2, "ends": {"to": "press"}}]}})[0]
+    say(any("only 2.00 long at the moment 0.5" in e for e in tight) and any("which moving part holds an end" in e for e in loose) and any("a stiff rod keeps its length" in w for w in R.warnings), "a spring without room for its turns and a rod that would have to stretch are found", (tight, loose, R.warnings))
+    # where the reader stands, and a thing that leans
+    R, d = page([{"form": "rod", "from": [-10, 0, 0], "to": [10, 0, 0], "radius": 0.5}], orientation="horizontal", lean=30)
+    q = sorted(((p[1], -p[0]) for p in FR.cloud(d["parts"][0]["shapes"][0], 1.0)))
+    say(not R.errors and "lean" not in d and abs(q[-1][0] - 8.9) < 0.2 and abs(q[-1][1] - 5) < 0.6, "a long thing leans, its right end up", (R.errors[:1], q[-1]))
+    say(any("lean" in e for e in page([box], lean=20, cut={"boxes": {"c": {"from": [0, 0, 0], "to": [1, 1, 1]}}})[0].errors), "but not through a box that stands straight")
+    kept = dict(OL.ORIENT)
+    OL.set_orientation({"seen": "right", "orientation": "upright"})
+    a, view = OL.P("AZ0"), list(OL.base_now())
+    OL.set_orientation({"orientation": "upright", "view": {"base": view}})
+    say(a == 28 and OL.P("AZ0") == 28, "the reader may stand on the right, and a built page says so too", (a, view))
+    OL.ORIENT.update(kept)
+    # an iris: one blade on top of the other round an opening
+    R, d = page([{"form": "iris", "at": [0, 0, 0], "radius": 3, "opening": 1, "blades": 7}])
+    far = next(iter(FR.nodes(SO.Node, "p", d["parts"][0]["shapes"][0], 0.3))).dist
+    say(not R.errors and far((0.0, 0.0, 0.0)) > 0.8 and any(far((x / 20, 1.6, 0.9)) == 0 for x in range(-8, 9)), "an iris leaves its opening free", (R.errors[:1], far((0.0, 0.0, 0.0))))
     # whole pages
     R, out = validate.validate(plain)
     solids = [s for p in out["parts"] for s in p["shapes"]]
@@ -622,6 +676,13 @@ def free_tests():
         return R.errors + ["WARN " + w for w in R.warnings]
     lift = errors(lambda d: d["parts"][4]["shapes"][1].update(at=[-6, -1, -1.6]))
     say(any("hangs in the air" in e and "The way to it is about" in e for e in lift), "a solid that hangs in the air is told which way to go", lift[:1])
+    several = errors(lambda d: (d["steps"][0].update(marks=[{"type": "turn"}]), d["steps"][1].update(caption="word " * 30), d["parts"][0].update(rides="nobody")))
+    say(sum(any(w in e for e in several) for w in ("a mark is a push", "caption has 30 words", "rides names another part")) == 3, "what is wrong in different places is said in one run", several)
+    import lens as LN
+    cam_ = {"parts": [{"id": "curtain", "name": "Curtain", "shapes": [{"type": "solid", "name": "blind"}]}, {"id": "release", "name": "Shutter button", "shapes": [{"type": "solid", "name": "cap"}]}], "labels": []}
+    got = [LN.caption_check(cam_, {}, ["blind"], c) for c in ("Shutter open before the film", "Shutter button pressed down")]
+    say(got[0] is None and got[1] is not None and "'release'" in got[1][0], "a caption names a part by its whole name only", got)
+    say("## What moves" in start.section("What moves") or "### What moves" in start.section("What moves"), "a heading of the guide for solids is found by its words")
     tall = errors(lambda d: d.update(likeness={"size": [10, 12, 8], "knownBy": ["shell", "arm", "tip"]}))
     say(any("likeness/size" in e and "too" in e for e in tall), "a drawing with other shares than the real thing is told so", tall[:2])
     say(any("space" in e for e in errors(lambda d: d.pop("space"))), "solids need the file's word that places are x, y and z")

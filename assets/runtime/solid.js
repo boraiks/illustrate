@@ -59,7 +59,20 @@ const SOLID = (function(){
     if (p.k === 'coil'){ const n = Math.ceil(p.turns*24), P = []; for (let i=0;i<=n;i++){ const a = p.turns*TA*i/n; P.push([p.r*Math.cos(a), p.r*Math.sin(a), p.w[0] + (p.w[1] - p.w[0])*i/n]); } return along(P, p.wire, 8); }
     return along(p.path, p.r, p.r > 0.02*EXTENT.R ? 24 : 10, p.bore);
   }
-  return {geo(sh){
+  // a spring or a rod whose ends go with moving parts: turned and drawn longer or shorter between them; a spring's wire keeps its
+  // thickness. at(part): the matrix of a part now (free.stretched is the twin)
+  function stretch(sh, mesh, at){
+    const p = sh.pieces[0], M = sh.places[0], coil = p.k === 'coil', L = coil ? p.w[1] + p.wire : Math.max(...p.loop.map(q => q[1])), a0 = V3(M[9], M[10], M[11]), w0 = V3(M[2], M[5], M[8]), b0 = a0.clone().addScaledVector(w0, L);
+    const base = new T.Matrix4().set(M[0], M[1], M[2], M[9], M[3], M[4], M[5], M[10], M[6], M[7], M[8], M[11], 0, 0, 0, 1), g = mesh.geometry, q = g.attributes.position, n = g.attributes.normal, inv = base.clone().invert(), own = g.clone().applyMatrix4(inv), P = own.attributes.position.array.slice(), N = own.attributes.normal.array.slice();
+    const rows = coil ? Math.ceil(p.turns*24) : 0, mid = i => { const k = i < (rows + 1)*8 ? Math.floor(i/8) : i < (rows + 1)*8 + 9 ? 0 : rows; return p.w[0] + (p.w[1] - p.w[0])*k/rows; };
+    mesh.userData.flex = true; mesh.frustumCulled = false; const v = V3(), m = new T.Matrix4(), r = new T.Quaternion(), nm = new T.Matrix3(); let was = '';
+    return () => { const e = sh.ends, a = e.from ? a0.clone().applyMatrix4(at(e.from)) : a0, b = e.to ? b0.clone().applyMatrix4(at(e.to)) : b0, key = [a, b].map(x => x.toArray().map(t => t.toFixed(4))).join(); if (key === was) return; was = key;
+      const d = b.clone().sub(a), l = Math.max(1e-6, d.length()); r.setFromUnitVectors(w0, l > 1e-5 ? d.clone().divideScalar(l) : w0); m.makeRotationFromQuaternion(r).setPosition(a).multiply(new T.Matrix4().makeTranslation(-a0.x, -a0.y, -a0.z)).multiply(base).setPosition(a); nm.setFromMatrix4(m);
+      const f = coil ? (Math.max(l, 2.1*p.wire) - 2*p.wire)/(L - 2*p.wire) : l/L;
+      for (let i=0;i<q.count;i++){ const c = coil ? mid(i) : 0, z = P[3*i + 2]; v.set(P[3*i], P[3*i + 1], coil ? p.wire + (c - p.wire)*f + (z - c) : z*f).applyMatrix4(m); q.setXYZ(i, v.x, v.y, v.z); v.set(N[3*i], N[3*i + 1], N[3*i + 2]).applyMatrix3(nm); n.setXYZ(i, v.x, v.y, v.z); }
+      q.needsUpdate = n.needsUpdate = true; g.boundingSphere = g.boundingBox = null; };
+  }
+  return {stretch, geo(sh){
     const own = mergeGeos(sh.pieces.map(piece)), at = M => { const g = own.clone(); g.applyMatrix4(new T.Matrix4().set(M[0], M[1], M[2], M[9], M[3], M[4], M[5], M[10], M[6], M[7], M[8], M[11], 0, 0, 0, 1)); return g; };
     return sh.places.length > 1 ? mergeGeos(sh.places.map(at)) : at(sh.places[0]);
   }};

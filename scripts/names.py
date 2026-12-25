@@ -354,7 +354,9 @@ def place(V, R, d, center, dist, off, scene, states, sight):
             if n.get("fork"):
                 R.err("names/%d/fork" % j, "not every one of the like pieces of '%s' can be seen in the opening view" % what, "Fork only to pieces the reader sees, facing the reader and outside the cut; or point to one of them.")
             else:
-                R.err("names/%d" % j, "nothing of '%s' can be seen in the opening view" % what, "Name a part the reader sees, or give [r, s, phi] anchors that face the reader, outside the cut.")
+                why = sight.fine.hider(d, n["part"], n.get("shape"), base, cuts0) if d.get("_free") else ""
+                R.err("names/%d" % j, "nothing of '%s' can be seen in the opening view%s" % (what, ": " + why if why else ""),
+                      "Cut what stands before it, look from another side (\"seen\"), or name something the reader does see." if d.get("_free") else "Name a part the reader sees, or give [r, s, phi] anchors that face the reader, outside the cut.")
         else:
             live.append(j)
     if R.errors:

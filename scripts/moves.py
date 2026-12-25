@@ -21,8 +21,34 @@ def back(P, p):
     return tuple(M[0][i] * q[0] + M[1][i] * q[1] + M[2][i] * q[2] for i in range(3))
 
 
+def times(P, Q):
+    """one pose carried by another: first Q, then P"""
+    (A, a), (B, _) = P, Q
+    return tuple(tuple(sum(A[i][k] * B[k][j] for k in range(3)) for j in range(3)) for i in range(3)), at(P, Q[1])
+
+
+def place_of(e, v):
+    """how far one motion of a part has gone (0 as written, 1 all the way) when the quantity stands at v"""
+    P = e.get("when")
+    if not P:
+        return v
+    if v <= P[0][0]:
+        return P[0][1]
+    for a, b in zip(P, P[1:]):
+        if v <= b[0]:
+            return a[1] + (b[1] - a[1]) * (v - a[0]) / ((b[0] - a[0]) or 1)
+    return P[-1][1]
+
+
 def free_pose(mv, v):
-    """a move placed by x, y and z: a turn about any line (a point of it, its direction), then a shift any way"""
+    """a move placed by x, y and z: a turn about any line (a point of it, its direction), then a shift any way. Several (`each`)
+    follow one quantity, the outermost first; one that turns on and on is taken as it stands at the start"""
+    if "each" in mv:
+        P = STILL
+        for e in mv["each"]:
+            if "turns" not in e:
+                P = times(P, free_pose({k: q for k, q in e.items() if k != "when"}, place_of(e, v)))
+        return P
     M, t = STILL
     if mv.get("turn"):
         o, (x, y, z) = mv["line"]
@@ -38,11 +64,39 @@ def free_pose(mv, v):
 FAR = 0.015
 
 
+def is_free(mv):
+    return "line" in mv or "way" in mv or "each" in mv
+
+
+def moments(mv, most=24):
+    """the values of its quantity at which a part is looked at to know its whole way: 1, or every moment that its motions name"""
+    if "each" not in mv:
+        return [1.0]
+    V = sorted({round(q[0], 4) for e in mv["each"] for q in e.get("when") or [[0.0], [0.5], [1.0]]} | {0.0, 1.0})
+    V = sorted(set(V) | {round((a + b) / 2, 4) for a, b in zip(V, V[1:])})
+    return V[:: len(V) // most + 1]
+
+
+def swept(mv):
+    """where a part gets to that turns on and on: [pose], one for each twelfth of a turn, wherever its other motions take it"""
+    out, L = [], mv.get("each") or []
+    if any("turns" in e for e in L):
+        for v in moments(mv, 6):
+            for i in range(1, 12):
+                P = STILL
+                for e in L:
+                    q = {k: x for k, x in e.items() if k not in ("when", "turns")}
+                    P = times(P, free_pose(dict(q, turn=30.0 * i), 1.0) if "turns" in e else free_pose(q, place_of(e, v)))
+                out.append(P)
+    return out
+
+
 class Moves:
     def __init__(self, d, F):
         self.mv = {p["id"]: p["move"] for p in d["parts"] if isinstance(p.get("move"), dict)}
         self.by = {k: m["by"] for k, m in self.mv.items()}
         self.v = {k: 0.0 for k in self.mv}
+        self.span = None
         self.pivot = {k: F.point(m.get("pivot") or [0, 0, 0]) for k, m in self.mv.items()}
 
     def __deepcopy__(self, memo):
@@ -51,10 +105,10 @@ class Moves:
     def pose(self, pid, v=None):
         """the page's moverPose: a turn about the pivot, then a shift outward along the pivot's phi and along the axis"""
         v = self.v[pid] if v is None else v
-        if not v:
+        if not v and "each" not in self.mv[pid]:
             return STILL
         m, (r, s, ph) = self.mv[pid], self.pivot[pid]
-        if "line" in m or "way" in m:
+        if is_free(m):
             return free_pose(m, v)
         a, t = math.radians(ph), math.radians(m.get("turn") or 0) * v
         o = (r * math.sin(a), s, r * math.cos(a))
@@ -67,6 +121,14 @@ class Moves:
 
     def carry(self, key, p, v=None):
         return at(self.pose(key[5:], v), p)
+
+    def way(self, pid):
+        """the values of its quantity to look at for a close-up: both ends of its way; of a part with several motions only the
+        stretch that the step in hand shows, for its whole way comes back to where it began"""
+        if "each" not in self.mv[pid] or not self.span:
+            return (0.0, 1.0)
+        a, b = [s.get(pid, 0.0) for s in self.span]
+        return [a + (b - a) * i / 4 for i in range(5)] if a != b else [a]
 
     def home(self, pid, p):
         """where a point of the part, seen now, lies when the part is at rest"""
@@ -89,8 +151,8 @@ def attach(d, F, size=None):
             return None
         m = Moves(d, F)
         for p in [p for p in d["parts"] if p["id"] in m.mv]:
-            pts, end = OL.sample_parts({"walls": d.get("walls"), "parts": [p]}, max(size / 40, 1e-3), 12, solid=True), m.pose(p["id"], 1.0)
-            if max((math.dist(at(end, q[:3]), q[:3]) for q in pts), default=0.0) < FAR * size:
+            pts, ends = OL.sample_parts({"walls": d.get("walls"), "parts": [p]}, max(size / 40, 1e-3), 12, solid=True), [m.pose(p["id"], v) for v in moments(p["move"])]
+            if max((math.dist(at(end, q[:3]), q[:3]) for end in ends for q in pts), default=0.0) < FAR * size:
                 del m.mv[p["id"]], m.v[p["id"]], m.by[p["id"]]
         if not m.mv:
             return None
@@ -99,6 +161,8 @@ def attach(d, F, size=None):
         for sh in p["shapes"]:
             if p["id"] in m.mv:
                 sh["_move"] = (m, p["id"])
+            if sh.get("ends") and any(k in m.mv for k in sh["ends"].values()):
+                sh["_ends"] = m
             if sh.get("type") == "coil" and sh.get("squeeze") in m.mv:
                 sh["_drawn"] = (m, sh["squeeze"])
             if sh.get("type") == "charge" and sh.get("link") in m.mv and not d.get("axes"):
@@ -112,6 +176,7 @@ def detach(d):
         for sh in p["shapes"]:
             sh.pop("_move", None)
             sh.pop("_drawn", None)
+            sh.pop("_ends", None)
 
 
 def use(d, v=None):
@@ -194,6 +259,7 @@ def look(d, st):
     S = stands(d, st)
     if S:
         use(d, S[-1])
+        d["_move"].span = (S[0], S[-1])         # (and from where it got there)
 
 
 def between(a, b, n=10):

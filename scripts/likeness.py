@@ -95,6 +95,9 @@ def shares(R, d):
     if not real:
         return
     pts = OL.sample_parts({"walls": d.get("walls"), "parts": [dict(p, shapes=[sh for sh in p["shapes"] if not sh.get("loose")]) for p in d["parts"]]}, 0.5, 24)
+    if d.get("_lean"):      # measured as it is written, not as it slants
+        a = math.radians(-d["_lean"])
+        pts = [(q[0] * math.cos(a) - q[1] * math.sin(a), q[0] * math.sin(a) + q[1] * math.cos(a), q[2], q[3]) for q in pts]
     ax = (0, 1, 2) if OL.ORIENT["up"] else (1, 0, 2)
     ends = [(min(pts, key=lambda q: q[k]), max(pts, key=lambda q: q[k])) for k in ax]
     drawn = [b[k] - a[k] for k, (a, b) in zip(ax, ends)]
@@ -104,7 +107,7 @@ def shares(R, d):
     say = "drawn %s, the real one %s" % (" : ".join("%.3g" % v for v in drawn), " : ".join("%.3g" % (v * mid) for v in real))
     k = max(range(3), key=lambda i: abs(math.log(off[i])))
     if abs(math.log(off[k])) < math.log(1.12):
-        R.notes.append("its shares are those of the real thing: width, height and depth %s" % say)
+        R.notes.append("its shares are those you wrote as the real thing's (likeness.size): width, height and depth %s. They are worth as much as their source: a drawing or a data sheet, not memory" % say)
         return
     word = (("too wide", "too narrow"), ("too tall", "too low"), ("too deep", "too shallow"))[k][off[k] < 1]
     (R.err if abs(math.log(off[k])) > math.log(1.4) else R.warn)("likeness/size", "it is %s: %s (width : height : depth)" % (word, say),
@@ -139,5 +142,5 @@ def seen(V, R, d, center, dist, off, sight):
     for i, x in enumerate(K):
         n = {"part": have[x][0]} if any(p["id"] == x for p in d["parts"]) else {"part": have[x][0], "shape": x}
         if not NM.targets(V, d, n, eye, base, cuts)[0][0]:
-            (R.warn if d.get("_free") else R.err)("likeness/knownBy/%d" % i, "'%s' cannot be seen on the opening page: something stands before it, or the cut has taken it away" % x,
+            (R.warn if d.get("_free") else R.err)("likeness/knownBy/%d" % i, "'%s' cannot be seen on the opening page: %s" % (x, sight.hider(d, n["part"], n.get("shape"), base, cuts) if d.get("_free") and sight.hider(d, n["part"], n.get("shape"), base, cuts) else "something stands before it, or the cut has taken it away"),
                   "Cut open what stands before it, or name what the reader does see." if d.get("_free") else "Open the layer before it wider, give it a narrower cut layer of its own so that more of it stays, or name what the reader does see.")

@@ -44,7 +44,7 @@ Leave the references closed; a build message names the section you need, and `py
 **Does roughly** (readable and true, but plainer)
 
 - Boxy machines made of plates (toaster, radio, door chime): starter `box`; with much inside or many moving parts, `free`.
-- Rods and levers that push one another: each is moved at its own moment, by numbers you write; the build does not work out one from the other. The same goes for wheels that drive one another, and for a spring that is pressed together across the main line.
+- Rods and levers that push one another: each is moved at its own moment, by numbers you write; the build does not work out one from the other. The same goes for wheels that drive one another.
 - Large things (a car, a washing machine): choose the eight to twelve parts that tell how it works.
 
 **Does not draw**
@@ -64,7 +64,7 @@ Say in one sentence what the page leaves out, and never fake a shape. A stage th
 6. **Run the writing checklist** below.
 7. **Build.** `py scripts/build.py subject.json -o subject.html` on Windows, `python3 scripts/build.py subject.json -o subject.html` elsewhere. It validates first and writes nothing when a check fails. It prints the framing it chose, how much of the stage the drawing fills, the detail and thumbnails it added, and warnings. When it has built the page, run `py scripts/quotes.py subject.json`: it looks up every source and finds each quote on its page. Mend every quote it calls NOT THERE; one it could not check (no network, a page that refuses) you look up yourself, or name at hand-over.
 8. **Fix what it reports.** Each message gives the place (a JSON path), what is wrong and what to do; `reference/spec.md` ends with the common ones. Treat warnings as things to fix. Do not work round a limit by squeezing text.
-9. **Hold it beside a real section drawing.** Open one (an encyclopedia page about the thing has one as a rule) and your own picture, and go down this list; mend what differs, then build again:
+9. **Hold it beside a real section drawing.** Search the web for the thing's name with "cross section" or "exploded view"; open its encyclopedia article or a maker's manual, and read the drawing itself as an image. Go down this list; mend what differs, then build again:
    - **outline**: the same silhouette, seen from the same side?
    - **proportions**: the three or four main parts as long and as wide beside each other as there? Write the ones a source gives under `likeness`: the build measures them.
    - **hollow or solid**: is every hollow there a hollow here, and a dent a dent, not a bump?
@@ -73,7 +73,7 @@ Say in one sentence what the page leaves out, and never fake a shape. A stage th
    - **what is missing**: name what you left out, in the intro, a label or at hand-over.
 
    `likeness` (required for an organ) lists what the thing is known by, and the build refuses the page when one of these cannot be seen on the opening page or a proportion is off. It cannot see a wrong shape, a wrong colour, a wrong order or a part you never thought of: only this look can.
-10. **Look at it.** `py scripts/look.py subject.html` puts the shut thing, the opening page with its layout check, and every step with its close-up into one picture, by an installed Chrome or Edge; look at that picture, mend, and look again. With a browser tool you can do more: open the page with `#check` after its address (the page checks every step, cut and throttle on the real image and shows the result in a banner, which a reader never sees), then step through, look at each close-up, each side picture and each fact, turn the drawing to both limits and zoom in on the cut. The banner speaks of the layout only, of texts, lines and edges, not of what the drawing shows. So look yourself: is it plainly the thing that was asked for? And does the banner say "no problems"? Does each circle show what its caption names? If neither is possible, put no captions inside the side pictures (whether they lie over the drawing is seen only there), and say at hand-over that the page was not looked at.
+10. **Look at it.** `py scripts/look.py subject.html` puts the shut thing, the opening page and every step into one picture by an installed Chrome or Edge, and prints the page's own check; look, mend, and look again. With a browser tool you can do more: open the page with `#check` after its address (the page checks every step, cut and throttle on the real image and shows the result in a banner, which a reader never sees), then step through, look at each close-up, each side picture and each fact, turn the drawing to both limits and zoom in on the cut. The banner speaks of the layout only, of texts, lines and edges, not of what the drawing shows. So look yourself: is it plainly the thing that was asked for? And does the banner say "no problems"? Does each circle show what its caption names? If neither is possible, put no captions inside the side pictures (whether they lie over the drawing is seen only there), and say at hand-over that the page was not looked at.
 11. **Hand over** the HTML file (without `#check`), saying in a sentence or two what it shows, anything left out, and which quotes were not checked against the page itself.
 
 ## Writing like the book

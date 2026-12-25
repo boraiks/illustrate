@@ -106,6 +106,7 @@ class Node:
         if self.key and not self.key.startswith("about "):
             self.spool = self.key           # carried like a turning part, wherever it goes
         self.loop = None                    # a turned solid's section, for exact comparison of two turned solids
+        self.near = None                    # a quicker answer to "is this point so near?" (free.nodes)
         self.legs = None                    # a pipe's straight pieces with their boxes: most points are far from most of them
 
     def place(self):
@@ -511,7 +512,7 @@ def where(a, b, tol):
 
 def touches(n, p, tol):
     """n.dist(p) <= tol, for a pipe without measuring the pieces that p is nowhere near"""
-    return n.dist(p) <= tol if n.legs is None else on_legs(n.legs, p, tol)
+    return on_legs(n.legs, p, tol) if n.legs is not None else n.near(p, tol) if n.near else n.dist(p) <= tol
 
 
 def on_legs(legs, p, tol):
@@ -527,7 +528,8 @@ def label(n):
     nm = n.sh.get("name")
     kind = {"revolve": "turned shape", "lathe": "turned shape"}.get(n.sh["type"], n.sh["type"])
     one = " (piece %d of %d)" % (n.k + 1, n.sh["count"] if n.sh["type"] == "array" else len(n.sh["places"])) if n.sh["type"] == "array" or n.k is not None and n.sh["type"] == "solid" else ""
-    return "the %s%s%s of part '%s'" % (n.sh.get("form", kind), " '%s'" % nm if nm and "/" not in str(nm) else "", one, n.pid)
+    twin = n.sh["type"] == "solid" and str(nm).endswith("-far")        # (free.expand gives it this name)
+    return "the %s%s%s of part '%s'" % (n.sh.get("form", kind), " '%s'%s" % (nm[:-4] if twin else nm, " (its copy made by `mirror`, on the other side of 0)" if twin else "") if nm and "/" not in str(nm) else "", one, n.pid)
 
 
 def states(d):
@@ -701,7 +703,11 @@ def fix_for(p):
         a = min(n.pts[::max(1, len(n.pts) // 600)], key=p["near"].dist)
         b = min(p["near"].pts, key=lambda q: math.dist(a, q))
         v = [b[k] - a[k] for k in range(3)]
-        v = [round(x, 2) for x in (v if OL.ORIENT["up"] else (v[1], -v[0], v[2]))]
+        v = v if OL.ORIENT["up"] else [v[1], -v[0], v[2]]
+        if p.get("lean"):
+            a = math.radians(-p["lean"])
+            v = [v[0] * math.cos(a) - v[1] * math.sin(a), v[0] * math.sin(a) + v[1] * math.cos(a), v[2]]
+        v = [round(x, 2) for x in v]
         return "The way to it is about [%g, %g, %g]: move or lengthen the piece so that they overlap a little, or put what really holds it there (a post, a rail, a pin)." % tuple(v)
     if p["state"] is None:
         g = "%.2f" % p["gap"]
@@ -827,5 +833,5 @@ def check(R, d, ext):
             what = "%s%s hangs in the air: the nearest solid, %s, is %.2f away" % (label(n), more, label(p["near"]) if p["near"] else "none", p["gap"])
         else:
             what = "%s%s is left hanging in the air in %s: what holds it is cut away there" % (label(n), more, p["state"])
-        R.err("parts/%d/shapes/%d" % (pi, idx), what[0].upper() + what[1:], fix_for(dict(p, frame=OL.Frame(d))))
+        R.err("parts/%d/shapes/%d" % (pi, idx), what[0].upper() + what[1:], fix_for(dict(p, frame=OL.Frame(d), lean=d.get("_lean"))))
     return problems

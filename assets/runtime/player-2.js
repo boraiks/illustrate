@@ -327,16 +327,18 @@ const mechPoint = (a, th) => { const q = pointOf(a), p = eLocal(q[0], q[1], q[2]
 const planned = a => moverOf(a) ? ((DATA.routes && DATA.routes[stateKey()]) || {}).at : MECH.ref(opening || overview || stepIdx < 0 ? null : STEPS[stepIdx]);
 const atPlan = (P, ends) => { if (!P) return P; const e = P[P.length-1], E = ends.find(x => x.p0 && Math.hypot(x.p0[0] - e[0], x.p0[1] - e[1]) < 1.5); return E ? P.slice(0, -1).concat([E.p]) : P; };
 const rideOf = (P, ends) => { if (!P) return null; const e = P[P.length-1], E = ends.find(x => x.p0 && Math.hypot(x.p[0] - e[0], x.p[1] - e[1]) < 1.5); return E ? E.a : null; };
-// the line of a moving part's label goes with it: only its far end moves
+// the line of a moving part's label goes with it: only its far end moves. Where parts follow different things (MANY), no plan knows
+// every place they can stand in together: a line that would run into something fades there
+const MANY = !!DATA.motion && !!DATA.motion.quantities && !!DATA.motion.quantities.play && new Set(Object.values(MOVERS).map(M0 => M0.mv.by)).size > 1;
 function rideLines(dt){ if (!(MECH || RIDERS) || !linesReady) return; const go = (P, a, l) => { P[P.length-1] = projW(mechPoint(a)); l.setAttribute('d', pathOf(P)); };
   LABELS.forEach(L => { if (L.ride && L.path) go(L.path, L.ride, L.line); }); NAMES.forEach(N => { if (N.paths) N.paths.forEach((P, k) => { if (N.rides && N.rides[k]) go(P, N.rides[k], N.lines[k]); }); });
   if (!RIDERS) return; BOXES.forEach(B => { if (B.ride && B.path) go(B.path, B.ride, B.line); }); if (LENS && LENS.ride && LENS.path()) LENS.rideTo(projW(mechPoint(LENS.ride)));
   // where a line would run into something, or its point is out of sight, it fades and comes back; nothing is led another way
-  let stray = false; const fade = (o, a, span, set, P) => { const M0 = a && moverOf(a), on = !M0 || (span ? M0.v > span[0] - 0.03 && M0.v < span[1] + 0.03 : linesFrom !== 'page' || !P || wayClear(P)), was = o.fa ?? 1; o.fa = RM || dt === undefined ? (on ? 1 : 0) : clamp(was + (on ? 1 : -1)*dt/0.16, 0, 1); if (o.fa !== was) set(o.fa.toFixed(2)); if (!on) stray = true; };
+  let stray = false; const fade = (o, a, span, set, P) => { const M0 = a && moverOf(a), on = !M0 || (span ? M0.v > span[0] - 0.03 && M0.v < span[1] + 0.03 : linesFrom !== 'page' || !P || wayClear(P)) && (!M0 || !MANY || !P || wayClear(P)), was = o.fa ?? 1; o.fa = RM || dt === undefined ? (on ? 1 : 0) : clamp(was + (on ? 1 : -1)*dt/0.16, 0, 1); if (o.fa !== was) set(o.fa.toFixed(2)); if (!on) stray = true; };
   LABELS.forEach(L => fade(L, L.ride, L.span, v => { L.line.style.opacity = v; }, L.path)); NAMES.forEach(N => (N.rides || []).forEach((a, k) => { N.fades = N.fades || []; fade(N.fades[k] = N.fades[k] || {}, a, N.spans && N.spans[k], v => { N.lines[k].style.opacity = v; }, N.paths && N.paths[k]); }));
   if (LENS) fade(LENS.fader, LENS.ride, LENS.span, v => LENS.fadeLine(v), LENS.path());
   // a part that has come to rest somewhere else than this view was planned for (a switch that jumped, a lever the reader moved): the lines are placed once more, as after a turn
-  const still = !SWEEP && Object.values(MOVERS).every(M0 => Math.abs(M0.v - clamp(qInput(M0.mv.by), 0, 1)) < 0.01), off = stray || (linesFrom === 'page' && Object.values(MOVERS).some(M0 => Math.abs(M0.v - M0.placed) > 0.1));
+  const still = !SWEEP && Object.values(MOVERS).every(M0 => M0.mv.each ? M0.calm : Math.abs(M0.v - clamp(qInput(M0.mv.by), 0, 1)) < 0.01), off = stray || (linesFrom === 'page' && Object.values(MOVERS).some(M0 => apart(M0.mv, M0.v, M0.placed) > 0.1));
   strayT = still && off ? strayT + (dt || 0) : 0; if (strayT > 0.5){ strayT = 0; bump(); } }
 let strayT = 0, restT = 0, WAY = null;
 // a line that the page has laid itself was right where its part stood then: as the part goes on, is it still clear of every text, of
@@ -349,7 +351,7 @@ function wayClear(P){
 }
 // new lines are laid when the parts between two positions have come to rest (at most 1.5 s later); once laid they go with them
 function atRest(dt){ if (!RIDERS || !viewAnim && !cutAnim.to && (SWEEP || Object.values(MOVERS).every(M0 => M0.calm))){ restT = 0; return true; } restT += dt; return restT > 1.5; }
-const carried = () => RIDERS && Object.values(MOVERS).some(M0 => Math.abs(M0.v - M0.placed) > 0.02);
+const carried = () => RIDERS && Object.values(MOVERS).some(M0 => apart(M0.mv, M0.v, M0.placed) > 0.02);
 function endPoint(a, ids, k){ const q = pointOf(a), wp = a[3] ? mechPoint(a) : eWorld(q[0], q[1], q[2]*D2R), s = projW(wp); let v; return {p:s, k, a, p0:a[3] ? projW(mechPoint(a, planned(a))) : null, on:s[0] > 4 && s[0] < W - 4 && s[1] > 4 && s[1] < H - 4, known:() => v, seen(){ if (v === undefined) v = this.on && ids.some(id => anchorVisible(id, wp)); return v; }}; }
 const farther = (e, p) => ({p:e.p, k:e.k + LINE.cost.moreFar*Math.hypot(e.p[0] - p[0], e.p[1] - p[1]), e});
 function endSet(id, anchors, more){

@@ -315,7 +315,7 @@ def sections(name, kind=None):
 
 def section(words):
     """the sections of the references whose heading begins with these words"""
-    got = [t for f in ("spec.md", "authoring.md") for h, t in sections(f).items() if re.sub(r"^\d+[a-z]?\. ", "", h).lower().startswith(words.lower())]
+    got = [t for f in ("spec.md", "authoring.md", "free.md") for h, t in sections(f).items() if re.sub(r"^\d+[a-z]?\. ", "", h).lower().startswith(words.lower())]
     return "\n\n".join(re.sub(r"<!--.*?-->", "", t, flags=re.S) for t in got[:3])
 
 
@@ -376,7 +376,7 @@ SPARE = {"top": {"hangs", "systems", "outsideStep", "likeness", "floats"}, "meta
          "shape:blades": {"chordStep", "thicknessRatio", "mesh", "phase", "follow", "sweep"}, "shape:port": {"name", "fillet", "loose"}, "shape:gear": {"loose"}, "shape:cylinder": {"sides", "offset", "part"}, "shape:sphere": {"offset"}, "shape:box": {"offset"},
          "flow-band": {"entry", "heat"}, "flow-path": {"spread"}, "step": {"thumb", "crank", "moment", "pan"}, "lens-look": {"marks", "section"}, "box": {"part", "anchors"}, "box-wide": {"part", "anchors"}, "fact": {"part"}, "frame-strip": {"notes"},
          "book-scene": {"fov", "fit", "zoom", "shade", "patch"}, "solid": {"patternSize", "color2"}, "drive": {"off"}, "q-lag": {"off", "snap"}, "material": {"seams", "ribs", "rivets"}, "name": {"anchors"}}
-NEEDS = {"crank": {"systems", "outsideStep", "hand", "crank", "moment"}, "rooms": {"systems", "outsideStep"}, "still": {"swells", "curved"}, "organ": {"swells", "curved", "likeness", "floats", "scallop", "bundles", "tendon", "ends", "roll", "hugs", "sheath"}}
+NEEDS = {"crank": {"systems", "outsideStep", "hand", "crank", "moment"}, "rooms": {"systems", "outsideStep"}, "still": {"swells", "curved"}, "free": {"anchors", "glow"}, "organ": {"swells", "curved", "likeness", "floats", "scallop", "bundles", "tendon", "ends", "roll", "hugs", "sheath"}}
 
 FEWER = {"organ": {"spool", "flow-band", "flow-part", "mark-turn", "radius-wall"}}      # tables that a kind has no use for: nothing in an organ turns
 FAR = {"organ": {"Vehicles and engines", "Tools and appliances", "Outdoors", "Water"}}        # props that are far from its topics; --props finds them
@@ -388,15 +388,16 @@ def keys_of(v):
 
 
 # keys that only a file placed by x, y and z has: no other kind's guide speaks of them
-SPACE = {"top": {"space"}, "cut": {"boxes"}, "motion": {"play"}, "step": {"play"}, "likeness": {"size"}, "flow-path": {"sharp"}}
+SPACE = {"top": {"space", "seen", "lean"}, "part": {"rides"}, "cut": {"boxes"}, "motion": {"play"}, "step": {"play"}, "likeness": {"size"}, "flow-path": {"sharp"}}
 
-ONLY_ROUND = {"top": {"walls", "spools", "face", "hangs", "detail", "systems"}, "cut": {"layers"}, "motion": {"glow", "hand"}, "part": {"air", "detail"}, "step": {"cut", "crank", "moment", "pan", "thumb"}, "lens-look": {"marks", "section", "recipe", "from"}, "likeness": {"proportions"}, "label": {"slot"}}      # and keys it has no use for
+ONLY_ROUND = {"top": {"walls", "spools", "face", "hangs", "detail", "systems"}, "cut": {"layers"}, "motion": {"hand"}, "part": {"air", "detail"}, "step": {"cut", "crank", "moment", "pan", "thumb"}, "lens-look": {"marks", "section", "recipe", "from"}, "likeness": {"proportions"}, "label": {"slot"}, "glow": {"s", "r"}}      # and keys it has no use for
 
 
 def rows_of(key, crank=True):
     import fields
     _, title, rows, snip = next(s for s in fields.SECTIONS if s[0] == key)
-    return title, [r for r in rows if r[0] != "type" and not (key == "top" and r[0] in LEAVE[0]) and (crank or r[0] not in LEAVE[1] or not (key == "top" or key.startswith("shape:") or key == "small"))], snip
+    rows = [(*r[:2], "none", *r[3:]) if r[0] == "type" else r for r in rows]
+    return title, [r for r in rows if (r[0] != "type" or key.startswith("mark-")) and not (key == "top" and r[0] in LEAVE[0]) and (crank or r[0] not in LEAVE[1] or not (key == "top" or key.startswith("shape:") or key == "small"))], snip
 
 
 def line(r):
@@ -408,8 +409,13 @@ def table(key, shared=(), crank=True, kind=None, uses=()):
     """one field table, a line for each key; the keys that many shapes share only by their names, and in a guide (kind) the
     keys that hardly any page needs too"""
     title, rows, _ = rows_of(key, crank)
+    if kind == "free":          # there a place is always x, y and z
+        xyz = lambda t: t.replace("points [r, s, phi]", "points [x, y, z]").replace("[r, s, phi]", "[x, y, z]").replace("; any inside the cut wedge are skipped, and with none left the build picks a visible point of the part", "")
+        rows = [(r[0], "point [x, y, z]" if r[1] == "point" else xyz(r[1]).replace("1 to 16 (32 with `space`)", "1 to 32").replace("object; with `space` also a list", "object, or a list"), r[2], xyz(r[3]).replace("with `space`: ", "").replace(" with `space` also", "").replace("in a file with `space`", "here")) for r in rows]
     rows = [r for r in rows if not (kind and kind != "free" and r[0] in SPACE.get(key, ()) or kind == "free" and r[0] in ONLY_ROUND.get(key, ()))]
     rows = [r for r in rows if not (kind and key == "top" and r[0] in ("floats", "likeness") and kind not in ("still", "organ"))]
+    if kind and kind != "free":
+        rows = [(r[0], re.sub(r" \(32 with `space`\)|; with `space` also a list of up to 6", "", r[1]), r[2], re.sub(r"; with `space` leave s and r out: `hot-wire` glows wherever it is" + ("" if kind == "still" else r"|; only with a control \(`motion.drive`\)"), "", r[3])) for r in rows]
     spare = [r[0] for r in rows if r[0] in SPARE.get(key, ()) and r[0] not in uses and r[0] not in NEEDS.get(kind, ())] if kind else []
     rows = [r for r in rows if r[0] not in spare and not (kind and r[0] in PLAIN.get(key, ()))]
     also = [r[0] for r in rows if r in shared]
@@ -482,7 +488,7 @@ For %s.
     return text.replace("(about 0 KB)", "(about %d KB)" % round(len(text[:text.index("\n## Field tables")].encode("utf-8")) / 1000), 1)
 
 
-FREE_TABLES = ["top", "meta", "cut", "cut-box", "motion", "drive", "q-table", "q-lag", "gauge", "part", "move-free", "flow-path", "label", "name", "step", "step-flow", "mark-push", "lens-look", "lens-top", "likeness"]
+FREE_TABLES = ["top", "meta", "cut", "cut-box", "motion", "drive", "q-table", "q-lag", "gauge", "part", "move-free", "glow", "flow-path", "label", "name", "step", "step-flow", "mark-push", "lens-look", "lens-top", "likeness"]
 WORD_TABLES = ["box", "box-wide", "frame-strip", "frame-row", "source", "book-scene", "book-note", "solid", "fact"]
 
 
@@ -502,14 +508,14 @@ For %s.
 **Make a first build before you read on.** `%s` is a complete, valid file, a box with a lever that means nothing by itself:
 
 1. `py scripts/build.py %s -o %s` (`python3` elsewhere), then `py scripts/look.py %s` for a picture of all its views.
-2. Read on as far as `## Field tables` (about 15 KB); the tables are for looking up: search this file for a key.
+2. Read on as far as `## Field tables` (about 18 KB); the tables are for looking up: search this file for a key.
 3. Write your own thing in place of the lever and its box. None of the starter's pieces may stay.
 
 **Build after every change.** While the title stands in [square brackets] each build makes a draft. When a change makes the picture worse, take it back. Write the file by hand: no script of your own is needed, places are plain [x, y, z].
 
 **`%s` is for later**: texts, side boxes, facts and their pictures. Open it when the drawing stands. Leave `reference/`, `examples/` and the code closed until a build message names a section. Delete both guides when the page is done.
 """ % (KINDS["free"][0], subject, subject, name.with_suffix(".html").name, name.with_suffix(".html").name, name.stem + "-words.md")
-    limits = "## Limits\n\nTitle 6 words on one line; intro four lines, about 28 words; 4 to 6 steps, step name 1 or 2 words, step caption one sentence of about 85 letters; labels 7, each 16 words with its name; names 8, each 3 words; close-up caption 6 words; parts 24."
+    limits = "## Limits\n\nTitle 6 words on one line; intro four lines, about 28 words; 4 to 6 steps, step name 1 or 2 words, step caption one sentence of about 85 letters; labels 7, each 16 words with its name; names 8, each 3 words; close-up caption 6 words; parts 32."
     text = "\n\n".join([top, F, S["Materials and roles"], limits, "## Field tables\n\nEach line: the key, its type or range, required or its default, what it does.\n\n" + solids] + [table(k, (), False, "free") for k in FREE_TABLES])
     return re.sub(r"\n{3,}", "\n\n", text) + "\n"
 

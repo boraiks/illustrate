@@ -57,7 +57,7 @@ A material names a `role` and may add `seams`, `ribs`, `rivets`; a shape may als
 - <!-- guide: rooms -->Ships and vehicles: `hull-dark` (deep blue-grey steel with bands of light, for a round body), `hull-plate` (the same paint on flat pieces), `hull-light`, and the paint of rooms: `room-ochre`, `room-green`, `room-blue`.<!-- /guide -->
 - Blades: `fan-blade`, `blade-light`, `blade-dark`, `blade-hot`, `blade-warm`, `vane`, `vane-hot`, `vane-light`.
 - <!-- guide: round crank -->Hot metal in an engine: `liner`, `disc-warm`, `disc-hot`, `plug` (and the `-hot`, `-warm` blades) warm up inside the `motion.glow` region.<!-- /guide -->
-- <!-- guide: free -->Without a tint: `black`, `graphite` (dark grey), `leather` (black, dull, grained), `chrome`, `circuit-board`.<!-- /guide -->
+- <!-- guide: free -->Without a tint: `enamel` (a white painted cabinet that stays white), `black`, `graphite` (dark grey), `leather` (black, dull, grained), `chrome`, `circuit-board`.<!-- /guide -->
 - See-through: `glass`, `plastic-clear`<!-- guide: box still organ -->, `water` (a `plate` or `box` of it in a square tank)<!-- /guide --> are truly transparent, tinted, brighter at the rim; what is inside shows through them and they hide nothing in a close-up.
 - <!-- guide: organ -->Tissue, in the colours of anatomy books, each with a cut face of its own: `muscle` (red-brown), `tendon`, `bone` (ivory), `cartilage` (pale blue-white), `fat` (yellow), `skin`, `membrane` (a thin pink lining), `tissue`, `tissue-dark`, `tissue-white`, `gland`, `nerve` (yellow), `artery` (red), `vein` (blue), `iris`, `leaflet` (the pale leaf of a valve), `cords` (muscle that stands out inside a hollow), `lining-blue` and `lining-red` (the inside of a room with used or fresh blood); the cut face shows the grain of each (fibres in muscle, sponge in bone, lobes in fat, layers in a lining, cut vessels in `tissue-dark`); and see-through: `clear-tissue` (a cornea, a lens), `jelly` (all but invisible).<!-- /guide -->
 - <!-- guide: still -->Ground: `rock`, `rock-dark`, `soil`, `lava`.<!-- /guide -->
@@ -332,12 +332,13 @@ A machine need not have a turned shape in it. A toaster, a radio, a door chime o
 
 A file with `"space": "xyz"` writes every place as `[x, y, z]`: x to the right, y up, z toward the reader, whether the thing lies or stands. It is the way to describe whatever is not built round one line, and `py scripts/start.py free subject.json` begins such a file; `reference/free.md` tells how to go about it.
 
-- **A `solid`** has a `form` (`box`, `plan`, `turned`, `rod`, `tube`, `lens`, `spring`, `ball`, `gear`) and the sizes of that form. `toward` says which way it points, `spin` turns it about that, `repeat` and `mirror` draw it again. The build turns each into a few plain closed pieces with places of their own; the main axis is laid through the middle of the whole thing, so that it is framed and turned about there.
+- **A `solid`** has a `form` (`box`, `plan`, `turned`, `rod`, `tube`, `lens`, `spring`, `ball`, `iris`, `gear`) and the sizes of that form. `toward` says which way it points, `spin` turns it about that, `repeat` and `mirror` draw it again. The build turns each into a few plain closed pieces with places of their own; the main axis is laid through the middle of the whole thing, so that it is framed and turned about there.
 - **`cut.boxes`** take away boxes of space instead of wedges: `{"front": 0}` is a flat section at z = 0. A solid that names one as its `cut` is cut through and shows a filled face; one that names it as `with` is taken away whole. The cut is the same in every step.
-- **A part `move`s** by `swing` about a `hinge` and by `slide`, any way in space; `motion.play` is a clock for it, `when` lists its moments, and a step shows a stretch of the clock with `play`.
+- **A part `move`s** by `swing` about a `hinge` and by `slide`, any way in space, and `turns` on and on; `motion.play` is a clock for it, `when` lists its moments, and a step shows a stretch of the clock with `play`. A list of moves gives each its own moments: all slides add up, and a hinge goes along with its part. **`rides`** names the part that carries this one, up through any number of them; the parts of such a row follow the same clock. **`ends`** pins the ends of a spring or a rod to parts that move.
+- **`seen`** and **`lean`** say from where the reader looks and how far the whole thing is drawn slanting. A cut that turns away from the reader is named with the side from which it lies open.
 - **Close-ups** show the drawing itself, larger, from where the reader stands or a little beside it, with all that stands round the subject. What still hides the subject is left out.
 - **`likeness.size`** is the real thing's width, height and depth; the build compares the shares. `proportions` are not asked for.
-- Two solids never share a name. Up to 24 parts. When seven sentences find no room round the drawing, the last label becomes a small one, and a note says so.
+- Two solids never share a name. Up to 32 parts. When seven sentences find no room round the drawing, the last label becomes a small one with its anchors, and a warning says so. The copy that `mirror` makes of `wall` is called `wall-far`.
 - Shapes described round the axis (`contents`, `body`, `vessels`) may stand in such a file; their r, s and phi are then measured from x = y = z = 0, along x in a thing that lies and along y in one that stands, and nothing is moved to the middle. A `revolve` with a `layer` keeps its wedge.
 
 ## Blades in the open
@@ -670,6 +671,8 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 | `format` | "illustrate/1" | required | the format version |
 | `starter` | kind | none | written by scripts/start.py: the starter this file began as. A finished page may keep neither its texts and pictures nor most of its shapes |
 | `space` | "xyz" | none | every place in the file is [x, y, z]: right, up, toward the reader. For solids placed freely, see Solids in space |
+| `seen` | "left", "right", "front" or "above" | "left" | with `space`: where the reader stands. Choose the side on which a cut corner lies open; front looks nearly straight at it |
+| `lean` | degrees -45..45 | 0 | with `space`: draws a long thin thing slanting, its right end up (below 0: down), so that it fills the stage. Places stay as they are written; cut it with `front` only |
 | `orientation` | "horizontal" or "upright" | "horizontal" | upright: the axis stands up and s is the height from the base (a blender, a kettle); horizontal: the axis lies left to right |
 | `hangs` | true | none | an upright machine that hangs from above (a ceiling fan): seen from below, no shadow under it |
 | `floats` | true | none | an upright thing that rests on nothing (an organ of the body): no shadow under it |
@@ -689,7 +692,7 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 | `cycle` | object | required with links | the crank everything is timed by |
 | `motion` | object | none | the control and the quantities |
 | `likeness` | object | required for an organ | what the real thing is known by: parts that must be seen on the opening page, and proportions the build measures. See Likeness |
-| `parts` | list of 1 to 16 | required | the machine's parts |
+| `parts` | list of 1 to 16 (32 with `space`) | required | the machine's parts |
 | `flows` | list | none | streaks of air, gas, liquid or current |
 | `labels` | list of 1 to 7 | required | labels with leaders: one for every part that does something in a step. Labels and names together: at least 6 (one or two fewer for a machine of two or three parts) |
 | `names` | list of up to 8 | none | small labels: bare names for further parts, most wanted first; placed in free room only, the last left out first |
@@ -710,7 +713,7 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 | `intro` | text, up to 35 words and four lines | required | what the thing is, then the one idea of how it works. Four lines are 26 to 32 words: write about 28 |
 | `drawingLabel` | text, up to 40 words | required | one sentence describing the drawing for screen readers |
 | `opening` | text, up to 14 words | "Press play to see how it works, one step at a time." | the caption before any step |
-| `offCaption` | text, up to 16 words | a plain default | the caption while the machine is off |
+| `offCaption` | text, up to 16 words | a plain default | the caption while the machine is off; only with a control (`motion.drive`) |
 | `language` | code like en or de | "en" | the page language |
 
 ```json
@@ -1077,7 +1080,7 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 | key | type and range | default | meaning |
 |---|---|---|---|
 | `by` | quantity name | required | how hot (0..1) |
-| `s` | [rise from, full at, full until, gone at], rising | required | where along the axis hot metal glows |
+| `s` | [rise from, full at, full until, gone at], rising | required | where along the axis hot metal glows; with `space` leave s and r out: `hot-wire` glows wherever it is |
 | `r` | [a, b] | required | radius where the glow is none (a) and full (b); either order |
 
 ```json
@@ -1117,7 +1120,8 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 | `shapes` | list of shapes | required | what it is made of |
 | `air` | object | none | an invisible passage the reader can point at |
 | `detail` | "auto" or "off" | the file's detail | automatic detailing for this part |
-| `move` | object | none | the part moves between two positions with a quantity (a switch that flips, a disc that snaps) |
+| `move` | object; with `space` also a list of up to 6 | none | the part moves between two positions with a quantity (a switch that flips, a disc that snaps) |
+| `rides` | part id | none | with `space`: that part carries this one along; its own `move` then comes on top of it |
 
 ```json
 {"id": "fan", "name": "Fan", "shapes": [...]}
@@ -1142,10 +1146,11 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 | key | type and range | default | meaning |
 |---|---|---|---|
 | `by` | quantity name or drive | the clock play | 0 at rest, 1 moved |
-| `when` | [[moment, place], ...] | none | moments from 0 to 1 of the clock (or of `by`), and where the part is then: 0 at rest, 1 moved, straight between them |
+| `when` | [[moment, place], ...] | none | moments from 0 to 1 of the clock (or of `by`), and where the part is then: 0 at rest, 1 moved, never beyond. A third member says how it gets there: "faster" (speeds up), "slower" (comes to a stop), "soft"; else evenly. With `turns`: the share of the speed, -1 to 1 |
 | `swing` | degrees | none | turns this far about the hinge, anticlockwise as seen with the hinge's `toward` pointing at you |
 | `hinge` | {at, toward} | required with swing | a point of the line it turns about, and the way that line points |
 | `slide` | [x, y, z] | none | moves this far |
+| `turns` | turns a second, -5..5 | none | goes round and round about the hinge, without a jump; a motion of its own, beside others in a list |
 
 ```json
 {"when": [[0.3, 0], [0.4, 1]], "swing": 45, "hinge": {"at": [2, 3, 0], "toward": "front"}}
@@ -2378,7 +2383,7 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 | `part` | part id | required | a part without a label; or a labelled one, then with shape, anchors or fork, for a piece of it |
 | `name` | 1 to 3 words | the part's name | the plain, correct name, capital first, no punctuation, no codes; needed for a piece |
 | `shape` | name of a shape in the part | the whole part | the piece it points at |
-| `anchors` | 1 to 6 points [r, s, phi] | found by the build | instead of shape: points of the piece, the first that shows is used |
+| `anchors` | 1 to 6 points [r, s, phi] | found by the build | instead of shape (one of shape, anchors and fork, never two): points of the piece, the first that shows is used |
 | `fork` | 2 or 3 with a shape (a row of blades, an array); or a list of 2 or 3 points or shape names | one line | a line to each of so many like pieces, from one point at the text |
 
 ```json
@@ -2444,8 +2449,8 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 | `s` | number | required |  |
 | `from` | degrees | required |  |
 | `to` | degrees | required |  |
-| `by` | quantity name | always | shown while this is above 0 |
-| `about` | axis name | the main axis | turns round this axis: r, s and the degrees are its own |
+| `by` | quantity name | always | while this is above 0 |
+| `about` | axis name | the main axis | r, s and the degrees are then its own |
 
 ```json
 {"type": "turn", "r": 4, "s": 1.8, "from": -40, "to": -150}
@@ -2458,7 +2463,7 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 | `type` | "push" | required |  |
 | `from` | point | required |  |
 | `to` | point | required |  |
-| `by` | quantity name | always | shown while this is above 0 |
+| `by` | quantity name | always | while this is above 0 |
 
 ```json
 {"type": "push", "from": [0, 30, 0], "to": [0, 24, 0]}
@@ -2770,7 +2775,7 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 | key | type and range | default | meaning |
 |---|---|---|---|
 | `prop` | prop name (reference/library.md) | required |  |
-| `at` | [x, z] or [x, height, z] in metres | [0, 0] | x to the right, z toward the reader, height from the table or ground |
+| `at` | [x, z] or [x, height, z] in metres | [0, 0] | the middle of its foot: x to the right, z toward the reader, height from the table or ground |
 | `turn` | degrees | 0 | 0 faces the reader |
 | `tip` | [forward, sideways] degrees | none |  |
 | `scale` | 0.05..20 | 1 | props have their true size |
@@ -2793,7 +2798,7 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 | `outline` | list of [x, y] | plate |  |
 | `thickness` | number | plate |  |
 | `smooth` | true or false | false | turned, plate: a curve through the points |
-| `at` | [x, height, z] | [0, 0, 0] | box, ball, ring, plate: the middle; cylinder, turned: the foot |
+| `at` | [x, height, z] | [0, 0, 0] | the middle (cylinder, turned: the foot; plate: its [0, 0]) |
 | `rot` | [x, y, z] degrees | none |  |
 | `color` | colour | grey |  |
 | `color2` | colour | none | for a pattern |
@@ -2921,6 +2926,7 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 | `to` | [x, y, z] | required |  |
 | `radius` | number or [at from, at to] | required |  |
 | `bore` | number | solid | radius of the hole along it |
+| `ends` | {from: part id, to: part id}, one or both | none | that end is pinned to a part that moves: a link between two levers |
 | `toward` | right, left, up, down, front, back or [x, y, z] | by its form | the way its depth, its turning axis or its lens points |
 | `spin` | degrees | 0 | turned about `toward`, anticlockwise as seen with it pointing at you |
 | `cut` | a box of cut.boxes | none | cut through where that box is taken away |
@@ -2995,6 +3001,7 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 | `radius` | number | required | of the coil |
 | `turns` | number | required |  |
 | `wire` | number | required | radius of the wire |
+| `ends` | {from: part id, to: part id}, one or both | none | that end goes with a part that moves, and the spring grows longer or shorter; the other stays. Its own part has no move |
 | `toward` | right, left, up, down, front, back or [x, y, z] | by its form | the way its depth, its turning axis or its lens points |
 | `spin` | degrees | 0 | turned about `toward`, anticlockwise as seen with it pointing at you |
 | `cut` | a box of cut.boxes | none | cut through where that box is taken away |
@@ -3028,6 +3035,31 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 
 ```json
 {"type": "solid", "form": "ball", "name": "ball", "at": [0, 0, 0], "radius": 0.5, "material": "polished"}
+```
+
+### solid: iris (overlapping blades that leave a round opening)
+
+| key | type and range | default | meaning |
+|---|---|---|---|
+| `type` | "solid" | required |  |
+| `form` | "iris" | required |  |
+| `name` | text | partid-N |  |
+| `at` | [x, y, z] | required | its middle |
+| `radius` | number | required | of the whole ring |
+| `opening` | number | required | from the middle to a blade's edge |
+| `blades` | 5..12 | required |  |
+| `depth` | number | an eighth of its radius | of the whole stack |
+| `toward` | right, left, up, down, front, back or [x, y, z] | by its form | the way its depth, its turning axis or its lens points |
+| `spin` | degrees | 0 | turned about `toward`, anticlockwise as seen with it pointing at you |
+| `cut` | a box of cut.boxes | none | cut through where that box is taken away |
+| `with` | a box of cut.boxes | none | taken away whole when its middle lies in that box |
+| `material` | material or role | required |  |
+| `repeat` | {count, step} or {count, round, about, angle}, or a list of two | none | the same again in a row, or in a ring round a line through `about` |
+| `mirror` | "x", "y" or "z" | none | the same again on the other side of 0 |
+| `loose` | a reason in words | none | only for a thing that really lies apart |
+
+```json
+{"type": "solid", "form": "iris", "name": "iris", "at": [0, 0, 0], "radius": 2.4, "opening": 0.8, "blades": 7, "material": "graphite"}
 ```
 
 ### solid: gear (a toothed wheel)

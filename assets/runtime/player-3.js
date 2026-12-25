@@ -562,6 +562,7 @@ function restore(s){ if (MECH){ MECH.set(s.crank, s.gone); SPOOLS[MECH.driver].a
 function settle(lever){ eng.leverAnim = null; setLever(lever, true); settleQuantities(); if (RIDERS){ Object.values(MOVERS).forEach(M0 => { M0.v = -1; }); updateMovers(0); engine.updateMatrixWorld(true); } }
 function checkAll(noLines){
   const saved = snapshot(), out = [];
+  QORDER.forEach(k => { if (QDEF[k].type === 'clock') Q[k] = QDEF[k].start || 0; });      // the clocks at their start, so that every check looks at the same moments
   viewAnim = null; hover = null; pinned = null;
   [0, 0.5, 1].forEach(c => {
     cutS = c; $('cut').value = c*1000; applyCut(c);

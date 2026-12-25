@@ -518,10 +518,21 @@ def said_shapes(cap, target):
 
 
 def through_the_glass(d, target, hints, L, order=()):
+    """(see _glass) a very small thing is gone nearer to than others, when it would be a speck in the circle"""
+    got = _glass(d, target, hints, L, order)
+    if got and any(k in ("small", "tiny") for k, _ in got[2]):
+        near = _glass(d, target, hints, L, order, 0.3)
+        if near and not near[2]:
+            return near
+    return got
+
+
+def _glass(d, target, hints, L, order=(), least=1.0):
     """a thing cut by boxes of space is open to the reader from in front: the close-up is then the drawing itself, seen larger, from
     where the reader stands or a little beside it, with all that is round the subject in its place. What still stands before the
     subject is left out when that helps. (view, metrics, what fails) of the best one, or None when the subject draws nothing"""
     hide, m = set(hints.get("hide") or []), d.get("_move")
+    asked = {sh["name"] for _, sh in target}        # all that the close-up was asked to show stays in it
     first = [(pid, sh) for pid, sh in target if order and order[0] in (pid, sh.get("name"))]       # what the caption names comes first: a small thing beside a large one is not lost in it
     if first and len(first) < len(target):
         (a0, b0), (a1, b1) = [_bbox(_extent(d, q, L / 60) or [(0, 0, 0)]) for q in (first, target)]
@@ -531,7 +542,7 @@ def through_the_glass(d, target, hints, L, order=()):
     tp = _extent(d, target, L / 60)
     mine = {pid for pid, _ in target if m and pid in m.mv}
     if mine:        # it goes to and fro: the whole of its way
-        there = [MV.at(MV.free_pose(m.mv[pid], v), m.home(pid, q[:3])) for v in (0.0, 1.0) for q in tp for pid in [q[3]] if pid in mine]
+        there = [MV.at(MV.free_pose(m.mv[pid], v), m.home(pid, q[:3])) for i in range(5) for q in tp for pid in [q[3]] if pid in mine for v in m.way(pid)[i:i + 1]]
         wide = lambda P: max(b - a for a, b in zip(*_bbox(P)))
         if wide([q[:3] for q in tp] + there) < 1.8 * wide(tp):
             tp = [q[:3] for q in tp if q[3] not in mine] + there
@@ -544,7 +555,7 @@ def through_the_glass(d, target, hints, L, order=()):
         return None
     lo, hi = _bbox(tp)
     T = tuple((lo[k] + hi[k]) / 2 for k in range(3))
-    size = max(max(hi[k] - lo[k] for k in range(3)), 0.03 * L)
+    size = max(max(hi[k] - lo[k] for k in range(3)), 0.03 * least * L)
     up = (0.0, 1.0, 0.0) if OL.ORIENT["up"] else (-1.0, 0.0, 0.0)
     a0, e0 = OL.P("AZ0"), OL.P("EL0")
     items = [(pid, sh, "target" if id(sh) in ids else "clear" if role_of(d, sh.get("material")) in CLEAR else "context", False) for pid, sh in _shapes(d)
@@ -558,12 +569,12 @@ def through_the_glass(d, target, hints, L, order=()):
         v = _n(w if up[1] else (-w[1], w[0], w[2]))
         rr = max(math.sqrt(max(0.0, math.dist(p, T) ** 2 - _dot(tuple(p[k] - T[k] for k in range(3)), v) ** 2)) for p in tp[::max(1, len(tp) // 400)])
         for fill in (0.8, 0.6):
-            dist = max(rr, 0.05 * L) / (math.tan(math.radians(FOV / 2)) * fill * zoom)
+            dist = max(rr, 0.05 * least * L) / (math.tan(math.radians(FOV / 2)) * fill * zoom)
             E = tuple(T[k] + v[k] * dist for k in range(3))
             its, P = items, P0
             q = measure(P, E, T)
             for _ in range(3):      # what stands before it, one piece after the other, as long as more of the subject shows
-                over = sorted(((n, k.split("#")[0]) for k, n in q["front"].items() if k.split("#")[0] not in names), reverse=True)
+                over = sorted(((n, k.split("#")[0]) for k, n in q["front"].items() if k.split("#")[0] not in names | asked), reverse=True)
                 if q["unob"] >= 0.65 or not over or over[0][0] < 0.02 * math.pi * (GRID / 2) ** 2:
                     break
                 less = [it for it in its if it[1]["name"] != over[0][1]]
@@ -578,6 +589,7 @@ def through_the_glass(d, target, hints, L, order=()):
     for _, v, E, its, q in got[:6]:
         view = _view_of(d, "whole", v, E, its, T)
         q["types"] = {sh.get("type") for _, sh in target}
+        q["left"] = sorted({it[1]["name"] for it in items} - {it[1]["name"] for it in its})
         f = gate_fails(q)
         first = first or (view, q, f)
         if not f:
@@ -1316,6 +1328,17 @@ def advise(d, target_ids, hints, prev, ext, fails, view):
     """one sentence of fact and one fix the build has tried and seen pass"""
     kind, fact = fails[0]
     tried = []
+    if d.get("_free") and kind in ("lonely", "flat", "edge", "small"):
+        # which shapes these are, and what really touches them: with that round it, a small thing reads
+        T_ = [(pid, sh) for pid, sh in _shapes(d) if pid in target_ids or sh.get("name") in target_ids]
+        fact = fact.replace("the subject", "%s" % " and ".join("'%s'" % sh["name"] for _, sh in T_[:3]) + (" with %d more" % (len(T_) - 3) if len(T_) > 3 else ""))
+        near = set().union(*[(d.get("_touch") or {}).get(id(sh), set()) for _, sh in T_]) if T_ else set()
+        hold = [(pid, sh["name"]) for pid, sh in _shapes(d) if id(sh) in near and pid not in target_ids and sh["name"] not in target_ids]
+        for pid, nm in hold[:6]:
+            v2, m2, f2 = solve(d, set(target_ids) | {nm}, hints, prev, ext)
+            if v2 and not f2:
+                return fact, "Look at it with what it touches: \"look\": [%s] (the build tried it: it then reads)." % ", ".join('"%s"' % x for x in sorted(target_ids) + [nm])
+        return fact, "Draw it larger or give it more shape%s, or let the step look at a larger piece. A close-up can show what is a hundredth of the whole thing, not less." % (", look at it with what holds it (%s)" % ", ".join("'%s'" % n for _, n in hold[:3]) if hold else "")
     if kind in ("hidden",) and view:
         # the shape most in front of the subject: try hiding it
         for it in view["show"]:
@@ -1525,8 +1548,9 @@ def caption_check(d, step, look, cap):
     for p in d.get("parts", []):   # the caption's first word names another part
         if p["id"] in look or {s.get("name") for s in p.get("shapes", [])} & set(look):       # (looking at pieces of it is looking at it)
             continue
-        other = set(words_of(p["id"])) | set(words_of(p.get("name", "")))
-        hit = head[0] if head[0] in other and len(head[0]) > 2 else None
+        said = [w for w in words_of(cap) if w not in STOP]
+        whole = [w for w in (words_of(p["id"]), words_of(p.get("name", ""))) if w and w[0] == head[0] and said[:len(w)] == w]        # its whole name: "Shutter open" is not the shutter button
+        hit = " ".join(max(whole, key=len)) if whole and len(head[0]) > 2 else None
         if hit:
             return ("its caption names the %s (part '%s') but the close-up looks at %s" % (hit, p["id"], ", ".join(look)),
                     "Look at it: \"look\": [\"%s\"], or caption what the circle shows." % p["id"])

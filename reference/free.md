@@ -8,7 +8,8 @@ Write `"space": "xyz"` in the file. **Every place in it is then `[x, y, z]`: x t
 
 - Units are your choice; make the whole thing 10 to 30 long. Take the sizes of the real one and keep its shares.
 - **Put 0 where the thing is cut**: z = 0 is the middle of its depth, and y = 0 and x = 0 a line that much is built round (the middle of a lens, a hinge, a shaft). Then left and right, front and back mirror each other in the numbers.
-- **Choose the side that shows how it works**, the one a section drawing shows, and let the way things go run from left to right or from top to bottom: a camera from its side with the lens to the left, a stapler from its side, a lock with the key coming from the left. The reader looks from a little to the left and from above, and can turn the thing.
+- **Choose the side that shows how it works**, the one a section drawing shows, and let the way things go run from left to right or from top to bottom: a camera from its side with the lens to the left, a stapler from its side, a lock with the key coming from the left. The reader stands a little to the left and above, and can turn the thing. `"seen": "right"` puts them on the other side, `"front"` nearly straight before it (a flat cut then shows best), `"above"` higher up.
+- **A long thin thing** (a pen, a key, a flute) keeps its real length, and fills the page by slanting: `"lean": 25` lifts its right end, -25 its left. You go on writing it level. A thing that stands on the ground does not lean.
 - Leave `orientation` out: a thing wider than it is tall lies across the page, a taller one stands with its labels on both sides.
 
 ### Solids
@@ -22,8 +23,9 @@ Each shape is `{"type": "solid", "form": ..., "name": ..., "material": ...}` wit
 | `turned` | `at`, `profile` [[r, way], ...]; `curved` | barrels, knobs, cones, bells, bottles, rollers |
 | `rod` | `from`, `to`, `radius` or [at from, at to]; `bore` | pins, shafts, screws, straight pipes |
 | `tube` | `path` of points, `radius`; `bore`, `bend` | wires, hoses, bent rods, cords |
-| `lens` | `at`, `radius`, `edge`, `front`, `back` (how far each face bulges) | lenses |
-| `spring` | `from`, `to`, `radius`, `turns`, `wire` | coil springs, in any direction |
+| `lens` | `at`, `radius`, `edge`, `front`, `back` (how far each face bulges) | lenses: real ones in a row differ in width and bulge, some are hollow (below 0) |
+| `iris` | `at`, `radius`, `opening`, `blades` | the overlapping blades that narrow a lens |
+| `spring` | `from`, `to`, `radius`, `turns`, `wire`; `ends` | coil springs, in any direction |
 | `ball` | `at`, `radius` or [x, y, z] | balls, eggs, drops, rubber feet |
 | `gear` | `at`, `teeth`, `radius`, `depth`; `bore` | toothed wheels |
 
@@ -32,7 +34,7 @@ Each shape is `{"type": "solid", "form": ..., "name": ..., "material": ...}` wit
 - **`spin`** turns a solid about its `toward`, in degrees, anticlockwise as you see it when `toward` points at you. A bar that slants up to the right, seen from the side: `"form": "box", "spin": 30`.
 - **`repeat`** draws a solid many times: `{"count": 5, "step": [2, 0, 0]}` is a row, `{"count": 8, "round": "right", "about": [0, 0, 0]}` a ring round a line through `about`, a list of two a grid. **`mirror`: "z"** draws it again on the other side of z = 0: write one side wall and get both.
 - A hollow case is a `box` or a `plan` with `wall`, never six plates. A hole for a lens, a slot for a card, a mouth for a pipe is one of its `holes`, given by its place in space.
-- Materials are the page's roles: `black`, `graphite`, `leather`, `chrome`, `circuit-board`, `metal-brushed`, `polished`, `brass`, `copper`, `shaft-light`, `casing`, `rubber`, `glass`, `plastic-red`, `plastic-white`, `wood`, `ceramic` and the others in the guide's list. On large flat faces choose `graphite`, `casing` or a plastic: `polished` and `chrome` are for small and round things.
+- Materials are the page's roles: `black`, `graphite`, `leather`, `chrome`, `circuit-board`, `metal-brushed`, `polished`, `brass`, `copper`, `shaft-light`, `casing`, `rubber`, `glass`, `plastic-red`, `plastic-white`, `wood`, `ceramic`, `enamel` (a white painted cabinet) and the others in the guide's list. On large flat faces choose `graphite`, `enamel` or a plastic: `polished` and `chrome` are for small and round things.
 
 ### Cut it open
 
@@ -45,7 +47,7 @@ Name a box of space that is taken away, and let every solid that hides the insid
 ```
 
 - **`{"front": 0}`** takes away all that lies before z = 0: the flat section of a textbook. The outline of the thing stays whole, and that is what it is known by. Begin with this one.
-- `{"from": [x, y, z], "to": [x, y, z]}` takes a box: a corner, or a window that leaves the skin round it.
+- `{"from": [x, y, z], "to": [x, y, z]}` takes a box: a corner, or a window that leaves the skin round it. Take the corner away on the side where the reader stands, the left, or write `"seen": "right"`.
 - Cut the case, the barrel, the housing. Leave whole what works inside: levers, pins, springs, wheels, lenses where the whole glass is worth seeing. A lens may be cut as well: its bulge then shows.
 - A second box a little further back or forward (`"front": 0.6`) gives an inner wall its own edge, so that the drawing opens in steps.
 - A small piece on a wall that is cut away (a button on the near side) says `"with": "case"` and goes with it.
@@ -67,13 +69,17 @@ A part `move`s as one piece. Say how far, about what, and when:
   {"id": "curtain", "name": "Shutter", "move": {"when": [[0.45, 0], [0.5, 1], [0.65, 1], [0.7, 0]], "slide": [0, 4, 0]}, "shapes": ["..."]}]}
 ```
 
-- **`play`** is a clock that goes round from 0 to 1 again and again. **`when`** lists [moment, place]: 0 is the part as you wrote it, 1 is moved; between two moments it goes evenly. What happens first gets the earlier moments: write the order down before the numbers.
+- **`play`** is a clock that goes round from 0 to 1 again and again. **`when`** lists [moment, place]: 0 is the part as you wrote it, 1 is moved, and no place lies beyond them; between two moments it goes evenly. A third word says otherwise: `[0.34, 1, "faster"]` speeds up on the way there (a hammer, a trap), `"slower"` comes to a gentle stop, `"soft"` does both. What happens first gets the earlier moments: write the order down before the numbers.
 - **`swing`** turns it about a `hinge` (a point of the line, and the way the line points). With `"toward": "front"` it turns anticlockwise as the reader sees it; with `"back"`, or a number below 0, clockwise. **`slide`** shifts it by [x, y, z]. Both may be given.
+- **Round and round** (a drum, a wheel, a fan): `{"turns": 0.5, "hinge": {...}}`, half a turn a second, below 0 the other way. With a `when` its places are shares of that speed, from -1 to 1: a drum that tumbles one way, then the other, then spins fast.
+- **Two motions of one part** are a list, each with its own `when`: a cam that is pushed to and fro and turns one way, a key that goes in and then turns. All slides add up; a hinge goes along with its part. A wheel with 6 like teeth may end its round a sixth of a turn (60) further: it looks as it began.
+- **A part carried by another** says `"rides": "lever"`: it goes wherever that part goes, and its own `move` comes on top, written as if the lever stood still. A jack on a lever, clothes in a drum, a ball in a pen's tip.
+- **A spring that is pressed, a link between two levers**: write the `spring` or `rod` as it is at rest, in a part that does not move, with `"ends": {"to": "lever"}`, or `from`, or both. That end goes with the lever, the other stays; a spring's turns close up and open. The build says when a stiff rod would have to stretch: then the two parts do not go together.
 - To and fro all the time (a cone, a blade): `"when": [[0, 0], [0.25, 1], [0.5, 0], [0.75, 1], [1, 0]]`.
 - **Pieces that go together are one part**, also when they look like two; two parts that swing about one hinge name the same `hinge` and their own `when`.
 - A step shows its stretch of the clock with `"play": [0.25, 0.45]`, over and over, or rests at one moment with `"play": 0.6`. Without `play` the clock runs on.
 - **A control only where a hand has one** (a button, a key, a lever). Then `motion` has a `drive`, and a part follows it with `"by": "drive"`, or with `"by": "drive"` and a `when` along its way from 0 to 1. A page without one needs no `drive`, no gauges and no quantities.
-- Turn the page to a moment and look: does it go the right way?
+- Look at the moments that matter: `py scripts/look.py subject.html --play 0.34` (and `--step 3`) shows one instant, large. Does it go the right way?
 
 ### What flows
 
@@ -102,7 +108,7 @@ A reader must know the thing before reading a word. Before you write, answer: wh
 {"likeness": {"size": [13, 10, 14], "knownBy": ["barrel", "hump", "button", "front-lens"]}}
 ```
 
-`size` is the real thing's [x, y, z] in any unit, seen as you draw it; the build compares the shares and says what is too tall or too short. `knownBy` names three to eight parts or shapes that must be seen on the opening page. Look at a section drawing if you can open one.
+`size` is the real thing's [x, y, z] in any unit, seen as you draw it; the build compares the shares and says what is too tall or too short. `knownBy` names three to eight parts or shapes that must be seen on the opening page. Sizes from memory are often wrong: take them from a section drawing or a data sheet.
 
 ### Detail
 
@@ -116,9 +122,9 @@ Real things repeat small pieces and hold every part with others. Draw what holds
 
 ### Labels and close-ups
 
-- Up to seven labels, one for each part that does something, about seven words after its name. Leave out `slot` and `anchors`: the build finds a point the reader sees. Pieces that need only a name go under `names`, by part and shape. If the build finds no room for all labels, turn the last one into a name.
-- Give each step a `zone` (its one or two parts) and a close-up with only a caption: `"lens": {"caption": "The mirror on its hinge"}`. The close-up is the drawing itself, seen larger from where the reader stands. The caption begins with the name of a part of the zone.
-- To look at one piece of a part, name the shape: `"lens": {"look": ["hinge-pin"], "caption": "The pin it turns on"}`.
+- Up to seven labels, one for each part that does something, about seven words after its name. Leave out `slot` and `anchors`: the build finds a point the reader sees. Pieces that need only a name go under `names`, by part and shape. A name points by a `shape` or by `anchors`, not both. If the build finds no room for all labels, the last one becomes a name.
+- Give each step a `zone` (its one or two parts) and a close-up with only a caption: `"lens": {"caption": "The mirror on its hinge"}`. The close-up is the drawing itself, seen larger from where the reader stands. **The caption begins with the name of a part or shape it shows.** What stands in front of it is left out, and a note names it.
+- To look at one piece of a part, name the shape: `"lens": {"look": ["hinge-pin"], "caption": "The pin it turns on"}`. Other pieces of that part may be left out then: name those you want to keep.
 
 ### In this order
 
@@ -129,4 +135,4 @@ Real things repeat small pieces and hold every part with others. Draw what holds
 5. Detail, ten pieces at a time. Build.
 6. The words, boxes, facts and pictures (the other guide), the title last.
 
-**Look at your own page after every one of these**: `py scripts/look.py subject.html` puts the opening page, the shut one and every step into one picture (it needs Chrome or Edge; without one, go by the build's words). Ask: what would a stranger call it? Which of the five things do I not find? Which large surface is bare? Does each circle show what its caption names?
+**Look at your own page after every one of these**: `py scripts/look.py subject.html` puts the opening page, the shut one and every step into one picture and prints what the page's own check finds (it needs Chrome or Edge; without one, go by the build's words). Ask: what would a stranger call it? Which of the five things do I not find? Which large surface is bare? Does each circle show what its caption names, and does its line lead there?

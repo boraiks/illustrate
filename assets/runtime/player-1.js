@@ -81,6 +81,8 @@ const ROLES = {
   'plastic-black':{c:'#8e8c9a', val:0.5, off:0.0, env:0.3, gloss:0.5, spec:0.3},
   'plastic-yellow':{c:'#ffd96a', val:1.0, off:0.12, env:0.28, gloss:0.55, spec:0.42},
   'plastic-green':{c:'#a7d995', val:1.0, off:0.1, env:0.28, gloss:0.55, spec:0.42},
+  // a painted white cabinet: it stays white where it turns from the light, and mirrors nothing
+  'enamel':{c:'#fffcf4', val:0.52, off:0.44, env:0.1, gloss:0.7, spec:0.35},
   // black and grey things without a tint, leather, chromed metal, a printed circuit board
   'black':{c:'#8f8a80', val:0.46, off:0.0, env:0.16, gloss:0.45, spec:0.3},
   'graphite':{c:'#b5b1a8', val:0.62, off:0.02, env:0.2, gloss:0.45, spec:0.3},
@@ -1326,6 +1328,7 @@ function buildShape(part, sh){
     return g;
   }
   if (sh.type === 'solid'){ const m = put(SOLID.geo(sh), sh.material); if (sh.clip) m.userData.box = sh.clip;
+    if (sh.ends){ const set = SOLID.stretch(sh, m, k => MOVERS[k].g.matrix); new Set(Object.values(sh.ends)).forEach(k => MOVERS[k].each.push(set)); }
     if (sh.with){ const q = m.geometry.attributes.position, c = V3(); let hit = false; for (let i=0;i<q.count && !hit;i++) hit = inBox(CUT_BOX[sh.with], c.fromBufferAttribute(q, i)); m.userData.gone = hit; if (hit) vaneSets.push({build(cf){ m.visible = cf < 0.02; }}); }
     return; }
   if ((sh.type === 'body' || sh.type === 'hollow' || sh.type === 'valve') && buildBody(part, sh, {id, N, parent, C})) return;
@@ -1565,12 +1568,18 @@ DATA.parts.forEach(p => { if (p.move){ const g = new T.Group(); g.matrixAutoUpda
 function updateMovers(dt){
   Object.values(MOVERS).forEach(M0 => {
     const mv = M0.mv, t = clamp(qInput(mv.by), 0, 1);
-    const v0 = M0.v; M0.v = M0.v < 0 || RM ? t : M0.v + (t - M0.v)*(1 - Math.exp(-dt/0.07)); M0.calm = v0 < 0 || dt <= 0 || Math.abs(M0.v - v0)/dt < 0.15;
+    const v0 = M0.v, K = QDEF[mv.by], own = !!K && (!!mv.each && K.type === 'clock' || K.type === 'table' && K.of === 'play');      // (timed by the clock itself: nothing runs back through the round when it begins again, and parts that touch stay together)
+    M0.v = M0.v < 0 || RM || own ? t : M0.v + (t - M0.v)*(1 - Math.exp(-dt/0.07)); M0.calm = v0 < 0 || dt <= 0 || apart(mv, M0.v, v0)/dt < 0.15;
+    if (mv.each && !RM && dt > 0) mv.each.forEach(e => { if (e.turns) e.gone = ((e.gone || 0) + e.turns*partWay(e, M0.v)*dt) % 1; });
     M0.g.matrix.copy(moverPose(mv, M0.v)); M0.g.matrixWorldNeedsUpdate = true; M0.each.forEach(f => f(M0.v));
   });
 }
+// how far one motion of a part has gone when what it follows stands at v; and how far apart a part is at two such values
+function partWay(e, v){ return e.when ? interp(e.when, v) : v; }
+function apart(mv, a, b){ return mv.each ? Math.max(0, ...mv.each.map(e => e.turns ? 0 : Math.abs(partWay(e, a) - partWay(e, b)))) : Math.abs(a - b); }
 // where a moving part is at v (0 one position, 1 the other), in the machine's own frame
 function moverPose(mv, v){
+  if (mv.each){ const m = new T.Matrix4(); mv.each.forEach(e => m.multiply(e.turns ? moverPose({turn:360, line:e.line}, e.gone || 0) : moverPose({turn:e.turn, line:e.line, way:e.way || [0, 0, 0]}, partWay(e, v)))); return m; }      // several motions of one part, the outermost first
   if (mv.line || mv.way){      // placed by x, y and z: a turn about any line, then a shift any way
     const m = new T.Matrix4(); if (mv.turn){ const [o, a] = mv.line; m.makeTranslation(o[0], o[1], o[2]).multiply(new T.Matrix4().makeRotationAxis(V3(a[0], a[1], a[2]), mv.turn*D2R*v)).multiply(new T.Matrix4().makeTranslation(-o[0], -o[1], -o[2])); }
     return mv.way ? m.premultiply(new T.Matrix4().makeTranslation(mv.way[0]*v, mv.way[1]*v, mv.way[2]*v)) : m; }
@@ -1651,7 +1660,10 @@ QORDER.forEach(k => { if (QDEF[k] && (QDEF[k].type === 'latch' || QDEF[k].type =
 const EVENTS = (MO.events || []).map(e => Object.assign({on:null}, e));
 let HOLD = null;   // the quantities the shown step holds for its moment, until the reader moves the control
 let SWEEP = null;  // a step that shows something filling or emptying: its quantity rests at one value, goes to the other, rests there, and does it again
-function sweepOn(dt){ if (!SWEEP || !HOLD) return; SWEEP.t += dt; const w = SWEEP.w, T1 = w.seconds || 4, u = RM ? 0.5 : clamp((SWEEP.t % (T1 + 2.7) - 1.1)/T1, 0, 1); HOLD[w.of] = w.from + (w.to - w.from)*u; }
+// #at: everything stands still at one moment, for a picture that is the same every time: clocks at their start, a step's stretch at its end;
+// #at=0.34: the clock called play at that moment, in a step too
+const AT = (m => m ? (m[1] === undefined ? -1 : clamp(+m[1], 0, 1)) : null)(/[#&,]at(?:=([\d.]+))?(?:$|[&,])/.exec(location.hash));
+function sweepOn(dt){ if (!SWEEP || !HOLD) return; SWEEP.t += dt; const w = SWEEP.w, T1 = w.seconds || 4; if (AT !== null && AT >= 0 && w.of === 'play'){ HOLD.play = AT; return; } const u = AT !== null ? 1 : RM ? 0.5 : clamp((SWEEP.t % (T1 + 2.7) - 1.1)/T1, 0, 1); HOLD[w.of] = w.from + (w.to - w.from)*u; }
 const eng = {lever:START_L, fuelOn:true, leverAnim:null};
 function qInput(name){ return name === 'drive' ? eng.lever : Q[name] || 0; }
 function qTarget(d){
@@ -1679,7 +1691,8 @@ function motionStep(dt){
   sweepOn(dt);
   QORDER.forEach(k => {
     const d = QDEF[k];
-    if (HOLD && HOLD[k] !== undefined){ const h = HOLD[k], v = Q[k] ?? h; Q[k] = v + (h - v)*(RM ? 1 : 1 - Math.exp(-dt/0.3)); return; }
+    if (HOLD && HOLD[k] !== undefined){ const h = HOLD[k], v = Q[k] ?? h; Q[k] = k === 'play' && d.type === 'clock' && SWEEP && h < v ? h : v + (h - v)*(RM ? 1 : 1 - Math.exp(-dt/0.3)); return; }      // (a clock's stretch begins again from its beginning, not backwards)
+    if (d.type === 'clock' && AT !== null){ Q[k] = k === 'play' && AT >= 0 ? AT : d.start || 0; return; }
     if (d.type === 'clock'){ const v = Q[k] ?? (d.start || 0), T1 = Array.isArray(d.seconds) ? d.seconds[0] + (d.seconds[1] - d.seconds[0])*clamp(qInput(d.by), 0, 1) : d.seconds; Q[k] = RM ? d.start || 0 : (v + dt/T1) % 1; return; }
     if (d.type !== 'lag'){ Q[k] = qTarget(d); return; }
     if (hand && HAND && SPOOLS[HAND.spool].speed === k) return;   // set by the hand

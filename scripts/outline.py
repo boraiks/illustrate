@@ -23,10 +23,19 @@ AZ0, EL0 = -25.0, 15.0
 TURN = [(-12, -5), (-12, 5), (22, -5), (22, 5)]   # the turning limits, degrees from the base view
 # an upright subject (the page's LOOK.viewUp): the axis is vertical, the drawing stands in the middle of the stage
 UPRIGHT = {"OX": -20.0, "OY": 70.0, "AZ0": -28.0, "EL0": 14.0, "TURN": [(-14, -4), (-14, 6), (18, -4), (18, 6)]}
-ORIENT = {"up": False, "face": None, "both": False, "close": False, "narrow": False}
+ORIENT = {"up": False, "face": None, "seen": None, "both": False, "close": False, "narrow": False}
 # a machine with a face shows it: a lying one is seen from three quarters at that end ("start": s = 0, at the left; "end": at
 # the right), one that hangs is looked at from below. Each: the base view, and how far it turns (az from, to, el from, to)
 FACES = {"start": (-45.0, 13.0, -12, 22, -5, 5), "end": (45.0, 13.0, -22, 12, -5, 5), "below": (-28.0, -16.0, -14, 18, -6, 4)}
+
+# a thing of solids in space may say from where it is looked at: each the base view and how far it turns, lying and standing
+FROM = {"right": ((25.0, 15.0, -22, 12, -5, 5), (28.0, 14.0, -18, 14, -4, 6)), "front": ((-9.0, 10.0, -16, 20, -5, 5), (-9.0, 10.0, -16, 20, -4, 6)),
+        "above": ((-25.0, 34.0, -12, 22, -5, 5), (-28.0, 32.0, -14, 18, -4, 6))}
+
+
+def base_now():
+    """the base view that is not the usual one, or None"""
+    return FACES.get(ORIENT["face"]) or (FROM[ORIENT["seen"]][ORIENT["up"]] if ORIENT["seen"] else None)
 
 
 def set_orientation(d):
@@ -36,11 +45,12 @@ def set_orientation(d):
     ORIENT["narrow"] = ORIENT["up"] and any(isinstance(sh, dict) and sh.get("type") == "body" for p in d.get("parts") or [] if isinstance(p, dict) for sh in p.get("shapes") or [])
     ORIENT["both"] = isinstance(v, dict) and v.get("slots") == "both"
     b = v.get("base") if isinstance(v, dict) else None
+    ORIENT["seen"] = d.get("seen") if isinstance(d, dict) and isinstance(d.get("seen"), str) and d["seen"] in FROM else next((k for k, f in FROM.items() if isinstance(b, list) and list(f[ORIENT["up"]]) == b), None)
     ORIENT["face"] = next((k for k, f in FACES.items() if isinstance(b, list) and list(f) == b), None)      # (a page that is built already)
 
 
 def P(name):
-    f = FACES.get(ORIENT["face"])
+    f = base_now()
     if f and name in ("AZ0", "EL0"):
         return f[name == "EL0"]
     if f and name == "TURN":
@@ -149,11 +159,10 @@ def moved(d, pts, far=None):
         mv = p.get("move")
         if not isinstance(mv, dict):
             continue
-        if "line" in mv or "way" in mv:        # placed by x, y and z
-            way = mv.get("way") or (0, 0, 0)
-            for f in (0.25, 0.5, 0.75, 1.0) if far and math.hypot(*way) > far else (1.0,):
-                M = MV.free_pose(mv, f)
-                out += [MV.at(M, q) + (q[3],) for q in pts if q[3] == p["id"]]
+        if MV.is_free(mv):        # placed by x, y and z
+            way, mine = mv.get("way") or (0, 0, 0), [q for q in pts if q[3] == p["id"]]
+            for M in [MV.free_pose(mv, f) for f in (MV.moments(mv, 12) if "each" in mv else (0.25, 0.5, 0.75, 1.0) if far and math.hypot(*way) > far else (1.0,))] + MV.swept(mv):
+                out += [MV.at(M, q) + (q[3],) for q in mine]
             continue
         r, s, ph = F.point(mv.get("pivot") or [0, 0, 0])
         o, a = loc(r, s, ph), math.radians(ph)
@@ -309,7 +318,7 @@ def sample_parts(d, step_len, n_round, solid=False, sweep=False, outline=False):
                         if r > 1e-6:
                             ring(r, s, pid, max(8, int(n_round * min(1.0, 0.25 + r / max(1e-6, extent(d)[2])))))
             elif t == "solid":
-                for q in FR.cloud(sh, step_len, 3 if outline else 1):
+                for q in FR.cloud(FR.now(sh), step_len, 3 if outline else 1):
                     add(q + (pid,))
             elif t == "blades":
                 ats = sh["at"] if isinstance(sh["at"], list) else [sh["at"]]
