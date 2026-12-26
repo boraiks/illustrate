@@ -108,6 +108,46 @@ def joined(R, d, m, nodes, size, gap):
                 R.err("links/%s/behind" % k, "the drive '%s' is said to run in '%s', which does not reach what turns on '%s'" % (k, x["behind"], w), "Let the case reach both shafts, or lead the shaft into it.")
 
 
+# ---------------- a liquid that is stirred ----------------
+def stirred(d, sh):
+    """the way a liquid is carried round, 1 toward growing phi or -1: with the part that reaches furthest into it and turns"""
+    import mech as MX
+    import outline as OL
+    F, M, best = OL.Frame(d), MX.Mech(d) if d.get("axes") else None, (0, 1)
+    top = sh["level"] if not isinstance(sh["level"], dict) else max(sh["level"]["from"], sh["level"]["to"])
+    for p in d["parts"]:
+        own = [(e.get("turns") or e["turn"]) * e["line"][1][1] for e in (p.get("move") or {}).get("each") or [] if e.get("line") and (e.get("turns") or e.get("turn")) and abs(e["line"][1][1]) > 0.9]
+        for q in p["shapes"]:
+            key = M.key_of(q) if M else None
+            s = key[6:] if key and key.startswith("spool ") else q.get("spool")
+            way = M.rate[s] if M and s in M.rate else d["spools"][s].get("dir", 1) if s in (d.get("spools") or {}) else own[0] if own else 0
+            if q is sh or not way:
+                continue
+            pts = OL.sample_parts(dict(d, parts=[dict(p, shapes=[q])]), 0.5, 12, solid=True)
+            n = sum(1 for x in pts if sh["from"] <= x[1] <= top and math.hypot(x[0], x[2]) < F.radius({"wall": sh["wall"]}, x[1]))
+            best = max(best, (n, 1 if way > 0 else -1), key=lambda v: v[0])
+    if best[0]:
+        return best[1]
+    dirs = {v.get("dir", 1) for v in (d.get("spools") or {}).values()}
+    return -1 if dirs == {-1} else 1
+
+
+def whirls(d, asked):
+    """a liquid whose stirrer turns toward falling phi: the page swirls it that way, and the marks of its whirl in a close-up are
+    turned round too. asked: the steps as the author wrote them, whose own marks stay"""
+    for p in d["parts"]:
+        for sh in p["shapes"]:
+            mv = sh.get("motion") or "still"
+            if sh.get("type") != "contents" or not {"vortex", "circulate"} & set([mv] if isinstance(mv, str) else mv) or stirred(d, sh) > 0:
+                continue
+            sh["way"] = -1
+            for i, s in enumerate(d.get("steps") or []):
+                L, own = s.get("lens") or {}, (asked[i].get("lens") if i < len(asked) and isinstance(asked[i], dict) else None) or {}
+                for m in [] if own.get("marks") or "eye" not in L else L.get("marks") or []:
+                    if m.get("type") == "flow" and m.get("kind") == "liquid" and m.get("rate") == sh.get("by") and len(m["points"]) == 3:
+                        m["points"] = [[r, y, round(2 * L["eye"][2] - a, 1)] for r, y, a in m["points"]]
+
+
 # ---------------- solids placed by x, y and z ----------------
 def begun(R, d, way):
     """before the motions are worked out: the parts that begin a motion which goes on and on, and what follows what"""
@@ -151,7 +191,7 @@ def touching(R, d, nodes, gap):
         L = [e["line"] for e in (p.get("move") or {}).get("each", [p.get("move") or {}]) if e.get("line")]
         if L:
             line[p["id"]] = L[-1]
-    ties = [n for n in nodes if n.sh.get("form") in ("belt", "tube", "spring")]
+    ties = [n for n in nodes if n.sh.get("form") in ("belt", "chain", "tube", "spring")]
     for pid, on, path, known in FOLLOWS:
         if known or pid not in line or on not in line or same_line(line[pid], line[on]):
             continue

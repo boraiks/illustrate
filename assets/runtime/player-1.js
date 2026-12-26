@@ -909,7 +909,7 @@ void main(){ vL = position; vec4 mvPosition = modelViewMatrix*vec4(position, 1.0
   #include <clipping_planes_vertex>
 }`;
 const CLEAR_FS = `uniform vec3 color; uniform float opacity; uniform float body; uniform float rim; uniform vec3 paper; uniform float quiet; uniform vec4 ink;
-uniform float turn; uniform float stripes;
+uniform float turn; uniform float stripes; uniform float way;
 varying vec3 vN; varying vec3 vV; varying vec3 vL;
 #include <clipping_planes_pars_fragment>
 void main(){
@@ -921,14 +921,14 @@ void main(){
   col = mix(col, vec3(1.0), smoothstep(0.55, 0.98, f)*rim);
   float a = body + (1.0 - body)*smoothstep(0.35, 0.97, f)*rim;
   // a turning liquid shows soft stripes that travel round with it
-  if (stripes > 0.0){ float an = atan(vL.x, vL.z); col = mix(col, col*1.18 + 0.05, stripes*smoothstep(0.55, 1.0, sin(an*5.0 - turn + length(vL.xz)*1.7))); }
+  if (stripes > 0.0){ float an = atan(vL.x, vL.z); col = mix(col, col*1.18 + 0.05, stripes*smoothstep(0.55, 1.0, sin(an*5.0*way - turn + length(vL.xz)*1.7))); }
   col = mix(col, paper, quiet*0.85);
   gl_FragColor = vec4(col, clamp(a*opacity*(1.0 - 0.6*quiet), 0.0, 1.0));
   #include <colorspace_fragment>
 }`;
 function clearMat(id, o){
   const u = {color:{value:new T.Color(o.c)}, opacity:{value:1}, body:{value:o.body}, rim:{value:o.rim ?? 1}, paper:{value:PAPER}, quiet:{value:0},
-    ink:{value:new T.Vector4(0, 0, 0, 0)}, turn:{value:0}, stripes:{value:o.stripes || 0}};
+    ink:{value:new T.Vector4(0, 0, 0, 0)}, turn:{value:0}, stripes:{value:o.stripes || 0}, way:{value:o.way || 1}};
   const m = new T.ShaderMaterial({uniforms:u, vertexShader:CLEAR_VS, fragmentShader:CLEAR_FS, transparent:true, side:T.DoubleSide, clipping:true});
   m.color = u.color.value; m.userData.clear = true;
   Object.defineProperty(m, 'opacity', {get(){ return u.opacity.value; }, set(v){ u.opacity.value = v; }, configurable:true});
@@ -975,6 +975,8 @@ function makeContents(part, sh, N){
   const strength = () => clamp(Math.abs(Q[sh.by] || 0), 0, 1);
   const MV = [].concat(sh.motion || 'still'), hasV = MV.includes('vortex'), hasC = MV.includes('circulate'), hasB = MV.includes('boil');
   const bubbleQ = () => hasB ? clamp(Math.abs(Q[sh.bubbles || sh.by] || 0), 0, 1) : 0, warmQ = () => sh.warm ? clamp(Q[sh.warm] || 0, 0, 1) : 0;
+  // the way it is stirred: with what stirs it (the build says when that goes toward falling phi), and back when that runs backwards
+  const way = sh.way || 1, back = () => { const q = QDEF[sh.by]; return (q && q.type === 'abs' ? Q[q.of] : Q[sh.by]) < 0 ? -1 : 1; };
   const WARM = new T.Color('#ff9466'), topS = (WALLS[sh.wall] || [[topMax, 0]]).reduce((a, p) => Math.max(a, p[0]), topMax);
   out.MV = MV; out.bubbleQ = bubbleQ; out.warmQ = warmQ;
   let turn = 0;
@@ -985,21 +987,21 @@ function makeContents(part, sh, N){
     for (let k=0;k<NK;k++) for (let i=0;i<NS;i++){ const a = k*(NS+1) + i, b = a + 1, c = a + NS + 2, d = a + NS + 1; idx.push(a, b, c, a, c, d); }
     const cb = (NK + 1)*(NS + 1); for (let i=0;i<NS;i++) idx.push(cb, cb + 2 + i, cb + 1 + i);
     body.setIndex(idx);
-    const mBody = clipOf(clearMat(id, {c:Lq.c, body:Lq.body, rim:0.8}));
+    const mBody = clipOf(clearMat(id, {c:Lq.c, body:Lq.body, rim:0.8, way}));
     const meshB = new T.Mesh(body, mBody); meshB.renderOrder = 1; meshB.userData.part = id; meshB.userData.noInk = true; engine.add(meshB); pickables.push(meshB); N.meshes.push(meshB);
     // the surface: a disc that dips into a vortex in the middle when stirred
     const spos = new Float32Array((NR*NS + 1)*3), sidx = [];
     for (let k=0;k<NR-1;k++) for (let i=0;i<NS;i++){ const a = 1 + k*NS + i, b = 1 + k*NS + (i + 1)%NS, c = 1 + (k + 1)*NS + (i + 1)%NS, d = 1 + (k + 1)*NS + i; sidx.push(a, c, b, a, d, c); }
     for (let i=0;i<NS;i++) sidx.push(0, 1 + (i + 1)%NS, 1 + i);
     const surf = new T.BufferGeometry(); surf.setAttribute('position', new T.BufferAttribute(spos, 3)); surf.setIndex(sidx);
-    const mSurf = clipOf(clearMat(id, {c:Lq.c, body:Math.min(0.95, Lq.body + 0.25), rim:0.6, stripes:0.5}));
+    const mSurf = clipOf(clearMat(id, {c:Lq.c, body:Math.min(0.95, Lq.body + 0.25), rim:0.6, stripes:0.5, way}));
     const meshS = new T.Mesh(surf, mSurf); meshS.renderOrder = 1; meshS.userData.part = id; meshS.userData.noInk = true; engine.add(meshS); N.meshes.push(meshS);
     const baseB = mBody.uniforms.color.value.clone(), baseS = mSurf.uniforms.color.value.clone();
     out.shape = (dt) => {
       // only a stirred vortex dips the surface; boiling roughens it; circulation leaves it flat
       const lv = levelOf(), st = strength(), deep = hasV ? st*0.45*(lv - s0) : 0, R0 = wall(lv), w = warmQ();
       if (sh.warm){ mBody.uniforms.color.value.copy(baseB).lerp(WARM, 0.62*w); mSurf.uniforms.color.value.copy(baseS).lerp(WARM, 0.62*w); }
-      turn += dt*st*7; mSurf.uniforms.turn.value = turn; mBody.uniforms.turn.value = turn;
+      turn += dt*st*7*back(); mSurf.uniforms.turn.value = turn; mBody.uniforms.turn.value = turn;
       for (let k=0;k<=NK;k++){ const s = s0 + (lv + deep*0.5 - s0)*k/NK, r = wall(Math.min(s, lv));
         for (let i=0;i<=NS;i++){ const a = i/NS*TAU, j = (k*(NS + 1) + i)*3; pos[j] = r*Math.sin(a); pos[j+1] = s; pos[j+2] = r*Math.cos(a); } }
       pos[cb*3] = 0; pos[cb*3+1] = s0; pos[cb*3+2] = 0;
@@ -1059,7 +1061,7 @@ function makeContents(part, sh, N){
           const ri = 0.18 + 0.1*p.u, ro = 0.78 + 0.12*p.u, lo = 0.08, hi = 0.86;
           if (side === 0){ r = ri + (ro - ri)*q; y = lo; } else if (side === 1){ r = ro; y = lo + (hi - lo)*q; } else if (side === 2){ r = ro - (ro - ri)*q; y = hi; } else { r = ri; y = hi - (hi - lo)*q; }
           if (hasV && !hasC){ r = 0.25 + 0.6*p.u; y = 0.1 + 0.75*((p.h*0.3 + p.u*0.7) % 1); }
-          p.a += dt*st*(hasV ? 6.0 - 3.0*r : 0.6);   // a vortex swirls round; circulation alone mostly rises and sinks
+          p.a += dt*st*way*back()*(hasV ? 6.0 - 3.0*r : 0.6);   // a vortex swirls round; circulation alone mostly rises and sinks
         } else { p.a += dt*0.05; r = 0.2 + 0.65*p.u; y = B.kind === 'piece' ? 0.06 + 0.25*p.h : 0.1 + 0.8*p.h; }
         const hidden = y < 0, s = B.kind === 'steam' ? s0 + H*y : s0 + H*Math.min(Math.max(y, 0), 0.97), rr = (B.kind === 'steam' ? wall(Math.min(s, topS)) : wall(s))*r;
         const size = hidden ? 0 : B.kind === 'speck' ? 0.008*EXTENT.R*(0.6 + st) : B.kind === 'bubble' ? 0.014*EXTENT.R*(0.5 + 1.4*y) : B.kind === 'steam' ? 0.03*EXTENT.R*(0.6 + 1.2*p.h)
@@ -1340,7 +1342,7 @@ function buildShape(part, sh){
     if (sh.plucks) PLUCKS.push(SOLID.pluck(sh, m));
     if (sh.ends){ const set = sh.winds ? SOLID.wind(sh, m, goneRound) : SOLID.stretch(sh, m, k => MOVERS[k].g.matrix); new Set(Object.values(sh.ends)).forEach(k => MOVERS[k].each.push(set)); }
     if (sh.riders){ const set = SOLID.thread(sh, m, k => MOVERS[k].g.matrix); new Set(Object.values(sh.riders)).forEach(k => MOVERS[k].each.push(set)); }
-    if (sh.runs){ const r = put(SOLID.ribs(sh), sh.material), set = SOLID.running(sh, r, () => MOVERS[sh.runs.on].g.matrix); if (sh.clip) r.userData.box = sh.clip; MOVERS[sh.runs.on].each.push(set); set(); }
+    if (sh.runs){ const G = MOVERS[sh.runs.on], r = sh.runs.link ? m : put(SOLID.ribs(sh), sh.material), set = SOLID.running(sh, r, () => G ? G.g.matrix : new T.Matrix4()); if (sh.clip) r.userData.box = sh.clip; if (G) G.each.push(set); set(); }      // (a chain is all links: there is no band under them)
     if (sh.with){ const q = m.geometry.attributes.position, c = V3(); let hit = false; for (let i=0;i<q.count && !hit;i++) hit = inBox(CUT_BOX[sh.with], c.fromBufferAttribute(q, i)); m.userData.gone = hit; if (hit) vaneSets.push({build(cf){ m.visible = cf < 0.02; }}); }
     return; }
   if ((sh.type === 'body' || sh.type === 'hollow' || sh.type === 'valve' || sh.type === 'inlay') && buildBody(part, sh, {id, N, parent, C})) return;

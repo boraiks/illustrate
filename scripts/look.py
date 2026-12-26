@@ -73,7 +73,7 @@ CLOCK = """<script>(() => {
     const things = [], way = [];
     D.scene.traverse(o => { let id = null; for (let q=o;q && !id;q=q.parent) id = q.userData.part; if (o.isMesh && o.visible && !o.userData.lens && name[id] && o.geometry.attributes.position) things.push({o, id, own:o.isInstancedMesh ? (m => { o.getMatrixAt(0, m); return m; })(new T.Matrix4()) : null}); });
     // the moment: in the middle of the stretch that a step shows again and again; else once all runs, and something is on its way
-    const stand = () => { D.scene.updateMatrixWorld(true); return things.map(k => k.o.matrixWorld.clone()); }, same = (a, b) => Math.abs(a.determinant()/b.determinant() - 1) > 1e-3 || a.elements.every((e, j) => Math.abs(e - b.elements[j]) < 1e-4);
+    const stand = () => { D.scene.updateMatrixWorld(true); return things.map(k => k.o.userData.at ? k.o.matrixWorld.clone().multiply(k.o.userData.at) : k.o.matrixWorld.clone()); }, same = (a, b) => Math.abs(a.determinant()/b.determinant() - 1) > 1e-3 || a.elements.every((e, j) => Math.abs(e - b.elements[j]) < 1e-4);
     const run = (n, from, stop) => { let a = stand(), f = -1, on = 0; for (let i=0;i<n;i++){ tick(0.045); const b = stand(); on = i >= from && !a.every((m, j) => same(m, b[j])) ? on + 1 : 0; if (f < 0 && on > 3){ f = i; if (stop) break; } a = b; } return f; };      // (one jump, as a round begins again, is no motion)
     const S = view > 0 && I.data().steps[view - 1].sweep, once = run(S ? Math.round((1.1 + 0.4*(S.seconds || 4))/0.045) : view > 0 ? 130 : 30, 12, false);
     if (!S && run(270, 0, true) < 0 && once >= 0 && view > 0){ I.goStep(view > 1 ? view - 2 : view); run(130, 0, false); I.goStep(view - 1); run(once - 2, 0, false); }      // (what happens once, as the step begins)
@@ -95,6 +95,7 @@ CLOCK = """<script>(() => {
         let X = null, top = null;
         G.sort((a, b) => b.size - a.size).slice(0, 8).forEach(Y => { const P = Y.k.o.geometry.attributes.position, pts = [], put = (v, m) => page(v.clone().applyMatrix4(way[m][Y.i]));
           for (let i=0;i<P.count;i+=Math.max(1, Math.floor(P.count/800))){ const v = new V().fromBufferAttribute(P, i); if (Y.k.own) v.applyMatrix4(Y.k.own); pts.push([v, v.clone().applyMatrix4(way[0][Y.i]).project(D.camera).z]); }
+          if (Y.k.o.userData.at) pts.splice(0, pts.length, [new V(), 0]);      // (of a chain one link is followed)
           const z = pts.map(p => p[1]).sort((a, b) => a - b)[pts.length >> 1];
           pts.forEach(p => { if (p[1] > z) return; const a = put(p[0], 0), b = put(p[0], N), s = Math.hypot(a[0] - b[0], a[1] - b[1]); if (!top || s > top.s) { X = Y; top = {s, v:p[0], put}; } }); });
         const trail = way.map((_, m) => top.put(top.v, m).map(x => +x.toFixed(1)));

@@ -28,6 +28,7 @@ FORMS = {"box": ({"at", "size", "round", "wall", "open", "holes"}, {"at", "size"
          "spring": ({"from", "to", "radius", "turns", "wire", "ends"}, {"from", "to", "radius", "turns", "wire"}),
          "ball": ({"at", "radius", "holes"}, {"at", "radius"}),
          "belt": ({"around", "width", "thick"}, {"around", "width"}),
+         "chain": ({"around", "width"}, {"around"}),
          "iris": ({"at", "radius", "opening", "blades", "depth"}, {"at", "radius", "opening", "blades"}),
          "gear": ({"at", "teeth", "radius", "tooth", "depth", "bore"}, {"at", "teeth", "radius", "depth"}),
          "crown": ({"at", "teeth", "radius", "tooth", "width", "depth", "bore", "both"}, {"at", "teeth", "radius", "depth"}),
@@ -584,6 +585,17 @@ def pieces(R, path, sh):
         got = [slab(loops[1], -sh["width"] / 2, sh["width"] / 2, [loops[0]])]
         if all(isinstance(q.get("on"), str) for q in A[:1]):
             sh["runs"] = {"on": A[0]["on"], "r": A[0]["radius"], "thick": t}
+    elif form == "chain":          # (gearing.chains has read its wheels, or said what is wrong with them)
+        c = sh["around"].get("chain") if isinstance(sh["around"], dict) else None
+        if not c:
+            return None
+        h, half, b = 0.36 * c["pitch"], c["width"] / 2, c["way"]
+        ring = [(c["gears"][i], c["turn"][i]) for i in c["order"]]
+        loops = [GE.chain_path([(dot(q, c["axes"][0]), dot(q, c["axes"][1]), g["radius"] + s * e) for g, s in ring for q in [tuple(g["at"][k] - c["at"][k] for k in range(3))]], [s for _, s in ring]) for e in (-h, h)]
+        got = [slab([list(q) for q in loops[1]["line"]], -half, half, [[list(q) for q in loops[0]["line"]]])]
+        sh["runs"] = {"on": c["on"][0], "r": round(b["long"] / c["count"] * c["gears"][0]["teeth"] / (2 * math.pi), 7), "count": c["count"], "width": 1, "rib": [1, 1],
+                      "link": [round(b["long"] / c["count"], 5), round(c["width"], 5), round(h, 5)], "line": [[round(v, 5) for v in q] for q in GE.laid(c, sys.modules[__name__])]}
+        return got, tuple(map(float, c["at"])), c["axes"]
     elif form == "lens":
         r, e = sh["radius"], sh["edge"] / 2
         f, b = sh.get("front", 0), sh.get("back", 0)
@@ -854,6 +866,9 @@ def running(sh):
     """what the page needs to let a belt be seen to run: ribs across its outer side, set along its line"""
     P, M, w = sh["pieces"][0]["outline"], sh["places"][0], sh["pieces"][0]["w"]
     L = sum(math.dist(a, b) for a, b in zip(P, P[1:] + P[:1]))
+    if "link" in sh["runs"]:
+        sh["runs"]["axis"] = [M[2], M[5], M[8]]
+        return
     t = sh["runs"].pop("thick")
     sh["runs"].update(count=max(6, min(90, int(L / max(3.2 * t, 0.012 * L)))), width=round(w[1] - w[0], 5), rib=[round(0.5 * t, 5), round(max(1.1 * t, 0.004 * L), 5)], axis=[M[2], M[5], M[8]])
 
@@ -1141,6 +1156,9 @@ def follows(R, path, p, sh, rows):
     if "runs" in sh:
         on = sh["runs"]["on"]
         T = [e for e in (rows.get(on) or (0, []))[1] if "turn" in e or "turns" in e]
+        if "link" in sh["runs"]:
+            run_chain(R, path, p, sh, on, T, movers)
+            return
         if not T:
             R.warn(path + "/around/0/on", "'%s' does not turn, so the belt '%s' stands still" % (on, sh.get("name", "")), "Give the part of its first wheel a `move`. Parts that move here: %s." % (", ".join(movers) or "none"))
             sh.pop("runs")
@@ -1158,6 +1176,20 @@ def follows(R, path, p, sh, rows):
         return
     sh.pop("riders")
     sh.pop("line")
+
+
+def run_chain(R, path, p, sh, on, T, movers):
+    """a chain is drawn whole whether it runs or not; at a speed at which its links could not be followed it is only a blur"""
+    r = sh["runs"]
+    teeth = round(r["r"] * 2 * math.pi / r["link"][0])
+    if p.get("move"):
+        R.err(path + "/form", "the chain '%s' runs with its wheels, and its own part '%s' moves too" % (sh.get("name", "it"), p["id"]), "Put the chain into a part of its own that has no `move`: its first wheel draws it along.")
+    elif not T:
+        R.warn(path + "/around", "'%s' does not turn, so the chain '%s' stands still" % (on, sh.get("name", "")), "Give the part of its first wheel a `move`. Parts that move here: %s." % (", ".join(movers) or "none"))
+        r.pop("on")
+    elif max(abs(e.get("turns", 0)) for e in T) * teeth > 24:
+        fast = max(abs(e.get("turns", 0)) for e in T)
+        R.warn(path + "/around", "%d links of the chain '%s' go by in a second, and the eye cannot follow them" % (round(fast * teeth), sh.get("name", "")), "Let '%s' turn more slowly: \"turns\": %.2g shows which way the chain runs." % (on, 16 / teeth))
 
 
 def length_of(sh):

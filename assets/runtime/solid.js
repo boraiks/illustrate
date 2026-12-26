@@ -128,14 +128,30 @@ const SOLID = (function(){
       if (any){ P.needsUpdate = N.needsUpdate = true; g.boundingSphere = g.boundingBox = null; } };
   }
   // the ribs across a belt, which show that it runs: they go along its line as fast as the rim of the wheel that drives it
-  function ribs(sh){ const own = new T.BoxGeometry(1, 1, 1).toNonIndexed(), one = plain(Array.from(own.attributes.position.array)); one.setAttribute('normal', own.attributes.normal.clone()); return mergeGeos(Array.from({length:sh.runs.count}, () => one.clone())); }
+  // or the links of a chain: each a plate in front and one behind, wide at its two pins and narrow between them, and the roller on
+  // the pin it shares with the next. Every second link lies inside its neighbours; of an odd number the last goes from out to in
+  function links(q, n){
+    const [p, w, h] = q, A = [-105, -70, -35, 0, 35, 70, 105].map(a => a*D2R), P = A.map(a => [p/2 + h*Math.cos(a), h*Math.sin(a)]).concat([[0, 0.62*h]], A.map(a => [-p/2 - h*Math.cos(a), -h*Math.sin(a)]), [[0, -0.62*h]]), pos = [], nor = [], put = (a, b, c, m) => { pos.push(...a, ...b, ...c); nor.push(...m, ...m, ...m); };
+    const outer = [0.4*w, 0.5*w], inner = [0.3*w, 0.395*w], at = (e, x, i) => { const f = clamp(x/p + 0.5, 0, 1); return e[0][i] + (e[1][i] - e[0][i])*f; };
+    const plate = (e, sg) => P.forEach((a, i) => { const b = P[(i + 1) % P.length], z = (v, k) => [v[0], v[1], sg*at(e, v[0], k)], L = Math.hypot(b[0] - a[0], b[1] - a[1]), out = [(b[1] - a[1])/L, (a[0] - b[0])/L, 0];
+      [[1, sg], [0, -sg]].forEach(([k, up]) => { const T3 = [z([0, 0], k), z(a, k), z(b, k)]; if (up > 0) put(...T3, [0, 0, 1]); else put(T3[0], T3[2], T3[1], [0, 0, -1]); });
+      const lo = sg > 0 ? 0 : 1, hi = 1 - lo; put(z(a, lo), z(b, lo), z(a, hi), out); put(z(b, lo), z(b, hi), z(a, hi), out); });
+    const round = (r, z0, z1, m, caps) => { for (let i=0;i<m;i++){ const a = i/m*TA, b = (i + 1)/m*TA, A0 = [p/2 + r*Math.cos(a), r*Math.sin(a)], B0 = [p/2 + r*Math.cos(b), r*Math.sin(b)], o = [Math.cos((a + b)/2), Math.sin((a + b)/2), 0];
+      put([...A0, z0], [...B0, z0], [...A0, z1], o); put([...B0, z0], [...B0, z1], [...A0, z1], o); if (caps){ put([p/2, 0, z1], [...A0, z1], [...B0, z1], [0, 0, 1]); put([p/2, 0, z0], [...B0, z0], [...A0, z0], [0, 0, -1]); } } };
+    for (let k=0;k<n;k++){ const e = n % 2 && k === n - 1 ? [outer, inner] : k % 2 ? [inner, inner] : [outer, outer]; plate(e, 1); plate(e, -1); round(0.29*p, -0.32*w, 0.32*w, 10); round(0.15*p, -0.54*w, 0.54*w, 8, true); }
+    const g = plain(pos); g.setAttribute('normal', new T.Float32BufferAttribute(nor, 3)); return g;
+  }
+  function ribs(sh){ if (sh.runs.link) return links(sh.runs.link, sh.runs.count); const own = new T.BoxGeometry(1, 1, 1).toNonIndexed(), one = plain(Array.from(own.attributes.position.array)); one.setAttribute('normal', own.attributes.normal.clone()); return mergeGeos(Array.from({length:sh.runs.count}, () => one.clone())); }
   function running(sh, mesh, wheel){
     const R = sh.runs, M = sh.places[0], base = new T.Matrix4().set(M[0], M[1], M[2], M[9], M[3], M[4], M[5], M[10], M[6], M[7], M[8], M[11], 0, 0, 0, 1), rot = new T.Matrix3().setFromMatrix4(base), W = V3(...R.axis), g = mesh.geometry, q = g.attributes.position, nq = g.attributes.normal;
-    let L = sh.pieces[0].outline.map(p => p.slice()); if (L.reduce((a, p, i) => { const r = L[(i + 1) % L.length]; return a + p[0]*r[1] - r[0]*p[1]; }, 0) < 0) L.reverse();
+    let L = (R.line || sh.pieces[0].outline).map(p => p.slice()); if (L.reduce((a, p, i) => { const r = L[(i + 1) % L.length]; return a + p[0]*r[1] - r[0]*p[1]; }, 0) < 0) L.reverse();
     const len = L.map((p, i) => Math.hypot(L[(i + 1) % L.length][0] - p[0], L[(i + 1) % L.length][1] - p[1])), all = len.reduce((a, b) => a + b, 0), P = q.array.slice(), N = nq.array.slice(), per = q.count/R.count, w0 = (sh.pieces[0].w[0] + sh.pieces[0].w[1])/2, v = V3(), turn = new T.Quaternion(); let gone = 0, last = null, was = null;
+    const spot = u => { let s = ((u % all) + all) % all, i = 0; while (s > len[i] && i < len.length - 1) s -= len[i++]; const p = L[i], r = L[(i + 1) % L.length], f = len[i] ? s/len[i] : 0; return [p[0] + (r[0] - p[0])*f, p[1] + (r[1] - p[1])*f, (r[0] - p[0])/(len[i] || 1), (r[1] - p[1])/(len[i] || 1)]; };
+    let longest = 0, half = 0; len.reduce((a, l) => { if (l > longest){ longest = l; half = a + l/2; } return a + l; }, 0); const one = Math.round(half/all*R.count) % R.count;      // (the link on the middle of the longest run: where it goes stands for the chain)
     mesh.userData.flex = true; mesh.frustumCulled = false;
     return () => { turn.setFromRotationMatrix(wheel()); const a = 2*Math.atan2(turn.x*W.x + turn.y*W.y + turn.z*W.z, turn.w); if (last !== null){ let d = a - last; d -= 2*Math.PI*Math.round(d/(2*Math.PI)); gone = (gone + d*R.r) % all; } last = a; if (was === gone) return; was = gone;
-      for (let k=0;k<R.count;k++){ let s = (((gone + all*k/R.count) % all) + all) % all, i = 0; while (s > len[i] && i < len.length - 1) s -= len[i++]; const p = L[i], r = L[(i + 1) % L.length], f = len[i] ? s/len[i] : 0, tx = (r[0] - p[0])/(len[i] || 1), ty = (r[1] - p[1])/(len[i] || 1), cx = p[0] + (r[0] - p[0])*f, cy = p[1] + (r[1] - p[1])*f;
+      for (let k=0;k<R.count;k++){ let [cx, cy, tx, ty] = spot(gone + all*k/R.count); if (R.link){ const h = all/R.count/2, a = spot(gone + all*k/R.count - h), b = spot(gone + all*k/R.count + h), d = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; cx = (a[0] + b[0])/2; cy = (a[1] + b[1])/2; tx = (b[0] - a[0])/d; ty = (b[1] - a[1])/d; }      // (a link lies straight between its two pins)
+        if (R.link && k === one) mesh.userData.at = base.clone().multiply(new T.Matrix4().set(tx, -ty, 0, cx, ty, tx, 0, cy, 0, 0, 1, w0, 0, 0, 0, 1));
         for (let j=k*per;j<(k + 1)*per;j++){ const x = P[3*j]*R.rib[1], y = P[3*j + 1]*R.rib[0]; v.set(cx + x*tx + y*ty, cy + x*ty - y*tx, w0 + P[3*j + 2]*R.width).applyMatrix4(base); q.setXYZ(j, v.x, v.y, v.z); v.set(N[3*j]*tx + N[3*j + 1]*ty, N[3*j]*ty - N[3*j + 1]*tx, N[3*j + 2]).applyMatrix3(rot); nq.setXYZ(j, v.x, v.y, v.z); } }
       q.needsUpdate = nq.needsUpdate = true; g.boundingSphere = g.boundingBox = null; };
   }
@@ -148,6 +164,7 @@ const SOLID = (function(){
     const walls = (sh.voids || []).filter(h => h.lining).map(lining).filter(Boolean); if (walls.length) return mergeGeos([body(sh)].concat(walls)); return body(sh); }};
   function body(sh){
     if (sh.winds) return placedAt(spiral(sh), sh);
+    if (sh.runs && sh.runs.link) return ribs(sh);          // (`running` lays the links out, before the first picture)
     return placedAt(mergeGeos(sh.pieces.map(piece)), sh);
   }
   function placedAt(own, sh){

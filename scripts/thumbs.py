@@ -176,7 +176,7 @@ def turning(d, step):
                 pts = OL.sample_parts(dict(d, parts=[dict(p, shapes=[sh])]), 0.5, 12, solid=True)
                 wide = max((math.dist(q[:3], [o[i] + line[i] * sum((q[k] - o[k]) * line[k] for k in range(3)) for i in range(3)]) for q in pts), default=0.0)
             elif sh.get("type") == "contents" and "vortex" in (sh.get("motion") or ""):
-                way, line, wide = 1, (0.0, 1.0, 0.0), 0.0
+                way, line, wide = sh.get("way", 1), (0.0, 1.0, 0.0), 0.0
             else:
                 continue
             if (mine, wide) > best.get("rank", (False, -1.0)):

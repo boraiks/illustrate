@@ -92,6 +92,7 @@ def mesh(R, d, FR):
     """every {"meshes": part} and {"belt": solid} as a `follows` with its ratio and its hinge; a wheel driven by teeth is turned
     a little so that its teeth stand in the gaps of the other"""
     P, done = parts_of(d), set()
+    chains(R, P, FR)
 
     def gears(p):
         return [sh for sh in solids_of(p) if sh.get("form") == "gear" and triple(sh.get("at")) and num(sh.get("radius")) and sh["radius"] > 0 and isinstance(sh.get("teeth"), int)
@@ -275,7 +276,21 @@ def crossed(R, path, pid, on, m, pair):
 def belt(R, P, FR, path, pid, m, one):
     """a wheel that a belt turns: the first wheel of the belt drives, the others go the same way round"""
     name = m.pop("belt")
-    sh = next((s for _, p in P.values() for s in solids_of(p) if s.get("form") == "belt" and s.get("name") == name), None)
+    sh = next((s for _, p in P.values() for s in solids_of(p) if s.get("form") in ("belt", "chain") and s.get("name") == name), None)
+    if sh and sh["form"] == "chain":
+        c = sh["around"].get("chain") if isinstance(sh.get("around"), dict) else None
+        if not c:
+            return          # (the chain itself is refused)
+        if pid not in c["on"][1:] or c["on"][0] == pid:
+            R.err(path, "the chain '%s' %s" % (name, "is driven by '%s', and does not turn it" % pid if c["on"][0] == pid else "goes round no wheel of '%s'" % pid),
+                  "The first wheel in its `around` drives: give that part a motion of its own (\"turns\")." if c["on"][0] == pid else "Its wheels are %s. Add the `gear` of '%s' to `around`." % (", ".join("'%s'" % k for k in c["names"]), pid))
+            return
+        i, a = c["on"].index(pid, 1), c["gears"][0]
+        b = c["gears"][i]
+        one(c["on"][0])
+        toothed(c, i, FR, toothed(c, 0, FR))
+        m.update(follows=c["on"][0], ratio=c["turn"][i] * a["teeth"] / b["teeth"], hinge={"at": list(b["at"]), "toward": list(c["axes"][2])})
+        return
     L = [q for q in sh.get("around") or [] if isinstance(q, dict) and triple(q.get("at")) and num(q.get("radius")) and q["radius"] > 0] if sh and isinstance(sh.get("around"), list) else []
     mine, w = next((q for q in L[1:] if q.get("on") == pid), None), FR.way(sh.get("toward", "front")) if sh else None
     if not mine or L[0].get("on") not in P or L[0]["on"] == pid or w is None:
@@ -284,6 +299,191 @@ def belt(R, P, FR, path, pid, m, one):
         return
     one(L[0]["on"])
     m.update(follows=L[0]["on"], ratio=L[0]["radius"] / mine["radius"], hinge={"at": list(mine["at"]), "toward": list(w)})
+
+
+# ---------------- a chain round toothed wheels ----------------
+CHAIN_LINKS = 240       # of one chain
+
+
+def chain_path(C, S):
+    """the line of a chain's pins round these wheels, anticlockwise: C [(x, y, radius)] in the order it meets them, S 1 for a
+    wheel that lies inside it, -1 for one that presses on it from outside. Its corners, how far along it the middle of its stretch
+    on each wheel lies and in which direction from that wheel, and how many degrees of each it lies on; None when it cannot run so"""
+    n, off = len(C), []
+    for i in range(n):
+        (x, y, r), (a, b, q) = C[i], C[(i + 1) % n]
+        far, k = math.hypot(a - x, b - y), S[(i + 1) % n] * q - S[i] * r
+        if far <= abs(k):
+            return None
+        off.append(math.atan2(b - y, a - x) - math.asin(k / far))
+    P, mid, wrap, long = [], [], [], 0.0
+    for i, (x, y, r) in enumerate(C):
+        a = off[i - 1] - S[i] * math.pi / 2         # (from the wheel's middle to where the chain comes on: across its way there)
+        w = (S[i] * (off[i] - off[i - 1])) % (2 * math.pi)
+        w = 0.0 if w > 2 * math.pi - 1e-9 else w
+        m = max(1, math.ceil(w / math.radians(3)))
+        arc = [(x + r * math.cos(a + S[i] * w * j / m), y + r * math.sin(a + S[i] * w * j / m)) for j in range(m + 1)]
+        if P:
+            long += math.dist(P[-1], arc[0])
+        P += arc
+        mid.append((long + r * w / 2, a + S[i] * w / 2))
+        wrap.append(math.degrees(w))
+        long += sum(math.dist(p, q) for p, q in zip(arc, arc[1:]))
+    if abs(sum(s * w for s, w in zip(S, wrap)) - 360) > 1:
+        return None
+    return {"line": P, "mid": mid, "wrap": wrap, "long": long + math.dist(P[-1], P[0])}
+
+
+def chain_way(C, S):
+    """the order in which a chain meets these wheels, and its line; None when it passes one of them by. Wheels that all lie inside
+    it may stand in any order; with one that presses from outside the order is the author's, one way round or the other"""
+    n = len(C)
+    if min(S) > 0:
+        H, seen = hull([(x + r * math.cos(math.radians(a)), y + r * math.sin(math.radians(a))) for x, y, r in C for a in range(0, 360, 4)]), []
+        for p in H:
+            i = min(range(n), key=lambda j: abs(math.dist(p, C[j][:2]) - C[j][2]))
+            if not seen or seen[-1] != i:
+                seen.append(i)
+        seen = seen[:-1] if len(seen) > 1 and seen[0] == seen[-1] else seen
+        order = [seen] if len(seen) == n == len(set(seen)) else []
+    else:
+        order = [list(range(n)), list(range(n))[::-1]]
+    got = [(g["long"], o, g) for o in order for g in [chain_path([C[i] for i in o], [S[i] for i in o])] if g and max(g["wrap"]) < 300]
+    return min(got, key=lambda q: q[0])[1:] if got else None
+
+
+def chains(R, P, FR):
+    """every chain among the solids: it names its toothed wheels, and the way round them, its links and its size are worked out
+    here. In place of the names it then holds what the rest needs; one that is refused holds nothing"""
+    W = [(pid, sh) for pid, (_, p) in P.items() for sh in solids_of(p) if sh.get("form") == "gear"]
+    called = {sh["name"]: (pid, sh) for pid, sh in W if isinstance(sh.get("name"), str)}
+    for pid, (i, p) in P.items():
+        for j, sh in enumerate(p.get("shapes") or [] if isinstance(p.get("shapes"), list) else []):
+            if isinstance(sh, dict) and sh.get("type") == "solid" and sh.get("form") == "chain" and "around" in sh:
+                sh["around"] = {"chain": chain(R, "parts/%d/shapes/%d" % (i, j), sh, W, called, FR)}
+                c = sh["around"]["chain"]
+                for k, q in list(zip(c["names"], c["on"]))[1:] if c else []:
+                    if q != c["on"][0] and "rides" not in P[q][1] and not any(m.get("belt") == sh.get("name") or "follows" in m for m in moves_of(P[q][1])):
+                        R.warn("parts/%d/move" % P[q][0], "the chain '%s' runs round '%s', and its part '%s' does not go by it" % (sh.get("name", "it"), k, q), "Write \"move\": {\"belt\": \"%s\"} there: speed, direction and hinge come from the chain%s." % (sh.get("name", "chain"), "" if sh.get("name") else ", which needs a `name`"))
+
+
+def chain(R, path, sh, W, called, FR):
+    A, who, here = sh["around"], sh.get("name", "it"), ", ".join("'%s'" % k for k in called) or "none yet"
+    if not (isinstance(A, list) and 2 <= len(A) <= 8 and all(isinstance(q, str) or isinstance(q, dict) and set(q) == {"gear", "outside"} and isinstance(q["gear"], str) and isinstance(q["outside"], bool) for q in A)):
+        own = [next((g["name"] for k, g in W if k == q.get("on") and "name" in g), None) for q in A if isinstance(q, dict)] if isinstance(A, list) else []
+        R.err(path + "/around", "a chain names 2 to 8 toothed wheels, the driving one first; their places, radii and teeth it takes from them",
+              "\"around\": %s. Each is the name of a solid of the form `gear` (here: %s). A tensioner that presses on the chain from outside is {\"gear\": \"idler\", \"outside\": true}, in the order in which the chain meets them." % (("[%s]" % ", ".join('"%s"' % k for k in own)) if len(own) > 1 and all(own) else "[\"front-wheel\", \"back-wheel\"]", here))
+        return None
+    names, S = [q if isinstance(q, str) else q["gear"] for q in A], [-1 if isinstance(q, dict) and q["outside"] else 1 for q in A]
+    for k in names:
+        if k not in called:
+            mine = [g["name"] for q, g in W if q == k and "name" in g]
+            R.err(path + "/around", "'%s' is no toothed wheel" % k, ("'%s' is a part; the chain names its wheel, '%s'." % (k, mine[0])) if mine else
+                  "A chain runs on solids of the form `gear` and names them. Here: %s. A wheel is written {\"type\": \"solid\", \"form\": \"gear\", \"name\": \"%s\", \"at\": [0, 0, 0], \"teeth\": 18, \"radius\": 1.2, \"depth\": 0.2, ...}; a smooth roller takes a `belt`." % (here, k))
+            return None
+    if len(set(names)) < len(names) or S[0] < 0:
+        R.err(path + "/around", "the wheel that drives the chain lies inside it" if S[0] < 0 else "a chain goes once round each of its wheels, and one stands twice in `around`", "Name each wheel once, the driving one first, without \"outside\".")
+        return None
+    G = [called[k][1] for k in names]
+    if any("repeat" in g or "mirror" in g for g in G):
+        R.err(path + "/around", "a wheel of a chain is drawn once, and '%s' is repeated or mirrored" % next(k for k, g in zip(names, G) if "repeat" in g or "mirror" in g), "Write each wheel out by itself, with a name of its own.")
+        return None
+    if not all(triple(g.get("at")) and num(g.get("radius")) and g["radius"] > 0 and isinstance(g.get("teeth"), int) and g["teeth"] >= 6 and num(g.get("depth")) and g["depth"] > 0 and num(g.get("spin", 0)) and FR.way(g.get("toward", "front")) for g in G):
+        return None         # (the wheel itself is refused)
+    for k in ("spin", "repeat", "mirror", "toward"):
+        if k in sh:
+            R.err(path + "/" + k, "a chain lies where its wheels are, and takes no `%s`" % k, "Leave it out. A second chain is a solid of its own, round wheels of its own.")
+            return None
+    w, at, lead, ok = FR.way(G[0].get("toward", "front")), G[0]["at"], names[0], len(R.errors)
+    U, V = FR.basis(w)
+    U = U if dot(cross(U, V), w) > 0 else tuple(-x for x in U)      # (right-handed with w: angles grow anticlockwise, as `spin` does)
+    thick, pitch = max(g["depth"] for g in G), 2 * math.pi * G[0]["radius"] / G[0]["teeth"]
+    C = []
+    for k, g in zip(names, G):
+        q = less(g["at"], at)
+        h = dot(q, w)
+        C.append((dot(q, U), dot(q, V), g["radius"]))
+        if abs(dot(FR.way(g.get("toward", "front")), w)) < 0.999:
+            R.err(path + "/around", "the shafts of '%s' and '%s' do not run the same way, and a chain cannot twist" % (lead, k), "Give both wheels the same `toward`.")
+        elif abs(h) > 0.2 * thick:
+            R.err(path + "/around", "the wheel '%s' lies %.2f beside '%s', and the chain would run askew" % (k, abs(h), lead), "Put it, with everything on its shaft, at %s (a part's \"shift\" moves all of it)." % [round(g["at"][c] - h * w[c], 3) + 0.0 for c in range(3)])
+        mine = 2 * math.pi * g["radius"] / g["teeth"]
+        if abs(mine / pitch - 1) > 0.03:
+            z = round(g["radius"] * G[0]["teeth"] / G[0]["radius"])
+            R.err(path + "/around", "the teeth of '%s' stand %.3g apart and those of '%s' %.3g: one chain cannot fit both" % (k, mine, lead, pitch),
+                  "Radii go as the teeth. Give '%s' \"radius\": %.4g for its %d teeth%s." % (k, G[0]["radius"] * g["teeth"] / G[0]["teeth"], g["teeth"], ", or \"teeth\": %d on its radius of %g" % (z, g["radius"]) if z >= 6 and abs(g["radius"] * G[0]["teeth"] / G[0]["radius"] / z - 1) < 0.03 else ""))
+    if len(R.errors) > ok:
+        return None
+    for i in range(len(C)):
+        for j in range(i):
+            gap = math.dist(C[i][:2], C[j][:2]) - C[i][2] - C[j][2]
+            if gap < 0.8 * pitch:
+                R.err(path + "/around", "the wheels '%s' and '%s' stand too close for a chain between them: %.2f is left, and it needs %.2f" % (names[j], names[i], max(0.0, gap), 0.8 * pitch), "Move one of them away, or make both smaller in the same proportion.")
+                return None
+    got = chain_way(C, S)
+    outer = [k for k, s in zip(names, S) if s < 0]
+    if got:
+        order, g = got
+        wrap = {order[i]: a for i, a in enumerate(g["wrap"])}
+        for i, k in enumerate(names):
+            need = 45 if S[i] > 0 else 15
+            if wrap[i] < need:
+                R.err(path + "/around", "the chain passes the wheel '%s' and hardly lies on it (%d degrees of it, %d at least)" % (k, int(wrap[i]), need), "Move '%s' %s, or take it out of `around`." % (k, "outward, away from the other wheels" if S[i] > 0 else "further into the chain"))
+        for i in range(len(order)):
+            a, b, m = order[i], order[(i + 1) % len(order)], len(order)
+            p, q = [(C[o][0] + C[o][2] * math.cos(t), C[o][1] + C[o][2] * math.sin(t)) for o, t in ((a, g["mid"][i][1] + S[a] * math.radians(wrap[a]) / 2), (b, g["mid"][(i + 1) % m][1] - S[b] * math.radians(wrap[b]) / 2))]
+            for o in range(m):
+                L2 = math.dist(p, q) ** 2
+                f = max(0.0, min(1.0, ((C[o][0] - p[0]) * (q[0] - p[0]) + (C[o][1] - p[1]) * (q[1] - p[1])) / (L2 or 1)))
+                if o not in (a, b) and math.dist(C[o][:2], (p[0] + (q[0] - p[0]) * f, p[1] + (q[1] - p[1]) * f)) < C[o][2] + 0.3 * pitch:
+                    R.err(path + "/around", "between '%s' and '%s' the chain runs through the wheel '%s'" % (names[a], names[b], names[o]), "Write the wheels in the order in which the chain meets them, or move '%s'." % names[o])
+                    return None
+    else:
+        far = [k for k, c in zip(names, C) if not any(abs(math.dist(p, c[:2]) - c[2]) < 0.01 * c[2] for p in hull([(x + r * math.cos(math.radians(a)), y + r * math.sin(math.radians(a))) for x, y, r in C for a in range(0, 360, 4)]))] if not outer else []
+        R.err(path + "/around", "the chain passes the wheel '%s' and does not lie round it" % far[0] if far else "no chain can run round these wheels in this order",
+              "It goes round the outside of all its wheels. Move '%s' outward; or, if it is a tensioner that presses on the chain from outside, write {\"gear\": \"%s\", \"outside\": true} in its place in the order." % (far[0], far[0]) if far else
+              "List them in the order in which the chain meets them, once round. \"outside\" is only for a wheel on whose far side the chain never lies%s." % (": here '%s'" % "', '".join(outer) if outer else ""))
+    if len(R.errors) > ok:
+        return None
+    n = round(g["long"] / pitch)
+    if n > CHAIN_LINKS:
+        k = n / (0.8 * CHAIN_LINKS)
+        R.err(path + "/around", "this chain has %d links; at most %d, or none could be told from the next" % (n, CHAIN_LINKS), "Give its wheels fewer teeth on the same radii: %s." % ", ".join("'%s' %d" % (k_, max(6, round(q["teeth"] / k))) for k_, q in zip(names, G)))
+        return None
+    wide = sh.get("width", round(1.8 * thick, 4))
+    if not (num(wide) and wide > 0) or 0.6 * wide < 0.999 * thick:
+        R.err(path + "/width", "the teeth go in between the two sides of a chain: one %s wide has no room for a wheel %g thick" % (wide, thick), "Leave `width` out (it is then %.3g), or make the wheels thinner than 0.6 of it." % (1.8 * thick))
+        return None
+    return {"names": names, "on": [called[k][0] for k in names], "gears": G, "turn": S, "order": order, "way": g, "count": n, "pitch": pitch, "width": wide, "at": list(at), "axes": (U, V, w)}
+
+
+def toothed(c, i, FR, at=None):
+    """where a tooth of a chain's wheel i stands nearest to the middle of the chain on it, as a place along the chain; or, with the
+    place of one link given, turn the wheel so that a tooth stands in that link or in one like it"""
+    k, g, (U, V, w), S = c["order"].index(i), c["gears"][i], c["axes"], c["turn"][i]
+    mid, face = c["way"]["mid"][k], FR.way(g.get("toward", "front"))
+    top = FR.about(FR.basis(face)[1], face, g.get("spin", 0))
+    one, now = 2 * math.pi / g["teeth"], math.atan2(dot(top, V), dot(top, U))
+    if at is None:
+        return mid[0] + S * g["radius"] * ((now - mid[1] + one / 2) % one - one / 2)
+    step = c["way"]["long"] / c["count"]
+    want = mid[1] + S * ((at - mid[0] + step / 2) % step - step / 2) / g["radius"]
+    by = (want - now + one / 2) % one - one / 2
+    g["spin"] = round(g.get("spin", 0) + math.degrees(by) * (1 if dot(face, w) > 0 else -1), 4)
+
+
+def laid(c, FR):
+    """the chain as the page draws it: the line of its pins, begun where a tooth of the driving wheel stands, so that the first
+    link lies on that tooth and every other link on the next"""
+    P, start = c["way"]["line"], toothed(c, 0, FR) % c["way"]["long"]
+    gone, i = 0.0, 0
+    while i < len(P) - 1 and gone + math.dist(P[i], P[i + 1]) <= start:
+        gone += math.dist(P[i], P[i + 1])
+        i += 1
+    a, b = P[i], P[(i + 1) % len(P)]
+    f = (start - gone) / (math.dist(a, b) or 1)
+    line = [(a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f)] + P[i + 1:] + P[:i + 1]
+    return [q for q, r in zip(line, line[-1:] + line) if math.dist(q, r) > 1e-7]
 
 
 # ---------------- parts that turn on and on, tied to the clock when something depends on where they stand ----------------
