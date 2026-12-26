@@ -174,7 +174,7 @@ def strikes(R, d, rows, ext):
                 m, w = zone(r)
                 ring += [OL.loc(r, m + f * w, 7.5 * k) for k in range(48) for f in (-0.8, 0, 0.8)]
             for n in N:
-                if n.spool == sh["spool"] or n.sh is sh or n.sh.get("auto"):
+                if n.spool in (sh["spool"], "spool " + sh["spool"]) or n.sh is sh or n.sh.get("auto"):
                     continue
                 inside = lambda p: (lambda r: h + 0.06 * (t - h) < r < t + 0.004 * L and abs(p[1] - zone(r)[0]) < zone(r)[1])(math.hypot(p[0], p[2]))
                 hit = next((p for p in n.pts if inside(p)), None) or next((p for p in ring if all(n.lo[j] <= p[j] <= n.hi[j] for j in range(3)) and n.dist(p) <= 0), None)

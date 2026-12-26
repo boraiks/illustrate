@@ -269,6 +269,34 @@ def walls(d, sh, name):
     return sorted(T)[len(T) // 2] if T else 0.0
 
 
+CELL = (38, 110, 120)     # the page draws a body on a net of cubes no smaller than this part of the machine's radius (one of tissue: of the radius, of the body's own width); body.js, bodyOf
+THIN = (0.68, 0.78)         # a limb that is thinner than so many cubes, round or flat, comes out in pieces
+
+
+def coarse(R, d, ext):
+    """a body too thin for the net that it is drawn on: broken bits where a cord, a pipe or a skin was meant"""
+    pair = lambda v: [x for x in (v if isinstance(v, list) else [v])]
+    for i, p in enumerate(d["parts"]):
+        for j, sh in enumerate(p["shapes"]):
+            if sh.get("type") != "body":
+                continue
+            C = [q for l in solid(d, sh).limbs for q in l.C]
+            wide = max(max(q[0][k] + max(q[1], q[3]) for q in C) - min(q[0][k] - max(q[1], q[3]) for q in C) for k in range(3))
+            cell = min(ext[2] / CELL[0], max(ext[2] / CELL[1], wide / CELL[2])) if sh.get("_fine") else ext[2] / CELL[0]
+            for h in [None] + (sh.get("hollows") or []):
+                bad = []
+                for l in (h or sh)["limbs"]:
+                    r = l["radius"] if isinstance(l["radius"], list) else [l["radius"]] * len(l["path"])
+                    need = [THIN[max(pair(v)) > 1.5 * min(pair(v))] * cell for v in r]
+                    bad += [(min(pair(a)), n) for a, b, n, m in zip(r, r[1:], need, need[1:]) if min(pair(a)) < n and min(pair(b)) < m]      # (a stretch of it, not a tip)
+                if not bad:
+                    continue
+                least, need = min(bad)
+                R.warn("parts/%d/shapes/%d" % (i, j), "%s '%s' is thinner (radius %.2g) than a body of this size can be drawn (about %.2g): it will show as broken bits" % ("the hollow" if h else "the body", (h or sh)["name"], least, need),
+                       "A thin wall or passage is drawn cleanly by a `tube` with a list of radii and a \"bore\", in place of a body with a hollow; or make it wider." if h else
+                       "Write a thin thing in the form that suits it: a cord, a bone or a pipe as a `tube` with a list of radii (\"bore\" makes it hollow), a thin skin or disc as a `solid` (`turned`, `plan`), a coat as `skin` of the body it lies on. Or draw it thicker.")
+
+
 # ---------------- valves ----------------
 def frame(at, to, turn=0.0):
     """the middle of the ring, the way through, and two ways across"""

@@ -18,6 +18,7 @@ import steam as ST
 UNIT = ((1.0, 0.0, 0.0), (0.0, 1.0, 0.0), (0.0, 0.0, 1.0))
 STILL = (UNIT, (0.0, 0.0, 0.0))
 FRAMED = ("revolve", "lathe", "plate", "box", "cylinder", "cone", "sphere", "ring", "tube", "coil", "array", "toothed", "gear", "cam", "roller", "charge", "spark", "chain")
+ROWS = ("blades", "knife")      # laid out about the main axis: they turn with a spool whose axis is that one
 LINKS = {"slider": ({"type", "crank", "throw", "rod", "bore"}, {"type", "crank", "throw", "rod", "bore"}),
          "gears": ({"type", "from", "to", "teeth", "module", "behind"}, {"type", "from", "to", "teeth", "module"}),
          "chain": ({"type", "from", "to", "teeth", "module"}, {"type", "from", "to", "teeth", "module"}),
@@ -642,7 +643,9 @@ def check_place(R, C, path, sh, ax, ln, on_axis):
         placed.append("spool")
     if len(placed) > 1:
         R.err(path, "a shape stands about one axis, turns with one spool or rides one link, not %s" % " and ".join(placed), "Keep one of them.")
-    if placed and t not in FRAMED:
+    if placed and t in ROWS:
+        row(R, path, sh, ax, placed, on_axis, {k: v for k, v in (C.d.get("spools") or {}).items() if isinstance(v, dict)})
+    elif placed and t not in FRAMED:
         R.err(path + "/type", "a %s stands on the main axis only" % t, "About another axis: %s." % ", ".join(FRAMED[:13]))
     if "about" in sh and (not isinstance(sh["about"], str) or sh["about"] not in ax):
         R.err(path + "/about", "unknown axis %r" % (sh["about"],), "Name one of axes: %s." % ", ".join(sorted(ax)))
@@ -661,7 +664,28 @@ def check_place(R, C, path, sh, ax, ln, on_axis):
     if "squeeze" in sh and sh["squeeze"] not in C.moving and (not isinstance(sh["squeeze"], str) or (ln.get(sh["squeeze"]) or {}).get("type") != "follower"):
         R.err(path + "/squeeze", "a spring is squeezed by a follower link or by a part with \"move\"; %r is neither" % (sh["squeeze"],), "Name the valve's link, or the part that holds one of its ends.")
     if t == "revolve" and placed and not sh.get("whole"):
-        R.err(path + "/layer", "a turned shape off the main axis is drawn whole, or cut by the flat of a layer", "Write \"whole\": true, and \"clip\": \"block\" to cut it open with the rest.")
+        lay = (C.d.get("cut") or {}).get("layers") if isinstance(C.d.get("cut"), dict) else None
+        lay = sorted(lay, key=lambda k: -(lay[k][1] - lay[k][0]) if isinstance(lay[k], list) and len(lay[k]) == 2 and all(isinstance(v, (int, float)) for v in lay[k]) else 0) if isinstance(lay, dict) else []
+        R.err(path + "/layer", "a turned shape off the main axis is drawn whole, or cut by the flat of a layer", "Write \"whole\": true" + (", and with it \"clip\": \"%s\" to cut it open with that layer%s." % (lay[0], " (or another of your own: %s)" % ", ".join(lay[1:]) if lay[1:] else "") if lay else "."))
+
+
+def on_main(ax, k):
+    """is this axis the machine's own main one? Rows of blades are laid out about that one"""
+    a = ax.get(k) if isinstance(ax, dict) and isinstance(k, str) else None
+    return isinstance(a, dict) and a.get("toward") == "along" and isinstance(a.get("at"), list) and all(v == 0 for v in a["at"][:2])
+
+
+def row(R, path, sh, ax, placed, on_axis, spools):
+    """a row of blades turns with a spool on the main axis, or stands still there; about another axis it cannot be laid out"""
+    t, s = "a row of blades" if sh["type"] == "blades" else "a knife", sh.get("spool")
+    if placed == ["spool"] and on_main(ax, (spools.get(s) or {}).get("axis")):
+        return
+    if "spool" not in placed:
+        R.err(path + "/" + placed[0], "%s stands on the main axis and takes no \"%s\"" % (t, placed[0]), "Leave \"%s\" out: a row that stands still needs nothing, one that turns names its \"spool\"." % placed[0])
+        return
+    good = [k for k in sorted(on_axis) if on_main(ax, (spools.get(k) or {}).get("axis"))]
+    R.err(path + "/spool", "%s turns about the main axis only, and the spool '%s' turns about '%s', which is another" % (t, s, (spools.get(s) or {}).get("axis")),
+          ("Name the spool that turns on the main axis: \"spool\": \"%s\"." % good[0]) if good else "Lay the machine out so that the shaft with the blades is its main axis (\"at\": [0, 0, 0], \"toward\": \"along\") and the other shaft the one beside it; or give the row a spool of its own without \"axis\" (\"speed\", \"max\", \"dir\").")
 
 
 def check_links(R, d):
@@ -987,8 +1011,39 @@ def _collisions(R, d, m, nodes, size):
         i, j = next((i, j) for i, p in enumerate(d["parts"]) for j, s in enumerate(p["shapes"]) if s is a.sh)
         R.err("parts/%d/shapes/%d" % (i, j), "%s runs through %s when the crank stands at %d degrees (near r = %.2f, s = %.2f, phi = %d)" % (
               tell(a), tell(b), round(th), math.hypot(q[0], q[2]), q[1], round(math.degrees(math.atan2(q[0], q[2])))),
-              "Give it room there: make one of them smaller, or move it along its axis.%s" % (" A stem or a pipe through a solid block needs a bush (a revolve with a hole) or a bored tube round it." if not m.moves(b.key) else ""))
+              filled(m, a, b, q) or "Give it room there: make one of them smaller, or move it along its axis.%s" % (" A stem or a pipe through a solid block needs a bush (a revolve with a hole) or a bored tube round it." if not m.moves(b.key) else ""))
     return len(worst)
+
+
+def filled(m, a, b, q):
+    """what to write when one of two pieces that meet is a turned shape without a hole: such a line is solid right to its middle,
+    however open it looks"""
+    def line(n):
+        """its outline, where it is solid from the middle out"""
+        if n.sh["type"] not in ("lathe", "revolve") or n.sh.get("holes"):
+            return None
+        P = [(v[0], v[1]) for v in n.sh["profile"]]
+        return P if n.sh["type"] == "lathe" or min(v[0] for v in P) < 1e-6 else None
+
+    def wide(n, s, near):
+        """how far out it reaches about there"""
+        P = line(n) or [(v[0], v[1]) for v in n.sh.get("profile") or []]
+        r = [u[0] + (v[0] - u[0]) * (s - u[1]) / (v[1] - u[1]) for u, v in zip(P, P[1:]) if min(u[1], v[1]) <= s <= max(u[1], v[1]) and u[1] != v[1]]
+        return max(r + [v[0] for v in P if abs(v[1] - s) < near], default=0.0)
+    for n, o in ((a, b), (b, a)):
+        P = line(n)
+        if not P or o.sh["type"] not in ("lathe", "revolve", "cylinder"):
+            continue
+        c = back(m.pose(n.key), q)
+        lo, hi = min(v[1] for v in P), max(v[1] for v in P)
+        near = 0.05 * (hi - lo)
+        own, thin = wide(n, c[1], near), o.sh["radius"] if o.sh["type"] == "cylinder" and isinstance(o.sh.get("radius"), (int, float)) else wide(o, back(m.pose(o.key), q)[1], near) if o.sh["type"] != "cylinder" else 0.0
+        if thin and own > 1.1 * thin and own > 1.02 * math.hypot(c[0], c[2]):
+            twin = o.sh.get("spool") if n.sh.get("spool") and o.sh.get("spool") and on_main(m.axes, (m.spools.get(o.sh["spool"]) or {}).get("axis")) and "axis" not in (m.spools.get(n.sh["spool"]) or {}) else None
+            return "'%s' is a %s with no hole, so it is solid right to its middle. Bore it: make it a \"revolve\" with \"whole\": true whose outline is closed round a hole of r = %.2g where '%s' goes (out along the outside, in to r = %.2g, along the hole).%s" % (
+                n.sh.get("name") or n.sh["type"], "lathe" if n.sh["type"] == "lathe" else "revolve that reaches r = 0", 1.03 * thin, o.sh.get("name") or o.sh["type"], 1.03 * thin,
+                " Or, if the two turn together, let both name one spool (\"spool\": \"%s\"): pieces of one shaft may meet." % twin if twin else "")
+    return None
 
 
 def tell(n):

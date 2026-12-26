@@ -561,7 +561,7 @@ For %s.
 
 
 FREE_TABLES = ["top", "meta", "cut", "cut-box", "material", "motion", "drive", "q-table", "q-lag", "gauge", "position", "part", "move-free", "glow", "flow-path", "label", "name", "step", "step-flow", "mark-push", "lens-look", "lens-top", "likeness"]
-SELDOM = {"iris", "belt", "lens", "crown", "worm", "spiral", "pins", "figures"}, {"drive", "q-lag", "gauge", "position"}          # forms and tables that few things need: the guide names them, --table prints them
+SELDOM = {"iris", "belt", "chain", "lens", "crown", "worm", "spiral", "pins", "figures"}, {"drive", "q-lag", "gauge", "position"}          # forms and tables that few things need: the guide names them, --table prints them
 WORD_TABLES = ["box", "box-wide", "frame-strip", "frame-row", "source", "book-scene", "book-note", "solid", "fact"]
 
 

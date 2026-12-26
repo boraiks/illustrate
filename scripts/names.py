@@ -6,7 +6,9 @@ Python standard library only."""
 import copy
 import math
 
+import body as BD
 import free as FR
+import joint as JT
 import lens as LN
 import mech as MX
 import moves as MV
@@ -88,6 +90,14 @@ class Eye:
         self.L, self.rows = self.sight.L, []
         self.fine = copy.copy(sight)        # the same, shape by shape: for a piece, the other pieces of its part hide it too
         self.fine.nodes = []
+        self.rooms = {}         # the hollows of each part, by part and by part/shape: their walls are looked at from within
+        for p in d["parts"]:
+            for sh in p.get("shapes", []):
+                if sh.get("type") == "hollow" and sh.get("of") in BD.KNOWN:
+                    S = BD.solid(d, BD.KNOWN[sh["of"]])
+                    h = next((x for x in S.hollows if x[0] == sh["name"]), None)
+                    for k in (p["id"], "%s/%s" % (p["id"], sh["name"])) if h else ():
+                        self.rooms.setdefault(k, []).append((S, h))
         for n in sight.nodes:
             m = copy.copy(n)
             m.pid = "%s/%s" % (n.pid, FR.plain_name(n.sh.get("name")) or "")
@@ -113,7 +123,11 @@ class Eye:
         # the labels' test forgives what lies within a hair of the point (0.018 of the length): a casing right at the tips of
         # its vanes would not count. Asked from a little behind the point, it does
         q = [p[k] - back[k] * self.L * 0.016 for k in range(3)]
-        if not (S.sees(p, who_, cam, cuts) and S.sees(tuple(q) + tuple(p[3:]), who_, cam, cuts)):
+        if not S.sees(p, who_, cam, cuts):
+            return False
+        # (behind the wall of a hollow lies the solid it is dug out of: asked from there it would always be hidden)
+        wall = any(abs(room.hollow(h, p)) < 0.012 * self.L for room, h in self.rooms.get(who_, ()))
+        if not wall and not S.sees(tuple(q) + tuple(p[3:]), who_, cam, cuts):
             return False
         for i in range(1, 40):
             q = [p[k] + back[k] * self.L * 0.012 * i for k in range(3)]
@@ -307,7 +321,7 @@ def place(V, R, d, center, dist, off, scene, states, sight):
     taken.close()
     hero = Field()
     hero.points(scene.views[0]["occ"])
-    rim = rims(d, 6 / OL.scale_of(d, dist))
+    rim = rims(d, 6 / OL.scale_of(d, dist)) + JT.pushed(d, F, scene.parts)
     hero.view(base, rim).close()
     step_view = {v["step"]: v for v in scene.views if v["step"] is not None}
     step_hero = {}

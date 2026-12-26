@@ -362,11 +362,11 @@ A desk fan, a ceiling fan, a propeller and a wind turbine turn their blades in f
 |---|---|---|---|
 | how it lies | lying, the air leaves at the right | lying, the wind comes from the left | `"orientation": "upright", "hangs": true` |
 | its face | the blades, at the right: found by the build | the blades, at the left: found by the build | the underside: `hangs` |
-| its air, a flow through a passage | `from` -2 `to` 16: `"dir": -1` | `from` -4 `to` 12: `"dir": -1` | `from` 7 `to` 1.5: downward, `"dir": 1` |
+| its air, a flow through a passage | `from` -2 `to` 16: `"dir": -1` | `from` -4 `to` 12: `"dir": 1` | `from` 7 `to` 1.5: downward, `"dir": 1` |
 | body | motor case s 0 to 6, r 2.7; blade hub to 10.4 | nose s 0 to 3.9, r 1.7; nacelle s 4.4 to 17, r 3.5 | mount at s 16, rod, motor case s 5.6 to 9, r 3.2 |
-| row | as above, inside `"guard"` `[[2.6, 5.5], [7.4, 6], [8.5, 8.2], [7.6, 11], [1.6, 12]]` | at 2.4, 3 blades, tip 10.5, chord [2.4, 0.8], stagger [62, 84], thickness [0.5, 0.12] | at 5.3, 4 blades, tip 10, chord [1.8, 2.8], stagger [78, 78], `wood` |
+| row | as above, inside `"guard"` `[[2.6, 5.5], [7.4, 6], [8.5, 8.2], [7.6, 11], [1.6, 12]]` | at 2.4, 3 blades, tip 10.5, chord [2.4, 0.8], stagger [-62, -84] with `"dir": 1` (clockwise, seen from the wind, as big ones turn), thickness [0.5, 0.12] | at 5.3, 4 blades, tip 10, chord [1.8, 2.8], stagger [78, 78], `wood` |
 | held by | a neck: `port` on the case, `"phi": 90, "radius": 0.85, "reach": 10.6, "bore": false`; a round foot: `cylinder`, `"at": [10.8, 3.6, 90], "axis": "radial", "radius": [5, 4.6], "length": 0.9` | a tower: `port` on the nacelle, `"phi": 90, "radius": 1.7, "reach": 10.4`. Its label: "Only its top is drawn." | a `cylinder` rod between the mount and the case |
-| what drives what | rotor, shaft, hub and blades on one `spool` | blades, main shaft and big gear on a slow spool; the generator on a fast one with `dir` the other way | drum and blades on one spool, round coils that stand still |
+| what drives what | rotor, shaft, hub and blades on one `spool` | nose, blades, main shaft and big gear on one slow spool; the generator on a fast one with `dir` the other way (a real pair of gears: `axes`, the slow spool on the axis `main`) | drum and blades on one spool, round coils that stand still |
 
 ## A piston moved by hand
 
@@ -526,7 +526,7 @@ A drill or an electric screwdriver has a fast motor and a slow shaft, with gears
 <!-- guide: - -->(These `shapes` go into a part. The bush is the bearing: it sits in the closed front of the case, here a disc at s = 0 that is drawn whole (`"whole": true`, so that the cut does not take away what holds the bush), opens it for the spindle and holds it. Without one the build says that the spindle runs through the wall.)<!-- /guide -->
 
 - The distance between the shafts is module x (sum of the teeth) / 2, for example 0.08 x 38 / 2 = 1.52: the `r` of the second axis. The build gives the right number when it is off.
-- The `rotor` needs its `axis` too, though that is the main one. The second spool has no speed: the gears give it.
+- The `rotor` needs its `axis` too, though that is the main one; rows of `blades` may turn with that spool, and only with that one. The second spool has no speed: the gears give it.
 - **What turns names its `spool` and nothing else**; its r, s and phi are then measured from that spool's shaft (a chuck and a bit at r = 0 stand on the slow shaft). **What stands still round the second shaft** (the bush) names the axis with `about`. A shape with both is refused.
 - What drives what in `cycle`: `crank` is the motor's spool, though it is no crank; `"kind": "turn"`.
 - A machine lies down with `axes` only when every one is `"toward": "along"` and every link is `gears`. With a crank, a cam, a chain or a hidden belt it has to stand.
@@ -1193,7 +1193,7 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 | `on` | true | false | with swing and when: goes on from where it stands when the round begins again |
 | `sways` | 1..12 | none | to and fro so many times a round, `swing` or `slide` to each side |
 | `meshes` | part id | none | driven by the teeth of that part's gear, crown or worm; stands alone |
-| `belt` | name of a belt | none | driven by that belt; stands alone |
+| `belt` | name of a belt or a chain | none | driven by that belt or chain; stands alone |
 | `follows` | part id | none | turns with it, `ratio` times as fast; `radius` when that part is a rack; `slide` so far for each of its turns |
 | `ratio` | number | 1 | with follows; below 0 the other way round |
 | `radius` | number | none | with follows: of a wheel on a rack |
@@ -3159,7 +3159,7 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 {"type": "solid", "form": "ball", "name": "ball", "at": [0, 0, 0], "radius": 0.5, "material": "polished"}
 ```
 
-### solid: belt (a belt or a chain round wheels)
+### solid: belt (a belt round smooth wheels)
 
 | key | type and range | default | meaning |
 |---|---|---|---|
@@ -3181,6 +3181,29 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 
 ```json
 {"type": "solid", "form": "belt", "name": "drive-belt", "toward": "right", "around": [{"at": [0, 0, 0], "radius": 0.6}, {"at": [0, 9, 0], "radius": 1.6}], "width": 0.5, "material": "rubber"}
+```
+
+### solid: chain (a chain round toothed wheels; it takes no toward, spin, repeat or mirror)
+
+| key | type and range | default | meaning |
+|---|---|---|---|
+| `type` | "solid" | required |  |
+| `form` | "chain" | required |  |
+| `name` | text | partid-N |  |
+| `around` | 2 to 8 names of `gear` solids, or {gear, outside} | required | its wheels, the driving one first; place, radius and teeth come from them. Radii go as the teeth. outside true: a tensioner that presses on it from outside and turns the other way; then in the order in which the chain meets them |
+| `width` | number | 1.8 of the thickest wheel | over all; the wheels are thinner than 0.6 of it |
+| `toward` | right, left, up, down, front, back or [x, y, z] | by its form | which way its depth, axis or lens points |
+| `spin` | degrees | 0 | turned about `toward`, anticlockwise as seen with it pointing at you |
+| `cut` | a box of cut.boxes | none | cut where that box is taken away |
+| `with` | a box of cut.boxes | none | taken away whole if that box reaches it; of a `repeat` only the copies it reaches |
+| `material` | material or role | required |  |
+| `repeat` | {count, step} or {count, round, about, angle}, or a list of two; or {scatter, in, round, seed, tumbled} | none | in a row, in a ring round a line through `about`, or `scatter` of them strewn in a room of the size `in` [x, y, z] round the first, `round` when that room is, `tumbled` each its own way |
+| `mirror` | "x", "y" or "z" | none | the same again on the other side of 0 |
+| `loose` | a reason in words | none | only for what really lies apart |
+| `pluck` | {by, swing, hinge, soft} | none | each piece of a `repeat` gives way to a pin of `by` and springs back; soft: is lifted and let down |
+
+```json
+{"type": "solid", "form": "chain", "name": "chain", "around": ["chainring", "sprocket"], "material": "shaft-dark"}
 ```
 
 ### solid: iris (overlapping blades that leave a round opening)

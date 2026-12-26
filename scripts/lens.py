@@ -214,9 +214,10 @@ def _soft(d, pid, sh, size, box):
             n = IN.nearest(None, IN.cut_of(BD.KNOWN[sh.get("of") or sh["on"]]), pts[0][:3]).n if pts else (0, 0, 0)
             pts = [tuple(q[k] + n[k] * size / 50 for k in range(3)) + q[3:] for q in pts]
         if box and sh["type"] == "body":
-            face = [q for q in BD.face(d, sh, box, max(size / 26, BD.solid(d, sh).size / 8))]
+            apart = max(size / 26, min(size / 20, BD.solid(d, sh).size / 8))
+            face = [q for q in BD.face(d, sh, box, apart)]
             M = sh["_move"][0].pose(sh["_move"][1]) if sh.get("_move") else None
-            pts += [(MV.at(M, q) if M else q) + ("#cap", size / 24) for q in face]
+            pts += [(MV.at(M, q) if M else q) + ("#cap", max(size / 24, apart)) for q in face]      # (a near close-up falls between them, and would look through the face)
         _DENSE[key] = pts
     return _DENSE[key]
 
@@ -996,6 +997,21 @@ def unhidden(d, view, order, hints, prev, ext):
     return dict(view, behind=(own[worst][0], worst, was, named)), None, []        # nothing helps: the build says so
 
 
+def standing_before(d, step, L, behind, said, prev, ext):
+    """the warning (fact, fix) when a piece of the subject's own hides what the caption names from every side. What is written as a way
+    out has been tried"""
+    pid, shape, free, named = behind
+    look, ways = list(L.get("look") or []), []
+    for less in (dict(L, look=named), dict(L, hide=list(L.get("hide") or []) + [shape])):
+        if proven(d, step, less["look"], less, prev, ext):
+            ways.append("\"hide\": %s" % json.dumps(less["hide"]) if less.get("hide") != L.get("hide") else "\"look\": %s" % json.dumps(named))
+            break
+    fact = "in the close-up of step %d the %s stands in front of what the caption names, with '%s': only %.0f%% of that is free, from every side" % (said[0], said[1], shape, free * 100)
+    if ways:
+        return fact, "Write %s in this step's lens: what stands in front is then left out (the build tried it: it then reads). Or let the cut open '%s' (a turned shape with a \"layer\", not \"whole\")." % (ways[0], shape)
+    return fact, "Let the cut open '%s' wider there (a turned shape with a \"layer\", not \"whole\"), or caption what the circle shows and tell of the other in the step's own words: without '%s', or looking at %s alone, the close-up does not read either." % (shape, shape, " and ".join("'%s'" % n for n in named))
+
+
 ROUND = {"shows": 0.025, "context": 0.08, "stump": 0.7, "apart": 1.5}   # what stands round a subject: from what share of the circle a stray piece bothers; how much context has to stay; a piece that shows less of itself than this is a stump; the gap to the eye, in cells of the measuring grid
 
 
@@ -1416,10 +1432,86 @@ def proven(d, step, look, L, prev, ext):
     return not walled(d, step, view, set(look)) and not more_checks(d, step, look, cap, view, m, d) and not moment_checks(d, step, look, step_state(d, step), cap)
 
 
+BURIED = {"most": 0.6, "one": 0.45, "in": 0.5}     # when one or two things hide this share of the hidden part of a subject they are named; one is enough from this share on; a piece with this share of its points inside a solid lies in it
+
+
+def buried(d, view, ids):
+    """what hides most of a subject that is hidden: ([one or two shapes, or parts of many like pieces], the name of a solid that the
+    subject lies inside or None, the share of the subject that is free, the solid's inner tissues that hide some of it), or None when many things do it together"""
+    m = measure_view(d, view, set(ids))
+    if m["unob"] >= HIDDEN["seen"]:
+        return None
+    all_ = _shapes(d)
+    own, front = {sh.get("name"): (pid, sh) for pid, sh in all_}, {}
+    many = {pid: sum(1 for q, _ in all_ if q == pid) for pid, _ in all_}
+    for k, n in (m.get("front") or {}).items():
+        pid, sh = own.get(k.split("#")[0], (None, {}))
+        if sh.get("type") in ("hollow", "inlay") and (sh["of"] in ids or own.get(sh["of"], (None,))[0] in ids):       # (its own rooms and tissues)
+            continue
+        g = sh["of"] if sh.get("type") == "inlay" else pid if many.get(pid, 0) > 6 and pid not in ids else sh.get("name")
+        front[g] = front.get(g, 0) + n
+    ext = OL.extent(d)
+    L = max(ext[1] - ext[0], 2 * ext[2])
+    mine = lambda pid, sh: pid in ids or sh.get("name") in ids
+    P = _extent(d, [(pid, sh) for pid, sh in all_ if mine(pid, sh) and not sh.get("auto")], L / 80)
+    P, host = P[::max(1, len(P) // 200)], None
+    for pid, sh in all_ if P else []:
+        if host or mine(pid, sh) or sh.get("auto") or sh.get("type") not in ("body", "solid", "box", "cylinder", "sphere", "cone", "plate"):
+            continue
+        b = _bbox(_cached(d, pid, sh, L / 50, True) or [(1e9, 1e9, 1e9)])
+        if sum(1 for q in P if all(b[0][k] <= q[k] <= b[1][k] for k in range(3))) <= BURIED["in"] * len(P):
+            continue
+        try:
+            N = SO.nodes_of(dict(d, parts=[{"id": pid, "shapes": [sh]}]), L / 30)
+        except (KeyError, TypeError, ValueError):
+            continue
+        if N and sum(1 for q in P if min(n.dist(q[:3]) for n in N) <= 0) > BURIED["in"] * len(P):
+            host = sh["name"]
+    total, most = sum(front.values()), sorted(front, key=lambda k: (-front[k], k))
+    if not total:
+        return None
+    if host:
+        rest = [k for k in most if k != host and front[k] >= 0.25 * total][:1]
+        return [host] + rest, host, m["unob"], sorted({k.split("#")[0] for k in m["front"]} & {sh["name"] for _, sh in all_ if sh.get("type") == "inlay" and sh["of"] == host})
+    who = most[:1] if front[most[0]] >= BURIED["one"] * total else most[:2]
+    return (who, None, m["unob"], []) if sum(front[k] for k in who) >= BURIED["most"] * total or len(who) == 1 else None
+
+
+def dug_out(d, target_ids, hints, prev, ext, fails, view, step):
+    """(fact, fix) for a subject that one or two solids hide: which ones, and the ways out: room for it in the solid it lies in (or that
+    solid cut open), or a close-up without them, tried"""
+    if not view or not any(k == "hidden" for k, _ in fails):
+        return None
+    got = buried(d, view, target_ids)
+    if not got:
+        return None
+    who, host, free, coats = got
+    names = {FR.plain_name(n) for n in target_ids}
+    subject = " and ".join("'%s'" % n for n in sorted(names)[:3])
+    said = " and ".join("'%s'" % n for n in who)
+    fact = "only %.0f%% of the subject (%s) is unobstructed: %s" % (free * 100, subject, "it lies inside the solid '%s'%s" % (host, "" if who == [host] else ", and '%s' stands before it as well" % who[1]) if host else "%s %s before it" % (said, "stands" if len(who) == 1 else "stand"))
+    away, reads = [n for n in who if n not in target_ids], None
+    for q in dict.fromkeys(tuple(x) for x in ([[c] for c in coats] + [away[:1] + coats, away + coats, away[1:]]) if x):
+        ask = dict(hints, hide=list(hints.get("hide") or []) + list(q))
+        v, _, f = solve(d, sorted(target_ids), ask, prev, ext)
+        if v and not f and (step is None or not d.get("_free") or proven(d, step, sorted(target_ids), ask, prev, ext)):
+            reads = ask["hide"]
+            break
+    body = host in BD.KNOWN
+    room = ("Give it room: a hollow in '%s' round it (\"hollows\": [{\"name\": \"room\", \"limbs\": [...]}], along the piece and wider than it)" % host if body else
+            "Give it room: make '%s' hollow (%s) or cut it open there" % (host, "\"wall\"" if d.get("_free") else "a \"revolve\" or a housing with a wall") if host else
+            "Cut %s open so far that the piece lies free" % said)
+    return fact, room + (". Or leave out what hides it, in this close-up only: \"hide\": [%s] in this step's lens (the build tried it: it then reads)." % ", ".join('"%s"' % n for n in reads) if reads else
+                         "; leaving %s out of the close-up is not enough here." % said)
+
+
 def advise(d, target_ids, hints, prev, ext, fails, view, step=None):
     """one sentence of fact and one fix the build has tried and seen pass"""
     kind, fact = fails[0]
     tried = []
+    dug = dug_out(d, set(target_ids), hints, prev, ext, fails, view, step)
+    if dug:
+        return dug
     if d.get("_free") and kind in ("lonely", "flat", "edge", "small"):
         # which shapes these are, and what really touches them: with that round it, a small thing reads
         T_ = [(pid, sh) for pid, sh in _shapes(d) if pid in target_ids or sh.get("name") in target_ids]
@@ -1773,6 +1865,89 @@ def on_the_way(marks):
             u = [(f + 0.32) / 1.92 for f in (0.12, 0.5, 0.88)] if abs(b[1]) + abs(b[0]) >= abs(a[1]) + abs(a[0]) else [(1.6 - f) / 1.92 for f in (0.88, 0.5, 0.12)]
             k["points"] = [[round(a[j] + (b[j] - a[j]) * t, 3) for j in range(3)] for t in u]
     return marks
+
+
+UNSEEN = 0.003          # a thing named in `look` that has less of the circle than this is not seen in it
+
+
+def unseen(d, view, look, m, told=()):
+    """what `look` names and the finished circle does not show: [(name, why, True when it lies outside the circle)]"""
+    keys, out = {}, []
+    for part in (m.get("keys") or {}, m.get("through") or {}):
+        for k, n in part.items():
+            keys[k.split("#")[0]] = keys.get(k.split("#")[0], 0) + n
+    if not keys or len(look) < 2:
+        return []
+    E, T = (OL.loc(*OL.Frame(d).point(view[k])) for k in ("eye", "at"))
+    f = _n(tuple(T[k] - E[k] for k in range(3)))
+    side = _n(_cross(f, (0.0, 1.0, 0.0) if abs(f[1]) < 0.95 else (1.0, 0.0, 0.0)))
+    top, t = _cross(side, f), math.tan(math.radians(view.get("fov", FOV)) / 2)
+    ext = OL.extent(d)
+    for x in look:
+        mine = [(pid, sh) for pid, sh in subject_shapes(d, [x]) if sh.get("name") and not sh.get("auto") and sh["type"] not in ("hollow", "inlay", "units", "vessels", "contents", "flame", "spray", "charge", "spark")]
+        names = {sh["name"] for _, sh in mine}
+        names |= {sh["name"] for _, sh in _shapes(d) if sh.get("name") and names & {sh.get("of"), sh.get("on"), sh.get("over"), sh.get("in")}}       # (its own tissues, coats and rooms)
+        if x in told or not mine or sum(keys.get(n, 0) for n in names) >= UNSEEN * math.pi * (GRID / 2) ** 2:
+            continue
+        P = [tuple(q[k] - E[k] for k in range(3)) for q in _extent(d, mine, max(ext[1] - ext[0], 2 * ext[2]) / 80)]
+        In = sum(1 for q in P if _dot(q, f) > 1e-6 and (_dot(q, side) ** 2 + _dot(q, top) ** 2) <= (t * _dot(q, f)) ** 2)
+        away = In < 0.15 * max(1, len(P))
+        out.append((x, "it lies outside the circle" if away else "something stands before it, or it is too small there", away))
+    return out
+
+
+ROUNDS = {"in": 0.35, "part": 0.5}        # a part that turns has left the circle when less than this share of what was in it still is
+
+
+def turned_away(d, step, view, names):
+    """a part that turns on and on is carried out of a circle that stands still: (its name, the least share of it that is in the circle
+    somewhere on its round), or None. (One that swings or slides is followed: see track)"""
+    m, own = d.get("_move"), {p["id"]: p["move"] for p in d["parts"] if isinstance(p.get("move"), dict) and MV.is_free(p["move"])}
+    if not own:
+        return None
+    E, T = (OL.loc(*OL.Frame(d).point(view[k])) for k in ("eye", "at"))
+    f = _n(tuple(T[k] - E[k] for k in range(3)))
+    side = _n(_cross(f, (0.0, 1.0, 0.0) if abs(f[1]) < 0.95 else (1.0, 0.0, 0.0)))
+    top, t = _cross(side, f), math.tan(math.radians(view.get("fov", FOV)) / 2)
+    ext, worst = OL.extent(d), None
+    span = (step or {}).get("play")
+    a, b = (span if isinstance(span, list) else [span, span]) if span is not None else (0.0, 1.0)
+    for x in names:
+        mine = [(pid, sh) for pid, sh in subject_shapes(d, [x]) if pid in own and not sh.get("auto") and not sh.get("_ends")]
+        if not mine:
+            continue
+        pid = mine[0][0]
+        turns = [e for e in own[pid].get("each") or [own[pid]] if "turns" in e]
+        if not any(MV.place_of(e, a + (b - a) * i / 10) for e in turns for i in range(11)):
+            continue
+        still = m and pid in m.mv
+        P = [m.home(pid, q[:3]) if still else q[:3] for q in _extent(d, mine, max(ext[1] - ext[0], 2 * ext[2]) / 60)]
+        P = P[::max(1, len(P) // 300)]
+
+        def share(M):
+            n = 0
+            for p in P:
+                q = MV.at(M, p)
+                q = tuple(q[k] - E[k] for k in range(3))
+                z = _dot(q, f)
+                n += z > 1e-6 and _dot(q, side) ** 2 + _dot(q, top) ** 2 <= (t * z) ** 2
+            return n / max(1, len(P))
+        now, least = share(m.pose(pid) if still else MV.STILL), min((share(M) for M in MV.swept(own[pid])), default=1.0)
+        if least < ROUNDS["in"] * now and least < ROUNDS["part"] and (worst is None or least < worst[1]):
+            worst = (x, least)
+    return worst
+
+
+def round_and_round(d, step, look, L, cap, who, prev, ext):
+    """what to write when a part turns out of its close-up: a zoom that keeps its whole round in the circle, tried; else words"""
+    for z in (0.7, 0.55, 0.45, 0.35):
+        if z >= L.get("zoom", 1.0):
+            continue
+        ask = dict(L, zoom=z)
+        v, _, bad = solve(d, caption_order(d, look, cap), dict({k: q for k, q in ask.items() if k not in ("look", "caption")}, caption=cap, _zone=(step or {}).get("zone") or []), prev, ext)
+        if v and not bad and not turned_away(d, step, v, [who]) and proven(d, step, look, ask, prev, ext):
+            return "\"zoom\": %g in this step's lens keeps its whole round in the circle (the build tried it)" % z
+    return "Look at what stays in its place (the middle that it turns about, the wheel it sits on), and name that first in the caption"
 
 
 def subject_shapes(d, look):

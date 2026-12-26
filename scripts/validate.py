@@ -1549,6 +1549,18 @@ def what_holds(R, C, d, ext, center, dist, off, free):
     return "no single thing is in the way: the machine's shape leaves the rest of the stage empty", "Bring what stands far out nearer to the axis, or leave it so."
 
 
+def one_way(d, scene, across, high):
+    """the drawing reaches from edge to edge one way and is small the other: its own shape limits it, not the labels. (fact, fix)"""
+    k = 0 if across >= high else 1
+    q = [c for cell in scene.views[0]["occ"].values() for c in cell]
+    ends = [str(f(q, key=lambda c: c[k])[2]) for f in (min, max)]
+    said = {p["id"]: p.get("name", p["id"]) for p in d["parts"]}
+    ends = ["the flow '%s'" % e[5:] if e.startswith("flow ") else "'%s'" % said.get(e, e) for e in ends]
+    return ("the drawing fills only %.0f%% of the stage because it is %s: it takes %.0f%% of the %s already, from %s to %s, and only %.0f%% of the %s. Its own shape is the limit, not the labels" % (
+                across * high * 100, ("wide and low", "tall and narrow")[k], (across, high)[k] * 100, ("width", "height")[k], ends[0 if k == 0 else 1], ends[1 if k == 0 else 0], (high, across)[k] * 100, ("height", "width")[k]),
+            "To draw it larger, show less of what reaches furthest %s (leave it out, or end it with a cut nearer to the middle), or draw the thing %s if it may be seen so. If all of it is needed, leave it so." % (("to the left and right", "up and down")[k], ("standing", "lying down")[k]))
+
+
 def gap(a, b):
     return max(a[0] - b[2], b[0] - a[2], a[1] - b[3], b[1] - a[3])
 
@@ -2065,6 +2077,16 @@ def lens_gate(R, d):
         if lost:
             R.warn("steps/%d/lens/caption" % i, "the caption of step %d's close-up speaks of %s, and the circle does not show %s" % (i + 1, " and ".join("the %s ('%s')" % q for q in lost), "it" if len(lost) == 1 else "them"),
                    "Look at both: \"look\": [%s]; or caption only what the circle shows." % ", ".join('"%s"' % x for x in dict.fromkeys(look + [n for _, n in lost])))
+        asked = (words.get(i) or {}).get("look") or []
+        if isinstance(st.get("lens"), dict) and "eye" in st["lens"] and st["lens"].get("show") and asked and not bad:
+            gone = LN.unseen(d, st["lens"], asked, done.get(i) or {}, {n for _, n in lost}) if list(asked) != list(st.get("zone") or []) else []       # (the parts of the step, looked at because nothing was asked for, may be more than one circle holds)
+            if gone:
+                R.warn("steps/%d/lens/look" % i, "the close-up of step %d does not show all that its look names: %s" % (i + 1, "; ".join("'%s' is not seen (%s)" % q[:2] for q in gone)),
+                       ("Zoom out (\"zoom\": %.2g)" % (0.6 * (words[i].get("zoom") or 1)) if any(q[2] for q in gone) else "Hide what stands before it (\"hide\")") + ", name the whole parts in place of single pieces, or take out of \"look\" what the step can do without.")
+            away = LN.turned_away(d, st, st["lens"], [x for x in LN.caption_order(d, look, cap) if set(LN.caption_head(cap)) & LN.vocab(d, {x}, None)] or look[:1]) if d.get("_free") else None
+            if away:
+                R.warn("steps/%d/lens" % i, "'%s' turns out of the close-up of step %d: the circle stands still, and somewhere on each round %s of it is in it" % (away[0], i + 1, "only %.0f%%" % (away[1] * 100) if away[1] >= 0.005 else "nothing"),
+                       LN.round_and_round(d, st, asked, words[i], cap, away[0], None, ext) + ". (A part that swings or slides is followed; one that turns on and on is not.)")
         fl = LN.flow_named(d, st, cap, (st.get("lens") or {}).get("marks"))
         if fl:
             R.err("steps/%d/lens" % i, "the close-up of step %d does not show what it names: %s" % (i + 1, fl[0]), fl[1])
@@ -3810,9 +3832,7 @@ def resolve(R, d, ext):
             prev = tuple(view.pop("chain", view["dir"]))
             behind = view.pop("behind", None)
             if behind:
-                who = names.get(behind[0], behind[0]).lower()
-                R.warn("steps/%d/lens" % i, "in the close-up of step %d the %s stands in front of what the caption names: only %.0f%% of it is free, from every side" % (i + 1, who, behind[2] * 100),
-                       "Write \"look\": %s in this step's lens: what stands in front is then left out. Or let the cut open '%s' (a turned shape with a \"layer\", not \"whole\")." % (json.dumps(behind[3]), behind[1]))
+                R.warn("steps/%d/lens" % i, *LN.standing_before(d, s_, L, behind, (i + 1, names.get(behind[0], behind[0]).lower()), prev, ext))
             view["caption"] = cap
             view["marks"] = L.get("marks") or LN.auto_marks(d, view, set(L["look"]), s_)
             if d.get("_free"):
@@ -4605,6 +4625,9 @@ def _validate(d):
     for old in ("openCaption", "offCaption", "offView"):
         if old in lens:
             R.err("lens/" + old, "'%s' is replaced by lens.opening and lens.off" % old, "Write \"lens\": {\"opening\": {\"step\": 1, \"caption\": \"...\"}, \"off\": {\"step\": 1, \"caption\": \"...\"}}.")
+    if isinstance(lens, dict) and "step" in lens:
+        R.err("lens/step", "which step's close-up the page opens with is said one level down", "Write \"lens\": {\"opening\": {\"step\": %s}}." % json.dumps(lens["step"]))
+        lens = {k: v for k, v in lens.items() if k != "step"}
     if check_keys(R, "lens", lens, {"opening", "off", "openCaption", "offCaption", "offView"}, set()):
         for k in ("opening", "off"):
             if k in lens and check_keys(R, "lens/" + k, lens[k], {"step", "caption"}, set()):
@@ -4787,6 +4810,7 @@ def _validate(d):
         R.notes.append("left apart on purpose: %s (%s)" % (SO.label(L[0]) if len(L) == 1 else "%d pieces of part '%s'" % (len(L), pid), why))
     if "_free" in out and not R.errors:
         JT.contacts(R, out, ext_t)
+        JT.webbed(R, out, OL.Frame(out))
     for i, j in shelves:
         out["parts"][i]["shapes"][j].pop("_shelves")
     if mech and not R.errors:
@@ -4802,6 +4826,8 @@ def _validate(d):
         BL.strikes(R, out, bare, ext_t)
         TF.check(R, out, C.rows)
         SO.springs(R, out, ext_t)
+    if not R.errors and BD.KNOWN:
+        BD.coarse(R, out, ext_t)
     if not R.errors:
         LK.measure(R, out)
     check_open(R, out, ext_t)
@@ -4888,6 +4914,7 @@ def _validate(d):
     if off != (0, 0) and off != (0.0, 0.0):
         out["view"]["offset"] = [off[0], off[1]]
     held = what_holds(R, C, out, ext_t, center, dist, off, free) if fill_of(scene) < FILL_WARN else None
+    DR.whirls(out, d.get("steps") or [])
     n_thumbs = TH.make(out, center, dist, off)
     out.pop("_boxy", None)
     slim = out.pop("_free", None) and slender(scene)
@@ -4915,6 +4942,8 @@ def _validate(d):
                            ". If a hand holds it (a pen, a key), \"lean\": 25 draws it slanting, longer and with more room round it; \"lean\": -25 puts its right end down. A thing that stands on the ground keeps level"))
         else:
             R.warn("view", "a long thin thing, and it goes across only %.0f%% of the stage: %s" % (slim[0] * 100, held[0]), "Keep its real length. If a hand holds it, write \"lean\": 25 (or -25): slanting it has more room. Else shorten a flow, a push arrow or the longest labels.")
+    elif fill < FILL_WARN and max(spread_of(scene, slots)) >= 0.88 and "there is no room for all" in held[0]:
+        R.warn("view", *one_way(d, scene, *spread_of(scene, slots)))
     elif fill < FILL_WARN:
         R.warn("view", "the drawing fills only %.0f%% of the stage: %s" % (fill * 100, held[0]), held[1])
     far_ = overhang(scene) if "distance" not in (d.get("view") or {}) else None

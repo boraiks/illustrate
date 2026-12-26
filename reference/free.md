@@ -23,7 +23,8 @@ Each shape is `{"type": "solid", "form": ..., "name": ..., "material": ...}` wit
 | `turned` | `at`, `profile` [[r, way], ...]; `curved`; drilled `holes` | barrels, knobs, cones, bells, bottles, rollers |
 | `rod` | `from`, `to`, `radius` or [at from, at to]; `bore` | pins, shafts, screws, straight pipes |
 | `tube` | `path` of points, `radius`; `bore`, `bend` | wires, hoses, bent rods, cords, threads |
-| `belt` | `around` [{at, radius, on}, ...], `width` | belts and chains round wheels |
+| `belt` | `around` [{at, radius, on}, ...], `width` | a smooth belt round wheels |
+| `chain` | `around` [names of `gear` solids] | a chain with links, on their teeth |
 | `lens` | `at`, `radius`, `edge`, `front`, `back` (how far each face bulges) | lenses; below 0 a face is hollow |
 | `iris` | `at`, `radius`, `opening`, `blades` | the overlapping blades that narrow a lens |
 | `spring` | `from`, `to`, `radius`, `turns`, `wire`; `ends` | coil springs, in any direction |
@@ -108,7 +109,7 @@ A part `move`s as one piece. Say how far, about what, and when:
 | it is driven by | write in its `move` | the build |
 |---|---|---|
 | **teeth** | `{"meshes": "great"}`, the part whose wheel touches one of its own | takes speed and direction from the teeth, sets them into the gaps; says where to put a wheel that does not meet |
-| **a belt or a chain** | `{"belt": "drive-belt"}`, the solid | takes the speed from the radii |
+| **a belt or a chain** | `{"belt": "drive-belt"}`, the solid | takes the speed from the radii or teeth |
 | **another wheel, not shown how** | `{"follows": "minute", "ratio": 0.0833}`; if they do not touch, add `"source": "hidden gears"` | turns it so many times as fast, below 0 the other way; about the same line, or its own `hinge` |
 | **a rack; a drum with a cord** | `{"follows": "rack", "radius": 2, "hinge": {...}}`; `{"follows": "drum", "slide": [0, -4, 0]}` | rolls the wheel along; lets it down 4 for each turn |
 | **a crank through a rod** | `{"pinned": "con-rod", "slide": [0, 1, 0]}`, or `"hinge"` for a rocker | keeps the rod's length, and moves the piston or the rocker to its end |
@@ -138,6 +139,7 @@ A part `move`s as one piece. Say how far, about what, and when:
 - **A follower** is written where it lies when nothing lifts it (a pawl in a gap). Pins that ride a key are a part each, `{"rests": "blade", "slide": [0, 3, 0]}`; each driver pin rests on its key pin, each spring has its end on a driver. A part turned out of the way carries nothing: the follower stays.
 - **A thread, a cord, a wire that follows**: a `tube` with points on moving parts: `"path": [[7, 17, 0], {"at": [-10, 12, 4], "on": "lever"}, {"at": [-9, 4, 0], "on": "needle"}, [-9, 0, 0]]`. It may grow longer.
 - **A belt**: `{"form": "belt", "name": "drive-belt", "toward": "right", "width": 0.5, "around": [{"at": [15, 2, -1], "radius": 0.6, "on": "motor-shaft"}, {"at": [15, 11, 0], "radius": 1.6, "on": "upper-shaft"}]}`, the driving wheel first.
+- **A chain** (bicycle, motorcycle, hoist) names its toothed wheels, the driving one first, radii as the teeth: `{"form": "chain", "name": "chain", "around": ["chainring", "sprocket"], "material": "shaft-dark"}` in a part without `move`; the sprocket's part has `{"belt": "chain"}`. A tensioner outside it: `{"gear": "idler", "outside": true}`, in its place in the order.
 - A wheel that `turns` and drives a rod, a follower, a comb or a step makes whole turns in a round.
 
 ### What glows, browns or melts
@@ -192,7 +194,8 @@ A few large bare solids look like a toy; 40 to 100 pieces, most from a `repeat`,
 
 - Up to seven labels, one for each part that does something, about seven words after its name. Leave out `slot` and `anchors`: the build finds a point the reader sees. Pieces that need only a name go under `names`, by part and `shape` (or `anchors`, not both). Where there is no room for all labels, the last becomes a name.
 - Give each step a `zone` (its one or two parts) and a close-up with only a caption: `"lens": {"caption": "The mirror on its hinge"}`. **The caption begins with the name of a part or shape it shows**; all that it names stays in the circle, what stands before it is left out.
-- For one piece, name the shape: `"lens": {"look": ["hinge-pin"], "caption": "The pin it turns on"}`.
+- For one piece, name the shape: `"lens": {"look": ["hinge-pin"], "caption": "The pin it turns on"}`. Of several the one that the caption names first is framed; the build says which others the circle misses (`"zoom": 0.6` shows more round it).
+- The circle follows what swings or slides. It **stands still for what `turns`** on and on: look at the middle of the round, or zoom out until all of it is in.
 
 ### In this order
 

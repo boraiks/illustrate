@@ -243,7 +243,8 @@ def fleshed(R, d, rows):
         elif not isinstance(t, dict) or len(t) != 1 or not set(t) <= {"from", "to"} or not rows.get(next(iter(t.values())) if isinstance(next(iter(t.values())), str) else None):
             R.err(path + "/flesh", "the outside of a limb is tied to the bone that turns, and to that one alone", "\"tied\": {\"to\": part}, one of: %s. The other end stays with the bone that stands still." % (", ".join(k for k, v in rows.items() if v) or "none moves here yet; give one bone its `move`"))
         elif sum(1 for e in each(rows[next(iter(t.values()))] if isinstance(rows[next(iter(t.values()))], dict) else {"each": rows[next(iter(t.values()))][1]}) if e.get("turn")) != 1:
-            R.err(path + "/flesh", "a limb with `flesh` bends about one hinge, and '%s' has not just one `swing`" % next(iter(t.values())), "Tie it to the bone next to the one that stands still.")
+            R.err(path + "/flesh", "a limb with `flesh` bends about one hinge in one swing, and '%s' has not just one `swing`" % next(iter(t.values())),
+                  "A joint that goes both ways from its rest (a foot, a wrist) is drawn at one end of its way and given one swing over the whole of it, with a `when` that begins at the resting place (0.3, not 0) and a slider stop there: \"stops\": [[\"Down\", 0.3], [\"Flat\", 0.5], [\"Up\", 0.8]], \"opens\": \"Flat\". Else tie the limb to the bone next to the one that stands still.")
         elif "clip" not in sh:
             R.err(path + "/flesh", "skin that is not cut open hides the whole joint", "Give it the same `cut` as the bones: \"cut\": \"front\".")
         elif had:
@@ -261,6 +262,53 @@ def fleshed(R, d, rows):
             sh["_girth"] = girth(d, sh)
             continue
         sh.pop("flesh")
+
+
+CREASE, WEB = 1.6, 4.2      # how far out the crease of the bend may lie, in the limb's own radius there: further the skin tears, much further it is a web from end to end
+
+
+def webbed(R, d, F):
+    """can the skin follow its limb wherever the joint goes? The page lays its rings round the crease on the inside of the bend, and finds
+    that crease along the line which halves the angle of the path beside the hinge (body.js, Flesh). When the path turns elsewhere, a
+    heel's height below the hinge, that line runs along inside the limb and the skin is stretched from one end to the other"""
+    import moves as MV
+    unit = lambda v: (lambda n: tuple(x / n for x in v))(math.sqrt(sum(x * x for x in v)) or 1.0)
+    less = lambda a, b: tuple(x - y for x, y in zip(a, b))
+    dot = lambda a, b: sum(x * y for x, y in zip(a, b))
+    cross = lambda a, b: (a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0])
+    for path, _, sh in shapes(d):
+        mv = next((p["move"] for p in d["parts"] if p["id"] == sh["tied"].get("to") and isinstance(p.get("move"), dict)), None) if sh.get("flesh") and sh.get("tied") else None
+        e = next((q for q in mv.get("each", [mv]) if q.get("turn") and q.get("line")), None) if mv else None
+        if not e:
+            continue
+        top = max(sh["radii"] + (sh.get("deeps") or []))
+        C, (O, X) = SF.along(F, sh, top / 6), e["line"]
+        X, n = unit(X), len(C) - 1
+        off = lambda q: (lambda v: math.sqrt(max(0.0, dot(v, v) - dot(v, X) ** 2)))(less(q[0], O))
+        k = max(2, min(n - 2, min(range(n + 1), key=lambda i: off(C[i]))))
+        upper, lower = SF.distance(C[:k + 1])[0], SF.distance(C[k:])[0]
+        T = clock(d, mv)[1]
+        gone = [q[1] for q in T or e.get("when") or [[0, 0], [1, 1]]]
+        worst = (0.0, 0.0)
+        for i in range(9):
+            v = min(gone) + (max(gone) - min(gone)) * i / 8
+            P = MV.free_pose({"line": e["line"], "turn": e["turn"]}, v)
+            up, down = unit(less(C[k - 2][0], C[k][0])), MV.at((P[0], (0.0, 0.0, 0.0)), unit(less(C[k + 2][0], C[k][0])))
+            bent = math.pi - math.acos(max(-1.0, min(1.0, dot(up, down))))
+            b = tuple(x + y for x, y in zip(up, down)) if bent >= 0.03 else cross(X, down)
+            b = unit(less(b, tuple(dot(b, X) * x for x in X)))
+            far = next((6 * top * j / 60 for j in range(60, 0, -1) for q in [tuple(O[m] + b[m] * 6 * top * j / 60 for m in range(3))] if min(upper(q), lower(MV.back(P, q))) <= 0), 0.0)
+            worst = max(worst, (far * math.cos(bent / 2) / C[k][1], v))
+        if worst[0] <= CREASE:
+            continue
+        Q = [F.point(q) for q in sh["path"]]
+        Q = [loc(q) for q in Q]
+        turns = [math.degrees(math.acos(max(-1.0, min(1.0, dot(unit(less(b, a)), unit(less(c, b))))))) for a, b, c in zip(Q, Q[1:], Q[2:])]
+        m = max(range(len(turns)), key=lambda i: turns[i])
+        at = "stands as it is written" if worst[1] <= 0.02 else "has gone all the way" if worst[1] >= 0.98 else "has gone %.2g of its way" % worst[1]
+        (R.err if worst[0] > WEB else R.warn)(path + "/path", "the skin '%s' cannot follow this path when the joint %s: it %s. The path turns by %.0f degrees at its point %d, away from the hinge" % (
+            sh["name"], at, "becomes a straight web across the inside of the bend, from one end of the limb to the other" if worst[0] > WEB else "tears or folds on the inside of the bend", turns[m], m + 2),
+            "Let the path make its turn beside the hinge: one point at the height of the hinge, or two close to it, and the next one already on its way to the other end. What reaches further out there (a heel, an elbow's point) needs no point of the path: it pushes the skin out by itself.")
 
 
 def girth(d, sh):
@@ -290,6 +338,23 @@ def girth(d, sh):
                     for k in (s, s + 1):
                         more[k] = max(more[k], min(want, 1.6))
     return [[round(x * w, 4) for x in v] for v, w in zip(R, more)]
+
+
+def pushed(d, F, pts):
+    """where the skin of a limb with `flesh` reaches as its joint turns: whatever lies in the limb carries it along on its outside, as thick
+    as skin and fat are. pts: points of the drawing with their parts, wherever these go"""
+    sh, home = next(((sh, p["id"]) for _, p, sh in shapes(d) if sh.get("flesh")), (None, None))
+    if not sh or not isinstance(sh["flesh"], dict):
+        return []
+    coat = sh["flesh"]["skin"] + sh["flesh"]["fat"]
+    a, b = [loc(F.point(q)) for q in sh["path"][:2]]        # (beyond the flat end there is no skin)
+    way = tuple((b[k] - a[k]) / (math.dist(a, b) or 1.0) for k in range(3))
+    cells = {}
+    for q in pts:
+        if q[3] != home and sum((q[k] - a[k]) * way[k] for k in range(3)) > 0:
+            cells.setdefault(tuple(int(q[k] / (0.4 * coat) // 1) for k in range(3)), q)
+    turn = [(coat * math.cos(math.pi * i / 4), coat * math.sin(math.pi * i / 4)) for i in range(8)]
+    return [(q[0] + x, q[1] + y, q[2], home) for q in cells.values() for x, y in turn]
 
 
 def widest(sh):
