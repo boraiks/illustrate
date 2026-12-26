@@ -13,8 +13,10 @@ pictures or most of its shapes are left. Standard library only.
 """
 import json
 import math
+import os
 import pathlib
 import re
+import shutil
 import sys
 
 HERE = pathlib.Path(__file__).resolve().parent
@@ -161,8 +163,20 @@ TABLES = ["top", "meta", "cut", "material", "spool", "motion", "drive", "q-table
           "step", "step-flow", "mark-turn", "mark-push", "lens-look", "lens-top", "box", "box-wide", "frame-strip", "frame-row", "source", "book-scene", "book-note", "solid", "fact"]
 
 
+def python(windows=os.name == "nt", which=shutil.which):
+    """what starts Python 3 on this computer"""
+    names = ("py", "python", "python3") if windows else ("python3", "python")
+    return next((n for n in names if which(n)), names[0])
+
+
+def with_python(t, py=python()):
+    """the commands in a text with this computer's own name for Python"""
+    return re.sub(r"\b(?:py|python3|python) (?=scripts/\w+\.py)", py + " ", t.replace(" (`python3` elsewhere)", ""))
+
+
 def whole(t):
     """the commands in a text with the full path of the scripts, so that they work from any folder"""
+    t = with_python(t)
     at = HERE.as_posix()
     at = '"%s/' % at if " " in at else at + "/"
     return re.sub(r"\b(py|python3|python) scripts/(\w+\.py)", lambda m: "%s %s%s%s" % (m.group(1), at, m.group(2), '"' if at[0] == '"' else ""), t)
@@ -170,7 +184,7 @@ def whole(t):
 
 def say(t):
     """print, with commands that work from where the reader stands"""
-    print(t if pathlib.Path.cwd() == ROOT else whole(t))
+    print(with_python(t) if pathlib.Path.cwd() == ROOT else whole(t))
 
 
 def load(kind):
@@ -433,6 +447,7 @@ SPARE = {"top": {"hangs", "systems", "outsideStep", "likeness", "floats"}, "meta
          "shape:blades": {"chordStep", "thicknessRatio", "mesh", "phase", "follow", "sweep"}, "shape:port": {"name", "fillet", "loose"}, "shape:gear": {"loose"}, "link-gears": {"behind"}, "shape:cylinder": {"sides", "offset", "part"}, "shape:sphere": {"offset"}, "shape:box": {"offset"},
          "flow-band": {"entry", "heat"}, "flow-path": {"spread"}, "step": {"thumb", "crank", "moment", "pan"}, "lens-look": {"marks", "section"}, "box": {"part", "anchors"}, "box-wide": {"part", "anchors"}, "fact": {"part"}, "frame-strip": {"notes"},
          "book-scene": {"fov", "fit", "zoom", "shade", "patch"}, "solid": {"patternSize", "color2"}, "drive": {"off"}, "q-lag": {"off", "snap"}, "material": {"seams", "ribs", "rivets"}, "name": {"anchors"}}
+SPARE["top"].add("credits")
 NEEDS = {"crank": {"systems", "outsideStep", "hand", "crank", "moment"}, "rooms": {"systems", "outsideStep"}, "still": {"swells", "curved"}, "free": {"anchors", "glow"}, **{k: {"likeness", "floats", "swells", "bundles", "tendon", "ends", "roll", "sheath", "tied", "anchors"} for k in ("solid-organ", "joint")}, "organ": {"swells", "curved", "likeness", "floats", "scallop", "bundles", "tendon", "ends", "roll", "hugs", "sheath"}}
 
 FEWER = {"organ": {"spool", "flow-band", "flow-part", "mark-turn", "radius-wall"}}      # tables that a kind has no use for: nothing in an organ turns
@@ -449,7 +464,7 @@ SPACE = {"top": {"space", "seen", "lean"}, "part": {"rides", "fade", "shift"}, "
 
 SPACE["shape:tube"].add("trunk")
 
-ONLY_ROUND = {"top": {"walls", "spools", "face", "hangs", "detail", "systems"}, "cut": {"layers"}, "motion": {"hand"}, "part": {"air", "detail"}, "step": {"cut", "crank", "moment", "pan", "thumb"}, "lens-look": {"marks", "section", "recipe", "from"}, "likeness": {"proportions"}, "label": {"slot"}, "glow": {"s", "r"}}      # and keys it has no use for
+ONLY_ROUND = {"top": {"walls", "spools", "face", "hangs", "detail", "systems"}, "cut": {"layers"}, "motion": {"hand"}, "part": {"air", "detail"}, "step": {"cut", "crank", "moment", "pan", "thumb"}, "lens-look": {"marks", "section", "recipe", "from"}, "label": {"slot"}, "glow": {"s", "r"}}      # and keys it has no use for
 
 
 # keys of tissue that belong to a file described round one axis
@@ -483,6 +498,8 @@ def table(key, shared=(), crank=True, kind=None, uses=()):
     rows = [r for r in rows if not (kind and key == "top" and r[0] in ("floats", "likeness") and kind not in ("still", *ORGANS))]
     if kind and kind not in XYZ:
         rows = [(r[0], re.sub(r" \(32 with `space`\)|; with `space` also a list of up to 6", "", r[1]), r[2], re.sub(r"; with `space` leave s and r out: `hot-wire` glows wherever it is" + ("" if kind == "still" else r"|; only with a control \(`motion.drive`\)") + "|; with `space` also a part: its swing in degrees", "", r[3])) for r in rows]
+    if key == "likeness":        # (the table of measures knows the body alone, and only its kinds are asked for proportions)
+        rows = [r for r in rows if not (kind == "free" and r[0] in ("proportions", "structure"))]
     spare = [r[0] for r in rows if (r[0] in SPARE.get(key, ()) or kind == "free" and key == "motion" and r[0] in ("drive", "running", "events")) and r[0] not in uses and r[0] not in NEEDS.get(kind, ())] if kind else []
     rows = [r for r in rows if r[0] not in spare and not (kind and r[0] in PLAIN.get(key, ()))]
     also = [r[0] for r in rows if r in shared]
@@ -573,6 +590,32 @@ WORD_TABLES = ["box", "box-wide", "frame-strip", "frame-row", "source", "book-sc
 FLESH_TABLES = ["top", "meta", "cut", "cut-box", "motion", "position", "gauge", "drive", "q-clock", "q-table", "part", "move-free", "shape:body", "body-limb", "body-hollow", "body-inlay", "shape:units", "shape:vessels", "shape:folds", "shape:tube", "sheath", "flow-path", "label", "name", "step", "step-flow", "mark-push", "lens-look", "lens-top", "likeness"]
 # the same in fewer words, for the guide of an organ or a joint: what is said there of machines, or was said above
 SHORTER = {
+    "where the reader stands. Choose the side on which a cut corner lies open; front looks nearly straight at it; 50 is that far round to the right, below 0 to the left": "where the reader stands: the side on which a cut corner lies open; front is nearly straight at it, 50 that far round to the right, below 0 to the left",
+    "the two side boxes, each a neighbouring topic; may be left out only with \"facts\": \"offline\", and the page is then incomplete": "two neighbouring topics; left out only with \"facts\": \"offline\", the page then incomplete",
+    "the card under the first box: fun facts, or useful ones; \"offline\" only when there is truly no web access": "the card under the first box: fun or useful; \"offline\" only with truly no web access",
+    "labels with leaders: one for every part that does something in a step": "one for every part that does something in a step",
+    "small labels: bare names for further parts, most wanted first; placed in free room only, the last left out first": "bare names for further parts, most wanted first; where there is room, the last left out first",
+    "a clock called play that goes round from 0 to 1; the `when` of a move and the `play` of a step follow it": "the clock play, round from 0 to 1; a move's `when` and a step's `play` follow it",
+    "Names alone are spread evenly along the first way out of the part that moves; moments of the clock play, rising, are for several motions in a row": "Names alone are spread evenly along the moving part's first way out; rising moments of the clock play are for several motions in a row",
+    "moments from 0 to 1 of the clock (or of `by`), and where the part is then: 0 at rest, 1 moved, never beyond. A third member says how it gets there: \"faster\" (speeds up), \"slower\" (comes to a stop), \"soft\"; else evenly": "moments 0 to 1 of the clock (or of `by`), and where the part is then: 0 at rest, 1 moved, never beyond. A third member says how it gets there: \"faster\", \"slower\" (to a stop), \"soft\"; else evenly",
+    "goes round and round about the hinge, without a jump; a motion of its own, beside others in a list": "round and round about the hinge; a motion of its own, beside others in a list",
+    "lies on its outline and is pushed along `slide`, or by `swing` about the hinge, as far as that at most": "lies on its outline and is pushed along `slide` or about the hinge by `swing`, that far at most",
+    "what its outside is blended from: one for each chamber or lobe that shows": "its outside: one for each chamber or lobe that shows",
+    "what is hollow in it. Wall is what the hollows leave, so two of them side by side share one": "its rooms. Wall is what they leave, so two side by side share one",
+    "cut: flat, as a vessel cut across; let the hollow run a little past it and it is open": "cut: flat, and open where a hollow runs a little past it",
+    "the hollow is then a shape of that name, for labels, `folds` and close-ups": "a shape of that name, for labels, `folds`, close-ups",
+    "the inlay is then a shape of that name, for labels and close-ups": "a shape of that name, for labels, close-ups",
+    "its shape; they may run on into another hollow (a way through) or out of the body (an opening)": "they may run into another hollow (a way through) or out of the body (an opening)",
+    "little tangles of a vessel; tubes that wind, run down and come back; bunches of bubbles; fields with a dot; balls; fine lines side by side through a layer from its outer side in": "see Small things in number",
+    "the tissue in which they lie: the wall of a body without its hollows and inlays, or one inlay": "the wall of a body without its hollows and inlays, or one inlay",
+    "under the thumbnail; with six steps beside a strip or a row only one short word fits (about 8 letters)": "with six steps beside a strip or a row one short word (about 8 letters)",
+    "what one knows the real thing by; the build refuses the page when one of them cannot be seen on the opening page": "what one knows it by; one that the opening page does not show is refused",
+    " (amber, for oil that stands in a sump or a tray and is drawn as a plate), `hot-wire`. `hot-wire` is a heating element: it glows red, then orange and yellow, with a haze, as `motion.glow.by` rises, wherever it is, in the drawing and in the lens.": " (amber, standing in a tray, as a plate), `hot-wire` (a heating element: glows as `motion.glow.by` rises).",
+    "`plastic-clear` are truly transparent, tinted, brighter at the rim; what is inside shows through them and they hide nothing in a close-up": "`plastic-clear` hide nothing that is inside, in a close-up too",
+    "the magnifier on the opening page and while off": "the magnifier on the opening page",
+    "usually only a caption: the build chooses the view": "usually only a caption",
+    "the plain, correct name, capital first, no punctuation, no codes; needed for a piece": "plain and correct, capital first, no punctuation, no codes; needed for a piece",
+    "in a hollow they are cords of muscle that wander and tie together, 3 to 60": "in a hollow, 3 to 60 cords of muscle that wander and tie together",
     "only for a thing that really is apart (a lid shown lifted off); everything else must touch the machine": "only for a thing that really is apart; all else must touch",
     "upright: the axis stands up and s is the height from the base (a blender, a kettle); horizontal: the axis lies left to right": "leave it out: the build goes by the shape",
     "with \"space\": boxes of space taken away from the solids that name them, in place of layers": "boxes of space taken away from all that names them",
@@ -700,6 +743,10 @@ def find(title):
                                                                    " It stands up, and the starter lies: write \"orientation\": \"upright\" (guide, A slender machine that stands)." if up else "", k))
         if k not in ORGANS:
             say("This kind is for %s. If yours is built otherwise, or its parts hang on levers and hinges, begin from `free`, which takes any solids." % KINDS[k][0].split(": ")[0])
+        else:
+            import measures
+            known = measures.called(title)
+            say("\nMeasures from published studies (py scripts/measures.py %s prints them again):\n%s" % (known, measures.listed(known)) if known else "\nThe table of measures (py scripts/measures.py) has nothing on it: take its sizes from a page you have read, and name that page.")
         library(title)
         return 0
     if idea(title)[0]:

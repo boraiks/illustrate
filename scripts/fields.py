@@ -42,6 +42,7 @@ SECTIONS = [
   ("lens", "object", "step 1 for both", "the magnifier on the opening page and while off"),
   ("boxes", "list of 2", "required", "the two side boxes, each a neighbouring topic; may be left out only with \"facts\": \"offline\", and the page is then incomplete"),
   ("facts", "list of 1 to 3, or \"offline\"", "required", "the card under the first box: fun facts, or useful ones; \"offline\" only when there is truly no web access"),
+  ("credits", "list of 1 to 8", "none", "whose work something was taken from and under which licence; the page lists them at the end of its Sources"),
  ], '{"format": "illustrate/1", "meta": {...}, "parts": [...], "motion": {...}, "labels": [...], "steps": [...]}'),
  ("meta", "meta", [
   ("title", "text, up to 6 words", "required", "set large on one line; a long title takes label slots away"),
@@ -365,16 +366,18 @@ SECTIONS = [
  ], '{"to": ["side-pillar", "middle-pillar"], "count": 8, "width": 0.07}'),
  ("likeness", "likeness", [
   ("knownBy", "list of 3 to 8 part ids or shape names", "required", "what one knows the real thing by; the build refuses the page when one of them cannot be seen on the opening page"),
-  ("proportions", "list of 1 to 5", "required; with `space` not", "measures of the drawing beside those of the real thing"),
+  ("proportions", "list of 1 to 5", "required", "measures of the drawing beside those of the real thing"),
   ("size", "[x, y, z]", "none", "with `space`: how wide, high and deep the real thing is, in any unit; the build compares the shares"),
   ("of", "part or shape", "the whole drawing", "with `size`: the piece that is so large, as an organ's body without its vessels"),
+  ("structure", "one of those `py scripts/measures.py` lists", "from the title", "what is drawn, for the table of measures"),
  ], '{"knownBy": ["cornea", "iris", "lens"], "proportions": [{...}]}'),
  ("proportion", "likeness.proportions[]", [
-  ("what", "text", "required", "in words: the lens across, by the length of the eye"),
-  ("of", "[part or shape, \"length\", \"across\", \"long\", \"broad\" or \"wall\"]", "required", "what is measured in the drawing: `length` along s, `across` twice the largest radius, `long` the greatest measure in any direction, `broad` the greatest square to that, `wall` how thick the wall round a body's hollow is"),
+  ("measure", "[size, by size]", "none", "two sizes from the table of measures (`py scripts/measures.py knee`), in place of `what`, `is` and `source`"),
+  ("what", "text", "required without `measure`", "in words: the lens across, by the length of the eye"),
+  ("of", "[part or shape, \"length\", \"across\", \"long\", \"broad\" or \"wall\"]", "required", "what is measured in the drawing; with `space` also \"wide\", \"high\", \"deep\" (along x, y, z) or a place [x, y, z] in a limb (how thick it is there): `length` along s, `across` twice the largest radius, `long` the greatest measure in any direction, `broad` the greatest square to that, `wall` how thick the wall round a body's hollow is"),
   ("to", "the same", "required", "what it is measured by"),
-  ("is", "[low, high], each 0.001..1000", "required", "what the share is in the real thing"),
-  ("source", "source", "required", "the page that gives the measures, with its words. The page itself does not show it"),
+  ("is", "[low, high], each 0.001..1000", "required without `measure`", "what the share is in the real thing"),
+  ("source", "source", "required without `measure`", "the page that gives the measures, with its words"),
  ], '{"what": "the lens across, by the length of the eye", "of": ["lens", "across"], "to": ["sclera", "length"], "is": [0.36, 0.44], "source": {...}}'),
  ("shape:housing", "shape: housing (a hollow body with a floor)", [
   ("type", "\"housing\"", "required", ""),
@@ -725,6 +728,12 @@ SECTIONS = [
  ], '{"caption": "**Snap!** It flips the other way.", "change": {"disc": {"bend": 1, "hot": 1}}, "step": 6}'),
  ("frame-row", "boxes[].frames[] of a row", [("caption", "up to 12 words, 3 lines", "required", "may open with **Name:**"), ("items", "list of props", "required", "one of the kinds"), ("notes", "1 or 2 captions in the picture", "none", "")],
   '{"caption": "**Turboprop:** its turbine turns a propeller.", "items": [{"prop": "turboprop"}]}'),
+ ("credit", "credits[]", [
+  ("name", "text", "required", "the work and who made it"),
+  ("url", "https address", "required", "where it stands"),
+  ("licence", "text", "required", "the licence's name"),
+  ("what", "text", "required", "what was taken from it, without a full stop"),
+ ], '{"name": "Open Bone Library", "url": "https://example.org/bones", "licence": "CC BY 4.0", "what": "The outline of the kneecap"}'),
  ("source", "a source", [("name", "text", "required", "site and page"), ("url", "https address", "required", ""), ("quote", "text, or a list of separate excerpts; up to 80 words in all", "required", "the words on that page that support yours, each one unbroken stretch (no ellipsis joins)")], '{"name": "Wikipedia, Heat gun", "url": "https://en.wikipedia.org/wiki/Heat_gun", "quote": "A heat gun is a device used to emit a stream of hot air"}'),
  ("book-scene", "a book picture (pen and wash, on bare paper)", [
   ("items", "list of props", "required", "one thing, or a tight group; no setting: nothing stands behind it"), ("height", "60..150 px", "the largest that fits, up to 108 in a box, 112 on the card", "leave it out unless something else must fit; the width is the box's own: 214 or 242 px"),

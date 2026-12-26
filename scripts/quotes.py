@@ -4,6 +4,7 @@
     py scripts/quotes.py "https://en.wikipedia.org/wiki/Kettle"                 what it is about: its first sentences and those with a surprise
     py scripts/quotes.py "https://en.wikipedia.org/wiki/Kettle" --all           the whole text of that page
     py scripts/quotes.py subject.json                                           look up every source and find its quote there
+    py scripts/quotes.py reference/measures.json                                the same for the table of measures of the human body
 
 It reads the page itself, not a summary of it. A page that cannot be reached is reported as NOT CHECKED and is no error; a
 quote that is not on its page is one (exit code 1). Standard library only.
@@ -14,13 +15,14 @@ import json
 import pathlib
 import re
 import sys
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
 
-SKIP = {"script", "style", "noscript", "template", "svg", "math", "head"}
+SKIP = {"script", "style", "noscript", "template", "svg", "math", "head", "journal-meta", "ref-list", "tex-math"}
 VOID = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track", "wbr"}
-BLOCK = {"p", "div", "li", "ul", "ol", "dl", "dt", "dd", "br", "tr", "td", "th", "table", "section", "article", "blockquote", "figcaption", "h1", "h2", "h3", "h4", "h5", "h6"}
+BLOCK = {"p", "div", "li", "ul", "ol", "dl", "dt", "dd", "br", "tr", "td", "th", "table", "section", "article", "blockquote", "figcaption", "h1", "h2", "h3", "h4", "h5", "h6", "title", "article-title", "abstracttext"}
 MOST = 8_000_000
 
 
@@ -78,19 +80,31 @@ def wikitext(t):
     return tidy(re.sub(r"'{2,}|<[^>]+>", "", t))
 
 
+def door(url):
+    """where a program is meant to read an article of PubMed or PubMed Central: the library's own service for programs, which gives the
+    same text. (An article that is not free to read comes as its abstract.) Any other address stands as it is"""
+    m = re.match(r"https?://(?:pmc\.ncbi\.nlm\.nih\.gov|www\.ncbi\.nlm\.nih\.gov/pmc)/articles/PMC(\d+)/?$", url)
+    n = m or re.match(r"https?://pubmed\.ncbi\.nlm\.nih\.gov/(\d+)/?$", url)
+    if not n:
+        return url
+    time.sleep(0.4)         # (it asks for no more than three a second)
+    return "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/efetch.fcgi?db=%s&retmode=xml&id=%s" % ("pmc" if m else "pubmed", n.group(1))
+
+
 def fetch(url):
     """the text of a page; raises OSError or ValueError when it cannot be had"""
+    url = door(url)
     parts = urllib.parse.urlsplit(url)
     if parts.scheme not in ("http", "https"):
         raise ValueError("not a web address")
     url = urllib.parse.urlunsplit((parts.scheme, parts.netloc.encode("idna").decode(), urllib.parse.quote(parts.path, safe="/%:@!$&'()*+,;=~-._"), urllib.parse.quote(parts.query, safe="/%:@!$&'()*+,;=~-._?"), ""))
-    q = urllib.request.Request(url, headers={"User-Agent": "illustrate-quotes/1.0", "Accept": "text/html,text/plain;q=0.9"})
+    q = urllib.request.Request(url, headers={"User-Agent": "illustrate-quotes/1.0", "Accept": "text/html,text/plain;q=0.9,text/xml;q=0.8"})
     with urllib.request.urlopen(q, timeout=20) as r:
         kind, data = r.headers.get_content_type(), r.read(MOST)
         text = data.decode(r.headers.get_content_charset() or "utf-8", "replace")
-    if kind not in ("text/html", "application/xhtml+xml", "text/plain", "text/x-wiki"):
+    if kind not in ("text/html", "application/xhtml+xml", "text/plain", "text/x-wiki", "text/xml", "application/xml"):
         raise ValueError("it is a %s, which cannot be read here" % kind)
-    return wikitext(text) if kind == "text/x-wiki" or "action=raw" in url else seen(text) if "html" in kind else tidy(text)
+    return wikitext(text) if kind == "text/x-wiki" or "action=raw" in url else seen(text) if "html" in kind or "xml" in kind else tidy(text)
 
 
 def same(t):
@@ -125,6 +139,11 @@ def on_page(quote, text):
 
 
 def sources(d):
+    if isinstance(d.get("structures"), dict):       # the table of measures: many quotes, each by the short name of its source
+        for k, t in d["structures"].items():
+            for m in t["measures"]:
+                for f in m["from"]:
+                    yield "%s, %s" % (k, m["name"]), dict(d["sources"][f["source"]], quote=f["quote"])
     for i, b in enumerate(d.get("boxes") or []):
         for j, s in enumerate(b.get("sources") or []) if isinstance(b, dict) else []:
             yield "boxes/%d/sources/%d" % (i, j), s

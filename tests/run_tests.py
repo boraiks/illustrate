@@ -1406,6 +1406,12 @@ def forms_tests():
     d = {"parts": [{"id": "wheel", "name": "Drive wheel", "shapes": [{"type": "solid", "name": "rim"}]}, {"id": "knob", "name": "Crank knob", "shapes": [{"type": "solid", "name": "grip"}]}]}
     say(LN.not_there(d, "The knob on its wheel", {"keys": {"grip": 300}}) == [("wheel", "wheel")] and not LN.not_there(d, "The knob on its wheel", {"keys": {"grip": 300, "rim#cap": 40}}), "what a caption names and its circle lacks is noticed")
     say("spiral" in start.free_guide() and str(start.HERE.as_posix()) in start.whole("py scripts/look.py x.html"), "a guide's commands name the scripts by their full path")
+    has = lambda *names: lambda n: n if n in names else None
+    say([start.python(True, has("py", "python")), start.python(True, has("python")), start.python(False, has("python3", "python")), start.python(False, has("python")), start.python(False, has())] == ["py", "python", "python3", "python", "python3"], "commands start with the name Python has on this computer")
+    say(start.with_python("1. `py scripts/build.py a.json` (`python3` elsewhere), then python3 scripts/look.py a.html", "python3") == "1. `python3 scripts/build.py a.json`, then python3 scripts/look.py a.html" and start.with_python("see scripts/start.py and py tests/run_tests.py", "python3") == "see scripts/start.py and py tests/run_tests.py", "and nothing else in a text is changed")
+    head = (start.ROOT / "SKILL.md").read_text(encoding="utf-8").split("---\n")[1]
+    keys = dict(l.split(": ", 1) for l in head.splitlines())
+    say(set(keys) == {"name", "description"} and keys["name"] == "illustrate" and len(keys["description"]) <= 1024 and ": " not in keys["description"] and " #" not in keys["description"], "the skill's name and description are within what every agent reads", len(keys["description"]))
     return failed
 
 
@@ -1686,7 +1692,7 @@ def main():
         n = sum(x.startswith("=") for x in names) + 40
         lines, bare = [ex.submit(one, x) for x in names[:n]], [ex.submit(build_one, (x, {"names": None})) for x in NAMED]
         ready = dict([(x[1:] + "{}", r.result()[3]) for x, r in zip(names, lines) if x.startswith("=")] + [r.result() for r in bare])
-        longer = [ex.submit(aside, (t, ready)) for t in ("outside_tests", "trunk_tests", "word_tests", "link_tests", "rod_tests", "face_tests", "height_tests", "starter_tests", "quote_tests", "name_tests", "lens_gate_tests", "window_tests", "line_tests", "through_tests", "runtime_checks", "mech_tests", "driver_tests", "turning_tests", "change_tests", "follow_tests", "steam_tests", "closeup_tests", "surround_tests", "hidden_tests", "system_tests", "still_tests", "tissue_tests", "body_tests", "free_tests", "flesh_tests", "forms_tests", "face_and_draft_tests", "position_tests", "arrow_tests", "cause_tests", "place_tests", "chain_tests", "rolling_tests")]
+        longer = [ex.submit(aside, (t, ready)) for t in ("outside_tests", "trunk_tests", "word_tests", "link_tests", "rod_tests", "face_tests", "height_tests", "starter_tests", "quote_tests", "name_tests", "lens_gate_tests", "window_tests", "line_tests", "through_tests", "runtime_checks", "mech_tests", "driver_tests", "turning_tests", "change_tests", "follow_tests", "steam_tests", "closeup_tests", "surround_tests", "hidden_tests", "system_tests", "still_tests", "tissue_tests", "body_tests", "free_tests", "flesh_tests", "forms_tests", "face_and_draft_tests", "position_tests", "arrow_tests", "cause_tests", "measure_tests", "place_tests", "chain_tests", "rolling_tests", "source_tests")]
         lines += [ex.submit(one, x) for x in names[n:]]
         for line, bad, sets, _ in (r.result() for r in lines):
             print(line, flush=True)
@@ -2987,6 +2993,76 @@ def trunk_tests():
     return failed
 
 
+def measure_tests():
+    """the table of measures of the body (reference/measures.json), and what the build says of a drawing beside it. No network: that
+    each quote stands on its page is looked up by py scripts/quotes.py reference/measures.json"""
+    import measures as MS
+    import quotes as Q
+    import start
+    failed = 0
+
+    def say(ok, text, why=""):
+        nonlocal failed
+        failed += not ok
+        print(("PASS" if ok else "FAIL") + "  measures: " + text + ("" if ok else ": %s" % (why,)))
+    T, bad = MS.table(), []
+    used = set()
+    for k, t in T["structures"].items():
+        for m in t["measures"]:
+            for f in m["from"]:
+                used.add(f["source"])
+                nums = {float(x) for x in re.findall(r"\d*\.?\d+", " ".join(f["quote"] if isinstance(f["quote"], list) else [f["quote"]]))}
+                if f["as"] not in MS.AS or not 0 < f["is"][0] <= f["is"][1] or m["unit"] not in ("mm", "degrees", "times") or f["as"] != "sd" and any(not any(abs(v * z - n) < 1e-6 for n in nums for z in (1, 0.1)) for v in f["is"]) or len(nums) < 2:
+                    bad.append((k, m["name"], f["source"]))
+        bad += [(k, a) for a in t.get("ask", []) if not set(a) <= set(MS.rows(k))]
+        bad += [(k, m["back"]) for m in t["measures"] if m.get("back", m["name"]) not in MS.rows(k)]
+        bad += [(k, "listed in %d bytes" % len(MS.listed(k).encode("utf-8")))] if len(MS.listed(k).encode("utf-8")) > 2000 else []
+    say(not bad and used == set(T["sources"]) and all(set(v) == {"name", "url", "who", "rights"} and v["url"].startswith("https://") for v in T["sources"].values()), "every range has a source, and stands in that source's words", bad or used ^ set(T["sources"]))
+    say(MS.FILE.stat().st_size <= 40000 and MS.FILE.with_name("measures-credits.md").read_text(encoding="utf-8") == MS.credits(), "the table is small, and its credits name every source", MS.FILE.stat().st_size)
+    got = list(Q.sources(T))
+    say(len(got) == sum(len(m["from"]) for t in T["structures"].values() for m in t["measures"]) and all(s["url"] and s["quote"] for _, s in got), "its quotes can be looked up like those of a subject", len(got))
+    say(Q.door("https://en.wikipedia.org/wiki/Knee") == "https://en.wikipedia.org/wiki/Knee" and "db=pmc" in Q.door("https://pmc.ncbi.nlm.nih.gov/articles/PMC6780862/") and "id=33048245" in Q.door("https://pubmed.ncbi.nlm.nih.gov/33048245/"), "an article of the medical library is read where programs may read it")
+    names = {"The knee joint": "knee", "Human heart": "heart", "How the left kidney works": "kidney", "the eye": "eye", "Artificial knee": None, "Ear thermometer": None, "Vacuum cleaner": None, "The spleen": None, "Needle eye": None}
+    say({n: MS.called(n) for n in names} == names, "a title names a structure of the table, or none", {n: MS.called(n) for n in names})
+
+    def swing(what, v, **more):
+        d = start.load("joint")
+        d["likeness"]["structure"] = what
+        next(p for p in d["parts"] if "move" in p)["move"].update(dict({"swing": v}, **more))
+        R = validate.Report()
+        MS.look(d)
+        MS.swings(R)
+        return R
+    both = {"when": [[0, 0.3], [0.3, 1], [0.6, 0], [1, 0.3]]}
+    say(not swing("knee", 140).warnings and not swing("knee", -140).warnings and not swing("finger", 100).warnings and not swing("ankle", -62, **both).warnings and not swing("ankle", 62).warnings, "a joint that goes as far as in life gets no warning")
+    w = swing("elbow", 118).warnings
+    say(len(w) == 1 and "here bending 118 degrees, in life bending 144 to 150" in w[0], "a swing is not taken for a turn about the length of the limb", w)
+    w = swing("knee", 110).warnings
+    say(len(w) == 1 and w[0].startswith("parts/") and "here bending 110 degrees, in life bending 132 to 148 (CDC" in w[0] and '"swing": 140' in w[0], "one that does not is told the range, the source and what would be true", w)
+    w = swing("ankle", -30, **both).warnings
+    say(len(w) == 1 and "toes up" in w[0] and "toes down" in w[0] and "with its rest at" in w[0], "a joint that goes both ways is held against both", w)
+    R = swing("shoulder", 90)
+    say(not R.warnings and "shoulder blade" in str(R.notes) and swing("shoulder", 220).warnings, "an arm lifted on a shoulder blade that stands still is no fault", (R.warnings, R.notes))
+
+    def told(change, kind="joint"):
+        d = start.load(kind)
+        change(d)
+        return validate.validate(d)[0]
+    pair = lambda **k: dict({"measure": ["thigh bone depth", "shin bone depth"], "of": ["upper-bone", "wide"], "to": ["lower-bone", [0, -3, 0]]}, **k)
+    of_knee = lambda *p: lambda d: d["likeness"].update(structure="knee", proportions=list(p))
+    R = told(of_knee(pair(to=["upper-bone", "high"])))
+    say(not R.errors and any("likeness/proportions/0" in w and "in life 0.98 to 1.37 (Clin Orthop Surg" in w for w in R.warnings), "two sizes of the table are compared without a source of one's own", R.errors or R.warnings)
+    for change, needle, text in ((of_knee(pair(measure=["thigh", "shin"])), "measure names two sizes of the table", "a size that the table has not is refused"),
+                                 (of_knee(pair(to=["lower-bone", [50, 0, 0]])), "no limb of 'lower-bone' runs through that place", "so is a place outside the limb"),
+                                 (of_knee({"of": ["upper-bone", "wide"], "to": ["lower-bone", "wide"]}), "required key 'source' is missing", "without a measure the source is still asked for"),
+                                 (of_knee({"measure": ["thigh bone depth", "shin bone depth"], "to": ["lower-bone", "wide"]}), "required key 'of' is missing", "a measure of nothing is told so"),
+                                 (lambda d: d["likeness"].update(structure="spine"), "the table of measures has no structure 'spine'", "a structure must be one of the table")):
+        R = told(change)
+        say(any(needle in e for e in R.errors), text, R.errors[:3])
+    say(MS.wanted({"likeness": {"knownBy": []}}) and [MS.NOW.clear(), MS.NOW.update(structure="knee"), MS.wanted({"likeness": {}})][2][0] and not [MS.NOW.update(structure="kidney"), MS.wanted({"likeness": {"of": "rind-body"}})][1], "a page of the body without a proportion is asked for one")
+    return failed
+
+
 def cause_tests():
     """a message names what is really in the way, and what it advises has been tried"""
     import body as BD
@@ -3116,7 +3192,9 @@ def cause_tests():
     say(got[3:] == [None, None], "and none of them where the drawing would hardly grow", got[3:])
     small = lambda R: [w for w in R.warnings if w.startswith("view")]
     fixture = lambda n: json.loads((HERE / "fixtures" / n).read_text(encoding="utf-8"))
-    R, out = validate.validate(fixture("ear.json"))
+    ear = fixture("ear.json")
+    ear["likeness"]["proportions"] = [{"measure": ["hammer length", "drum height"], "of": ["hammer", "high"], "to": ["drum-skin", "high"]}]
+    R, out = validate.validate(ear)
     say(out and has(small(R), "wide and low", "Its own shape is the limit, not the labels"), "an ear from its funnel to its nerve is small by its own shape", R.errors[:1] + small(R))
     fan = fixture("ceiling-fan-six-labels.json")
     R, out = validate.validate(fan)
@@ -3151,6 +3229,62 @@ def cause_tests():
     d = start.load("free")
     d["lens"] = {"step": 2}
     say(has(validate.validate(d)[0].errors, '"opening": {"step": 2}'), "the step of the opening close-up is told its place")
+    return failed
+
+
+def source_tests():
+    """what a subject file rests on reaches the page: every source, and the credits"""
+    import build
+    import quotes
+    import start
+    failed = 0
+
+    def say(ok, what, why=""):
+        nonlocal failed
+        failed += not ok
+        print(("PASS" if ok else "FAIL") + "  sources: " + what + ("" if ok else ": %s" % (why,)))
+    credit = {"name": "Open Bone Library", "url": "https://example.org/bones", "licence": "CC BY 4.0", "what": "The outline of the kneecap"}
+    load = lambda n: json.loads((ROOT / "examples" / (n + ".json")).read_text(encoding="utf-8"))
+    data = lambda page: json.loads(re.search(r'id="illustrate-data">(.*?)</script>', page, re.S).group(1))
+
+    # every example: what the file gives, looked for in the data of the finished page
+    lost, n = [], 0
+    for p in sorted((ROOT / "examples").glob("*.json")):
+        d = load(p.stem)
+        got = data(build.assemble(build.give_sources(copy.deepcopy(built(p.stem)), d)))
+        have = [s for b in got.get("boxes") or [] for s in b["sources"]] + [f["source"] for f in got["facts"]] + [s for m in got.get("measured") or [] for s in m["sources"]]
+        want = [s for _, s in quotes.sources(d) if s]
+        n += len(want)
+        lost += ["%s: %s" % (p.stem, s["name"]) for s in want if s not in have]
+    say(n > 50 and not lost, "every source of every example is in the page's data", lost[:3] or n)
+    heart = build.give_sources(copy.deepcopy(built("heart")), load("heart"))
+    say(len(heart["measured"]) == len(load("heart")["likeness"]["proportions"]) and all(m["what"] and m["sources"] for m in heart["measured"]) and "credits" not in heart, "a proportion comes with what was measured, and no credits means none")
+    got = build.give_sources({}, {"meta": {"title": "The knee joint"}, "parts": [], "likeness": {"structure": "knee", "proportions": [{"measure": ["thigh bone depth", "shin bone depth"], "of": ["a", "deep"], "to": ["b", "deep"]}]}})["measured"][0]
+    say(got["what"] == "thigh bone depth by shin bone depth" and got["sources"] and all(s["name"] and s["url"].startswith("http") and s["quote"] for s in got["sources"]), "one held against the table of measures shows the table's sources", got)
+
+    # a page without side boxes has none to show
+    d = start.load("still")
+    d.update(facts="offline")
+    d.pop("boxes", None)
+    R, out = validate.validate(d)
+    page = out and build.assemble(build.give_sources(out, d))
+    say(page and not data(page).get("boxes") and "measured" not in data(page), "a page with no side boxes still builds", R.errors[:2])
+
+    # credits: from the file, from the build, both, and never twice
+    d = load("kettle")
+    d["credits"] = [credit]
+    R, out = validate.validate(d)
+    say(out and data(build.assemble(build.give_sources(out, d)))["credits"] == [credit], "the credits of the file reach the page, once", R.errors[:2])
+    more = dict(credit, what="The groove under it")
+    say(build.give_sources({"credits": [more]}, {"credits": [credit]}, [more, credit])["credits"] == [credit, more], "and so do those that the build has")
+    for bad, says in (([], "1 to 8"), ([{k: v for k, v in credit.items() if k != "licence"}], "'licence' is missing"), ([dict(credit, url="bones")], "real http(s) address")):
+        R = validate.Report()
+        validate.check_credits(R, {"credits": bad})
+        say(any(says in e for e in R.errors), "a credit that is not whole is refused (%s)" % says, R.errors)
+
+    shell, js = [(ROOT / "assets" / "runtime" / f).read_text(encoding="utf-8") for f in ("shell.html", "sources.js")]
+    say('rel="noopener"' in js and 'target="_blank"' in js and "'Escape'" in js and re.search(r'<button id="sources"[^>]*aria-controls="sourceList"', shell), "the list opens from a button, shuts with Escape, and its links open apart")
+    say(re.search(r'</div>\s*<p id="turn">', shell), "nothing stands between the page and the note under it, which goes when the drawing is enlarged")
     return failed
 
 

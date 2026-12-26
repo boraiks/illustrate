@@ -34,6 +34,7 @@ import joint as JT  # noqa: E402
 import rotor as BL  # noqa: E402
 import through as TF  # noqa: E402
 import likeness as LK  # noqa: E402
+import measures as MS  # noqa: E402
 import start as SR  # noqa: E402
 import moves as MV  # noqa: E402
 import mech as MX  # noqa: E402
@@ -250,7 +251,7 @@ def structure(R, d):
                     kinds(x, here)
                 elif k in STR_KEYS and not isinstance(x, str) and not (k in ("wall", "text") and v.get("type") == "solid") and not (k == "kind" and isinstance(x, bool)) and not (k == "quote" and isinstance(x, list) and all(isinstance(y, str) for y in x)):
                     R.err(here, "should be text in quotes", "See reference/spec.md for this member.")
-                elif k == "of" and not (isinstance(x, str) or (isinstance(x, list) and all(isinstance(y, str) for y in x))):
+                elif k == "of" and not path.startswith("likeness/") and not (isinstance(x, str) or (isinstance(x, list) and all(isinstance(y, str) for y in x))):
                     R.err(here, "should name a quantity (or, for mul, a list of them)", "Write \"of\": \"speed\".")
                 elif k in ("look", "zone", "through") and not (isinstance(x, list) and all(isinstance(y, str) for y in x)):
                     R.err(here, "should be a list of part ids", "Write [\"fan\", \"motor\"].")
@@ -1110,6 +1111,24 @@ def check_source(R, path, s):
         R.err(path + "/quote", "the source needs a supporting quote of at least four words", "Copy the words on the source page that support the text.")
     elif n > LIMITS["quote"]:
         R.err(path + "/quote", "the quote is longer than %d words" % LIMITS["quote"], "Quote only the sentence that supports the text.")
+
+
+def check_credits(R, d):
+    """whose work the page has taken something from, under which licence; shown at the end of its Sources"""
+    if "credits" not in d:
+        return
+    if not isinstance(d["credits"], list) or not 1 <= len(d["credits"]) <= 8:
+        R.err("credits", "credits is a list of 1 to 8 entries", "Each is {\"name\": ..., \"url\": \"https://...\", \"licence\": ..., \"what\": \"what was taken\"}; without any, leave credits out.")
+        return
+    for i, c in enumerate(d["credits"]):
+        path = "credits/%d" % i
+        if not check_keys(R, path, c, {"name", "url", "licence", "what"}, {"name", "url", "licence", "what"}):
+            continue
+        for k, most in (("name", 16), ("licence", 12), ("what", 20)):
+            if k in c:
+                check_text(R, "%s/%s" % (path, k), c[k], most, name="credit's " + k)
+        if "url" in c and not (isinstance(c["url"], str) and re.match(r"^https?://[^\s/]+\.[^\s]+$", c["url"])):
+            R.err(path + "/url", "the credit needs a real http(s) address", "Give the page where the work and its licence stand.")
 
 
 # ---------------- label layout ----------------
@@ -4038,8 +4057,9 @@ def _validate(d):
     if not isinstance(d, dict):
         R.err("", "the file should hold one JSON object", "See the example in reference/spec.md.")
         return R, None
-    top = {"format", "starter", "space", "seen", "lean", "orientation", "hangs", "floats", "face", "detail", "sidePictures", "outsideStep", "systems", "likeness", "meta", "view", "walls", "cut", "materials", "spools", "motion", "parts", "flows", "labels", "names", "steps", "lens", "boxes", "facts", "axes", "links", "cycle"}
+    top = {"format", "starter", "space", "seen", "lean", "orientation", "hangs", "floats", "face", "detail", "sidePictures", "outsideStep", "systems", "likeness", "meta", "view", "walls", "cut", "materials", "spools", "motion", "parts", "flows", "labels", "names", "steps", "lens", "boxes", "facts", "credits", "axes", "links", "cycle"}
     check_keys(R, "", d, top, {"format", "meta", "parts", "labels", "steps"})
+    check_credits(R, d)
     if d.get("orientation", "horizontal") not in ("horizontal", "upright"):
         R.err("orientation", "orientation is \"horizontal\" (the default: the axis lies left to right) or \"upright\" (the axis stands up, on a base)",
               "A blender, kettle or mixer is upright; a jet engine, hair dryer or pump lies down.")
@@ -4062,6 +4082,7 @@ def _validate(d):
         return R, None
     draft = SR.still(R, d)
     d = copy.deepcopy(d)       # housings and stands become plain shapes; the author's data stays as it is
+    MS.look(d)
     if not FR.expand(R, d, check_keys):
         return R, None
     HELD[:] = R.held = R.errors

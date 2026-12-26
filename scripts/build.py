@@ -20,10 +20,11 @@ ROOT = HERE.parent
 RUNTIME = ROOT / "assets" / "runtime"
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(HERE))
+import measures  # noqa: E402
 import quotes  # noqa: E402
 import validate  # noqa: E402
 
-RUNTIME_FILES = ["base.js", "pictures-base.js", "pictures-more.js", "pictures.js", "book.js", "scenes.js", "props.js", "props-book.js", "props-states.js", "props-body.js", "routes.js", "mech.js", "body.js", "tissue.js", "inner.js", "solid.js", "player-1.js", "strips.js", "player-2.js", "player-3.js"]
+RUNTIME_FILES = ["base.js", "pictures-base.js", "pictures-more.js", "pictures.js", "book.js", "scenes.js", "props.js", "props-book.js", "props-states.js", "props-body.js", "routes.js", "mech.js", "body.js", "tissue.js", "inner.js", "solid.js", "player-1.js", "strips.js", "player-2.js", "player-3.js", "sources.js"]
 
 
 def classic_three(src):
@@ -54,6 +55,39 @@ def font_css(data):
             "src:url(data:font/woff;base64," + b64 + ") format(\"woff\");}")
 
 
+def rests_on(q):
+    """the sources of one proportion: its own, or for a `measure` those of the table, each with its words for these sizes"""
+    if isinstance(q.get("source"), dict):
+        return [q["source"]]
+    found, out = measures.right(q), []
+    for key in dict.fromkeys(found[2] if found else ()):
+        said = [f["quote"] for m in measures.named(q) for f in m["from"] if f["source"] == key]
+        words = dict.fromkeys(x for t in said for x in (t if isinstance(t, list) else [t]))
+        out.append({k: measures.table()["sources"][key][k] for k in ("name", "url")} | {"quote": list(words)})
+    return out
+
+
+def give_sources(page, data, credits=()):
+    """what the page lists under Sources. The facts and the side boxes hold their own; the proportions, which the page is
+    otherwise not given, come from the subject file as written, and so do the credits, after which stand those the build itself
+    has (in `page`, or handed over here)"""
+    k = data.get("likeness")
+    rows = k.get("proportions") if isinstance(k, dict) else None
+    if rows:
+        measures.look(data)      # which structure of the table the file is about
+    measured = [{"what": p.get("what") or " by ".join(p.get("measure") or []), "sources": rests_on(p)} for p in rows or []]
+    measured = [m for m in measured if m["sources"]]
+    named = []
+    for c in list(data.get("credits") or []) + list(page.get("credits") or []) + list(credits):
+        if c not in named:
+            named.append(c)
+    for key, got in (("measured", measured), ("credits", named)):
+        page.pop(key, None)
+        if got:
+            page[key] = got
+    return page
+
+
 def build(src_path, out_path):
     t0 = time.time()
     try:
@@ -73,7 +107,7 @@ def build(src_path, out_path):
         validate.SR.say("NOTE " + n)
     if validate.DRAFT[0]:
         validate.SR.say("NOTE built as a draft: the drawing may stand larger and nearer the middle without --draft")
-    page = assemble(resolved)   # with label slots, framing, lens views, detail and thumbnails filled in
+    page = assemble(give_sources(resolved, data))   # with label slots, framing, lens views, detail and thumbnails filled in
     out = pathlib.Path(out_path)
     out.write_text(page, encoding="utf-8", newline="\n")
     n = sum(1 for _ in quotes.sources(data))

@@ -122,7 +122,7 @@ It draws things, not ideas, and no whole people or animals. A page takes a capab
 - A site that collects finished pages, like a small encyclopedia of how things work.
 - Larger pages that hold more information about a subject.
 - Abstract ideas explained through something concrete you can see working.
-- Support for agents other than Claude Code.
+- Trying the skill in Codex and Antigravity, which it now installs into.
 - Spoken narration for the steps.
 
 ## Contributing
