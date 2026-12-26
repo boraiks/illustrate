@@ -68,6 +68,8 @@ Or let the `skills` installer put it into the project you are in (add `-a codex`
 npx skills add boraiks/illustrate
 ```
 
+Where a skill is uploaded as a ZIP, or may hold only so many files, take the ZIP from GitHub (Code, then Download ZIP): it leaves out the tests and holds about 110 files in 1.3 MB.
+
 It needs Python 3 and no packages, and Chrome or Edge for the agent to look at its own page. So far it is tested with Claude models in Claude Code only; for Codex and Antigravity it follows their documented skill format, but it has not been tried there yet.
 
 Then ask, for example:

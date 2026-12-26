@@ -2,3 +2,4 @@
 *.woff binary
 *.gif binary
 *.png binary
+tests/ export-ignore
