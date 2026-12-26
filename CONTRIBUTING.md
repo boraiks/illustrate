@@ -6,10 +6,11 @@ Thanks for wanting to add to illustrate. The aim of the project is one thing: na
 
 The project has one author so far, and these are the parts that would gain most from more hands. If one interests you, open an issue or say so on an open one, and we can talk it through before you start.
 
-- **Joints.** A knee or an elbow still looks crude when it is shut.
-- **Fewer builds per page.** A model needs 8 to 20 builds to finish a page. Finding where it gets stuck, and a message or a starter that would have saved a build, is real progress.
-- **Shapes it cannot draw yet.** Bevel gears are the first; an angle grinder would be their example.
+- **A page you know well.** If you know engines, pumps, locks or anatomy, open a page in the gallery and say what is not true about it. This needs no code and has found real mistakes.
 - **Touch screens and phones.** The slider, the transport and the turning of the drawing are barely tested there.
+- **Fewer builds per page.** A model needs 12 to 17 builds to finish a page. Finding where it gets stuck, and a message or a starter that would have saved a build, is real progress.
+- **A close-up that follows a turning part.** A close-up follows a part that swings or slides, but a pedal or a crank leaves its circle on every turn.
+- **Small labels and moving parts.** A small label can end up under the drawing when a part moves; today the author has to take the label out.
 
 ## Good things to send
 
