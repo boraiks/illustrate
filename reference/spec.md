@@ -1192,7 +1192,7 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 | `source` | 1 to 6 words | none | with turns or follows: what moves it out of sight (a second motor, the wind) |
 | `on` | true | false | with swing and when: goes on from where it stands when the round begins again |
 | `sways` | 1..12 | none | to and fro so many times a round, `swing` or `slide` to each side |
-| `meshes` | part id | none | driven by the teeth of that part's gear, crown or worm; stands alone |
+| `meshes` | part id, or two | none | driven by the teeth of that part's wheel or worm; stands alone. Two, [sun, ring]: of the part that carries the wheels between them |
 | `belt` | name of a belt or a chain | none | driven by that belt or chain; stands alone |
 | `follows` | part id | none | turns with it, `ratio` times as fast; `radius` when that part is a rack; `slide` so far for each of its turns |
 | `ratio` | number | 1 | with follows; below 0 the other way round |
@@ -1906,6 +1906,7 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 | `hugs` | true | false | a flat limb bends round the body it lies on |
 | `tied` | {from, to, bend} | none | with `space`: the moving parts that hold the first and the last point of a limb. Of two points it stays straight; of more it bends where it passes the hinge. bend: the stretch that bends, two shares of its length |
 | `flesh` | true, or {skin, fat}: how thick | none | with `space`: the outside of a limb round its joint, open inside; `tied` to the bone that moves, `cut` like the bones |
+| `trunk` | {joint, middle, ends, front} | none | with `flesh`: the body beside a hip or a shoulder. middle: right, left or away; ends: how far from the hinge it is cut, toward the middle and above or below; front: the way it faces, reader, away, right or left |
 | `swells` | {by, radius, bore} | none | of a limb: its second radius list, and its second bore list if it is hollow, as the quantity goes to 1; vessels and folds go along |
 | `sheath` | object | none | a hollow coat round a limb |
 | `segments` | 8..360 | about 6 per point |  |
@@ -3286,6 +3287,62 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 
 ```json
 {"type": "solid", "form": "crown", "name": "big-wheel", "at": [0, 6, 0], "teeth": 40, "radius": 4, "depth": 0.4, "bore": 3.3, "both": true, "material": "steel"}
+```
+
+### solid: ring (a ring with teeth on its inside)
+
+| key | type and range | default | meaning |
+|---|---|---|---|
+| `type` | "solid" | required |  |
+| `form` | "ring" | required |  |
+| `name` | text | partid-N |  |
+| `at` | [x, y, z] | required | its middle |
+| `teeth` | 14..200 | required |  |
+| `radius` | number | required | to the middle of the teeth. A `gear` runs in it, its middle this radius less its own away; it may lean up to 20 degrees |
+| `tooth` | number | by the teeth | how high a tooth is |
+| `depth` | number | required | how thick the ring is |
+| `rim` | number | by the teeth | radius of its outside |
+| `toward` | right, left, up, down, front, back or [x, y, z] | by its form | which way its depth, axis or lens points |
+| `spin` | degrees | 0 | turned about `toward`, anticlockwise as seen with it pointing at you |
+| `cut` | a box of cut.boxes | none | cut where that box is taken away |
+| `with` | a box of cut.boxes | none | taken away whole if that box reaches it; of a `repeat` only the copies it reaches |
+| `material` | material or role | required |  |
+| `repeat` | {count, step} or {count, round, about, angle}, or a list of two; or {scatter, in, round, seed, tumbled} | none | in a row, in a ring round a line through `about`, or `scatter` of them strewn in a room of the size `in` [x, y, z] round the first, `round` when that room is, `tumbled` each its own way |
+| `mirror` | "x", "y" or "z" | none | the same again on the other side of 0 |
+| `loose` | a reason in words | none | only for what really lies apart |
+| `pluck` | {by, swing, hinge, soft} | none | each piece of a `repeat` gives way to a pin of `by` and springs back; soft: is lifted and let down |
+
+```json
+{"type": "solid", "form": "ring", "name": "ring-gear", "at": [0, 0, 0], "teeth": 40, "radius": 4, "depth": 0.6, "rim": 4.6, "cut": "case", "material": "brass"}
+```
+
+### solid: bevel (a wheel with teeth on a cone, one of a pair whose shafts cross)
+
+| key | type and range | default | meaning |
+|---|---|---|---|
+| `type` | "solid" | required |  |
+| `form` | "bevel" | required |  |
+| `name` | text | partid-N |  |
+| `at` | [x, y, z] | required | the middle of the circle on which its teeth meet the other's, at their wide end; at a right angle as far from where the shafts cross as the other's radius. Its `toward` points there |
+| `teeth` | 6..200 | required |  |
+| `radius` | number | required | of that circle |
+| `depth` | number | required | of the body behind the teeth |
+| `tooth` | number | by the teeth | how high a tooth is at its wide end |
+| `width` | number | a third of the cone | how long the teeth are |
+| `bore` | number | none | radius of the hole in it |
+| `cone` | 5..85 degrees | from the pair's teeth | between its shaft and its teeth; only for a wheel that meshes with none |
+| `toward` | right, left, up, down, front, back or [x, y, z] | by its form | which way its depth, axis or lens points |
+| `spin` | degrees | 0 | turned about `toward`, anticlockwise as seen with it pointing at you |
+| `cut` | a box of cut.boxes | none | cut where that box is taken away |
+| `with` | a box of cut.boxes | none | taken away whole if that box reaches it; of a `repeat` only the copies it reaches |
+| `material` | material or role | required |  |
+| `repeat` | {count, step} or {count, round, about, angle}, or a list of two; or {scatter, in, round, seed, tumbled} | none | in a row, in a ring round a line through `about`, or `scatter` of them strewn in a room of the size `in` [x, y, z] round the first, `round` when that room is, `tumbled` each its own way |
+| `mirror` | "x", "y" or "z" | none | the same again on the other side of 0 |
+| `loose` | a reason in words | none | only for what really lies apart |
+| `pluck` | {by, swing, hinge, soft} | none | each piece of a `repeat` gives way to a pin of `by` and springs back; soft: is lifted and let down |
+
+```json
+{"type": "solid", "form": "bevel", "name": "big-bevel", "at": [-1.5, 0, 0], "toward": "right", "teeth": 24, "radius": 3, "depth": 0.3, "bore": 0.4, "cone": 63.4, "material": "steel"}
 ```
 
 ### solid: worm (a screw that drives a wheel)

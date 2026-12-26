@@ -402,6 +402,7 @@ for k_ in MX.FRAMED[:12]:       # these may stand about another axis or ride a l
     SHAPE_KEYS[k_] = (SHAPE_KEYS[k_][0] | {"about", "rides"}, SHAPE_KEYS[k_][1])
 for k_, more_ in (("revolve", {"clip", "scallop"}), ("tube", {"bore", "bundles", "tendon", "ends", "roll", "hugs", "sheath", "swells", "tied", "flesh"}), ("plate", {"holes"}), ("coil", {"squeeze", "at"})):
     SHAPE_KEYS[k_] = (SHAPE_KEYS[k_][0] | more_, SHAPE_KEYS[k_][1])
+SHAPE_KEYS["tube"] = (SHAPE_KEYS["tube"][0] | {"trunk"}, SHAPE_KEYS["tube"][1])        # (the block of the body that a limb leaves: joint.py)
 for k_, v_ in (*TI.NEW.items(), *BD.NEW.items()):
     SHAPE_KEYS[k_] = v_
 SHAPE_KEYS["inlay"] = ({"type", "name", "of", "material", "clip"}, {"type", "name", "of", "material"})

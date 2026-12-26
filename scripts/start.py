@@ -92,7 +92,9 @@ ADVICE = {
     "(?:[a-z0-9-]+ )*(?:egg ?beater|rotary (?:whisk|beater))": "Its large wheel has teeth on its face (`crown`), and the small ones that turn round a corner run on them by `meshes`. Write it square to the axes, the wheel facing the front, and turn it as a whole with \"seen\": 40.",
     "(?:[a-z0-9-]+ )*(?:clock|watch|stopwatch|metronome|kitchen timer)": "Show three or four of its wheels, the part that lets them go one tooth at a time, and what drives them; say that there are more. The wheels drive each other by `meshes`, the escapement by `sways` and `steps`: no angles to work out.",
     "(?:[a-z0-9-]+ )*(?:lock|padlock)": "Lay the way of the key from left to right and cut the lock through the middle of its pins: a `repeat` cannot move each pin its own way, so every pin that moves by itself is a part, and `rests` on the key. Its chambers are `holes` drilled through shell and plug.",
-    "(?:[a-z0-9-]+ )*(?:angle grinder|(?:right[ -]angle|angle) (?:drill|driver|wrench|impact driver|polisher)|stand mixer|garage door opener)": "Its motor is that of a drill; what is its own is the pair of slanting wheels that lead the turning round a corner. Draw them as a `crown` and a `gear` that `meshes` with it; a worm and its wheel (a garage door opener, a mixer) as a `worm` and a `gear`.",
+    "(?:[a-z0-9-]+ )*(?:angle grinder|(?:right[ -]angle|angle) (?:drill|driver|wrench|impact driver|polisher)|stand mixer|garage door opener)": "Its motor is that of a drill; what is its own is the pair of slanting wheels that lead the turning round a corner. Draw them as two `bevel` wheels, the second `meshes` with the first; a worm and its wheel (a garage door opener, a mixer) as a `worm` and a `gear`.",
+    "(?:[a-z0-9-]+ )*pencil sharpener": "The hand-cranked one has two cutters on a turning carrier, each with a small `gear` that rolls inside a `ring` that stands still: each cutter `rides` on the carrier and `meshes` with the ring. The plain one is a blade screwed to a block with a cone-shaped hole.",
+    "(?:[a-z0-9-]+ )*(?:planetary gear(?:box|s| set)?|epicyclic gear(?:box|s)?|hub gears?)": "The sun is a `gear`, the ring a `ring`; each wheel between them is a part that `rides` on the carrier and `meshes` with one of the two. One of the three begins, one stands still, the build finds the speed of the third.",
     "(?:[a-z0-9-]+ )*toaster": "Cut it from the side: the rack with its bread goes down against a spring, a magnet holds it; the wires glow (`hot-wire`) and the bread `becomes` toast.",
     "(?:[a-z0-9-]+ )*(?:camera)": "Lay it on its side view with the lens to the left; the light's way is the story. A reflex camera has a mirror that moves, a compact one or a telephone has not.",
     "(?:[a-z0-9-]+ )*(?:loudspeaker|speaker|headphones?|microphone)": "Cut it through its axis: cone, coil and magnet are `turned` shapes about one line; cone and coil are one part that goes to and fro.",
@@ -445,6 +447,8 @@ def keys_of(v):
 # keys that only a file placed by x, y and z has: no other kind's guide speaks of them
 SPACE = {"top": {"space", "seen", "lean"}, "part": {"rides", "fade", "shift"}, "cut": {"boxes"}, "motion": {"play", "position"}, "gauge": {"words", "from", "to", "unit"}, "step": {"play"}, "likeness": {"size"}, "flow-path": {"sharp"}, "shape:tube": {"tied", "flesh"}}
 
+SPACE["shape:tube"].add("trunk")
+
 ONLY_ROUND = {"top": {"walls", "spools", "face", "hangs", "detail", "systems"}, "cut": {"layers"}, "motion": {"hand"}, "part": {"air", "detail"}, "step": {"cut", "crank", "moment", "pan", "thumb"}, "lens-look": {"marks", "section", "recipe", "from"}, "likeness": {"proportions"}, "label": {"slot"}, "glow": {"s", "r"}}      # and keys it has no use for
 
 
@@ -562,10 +566,33 @@ For %s.
 
 FREE_TABLES = ["top", "meta", "cut", "cut-box", "material", "motion", "drive", "q-table", "q-lag", "gauge", "position", "part", "move-free", "glow", "flow-path", "label", "name", "step", "step-flow", "mark-push", "lens-look", "lens-top", "likeness"]
 SELDOM = {"iris", "belt", "chain", "lens", "crown", "worm", "spiral", "pins", "figures"}, {"drive", "q-lag", "gauge", "position"}          # forms and tables that few things need: the guide names them, --table prints them
+SELDOM[0].update({"ring", "bevel"})
 WORD_TABLES = ["box", "box-wide", "frame-strip", "frame-row", "source", "book-scene", "book-note", "solid", "fact"]
 
 
 FLESH_TABLES = ["top", "meta", "cut", "cut-box", "motion", "position", "gauge", "drive", "q-clock", "q-table", "part", "move-free", "shape:body", "body-limb", "body-hollow", "body-inlay", "shape:units", "shape:vessels", "shape:folds", "shape:tube", "sheath", "flow-path", "label", "name", "step", "step-flow", "mark-push", "lens-look", "lens-top", "likeness"]
+# the same in fewer words, for the guide of an organ or a joint: what is said there of machines, or was said above
+SHORTER = {
+    "only for a thing that really is apart (a lid shown lifted off); everything else must touch the machine": "only for a thing that really is apart; all else must touch",
+    "upright: the axis stands up and s is the height from the base (a blender, a kettle); horizontal: the axis lies left to right": "leave it out: the build goes by the shape",
+    "with \"space\": boxes of space taken away from the solids that name them, in place of layers": "boxes of space taken away from all that names them",
+    "Labels and names together: at least 6 (one or two fewer for a machine of two or three parts)": "Labels and names together: at least 6",
+    "so that it fills the stage. Places stay as they are written; cut it with `front` only": "cut with `front` only",
+    "a part: its swing in degrees": "a part: its swing",
+    "that part carries this one along; its own `move` then comes on top of it": "that part carries this one; its own `move` comes on top",
+    "left out; shapes that wrap round the others are hidden in a whole view anyway": "left out",
+    "a pipe with a wall, open inside, so that a flow and a valve can be seen in it": "a pipe with a wall, open inside",
+    "the step's moment: these quantities are held while it shows (until the reader moves the control); events are looked at afresh": "held while the step shows, until the reader moves the control",
+    "cut open by that box, with the grain of its tissue along the wall; whole without it": "cut open by that box; whole without it",
+    "every place in the file is [x, y, z]: right, up, toward the reader. For solids placed freely, see Solids in space": "every place is [x, y, z]: right, up, toward the reader",
+    "what the real thing is known by: parts that must be seen on the opening page, and proportions the build measures. See Likeness": "what the real thing is known by. See Likeness",
+    "set the drive or a state (a kettle switches itself off)": "set the drive or a state",
+    "the part moves between two positions with a quantity (a switch that flips, a disc that snaps)": "the part moves between two positions",
+    "the same kinds; required. electric for a circuit or a nerve, light for rays, smoke for burnt gas (grey), powder for ground coffee, flour or dust (brown)": "see What flows; required",
+    "a quantity that goes from one value to the other while the step shows, rests, and does it again: a tank that fills": "a quantity that goes from one value to the other while the step shows, rests, and does it again",
+}
+
+
 SPLIT = ("free",) + ORGANS          # kinds with a guide for the drawing and one for the words
 
 
@@ -591,6 +618,8 @@ For %s.
     limits = "## Limits\n\nTitle 6 words on one line; intro four lines, about 28 words; 4 to 6 steps, step name 1 or 2 words, step caption one sentence of about 85 letters; labels 7, each 16 words with its name; names 8, each 3 words; close-up caption 6 words; parts 32; a body has up to 24 limbs."
     tabs = [k for k in FLESH_TABLES if not (kind == "solid-organ" and k in ("move-free", "position", "gauge"))]
     text = "\n\n".join([top, F, roles, limits, "## Field tables\n\nEach line: the key, its type or range, required or its default, what it does. A solid (a pin, a plate, a screw) may stand among the tissue: `py scripts/start.py --table solid`."] + [table(k, (), False, kind) for k in tabs])
+    for long, short in SHORTER.items():
+        text = text.replace(long, short)
     text = re.sub(r"\n{3,}", "\n\n", text) + "\n"
     return text.replace("(about %d KB)", "(about %d KB)" % round(len(text[:text.index("\n## Field tables")].encode("utf-8")) / 1000), 1)
 

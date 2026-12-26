@@ -12,6 +12,7 @@ RIDE = PLACED | {"hollow", "inlay", "solid", "folds"}
 STEPS = 60            # places along a tied limb at which it is worked out where it goes
 OWN = {"_level", "_fine", "_face", "_girth"}        # what the build notes on a shape of tissue for itself and for the page: no keys of the file
 is_num = SF.is_num
+OPEN = type("Open", (), {"point": staticmethod(tuple)})        # a frame without walls: a place is what it says
 
 
 def triple(v):
@@ -69,6 +70,14 @@ def room(d, lo, hi):
                 if triple(q) and flat:
                     for k in range(3):
                         lo[k], hi[k] = min(lo[k], q[k] - max(flat)), max(hi[k], q[k] + max(flat))
+        B = block(d, sh) if "trunk" in sh else None
+        for q, r in corner(B) if B else []:
+            for k in range(3):
+                a, b = q[k] - r[k == 2], q[k] + r[k == 2]
+                for w, p in B["planes"]:
+                    if w[k]:
+                        a, b = (a, min(b, p[k])) if w[k] > 0 else (max(a, p[k]), b)
+                lo[k], hi[k] = min(lo[k], a), max(hi[k], b)
 
 
 def place(R, d, S):
@@ -85,6 +94,13 @@ def place(R, d, S):
             return []
         return [one("%s/%d" % (path, i), q) for i, q in enumerate(L)]
     for path, _, sh in flesh(d):
+        if "trunk" in sh:
+            n = len(R.errors)
+            check_trunk(R, path, d, sh)
+            sh["trunk"] = block(d, sh) if len(R.errors) == n else None
+            sh["trunk"] = rooted(sh, S) if sh["trunk"] else sh.pop("trunk")
+            if not sh["trunk"]:
+                sh.pop("trunk")
         if "cut" in sh:
             if "clip" in sh:
                 R.err(path + "/cut", "`cut` and `clip` say the same", "Keep `cut`: the box of space that opens it.")
@@ -226,6 +242,138 @@ def ties(R, d, S, rows):
                        hint + " A tendon that wraps round a bone gets three or more points in its path, and then bends.")
 
 
+# ---------------- where a limb leaves the trunk: a hip, a shoulder ----------------
+# The block of the body beside the limb, measured for an adult in centimetres from the middle of the joint: (toward the middle of the
+# body, up, to the front). limb: the limb's own radius at the joint, by which the block is drawn larger or smaller; mid: where the middle
+# of the body lies; ends: where the block is cut, toward the middle and (hip) above or (shoulder) below; most: how far it swings, out to
+# the side and forward. A radius is one number, or [toward the middle, to the front]. points: bones under the skin, soft bulges
+TRUNKS = {
+    "hip": {"limb": 8.4, "mid": 9.0, "ends": (8.0, 13.0), "end": 1, "most": (50, 140), "blend": 2.6, "fold": 0.5,
+            "limbs": [([(3.6, 26, -1), (3.4, 12, -1), (2.4, 8, -0.6), (1.7, 3, -2.4)], [[8.6, 9.3], [9, 9.3], [9.5, 9.6], [9.6, 7.4]]),
+                      ([(10, 26, 0.5), (10, 11, 1.4), (9.6, 4.6, 2.4), (10.5, 0, -0.4)], [8.5, 9, 7.8, 6.8]),
+                      ([(2.4, 0.4, -6), (3.6, -2, -6.2)], [7.4, 7.2])],
+            "points": [([(-1.6, 8.6, 6.4), (-3.6, 9.8, 4), (-5.2, 10.6, 0), (-3.4, 11, -6)], [1.7, 1.5, 1.3, 1.2])]},
+    "shoulder": {"limb": 5.4, "mid": 17.0, "ends": (12.0, 16.0), "end": -1, "most": (90, 120), "blend": 2.4, "fold": 1.9,
+                 "limbs": [([(18, -40, 0), (17.6, -20, 0), (16.6, -8, 0), (14.5, 0, -0.5)], [[14, 9.5], [13.5, 9.8], [12, 9], [8, 6.5]]),
+                           ([(16, 3.6, -1.5), (7, 3, -1), (1, 1.4, 0)], [5.2, 3.9, 3.6]),
+                           ([(12, -5, 5), (4, -3.5, 4), (-0.5, -1, 2.5)], [4, 3, 2]),
+                           ([(12, -9, -5), (5, -5.6, -4.4), (0, -2, -2.6)], [4.5, 3.4, 2.4]),
+                           ([(13, -8, 0), (6.4, -5.4, 0), (1.4, -2.6, 0)], [5, 4.5, 3.8])],
+                 "points": [([(17, 3.2, 4), (9, 4.4, 3), (1, 4.3, 1)], [1, 0.95, 1]), ([(0.6, 4.2, 0), (-0.6, 4, 0)], [1.3, 1.2]),
+                            ([(11, 2.4, -5), (1, 4, -1.5)], [1.1, 1])]}}
+MIDDLE = {"right": (1.0, 0.0, 0.0), "left": (-1.0, 0.0, 0.0), "away": (0.0, 0.0, -1.0)}
+FRONT = {"right": (1.0, 0.0, 0.0), "left": (-1.0, 0.0, 0.0), "reader": (0.0, 0.0, 1.0), "away": (0.0, 0.0, -1.0)}
+
+
+def swing_of(d, sh):
+    """of a limb tied to a bone that swings, as the file writes it: (where its hinge lies, degrees anticlockwise as the reader sees it)"""
+    t = sh.get("tied")
+    p = next((p for p in d.get("parts") or [] if isinstance(p, dict) and isinstance(t, dict) and p.get("id") in [t.get("to"), t.get("from")]), {})
+    e = next((e for e in (p["move"] if isinstance(p.get("move"), list) else [p.get("move")]) if isinstance(e, dict) and is_num(e.get("swing")) and isinstance(e.get("hinge"), dict)), None)
+    if not e or not triple(e["hinge"].get("at")):
+        return None, 0
+    w = e["hinge"].get("toward", "front")
+    z = {"front": 1, "back": -1}.get(w, 0) if isinstance(w, str) else w[2] if triple(w) else 0
+    return e["hinge"]["at"], e["swing"] * (z > 0.5) - e["swing"] * (z < -0.5)
+
+
+def block(d, sh):
+    """the trunk beside a limb, by the places of the file: {limbs, points, planes, blend} (a plane: its way out, a point on it), or None"""
+    t, P, r = sh.get("trunk"), sh.get("path"), sh.get("radius")
+    T, at = TRUNKS.get(t.get("joint")) if isinstance(t, dict) and isinstance(t.get("joint"), str) else None, swing_of(d, sh)
+    if not T or t.get("middle") not in MIDDLE or not at[0] or not isinstance(P, list) or not P or not all(triple(q) for q in P) or not isinstance(r, list) or not r:
+        return None
+    r = [float(x) for x in (r[0] if isinstance(r[0], list) else [r[0]]) if is_num(x)]
+    m, o = MIDDLE[t["middle"]], at[0]
+    f = FRONT.get(t.get("front")) or ((0.0, 0.0, 1.0) if not m[2] else (1.0 if at[1] >= 0 else -1.0, 0.0, 0.0))
+    if not r or abs(sum(a * b for a, b in zip(m, f))) > 0.5:
+        return None
+    k = max(r) / T["limb"]
+    ends = [float(x) for x in t["ends"]] if isinstance(t.get("ends"), list) and len(t["ends"]) == 2 and all(is_num(x) and x > 0 for x in t["ends"]) else [round(x * k, 1) for x in T["ends"]]
+    to = lambda q: [round(o[i] + k * (q[0] * m[i] + q[1] * (i == 1) + q[2] * f[i]), 4) for i in range(3)]
+    size = lambda v: [round(k * x, 4) for x in ((v if not m[2] else v[::-1]) if isinstance(v, list) else [v, v])]
+    limb = lambda L: {"path": [to(q) for q in L[0]], "radius": [size(v) for v in L[1]]}
+    up = (0.0, float(T["end"]), 0.0)
+    return {"limbs": [limb(L) for L in T["limbs"]], "points": [limb(L) for L in T["points"]], "first": 0.5 if m[2] else 0.25, "blend": round(k * T["blend"], 4), "fold": round(k * T["fold"], 4), "ends": ends, "scale": k,
+            "planes": [(w, tuple(o[i] + e * w[i] for i in range(3))) for w, e in ((m, ends[0]), (up, ends[1]))]}
+
+
+def corner(B):
+    """the places of a block's limbs, none beyond its flat sides: [(point, radius)]"""
+    out = []
+    for l in B["limbs"]:
+        for a, b, r, s in zip(l["path"], l["path"][1:], l["radius"], l["radius"][1:]):
+            for i in range(9):
+                q = [a[k] + (b[k] - a[k]) * i / 8 for k in range(3)]
+                if all(sum((q[k] - p[k]) * w[k] for k in range(3)) <= 1e-6 or w[1] == 0 for w, p in B["planes"]):
+                    out.append((q, [x + (y - x) * i / 8 for x, y in zip(r, s)]))
+    return out
+
+
+def check_trunk(R, path, d, sh):
+    """`trunk` of a limb with `flesh`: which joint it is, where the middle of the body lies, and whether the joint swings as the real one does"""
+    t, T = sh["trunk"], TRUNKS.get(sh["trunk"].get("joint")) if isinstance(sh["trunk"], dict) and isinstance(sh["trunk"].get("joint"), str) else None
+    if "flesh" not in sh:
+        return R.err(path + "/trunk", "trunk belongs to the outside of a limb", "Write it in the tube with \"flesh\": true.")
+    if not T or set(t) - {"joint", "middle", "ends", "front"} or t.get("middle") not in MIDDLE or "front" in t and t["front"] not in FRONT or "ends" in t and not (isinstance(t["ends"], list) and len(t["ends"]) == 2 and all(is_num(x) and x > 0 for x in t["ends"])):
+        return R.err(path + "/trunk", "trunk is {\"joint\": \"hip\" or \"shoulder\", \"middle\": where the middle of the body lies}", "A right hip seen from the front: \"trunk\": {\"joint\": \"hip\", \"middle\": \"right\"}. middle: right, left, or away (behind the drawing, for a view from the side). More only if needed: \"ends\": [8, 13], how far from the hinge the block is cut toward the middle and %s; \"front\": the way the body faces (reader, away, right, left)." % ("above" if not T or T["end"] > 0 else "below"))
+    at, swing = swing_of(d, sh)
+    P = sh.get("path")
+    if not at or not swing or not isinstance(P, list) or len(P) < 3 or not all(triple(q) for q in P):
+        return          # (what is amiss there is said by `fleshed`)
+    side = MIDDLE[t["middle"]]
+    if "front" in t and abs(sum(a * b for a, b in zip(side, FRONT[t["front"]]))) > 0.5:
+        return R.err(path + "/trunk/front", "the body cannot face the way its middle lies", "Seen from the front or the back it faces the reader or away, seen from the side right or left. Leave `front` out: the build takes the reader, or the way the limb swings.")
+    B = block(d, sh)
+    if not B:
+        return
+    k, ends = B["scale"], B["ends"]
+    if math.dist(P[0], at) > 0.6 * k * T["limb"] or P[-1][1] > at[1] - 0.8 * k * T["limb"]:
+        return R.err(path + "/path", "a limb that leaves the trunk is drawn from its joint down: the first point of its path lies at the hinge [%s], the last well below it" % ", ".join("%.3g" % x for x in at), "Leave out what lies %s: `trunk` draws that. Draw the limb hanging and let the bone's `swing` lift it." % ("above the joint" if T["end"] > 0 else "above and beside the joint"))
+    if ends[0] > 1.02 * k * T["mid"] or ends[1] < 0.6 * k * T["ends"][1] or ends[0] < 0.4 * k * T["ends"][0]:
+        R.err(path + "/trunk/ends", "the block of the body cannot be cut there: beside a limb of this size the middle of the body lies %.1f from the hinge, and the %s needs at least %.1f %s it" % (k * T["mid"], t["joint"], 0.6 * k * T["ends"][1], "above" if T["end"] > 0 else "below"), "Leave `ends` out (that is [%.1f, %.1f] here), or make the limb's first radius true: it is %.1f times that of the bone's ball." % (k * T["ends"][0], k * T["ends"][1], 3.5 if T["end"] > 0 else 2.2))
+    aside = side[2] == 0
+    if aside and swing * side[0] > 0:
+        R.err(path + "/trunk", "the limb swings toward the middle of the body, through the trunk", "Seen from the front or the back it swings out to the side, away from `middle`: \"swing\": %g." % -swing)
+    most = T["most"][0 if aside else 1]
+    if abs(swing) > most + 0.5:
+        R.warn(path + "/trunk", "a %s swings no more than %d degrees %s, and this one goes %g" % (t["joint"], most, "out to the side" + (" while the shoulder blade stands still" if t["joint"] == "shoulder" else "") if aside else "forward", abs(swing)), "\"swing\": %d%s." % (most if (swing > 0) else -most, "; bending forward is drawn from the side, with \"middle\": \"away\"" if aside else ""))
+    R.notes.append("the trunk beside %s is cut flat at %s = %.3g and y = %.3g: bones and muscles that go on beyond run 0.3 past, with a cut end" % ("'%s'" % sh["name"] if "name" in sh else "the limb", "xyz"[0 if aside else 2], at[0 if aside else 2] + ends[0] * (side[0] or side[2]), at[1] + T["end"] * ends[1]))
+
+
+def rooted(sh, S):
+    """the block in the machine's own places, as the page and the checks take it"""
+    B = sh["trunk"]
+    turn = lambda L: [{"path": [S.polar(q) for q in l["path"]], "radius": l["radius"]} for l in L]
+    planes = []
+    for w, p in B["planes"]:
+        n, q = S.dir(w), S.pt(p)
+        planes.append([round(x, 6) + 0.0 for x in n] + [round(sum(a * b for a, b in zip(n, q)), 4)])
+    return {"limbs": turn(B["limbs"]), "points": turn(B["points"]), "first": B["first"], "blend": B["blend"], "fold": B["fold"], "planes": planes}
+
+
+def beside(sh):
+    """[(centre, radius across, inner radius, radius deep, deep way)] of each limb of the block beside a limb with `trunk`"""
+    return [SF.along(OPEN, {"path": l["path"], "radii": [v[0] for v in l["radius"]], "deeps": [v[1] for v in l["radius"]], "_level": True}, 1e9) for l in sh["trunk"]["limbs"] + sh["trunk"]["points"]]
+
+
+def trunk_points(sh):
+    """points of the block's outside, no closer than its size asks for; those beyond a flat side are laid on it"""
+    T, C, out = sh["trunk"], beside(sh), []
+    near = [SF.distance(c)[0] for c in C]
+    for i, l in enumerate(T["limbs"] + T["points"]):
+        o = {"path": l["path"], "radii": [v[0] for v in l["radius"]], "deeps": [v[1] for v in l["radius"]], "_level": True}
+        for c, ring in SF.rings(OPEN, o, 0.5 * max(o["radii"]), 20):
+            for q in ring:
+                for n in T["planes"]:
+                    d = sum(q[k] * n[k] for k in range(3)) - n[3]
+                    if d > 0:
+                        q = tuple(q[k] - d * n[k] for k in range(3))
+                if all(f(q) > 0 for k, f in enumerate(near) if k != i):
+                    out.append(q)
+    return out
+
+
 # ---------------- the outside of a limb: skin and fat round everything that lies in it ----------------
 def fleshed(R, d, rows):
     """`flesh` of a tube, checked: it is tied to the one bone that turns, passes the hinge and is cut open. Afterwards flesh is
@@ -258,10 +406,13 @@ def fleshed(R, d, rows):
             top = max(x for v in r for x in (v if isinstance(v, list) else [v]) if is_num(x))
             sh["flesh"] = dict({"skin": round(0.05 * top, 4), "fat": round(0.09 * top, 4)}, **(f if isinstance(f, dict) else {}))
             sh["ends"] = ["cut", "cut"]
+            if not any(isinstance(v, list) for v in r):        # as deep as it is wide
+                sh["radius"] = r = [[v, v] for v in r]
             sh.setdefault("loose", "it lies round all the rest")
-            sh["_girth"] = girth(d, sh)
+            sh["_girth"] = girth(d, sh) if "trunk" not in sh else [[float(x) for x in (v if isinstance(v, list) else [v, v])] for v in r]
             continue
         sh.pop("flesh")
+        sh.pop("trunk", None)
 
 
 CREASE, WEB = 1.6, 4.2      # how far out the crease of the bend may lie, in the limb's own radius there: further the skin tears, much further it is a web from end to end
@@ -277,7 +428,7 @@ def webbed(R, d, F):
     dot = lambda a, b: sum(x * y for x, y in zip(a, b))
     cross = lambda a, b: (a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0])
     for path, _, sh in shapes(d):
-        mv = next((p["move"] for p in d["parts"] if p["id"] == sh["tied"].get("to") and isinstance(p.get("move"), dict)), None) if sh.get("flesh") and sh.get("tied") else None
+        mv = next((p["move"] for p in d["parts"] if p["id"] == sh["tied"].get("to") and isinstance(p.get("move"), dict)), None) if sh.get("flesh") and sh.get("tied") and not sh.get("trunk") else None
         e = next((q for q in mv.get("each", [mv]) if q.get("turn") and q.get("line")), None) if mv else None
         if not e:
             continue
@@ -349,9 +500,10 @@ def pushed(d, F, pts):
     coat = sh["flesh"]["skin"] + sh["flesh"]["fat"]
     a, b = [loc(F.point(q)) for q in sh["path"][:2]]        # (beyond the flat end there is no skin)
     way = tuple((b[k] - a[k]) / (math.dist(a, b) or 1.0) for k in range(3))
+    kept = (lambda q: all(sum(q[k] * n[k] for k in range(3)) < n[3] for n in sh["trunk"]["planes"])) if sh.get("trunk") else lambda q: sum((q[k] - a[k]) * way[k] for k in range(3)) > 0
     cells = {}
     for q in pts:
-        if q[3] != home and sum((q[k] - a[k]) * way[k] for k in range(3)) > 0:
+        if q[3] != home and kept(q):
             cells.setdefault(tuple(int(q[k] / (0.4 * coat) // 1) for k in range(3)), q)
     turn = [(coat * math.cos(math.pi * i / 4), coat * math.sin(math.pi * i / 4)) for i in range(8)]
     return [(q[0] + x, q[1] + y, q[2], home) for q in cells.values() for x, y in turn]
@@ -365,7 +517,8 @@ def widest(sh):
 def reach(sh):
     """how far from the middle line of the drawing each place of a limb with `flesh` lies, its thickness counted, and a little more: what lies in it
     pushes the skin out"""
-    return [abs(q[0]) + 1.15 * max(a, b) for q, a, b in zip(sh["path"], sh["radii"], sh.get("deeps") or sh["radii"])]
+    more = [1.04 * math.hypot(q[0], q[2]) for q in trunk_points(sh)] if sh.get("trunk") else []
+    return [abs(q[0]) + 1.15 * max(a, b) for q, a, b in zip(sh["path"], sh["radii"], sh.get("deeps") or sh["radii"])] + more
 
 
 def hollow(sh, C):
@@ -374,6 +527,20 @@ def hollow(sh, C):
     less = [(q[0], max(q[1] - t, 0.01), *q[2:3], *((max(q[3] - t, 0.01), q[4]) if len(q) > 3 else ())) for q in C]
     out, inn = SF.distance(C)[0], SF.distance(less)[0]
     thin = min(min(q[1], q[3] if len(q) > 3 else q[1]) for q in less)
+    if sh.get("trunk"):         # (the block of the body beside it)
+        L = beside(sh)
+        outs, inns = [out] + [SF.distance(l)[0] for l in L], [inn] + [SF.distance([(q[0], max(q[1] - t, 0.01), q[2], max(q[3] - t, 0.01), q[4]) for q in l])[0] for l in L]
+
+        def nearest(G):
+            def f(p):
+                best = 1e9
+                for g in G:
+                    best = min(best, g(p))
+                    if best <= 0:
+                        break
+                return max(best, 0.0, *(sum(p[k] * n[k] for k in range(3)) - n[3] for n in sh["trunk"]["planes"]))
+            return f
+        out, inn = nearest(outs), nearest(inns)
 
     def dist(p):
         a = out(p)

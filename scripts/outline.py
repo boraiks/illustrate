@@ -293,6 +293,8 @@ def sample_parts(d, step_len, n_round, solid=False, sweep=False, outline=False):
                     add(q + (pid,))
                 t = None
             if outline and sh.get("flesh"):
+                for q in JT.trunk_points(sh) if sh.get("trunk") else []:
+                    add(q + (pid,))
                 sh = JT.widest(sh)
             if sh.get("tied") and sh.get("_ends"):
                 sh = JT.now(sh)

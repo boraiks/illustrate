@@ -378,6 +378,8 @@ def nodes_of(d, step):
                         if sh.get("flesh"):         # (the skin of a limb, with room in it)
                             n.dist, n.void = JT.hollow(sh, SF.along(F, sh, max(step, 1e-3)))
                         n.pts = [q for c, r in SF.rings(F, sh, max(step, 1e-3), 12) for q in ([] if sh.get("bore") else [c]) + r]
+                        if sh.get("trunk"):
+                            n.pts += JT.trunk_points(sh)
                     else:
                         polyline(n, [OL.loc(*x) for x in q], sh["radius"], step)
                 elif t == "handle":

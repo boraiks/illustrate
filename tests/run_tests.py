@@ -689,6 +689,100 @@ def link_tests():
     return failed
 
 
+def rolling_tests():
+    """wheels inside a ring, wheels carried round on a turning part, and bevel wheels: how fast, which way, teeth in gaps, and what is refused"""
+    import free as FR
+    import moves as MV
+    failed = 0
+
+    def say(ok, text, why=""):
+        nonlocal failed
+        failed += not ok
+        print(("PASS" if ok else "FAIL") + "  rolling: " + text + ("" if ok else ": %s" % (why,)))
+
+    def page(*parts):
+        d = {"format": "illustrate/1", "space": "xyz", "orientation": "upright", "motion": {"play": {"seconds": 4}}, "parts": [
+            dict({k: v for k, v in p.items() if k != "s"}, name=p["id"], shapes=[dict({"type": "solid", "material": "casing"}, **s) for s in p.get("s", [{"form": "ball", "at": [0, 0, 0], "radius": 1}])]) for p in parts]}
+        d, R = copy.deepcopy(d), validate.Report()
+        FR.expand(R, d, validate.check_keys)
+        return R, {p["id"]: p for p in d["parts"]}
+    once = lambda deg, at=(0, 0, 0), w="front": {"when": [[0, 0], [1, 1]], "swing": deg, "hinge": {"at": list(at), "toward": w}}
+    own = lambda P, k: round(P[k]["move"]["each"][-1]["turn"], 3)
+    wheel = lambda n, at, z, r, form="gear", **k: dict({"form": form, "name": n, "at": at, "teeth": z, "radius": r, "depth": 0.5}, **k)
+
+    def clash(P, a, b, wrong=None):
+        """how many points of two wheels lie in each other at four moments; wrong: with that part turning the other way"""
+        if wrong:
+            P = copy.deepcopy(P)
+            P[wrong]["move"]["each"][-1]["turn"] *= -1
+        n = 0
+        for t in (0.007, 0.014, 0.021, 0.028):
+            for x, y in ((a, b), (b, a)):
+                X, Y = [MV.free_pose(P[q]["move"], t) if P[q].get("move") else MV.STILL for q in (x, y)]
+                far, M = FR.distance(P[y]["shapes"][0]["pieces"][0]), P[y]["shapes"][0]["places"][0]
+                C = FR.cloud(P[x]["shapes"][0], 0.12, 99)
+                n += sum(far(FR.local(M, MV.back(Y, MV.at(X, p)))) <= 0 for p in C[::max(1, len(C) // 900)])
+        return n
+    has = lambda L, *words: any(all(w in t for w in words) for t in L)
+    fits = lambda P, a, b, wrong: clash(P, a, b) == 0 < clash(P, a, b, wrong)
+    ring = wheel("r1", [0, 0, 0], 40, 4, "ring")
+    small = lambda n, deg, on="r", **k: dict({"id": n, "rides": "c", "move": {"meshes": on}, "s": [wheel(n + "1", [round(3 * f(math.radians(deg)), 4) for f in (math.cos, math.sin)] + [0], 10, 1)]}, **k)
+    three = [small("p", 0), small("q", 120), small("u", 240)]
+    sun = lambda **m: {"id": "s", "move": m, "s": [wheel("s1", [0, 0, 0], 20, 2)]}
+    # a wheel in a ring, either one driving
+    R, P = page({"id": "r", "move": once(90), "s": [ring]}, {"id": "g", "move": {"meshes": "r"}, "s": [wheel("g1", [2.4, 1.8, 0], 10, 1)]})
+    say(not R.errors + R.warnings and own(P, "g") == 360 and fits(P, "g", "r", "g"), "a ring turns the wheel in it the same way round, tooth in gap", (R.errors + R.warnings)[:1])
+    R, P = page({"id": "r", "move": {"meshes": "g"}, "s": [ring]}, {"id": "g", "move": once(360, (3, 0, 0)), "s": [wheel("g1", [3, 0, 0], 10, 1)]})
+    say(not R.errors + R.warnings and own(P, "r") == 90 and fits(P, "g", "r", "r"), "and a wheel turns the ring round it", (R.errors + R.warnings)[:1])
+    # carried round: as seen from the carrier
+    R, P = page({"id": "r", "s": [ring]}, {"id": "c", "move": once(100)}, *three)
+    say(not R.errors + R.warnings and own(P, "p") == -400 and fits(P, "p", "r", "p") and fits(P, "q", "r", "q"), "a wheel carried round inside a still ring rolls backward on it", (R.errors + R.warnings)[:1])
+    R, P = page({"id": "r", "s": [ring]}, sun(**once(300)), {"id": "c", "move": {"meshes": ["s", "r"]}}, *three)
+    say(not R.errors + R.warnings and own(P, "c") == 100 and own(P, "p") == -400 and all(clash(P, k, x) == 0 for k in "pqu" for x in "rs"), "a sun gear and a still ring take the carrier round at the speed of the teeth", (R.errors + R.warnings)[:1])
+    R, P = page({"id": "r", "s": [ring]}, sun(meshes="p"), {"id": "c", "move": once(100)}, *three)
+    say(not R.errors + R.warnings and own(P, "s") == 300 and fits(P, "p", "s", "s"), "and a carrier drives the sun gear through its wheels", (R.errors + R.warnings)[:1])
+    R, P = page({"id": "r", "move": once(60), "s": [ring]}, sun(**once(300)), {"id": "c", "move": {"meshes": ["r", "s"]}}, *three)
+    say(not R.errors + R.warnings and own(P, "c") == 140 and own(P, "p") == -320, "with both of them turning it goes by both", (R.errors + R.warnings)[:1])
+    # two bevel wheels, at a right angle and at another
+    c, s = round(math.cos(math.radians(60)), 6), round(math.sin(math.radians(60)), 6)
+    big = {"id": "a", "move": once(90, w="right"), "s": [wheel("a1", [-1.5, 0, 0], 24, 3, "bevel", toward="right")]}
+    for name, at, w, cone in (("a right angle", [0, 3, 0], "down", 63.435), ("60 degrees", [-0.201, 3.75, 0], [c, -s, 0], 40.893)):
+        R, P = page(big, {"id": "b", "move": {"meshes": "a"}, "s": [wheel("b1", at, 12, 1.5, "bevel", toward=w)]})
+        q = P["a"]["shapes"][0]["pieces"][0]["teeth"]["rise"][0] if not R.errors else (1, 0)
+        say(not R.errors + R.warnings and own(P, "b") == -180 and abs(math.degrees(math.atan2(q[1], q[0])) - cone) < 0.01 and fits(P, "a", "b", "b"), "two bevel wheels whose shafts cross at %s get their cones from their teeth, and run in each other's gaps" % name, (R.errors + R.warnings)[:1] or q)
+    if not R.errors:
+        g = P["a"]["shapes"][0]["pieces"][0]
+        say(math.hypot(*g["teeth"]["rise"][1]) < 0.75 * math.hypot(*g["teeth"]["rise"][0]), "their teeth grow smaller toward where the shafts cross", g["teeth"]["rise"])
+    side = lambda n, x, w, deg: {"id": n, "move": once(deg, w="right"), "s": [wheel(n + "1", [x, 0, 0], 20, 2, "bevel", toward=w)]}
+    R, P = page(side("l", -1, "right", 100), side("m", 1, "left", 40), {"id": "c", "move": {"meshes": ["l", "m"]}}, {"id": "p", "rides": "c", "move": {"meshes": "l"}, "s": [wheel("p1", [0, 2, 0], 10, 1, "bevel", toward="down")]})
+    say(not R.errors + R.warnings and own(P, "c") == 70 and own(P, "p") == -60 and fits(P, "p", "l", "p") and clash(P, "p", "m") == 0, "a differential goes round at the middle of its two sides", (R.errors + R.warnings)[:1])
+    # what is refused or warned about, and what to do
+    turn = {"id": "r", "move": once(90), "s": [ring]}
+    inner = lambda *a, **k: page(turn, {"id": "g", "move": {"meshes": "r"}, "s": [wheel("g1", *a, **k)]})
+    b = lambda at, w, **k: page(dict(big, s=[dict(big["s"][0], **k)]), {"id": "b", "move": {"meshes": "a"}, "s": [wheel("b1", at, 12, 1.5, "bevel", toward=w)]})
+    alone = {"id": "c", "move": {"meshes": ["s", "r"]}}
+    for name, R, words in (
+            ("a wheel as large as its ring", inner([0, 0, 0], 40, 4)[0], ("does not fit inside 'r1'", "fewer teeth")),
+            ("one with a tooth fewer", inner([0.1, 0, 0], 39, 3.9)[0], ("only one fewer", "two teeth fewer")),
+            ("a wheel too near the middle of its ring", inner([2, 0, 0], 10, 1)[0], ("do not meet", "[3.0, 0.0, 0.0]")),
+            ("one beside its ring", inner([3, 0, 1], 10, 1)[0], ("not lie in one plane", "[0.0, 0.0, -1.0]")),
+            ("a ring in a ring", page(turn, {"id": "g", "move": {"meshes": "r"}, "s": [dict(ring, name="g1")]})[0], ("a ring has its teeth inside",)),
+            ("a carrier that turns about another line", page({"id": "r", "s": [ring]}, {"id": "c", "move": once(100, (1, 0, 0))}, small("p", 0))[0], ("does not run through the middle", "[0.0, 0.0, 0.0]")),
+            ("a carrier without wheels", page({"id": "r", "s": [ring]}, sun(**once(300)), alone)[0], ("no wheel rides on 'c'",)),
+            ("a sun gear and a ring that both stand still", page({"id": "r", "s": [ring]}, {"id": "s", "s": [wheel("s1", [0, 0, 0], 20, 2)]}, alone, small("p", 0))[0], ("neither 's' nor 'r' turns",)),
+            ("a bevel wheel in the wrong place", b([0, 4, 0], "down")[0], ("do not meet", "[0.0, 3.0, 0.0]")),
+            ("one that points away", b([0, 3, 0], "up")[0], ("points away", "[0.0, -1.0, 0.0]")),
+            ("one with another cone", b([0, 3, 0], "down", cone=45)[0], ("needs 63.4", "Leave `cone` out")),
+            ("one that meets none and has no cone", page({"id": "a", "s": big["s"]})[0], ("nothing says how steep", '"cone": 45'))):
+        say(has(R.errors, *words), "%s is refused, with what to do" % name, R.errors[:2])
+    for name, R, words in (
+            ("teeth of two sizes in a ring", inner([3, 0, 0], 14, 1)[0], ("not the same size", "10 teeth")),
+            ("a carrier turned by hand at a wrong speed", page({"id": "r", "s": [ring]}, sun(**once(300)), {"id": "c", "move": once(50)}, *three)[0], ("do not go together",)),
+            ("wheels at uneven places round", page({"id": "r", "s": [ring]}, sun(**once(300)), alone, small("p", 0), small("q", 100))[0], ("of a tooth off", "divides"))):
+        say(not R.errors and has(R.warnings, *words), "%s: a warning" % name, (R.errors + R.warnings)[:2])
+    return failed
+
+
 def free_tests():
     """solids placed by x, y and z: their places, their cut, their moves, and that every starter-like page of them builds"""
     import fields
@@ -1592,7 +1686,7 @@ def main():
         n = sum(x.startswith("=") for x in names) + 40
         lines, bare = [ex.submit(one, x) for x in names[:n]], [ex.submit(build_one, (x, {"names": None})) for x in NAMED]
         ready = dict([(x[1:] + "{}", r.result()[3]) for x, r in zip(names, lines) if x.startswith("=")] + [r.result() for r in bare])
-        longer = [ex.submit(aside, (t, ready)) for t in ("outside_tests", "word_tests", "link_tests", "rod_tests", "face_tests", "height_tests", "starter_tests", "quote_tests", "name_tests", "lens_gate_tests", "window_tests", "line_tests", "through_tests", "runtime_checks", "mech_tests", "driver_tests", "turning_tests", "change_tests", "follow_tests", "steam_tests", "closeup_tests", "surround_tests", "hidden_tests", "system_tests", "still_tests", "tissue_tests", "body_tests", "free_tests", "flesh_tests", "forms_tests", "face_and_draft_tests", "position_tests", "arrow_tests", "cause_tests", "place_tests", "chain_tests")]
+        longer = [ex.submit(aside, (t, ready)) for t in ("outside_tests", "trunk_tests", "word_tests", "link_tests", "rod_tests", "face_tests", "height_tests", "starter_tests", "quote_tests", "name_tests", "lens_gate_tests", "window_tests", "line_tests", "through_tests", "runtime_checks", "mech_tests", "driver_tests", "turning_tests", "change_tests", "follow_tests", "steam_tests", "closeup_tests", "surround_tests", "hidden_tests", "system_tests", "still_tests", "tissue_tests", "body_tests", "free_tests", "flesh_tests", "forms_tests", "face_and_draft_tests", "position_tests", "arrow_tests", "cause_tests", "place_tests", "chain_tests", "rolling_tests")]
         lines += [ex.submit(one, x) for x in names[n:]]
         for line, bad, sets, _ in (r.result() for r in lines):
             print(line, flush=True)
@@ -2834,6 +2928,64 @@ def outside_tests():
     e = validate.validate(d)[0].errors
     say(any("placed by x, y and z" in x for x in e), "and so is one in a file described round an axis", e[:2])
     return failed
+
+def trunk_tests():
+    """a limb that leaves the trunk (`trunk` of a tube with `flesh`): the block of the body beside it, and what is refused"""
+    import joint as JT
+    import outline as OL
+    import soft as SF
+    import start
+    failed = 0
+
+    def say(ok, text, why=""):
+        nonlocal failed
+        failed += not ok
+        print(("PASS" if ok else "FAIL") + "  a limb at the trunk: " + text + ("" if ok else ": %s" % (why,)))
+
+    def tried(change=lambda d, sh, mv: None, swing=-45, joint="hip", middle="right", only=True):
+        d = start.load("joint")
+        sh = next(sh for p in d["parts"] for sh in p["shapes"] if "flesh" in sh)
+        mv = next(p["move"] for p in d["parts"] if "move" in p)
+        mv["swing"], k = swing, 1.0 if joint == "hip" else 0.64
+        sh.update(path=[[0, 0, 0], [-1.2 * k, -5 * k, 0], [-2 * k, -11 * k, 0], [-2.4 * k, -17 * k, 0]], radius=[8.4 * k, 8.3 * k, 7.6 * k, 6.8 * k], trunk={"joint": joint, "middle": middle})
+        change(d, sh, mv)
+        if only:        # the trunk alone, looked at without the rest of the page
+            R = validate.Report()
+            JT.check_trunk(R, "limb", d, sh)
+            return R, None, JT.block(d, sh)
+        R, out = validate.validate(d)
+        return R, out, next((s for p in out["parts"] for s in p["shapes"] if s.get("flesh")), None) if out else None
+    R, out, sh = tried(only=False)
+    t = sh and sh["trunk"]
+    say(not R.errors and t and set(t) == {"limbs", "points", "blend", "fold", "first", "planes"} and [p[:3] for p in t["planes"]] == [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0]] and sh["radii"][0] == sh["deeps"][0] == 8.4, "a hip has a block of the body beside it, cut toward the middle and above", R.errors[:2] or t)
+    if t:
+        dist, room = JT.hollow(sh, SF.along(OL.Frame(out), sh, 0.5))
+        x, y = t["planes"][0][3], t["planes"][1][3]
+        say(room((x - 3, y - 3, 0)) and dist((x + 5, y - 3, 0)) >= 4.9 and dist((x - 3, y + 5, 0)) >= 4.9, "there is room in the block, and nothing of it beyond its flat sides", (dist((x + 5, y - 3, 0)), dist((x - 3, y + 5, 0))))
+        say(out["extent"][2] >= max(math.hypot(q[0], q[2]) for q in JT.trunk_points(sh)) and any("cut flat at x = 8 and y = 13" in n for n in R.notes), "the cut comes in from before it, and the build says where it ends", (out["extent"], R.notes[:3]))
+    for kw, sides, text in (
+            (dict(swing=45, middle="left"), [[-1, 0, 0], [0, 1, 0]], "a left hip"),
+            (dict(swing=110, middle="away"), [[0, 0, -1], [0, 1, 0]], "a hip seen from the side"),
+            (dict(swing=-90, joint="shoulder", only=False), [[1, 0, 0], [0, -1, 0]], "a shoulder, cut below")):
+        R, out, sh = tried(**kw)
+        say(not R.errors and sh and [list(p[:3]) if out else list(p[0]) for p in (sh["trunk"] if out else sh)["planes"]] == sides and not any("swings no more" in w for w in R.warnings), text + " builds", R.errors[:2] or R.warnings)
+    B = [JT.block({"parts": [{"id": "b", "move": {"swing": s, "hinge": {"at": [0, 0, 0], "toward": "front"}}}]}, {"path": [[0, 0, 0]], "radius": [8.4], "tied": {"to": "b"}, "trunk": {"joint": "hip", "middle": "away"}}) for s in (100, -100)]
+    say(B[0]["limbs"][2]["path"][0][0] < 0 < B[1]["limbs"][2]["path"][0][0], "seen from the side it faces the way the limb swings", [b["limbs"][2]["path"][0] for b in B])
+    for kw, change, words, text in (
+            ({}, lambda d, sh, mv: sh.update(trunk={"joint": "knee", "middle": "right"}), "trunk is {", "a joint that has no trunk"),
+            ({}, lambda d, sh, mv: sh.update(trunk={"joint": "hip"}), "trunk is {", "one without its middle"),
+            ({}, lambda d, sh, mv: sh.update(trunk="hip"), "trunk is {", "a word for it"),
+            ({}, lambda d, sh, mv: sh["trunk"].update(front="left"), "cannot face the way its middle lies", "a body that faces its own middle"),
+            ({}, lambda d, sh, mv: sh.pop("flesh"), "belongs to the outside of a limb", "one without `flesh`"),
+            ({}, lambda d, sh, mv: sh["path"].__setitem__(0, [0, 11, 0]), "drawn from its joint down", "a limb that begins above its joint"),
+            ({}, lambda d, sh, mv: sh["trunk"].update(ends=[14, 13]), "cannot be cut there", "a block beyond the middle of the body"),
+            ({"swing": 45}, lambda d, sh, mv: None, "through the trunk", "a limb that swings the wrong way")):
+        e = tried(change, **kw)[0].errors
+        say(any(words in x for x in e), "%s is refused" % text, e[:2])
+    R = tried(swing=-80)[0]
+    say(any("no more than 50 degrees out to the side" in w and "\"swing\": -50" in w for w in R.warnings), "a hip that goes too far out is told how far, and which view bends it forward", R.warnings[:3])
+    return failed
+
 
 def cause_tests():
     """a message names what is really in the way, and what it advises has been tried"""
