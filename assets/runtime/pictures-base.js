@@ -30,12 +30,13 @@ const B3 = {};
   }
   B3.outline = outline;
 })();
-// shared paint: the metal of the lever knob and dial hub, a soft blur for shadows
+// shared paint: the metal of the lever knob, the handle of a level (that of the Cutaway slider), a soft blur for shadows
 (function(){
   const g = (id, stops, x2, y2) => '<linearGradient id="'+id+'" x1="0" y1="0" x2="'+(x2 ?? 0)+'" y2="'+(y2 ?? 1)+'">'
     + stops.map(s => '<stop offset="'+s[0]+'" stop-color="'+s[1]+'"'+(s[2] !== undefined ? ' stop-opacity="'+s[2]+'"' : '')+'/>').join('') + '</linearGradient>';
   const METAL = [[0,'#6c6786'],[0.12,'#c7c6d6'],[0.27,'#fafafd'],[0.42,'#cfcfdc'],[0.63,'#7e7997'],[0.8,'#3e3852'],[0.92,'#625d7a'],[1,'#332e45']];
   const defs = [g('b3metal', METAL), g('b3metalH', METAL, 1, 0),
+    '<radialGradient id="levelKnob" cx="0.38" cy="0.32" r="0.92"><stop offset="0" stop-color="#ffffff"/><stop offset="0.7" stop-color="#d6d6dc"/><stop offset="1" stop-color="#b9b9c2"/></radialGradient>',
     '<filter id="b3blur" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="2.2"/></filter>'];
   document.body.insertAdjacentHTML('beforeend', '<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs>'+defs.join('')+'</defs></svg>');
 })();

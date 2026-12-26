@@ -24,7 +24,7 @@ import measures  # noqa: E402
 import quotes  # noqa: E402
 import validate  # noqa: E402
 
-RUNTIME_FILES = ["base.js", "pictures-base.js", "pictures-more.js", "pictures.js", "book.js", "scenes.js", "props.js", "props-book.js", "props-states.js", "props-body.js", "routes.js", "mech.js", "body.js", "tissue.js", "inner.js", "solid.js", "player-1.js", "strips.js", "player-2.js", "player-3.js", "sources.js"]
+RUNTIME_FILES = ["base.js", "pictures-base.js", "pictures-more.js", "pictures.js", "book.js", "scenes.js", "props.js", "props-book.js", "props-states.js", "props-body.js", "routes.js", "mech.js", "body.js", "tissue.js", "inner.js", "solid.js", "player-1.js", "strips.js", "levels.js", "player-2.js", "player-3.js", "sources.js"]
 
 
 def classic_three(src):

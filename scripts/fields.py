@@ -127,7 +127,7 @@ SECTIONS = [
   ("quantities", "object, in order", "required with drive", "read from drive or earlier ones (`always` is 1 all the time)"),
   ("running", Q, "required with drive", "the machine runs while this is above 0 (red marks fade with it)"),
   ("glow", "object", "none", "what glows hot and where"),
-  ("gauges", "list of up to 2", "none", "dials showing a quantity as percent"),
+  ("gauges", "list of up to 2", "none", "levels showing a quantity as percent; one that the control alone sets gets a handle"),
   ("hand", "object", "none", "lets the reader turn one rotor by hand while off"),
   ("events", "list of up to 8", "none", "when a quantity passes a value, set the drive or a state (a kettle switches itself off)"),
   ("play", "{seconds: 1..30}", "none", "with `space`: a clock called play that goes round from 0 to 1; the `when` of a move and the `play` of a step follow it"),
@@ -191,9 +191,9 @@ SECTIONS = [
  ], '{"by": "heat", "s": [7, 8, 16, 17], "r": [1.0, 2.2]}'),
  ("gauge", "motion.gauges[]", [
   ("name", "text, up to 3 words", "required", ""), ("of", Q, "required", "shown as percent of 1; with `space` also a part: its swing in degrees"),
-  ("words", "list of texts, one for each stop", "none", "with a `position`, in place of `of`: the word of the nearest stop, no dial"),
+  ("words", "list of texts, one for each stop", "none", "with a `position`, in place of `of`: the word of the nearest stop"),
   ("from", N, "0", "of a part: what the gauge reads where the part is at rest"), ("to", N, "the swing in degrees", "of a part: what it reads where the part has moved all the way; required for one that slides"),
-  ("unit", "text", "\"\u00b0\"", "of a part: what stands after the number; required for one that slides"),
+  ("unit", "text", "\"\u00b0\"", "of a part: what stands after the number, short (\" mm\"); required for one that slides"),
  ], '{"name": "Fan speed", "of": "speed"}'),
  ("position", "motion.position", [
   ("name", "text, up to 3 words", "required", "the slider's name: what the hand moves"),

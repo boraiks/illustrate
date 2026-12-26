@@ -1241,6 +1241,72 @@ def position_tests():
     return failed
 
 
+def level_tests():
+    """the gauges as levels: which of them the reader can set, where the control goes for a wanted value, and room for the number"""
+    import shutil
+    import start
+    import subprocess
+    import tempfile
+    failed = 0
+
+    def say(ok, text, why=""):
+        nonlocal failed
+        failed += not ok
+        print(("PASS" if ok else "FAIL") + "  levels: " + text + ("" if ok else ": %s" % (why,)))
+
+    def room(position=False, **g):
+        R, mo = validate.Report(), {"gauges": [dict({"name": "Key", "of": "key"}, **g)]}
+        validate.gauge_room(R, dict(mo, position={}) if position else mo)
+        return mo["gauges"][0].get("line", validate.GAUGE["line"]), R.errors
+    for g in ({}, {"most": 125, "unit": "\u00b0"}, {"most": 125, "unit": " mm"}, {"most": 12, "unit": " cm"}):
+        for position in (False, True):
+            line, errors = room(position, **g)
+            said = "%d%s" % (g.get("most", 100), g.get("unit", "%"))
+            say(not errors and line >= validate.GAUGE["least"] and line + validate.GAUGE["gap"] + validate.text_width(said, 15) <= (112 if position else 118), "'%s' has room beside its line%s" % (said, " and a slider" if position else ""), (line, errors))
+    say(any("the widest reading" in e and "A shorter unit" in e for e in room(True, most=180, unit=" minutes")[1]), "a unit too long for its place is refused, and told why")
+    R, joint = validate.validate(start.load("joint"))
+    say(joint is not None and "line" not in joint["motion"]["gauges"][1], "a gauge of words needs no room beside its line", R.errors[:1])
+    js = (ROOT / "assets" / "runtime" / "player-2.js").read_text(encoding="utf-8")
+    say("setPosition(S.to(k))" in js and "setControl(S.to(k))" in js and js.count("controlKey(") == 4, "page: a gauge is set through the hand control, by the same ways and keys as the slider")
+    if not shutil.which("node"):
+        print("PASS  levels: the page's own rule was not run (no node here)")
+        return failed
+
+    def rule(motion):
+        with tempfile.TemporaryDirectory() as t:
+            f = pathlib.Path(t) / "page.json"
+            f.write_text(json.dumps({"motion": motion}), encoding="utf-8")
+            got = subprocess.run(["node", str(HERE / "levels.mjs"), str(f)], capture_output=True, text=True, encoding="utf-8")
+        return json.loads(got.stdout) if got.returncode == 0 else [got.stderr[-400:]] * 2
+    want = {"jet-engine": (1, 1), "ducted-fan": (1, 1), "hair-dryer": (1, 1), "water-pump": (1, 1), "electric-drill": (1,), "vacuum-cleaner": (1,), "eye": (1,),
+            "blender": (1, 0), "heart": (1, 0), "petrol-engine": (1, 0), "submarine": (1, 0), "kettle": (0, 0)}
+    for name, handles in want.items():
+        mo = built(name)["motion"]
+        got = rule(mo)
+        say(tuple(int(isinstance(g, dict)) for g in got) == handles, "%s: %s" % (name, ", ".join("'%s' %s" % (g["name"], "can be set" if h else "only shows") for g, h in zip(mo["gauges"], handles))), got)
+        rests = lambda c: c == 0 or mo["drive"]["idle"] - 1e-6 <= c <= 1
+        for g, q in zip(mo["gauges"], got):
+            if isinstance(q, dict):      # where the value can be had it is had; else the control stands at the nearest place it can rest at
+                L = q["places"]
+                here = [p for p in L if abs(p[2] - p[0]) < 0.002]
+                at_work = [p[2] for p in L if p[1] > 0]
+                say(all(rests(p[1]) for p in L) and len(here) >= sum(min(at_work) <= p[0] <= max(at_work) for p in L), "%s: the control goes where '%s' reads what was asked" % (name, g["name"]), [p for p in L if p not in here])
+    bend, words = rule(joint["motion"])
+    say(words == {"words": True} and isinstance(bend, dict) and all(abs(p[2] - p[0]) < 0.002 for p in bend["places"]) and abs(bend["places"][10][1] - 0.5) < 0.05, "a joint's swing and its muscle's words are both set by hand, and half the swing is half the slider", bend)
+    drive, line = {"name": "Speed", "idle": 0.2, "start": 0.6}, {"type": "table", "of": "drive", "points": [[0, 0], [1, 1]]}
+    one = lambda q, more={}, **d: rule(dict({"drive": dict(drive, **d), "quantities": q, "gauges": [{"name": "A", "of": "a"}]}, **more))[0]
+    falls = one({"a": {"type": "table", "of": "drive", "points": [[0, 1], [1, 0.2]]}})
+    say(isinstance(falls, dict) and abs(falls["places"][12][1] - 0.5) < 1e-3 and falls["places"][0][1] > 0.999, "a value that falls as the control rises is set the other way round, and stops where it ends", falls)
+    chain = {"b": line, "c": {"type": "lag", "target": "b", "up": 1, "down": 1}, "d": {"type": "pow", "of": "c", "exp": 2}, "a": {"type": "sum", "terms": [["d", 0.5], ["c", 0.5]]}}
+    say(isinstance(one(chain), dict), "through a lag, a power and a sum the control still says the value")
+    for q, more, d, text in ((dict(chain, a={"type": "latch", "of": "c"}), {}, {}, "a value that only rises"), ({"b": line, "t": {"type": "clock", "seconds": 2}, "a": {"type": "mul", "of": ["b", "t"]}}, {}, {}, "one with a clock in it"),
+                             ({"b": line, "t": {"type": "cycle", "points": [[0, 0], [360, 1]]}, "a": {"type": "mul", "of": ["b", "t"]}}, {}, {}, "one with a crank in it"), ({"a": {"type": "state"}}, {}, {}, "a stored one"),
+                             ({"a": {"type": "table", "of": "drive", "points": [[0, 0], [0.5, 1], [1, 0]]}}, {}, {}, "one that rises and falls again"), ({"a": {"type": "table", "of": "drive", "points": [[0, 0], [0.6, 0], [1, 1]]}}, {}, {}, "one that stands still over half the way"),
+                             ({"a": line}, {}, {"kind": "switch"}, "one behind a switch"), ({"a": line}, {"events": [{"when": "a", "above": 0.9, "set": {"drive": 0}}]}, {}, "one whose control goes back by itself"), ({"a": line}, {"still": True}, {}, "one on a page without a control")):
+        say(one(q, more, **d) is None, text + " gets no handle")
+    return failed
+
+
 def forms_tests():
     """the forms that a rule draws (crown, worm, clock spring, pins and what they pluck, pieces strewn about), several pieces under one
     name, limbs drawn taut round a joint, rods through a layer, where the reader stands, and what is said about each"""
@@ -1692,7 +1758,7 @@ def main():
         n = sum(x.startswith("=") for x in names) + 40
         lines, bare = [ex.submit(one, x) for x in names[:n]], [ex.submit(build_one, (x, {"names": None})) for x in NAMED]
         ready = dict([(x[1:] + "{}", r.result()[3]) for x, r in zip(names, lines) if x.startswith("=")] + [r.result() for r in bare])
-        longer = [ex.submit(aside, (t, ready)) for t in ("outside_tests", "trunk_tests", "word_tests", "link_tests", "rod_tests", "face_tests", "height_tests", "starter_tests", "quote_tests", "name_tests", "lens_gate_tests", "window_tests", "line_tests", "through_tests", "runtime_checks", "mech_tests", "driver_tests", "turning_tests", "change_tests", "follow_tests", "steam_tests", "closeup_tests", "surround_tests", "hidden_tests", "system_tests", "still_tests", "tissue_tests", "body_tests", "free_tests", "flesh_tests", "forms_tests", "face_and_draft_tests", "position_tests", "arrow_tests", "cause_tests", "measure_tests", "place_tests", "chain_tests", "rolling_tests", "source_tests")]
+        longer = [ex.submit(aside, (t, ready)) for t in ("outside_tests", "trunk_tests", "word_tests", "link_tests", "rod_tests", "face_tests", "height_tests", "starter_tests", "quote_tests", "name_tests", "lens_gate_tests", "window_tests", "line_tests", "through_tests", "runtime_checks", "mech_tests", "driver_tests", "turning_tests", "change_tests", "follow_tests", "steam_tests", "closeup_tests", "surround_tests", "hidden_tests", "system_tests", "still_tests", "tissue_tests", "body_tests", "free_tests", "flesh_tests", "forms_tests", "face_and_draft_tests", "position_tests", "level_tests", "arrow_tests", "cause_tests", "measure_tests", "place_tests", "chain_tests", "rolling_tests", "source_tests")]
         lines += [ex.submit(one, x) for x in names[n:]]
         for line, bad, sets, _ in (r.result() for r in lines):
             print(line, flush=True)

@@ -639,7 +639,8 @@ function agree(){   // compare the page with the model
     if (p.caption !== OFF_CAP) bad.push('caption not off');
   }
   if (p.lever !== Math.round((POS ? POS.k : m.lever)*100)) bad.push('control '+p.lever+' vs '+m.lever);
-  GAUGES.forEach((g, i) => { if (g.words || g.unit !== undefined){ if ($('gauge'+i).textContent !== gaugeSays(g, gaugeVal(i))) bad.push('gauge '+g.name); } else if (Math.abs(p.gauges[i] - gaugeVal(i)) > 0.51) bad.push('gauge '+g.name+' '+p.gauges[i]+' vs '+gaugeVal(i).toFixed(1)); });
+  GAUGES.forEach((g, i) => { if (g.words || g.unit !== undefined){ if ($('gauge'+i).textContent !== gaugeSays(g, gaugeVal(i))) bad.push('gauge '+g.name); } else if (Math.abs(p.gauges[i] - gaugeVal(i)) > 0.51) bad.push('gauge '+g.name+' '+p.gauges[i]+' vs '+gaugeVal(i).toFixed(1));
+    if (!!BYHAND[i] !== !!$('gauge'+i).querySelector('circle') || BYHAND[i] && Math.abs(+$('level'+i).getAttribute('aria-valuenow') - 100*gaugeSet(i)) > 0.6) bad.push('the handle of the gauge '+g.name); });
   glows.forEach((G, i) => { if (p.glowVisible[i] !== ((Q[G.sh.by || GLOW.by] || 0) > 0.02)) bad.push('glow '+G.type); });
   BOXES.forEach(B => { if (!B.part && (B.el.classList.contains('on') || B.vis)) bad.push('box without a part is linked'); });
   FRAMES.forEach((F, i) => { if (F.el.classList.contains('on') !== frameShown(F)) bad.push('frame ' + (i + 1) + ' of the strip is marked wrongly'); });
@@ -739,6 +740,7 @@ window.__illustrate = {
   setTheta:th => { if (!MECH) return; MECH.set(th); SPOOLS[MECH.driver].angle = MECH.theta()*D2R*SPOOLS[MECH.driver].dir; settleQuantities(); updateModel(0); engine.updateMatrixWorld(true); rideLines(); },
   pose:(k, th) => MECH.pose(k, th).elements.slice(),
   position:() => POS && {k:POS.k, play:Q.play, stops:POS.stops, held:!!(HOLD && HOLD.play !== undefined), playing}, setPosition, standAt,
+  gauges:() => GAUGES.map((g, i) => ({name:g.name, reads:gaugeSays(g, gaugeVal(i)), at:gaugeAt(i), handle:BYHAND[i] ? gaugeSet(i) : null})), setGauge,
   mech:() => MECH,
   // (for the checks) what a material has turned into, 0..1, and where the two ends of every spring tied to a moving part are now
   turns:() => TURNS.map(K => [K.by, +K.now().toFixed(3), '#' + K.m.uniforms.color.value.getHexString()]),

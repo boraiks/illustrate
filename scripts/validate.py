@@ -4001,6 +4001,31 @@ def without_control(R, d):
     return still
 
 
+def gauge_room(R, mo):
+    """how long the line of each gauge with a number is drawn: what the widest number it can show leaves of its place, the same
+    for both gauges of a page, or a message where too little is left"""
+    slider = isinstance(mo.get("position"), dict)
+    G = [(i, g) for i, g in enumerate(mo.get("gauges") or []) if isinstance(g, dict) and "words" not in g]
+    line = GAUGE["line"]
+    for i, g in G:
+        g.pop("line", None)
+        most, unit = (g["most"], g.get("unit", "")) if is_num(g.get("most")) else (100, "%")
+        most = math.floor(most + 0.5)
+        said = max(("%d%s" % (n, unit) for n in range(max(0, most - 2000), most + 1)), key=lambda t: text_width(t, GAUGE["size"]))
+        w = text_width(said, GAUGE["size"]) + 1
+        left = (SLIDER["gauge"] if slider else GAUGE["room"]) - GAUGE["gap"] - w
+        if left < GAUGE["least"]:
+            R.err("motion/gauges/%d/unit" % i, "the widest reading of this gauge, '%s', is %d px wide, and beside its line there is room for %d" % (said, w, w + left - GAUGE["least"]), "A shorter unit (\" mm\", \" cm\", \"\u00b0\"), or a larger one with smaller numbers: \"from\": 0, \"to\": 12, \"unit\": \" cm\".")
+            continue
+        line = min(line, math.floor(left))
+    if line < GAUGE["line"]:
+        for _, g in G:
+            g["line"] = line
+
+
+GAUGE = {"room": 118, "line": 70, "least": 40, "gap": 10, "size": 15}      # px: a gauge beside a lever, its line and the shortest one that still reads, the space before the number, the number
+
+
 def beside_slider(R, mo):
     """the words at the top right of the page, beside the slider of a position: is there room for them?"""
     P, G = mo["position"], [g for g in mo.get("gauges") or [] if isinstance(g, dict)]
@@ -4285,7 +4310,7 @@ def _validate(d):
             R.err("motion/gauges", "at most two gauges", "Keep the two readings that matter most.")
         else:
             for i, x in enumerate(g):
-                if check_keys(R, "motion/gauges/%d" % i, {k: v for k, v in x.items() if k != "most"} if isinstance(x, dict) else x, {"name", "of", "words", "unit", "from", "to"}, {"name", "of"}):
+                if check_keys(R, "motion/gauges/%d" % i, {k: v for k, v in x.items() if k not in ("most", "line")} if isinstance(x, dict) else x, {"name", "of", "words", "unit", "from", "to"}, {"name", "of"}):
                     if "space" not in d and set(x) & {"words", "unit", "from", "to"}:
                         R.err("motion/gauges/%d" % i, "`words`, `unit`, `from` and `to` belong to a file whose places are x, y and z", "Leave them out: here a gauge shows a quantity as a percentage.")
                     if isinstance(mo.get("drive"), dict) and str(x.get("name")).strip().lower() == str(mo["drive"].get("name", "")).strip().lower():
@@ -4295,6 +4320,7 @@ def _validate(d):
                         R.err("motion/gauges/%d/of" % i, "unknown quantity %r" % x.get("of"), "Name a quantity (0..1, shown as a percentage)%s." % (", or a part with a `when` of its own" if "space" in d else ""))
                     elif "words" not in x and "most" not in x and set(x) & {"from", "to", "unit"}:
                         R.err("motion/gauges/%d" % i, "`from`, `to` and `unit` are for a gauge of a part, and '%s' is a quantity" % x["of"], "Leave them out: a quantity is shown as a percentage.")
+            gauge_room(R, mo)
         if isinstance(mo.get("position"), dict):
             beside_slider(R, mo)
     for k, sp in (d.get("spools") or {}).items():

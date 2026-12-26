@@ -278,7 +278,7 @@ Labels: leave `anchors` out and the build finds a point of the part the reader s
 ## Placed shapes and the opening state
 
 - `at` is the centre of a box, cylinder, cone, sphere, knob or spout. With `"anchor": "base"` the shape starts at `at` and runs along its own axis (a foot whose top touches the base: `at` at the base's bottom, `axis` axial, a negative length is not needed).
-- The page opens running, with the control at `drive.start`; the gauges show their quantities at that setting. Below `drive.off` the machine is off.
+- The page opens running, with the control at `drive.start`; the gauges show their quantities at that setting. A gauge whose value follows from the control alone gets a handle by itself, and dragging it moves the control; one that goes by a clock or a crank, a `latch`, or anything behind a switch only shows. Below `drive.off` the machine is off.
 
 ## One body
 
@@ -936,7 +936,7 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 | `quantities` | object, in order | required with drive | read from drive or earlier ones (`always` is 1 all the time) |
 | `running` | quantity name | required with drive | the machine runs while this is above 0 (red marks fade with it) |
 | `glow` | object | none | what glows hot and where |
-| `gauges` | list of up to 2 | none | dials showing a quantity as percent |
+| `gauges` | list of up to 2 | none | levels showing a quantity as percent; one that the control alone sets gets a handle |
 | `hand` | object | none | lets the reader turn one rotor by hand while off |
 | `events` | list of up to 8 | none | when a quantity passes a value, set the drive or a state (a kettle switches itself off) |
 | `play` | {seconds: 1..30} | none | with `space`: a clock called play that goes round from 0 to 1; the `when` of a move and the `play` of a step follow it |
@@ -1115,10 +1115,10 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 |---|---|---|---|
 | `name` | text, up to 3 words | required |  |
 | `of` | quantity name | required | shown as percent of 1; with `space` also a part: its swing in degrees |
-| `words` | list of texts, one for each stop | none | with a `position`, in place of `of`: the word of the nearest stop, no dial |
+| `words` | list of texts, one for each stop | none | with a `position`, in place of `of`: the word of the nearest stop |
 | `from` | number | 0 | of a part: what the gauge reads where the part is at rest |
 | `to` | number | the swing in degrees | of a part: what it reads where the part has moved all the way; required for one that slides |
-| `unit` | text | "°" | of a part: what stands after the number; required for one that slides |
+| `unit` | text | "°" | of a part: what stands after the number, short (" mm"); required for one that slides |
 
 ```json
 {"name": "Fan speed", "of": "speed"}

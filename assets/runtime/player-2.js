@@ -760,32 +760,75 @@ function drawLever(){
   lv.setAttribute('aria-valuenow', Math.round(eng.lever*100));
   lv.setAttribute('aria-valuetext', !eng.fuelOn ? DL[0].toLowerCase() : thr < 0.01 ? DL[1].toLowerCase() : Math.round(thr*100)+' percent');
 }
-function gaugeSvg(v, said){
-  const cx = 38, cy = 38, r = 30, a = Math.PI*(1 - clamp(v,0,100)/100);
-  const P2 = (b, rr) => (cx+Math.cos(b)*rr).toFixed(1)+','+(cy-Math.sin(b)*rr).toFixed(1);
-  let s = '<path d="M'+(cx-r)+','+cy+' A'+r+','+r+' 0 0 1 '+(cx+r)+','+cy+' Z" fill="#f6f6f9"/>';
-  s += '<path d="M'+(cx-r)+','+cy+' A'+r+','+r+' 0 0 1 '+(cx+r)+','+cy+'" fill="none" stroke="#5d5d66" stroke-width="0.9"/>';
-  for (let k=0;k<=20;k++){ const b = Math.PI*(1 - k/20), L = k % 5 ? 2.6 : 5; s += '<path d="M'+P2(b, r-L)+' L'+P2(b, r)+'" stroke="#6a6a72" stroke-width="'+(k % 5 ? 0.5 : 0.8)+'"/>'; }
-  s += '<path d="M'+P2(a + Math.PI, 4)+' L'+P2(a, r-3)+'" stroke="#b3261e" stroke-width="1.3" stroke-linecap="round"/>';
-  s += '<circle cx="'+cx+'" cy="'+cy+'" r="2.6" fill="url(#b3metal)" stroke="#4a4656" stroke-width="0.6"/>';
-  s += '<text x="'+(cx+r+7)+'" y="'+(cy-1)+'" font-size="16" fill="#1a1a1a" font-family="inherit" style="font-variant-numeric:tabular-nums">'+(said ?? Math.round(v)+'%')+'</text>';
-  return s;
-}
-const GAUGES = (MO.gauges || []).slice(0, 2);
+const GAUGES = (MO.gauges || []).slice(0, 2), BYHAND = GAUGES.map(g => LEVELS.of(MO, g));      // BYHAND: how a gauge is set by hand, or null
 (function(){ const host = $('gauges');
-  host.innerHTML = GAUGES.map((g, i) => '<div class="g"><div class="t">'+esc(g.name)+'</div><svg id="gauge'+i+'" width="118" height="44" viewBox="0 0 118 44" role="img" aria-label="'+esc(g.name)+'"></svg></div>').join(''); })();
+  host.innerHTML = GAUGES.map((g, i) => '<div class="g"><div class="t" id="gaugeT'+i+'">'+esc(g.name)+'</div><div class="level" id="level'+i+'"'+(BYHAND[i] ? ' role="slider" tabindex="0" aria-labelledby="gaugeT'+i+'" aria-valuemin="0" aria-valuemax="100"' : '')+'><svg id="gauge'+i+'" '+(BYHAND[i] ? 'aria-hidden="true"' : 'role="img"')+'></svg></div></div>').join(''); })();
 if (POS){ const w = GAUGES.length ? 86 : 200; $('lever').style.width = w+'px'; $('leverSvg').setAttribute('width', w); $('leverSvg').setAttribute('viewBox', '0 0 '+w+' 128'); $('power').style.gap = '8px'; }
 if (STILL && !POS){ $('lever').parentElement.style.display = 'none'; if (!GAUGES.length) $('power').style.display = 'none'; }
 const gaugeShown = GAUGES.map(() => -1);
 const gaugeVal = i => 100*(Q[GAUGES[i].of] || 0);
 // a gauge of a part reads in its own unit; one of words says the word of the nearest stop
-const gaugeSays = (g, v) => g.words ? g.words[POS.stops.reduce((a, s, i) => Math.abs(s[1] - POS.k) < Math.abs(POS.stops[a][1] - POS.k) ? i : a, 0)] : Math.round(v*g.most/100)+g.unit;
-function updateGauges(){
-  GAUGES.forEach((g, i) => { const v = gaugeVal(i), n = Math.round(v);
-    if (g.words || g.unit !== undefined){ const t = gaugeSays(g, v), k = t + (g.words ? '' : v.toFixed(1)), e = $('gauge'+i); if (k === gaugeShown[i]) return; gaugeShown[i] = k; e.setAttribute('aria-label', g.name+': '+t);
-      if (g.words){ e.setAttribute('height', 20); e.setAttribute('viewBox', '0 0 118 20'); e.innerHTML = '<text x="0" y="14" font-size="15" fill="#1a1a1a" font-family="inherit">'+esc(t)+'</text>'; } else e.innerHTML = gaugeSvg(v, esc(t)); return; }
-    if (n !== gaugeShown[i]){ $('gauge'+i).innerHTML = gaugeSvg(v); $('gauge'+i).setAttribute('aria-label', g.name+' '+n+' percent'); gaugeShown[i] = n; } });
+const gaugeSays = (g, v) => g.words ? g.words[POS.stops.reduce((a, s, i) => Math.abs(s[1] - POS.k) < Math.abs(POS.stops[a][1] - POS.k) ? i : a, 0)] : g.unit !== undefined ? Math.round(v*g.most/100)+g.unit : Math.round(v)+'%';
+// how far along its line a gauge stands (0..1), and its handle: where the control has set it, which the value follows in its own time
+const gaugeAt = i => clamp(GAUGES[i].words ? interp(POS.stops.map((s, k, S) => [s[1], k/(S.length - 1)]), POS.k) : gaugeVal(i)/100, 0, 1);
+const gaugeSet = i => BYHAND[i].words || POS ? gaugeAt(i) : clamp(BYHAND[i].at(eng.lever, HOLD) ?? 0, 0, 1);
+// a level: the line of the Cutaway slider, thick as far as the value goes, and the number; for words a tick at each stop and the word below
+const gaugeLine = g => ({w:g.line || (g.words ? 108 : 70), y:g.words ? 7 : 10});
+function drawGauge(i, t){
+  const g = GAUGES[i], n = g.words ? g.words.length : 2, {w, y} = gaugeLine(g), X = k => (1 + (w - 2)*k).toFixed(1), e = $('gauge'+i), high = g.words ? 32 : 20;
+  e.setAttribute('width', 118); e.setAttribute('height', high); e.setAttribute('viewBox', '0 0 118 '+high);
+  let s = '<path d="M1,'+y+' H'+(w - 1)+'" stroke="#a3a3a8" stroke-width="1"/>';
+  for (let k=0;k<n;k++) s += '<path d="M'+X(k/(n - 1))+','+(y - 3)+' v6" stroke="#a3a3a8" stroke-width="1"/>';
+  if (!g.words) s += '<path d="M1,'+y+' H'+X(gaugeAt(i))+'" stroke="#4a4a52" stroke-width="3"/>';
+  s += BYHAND[i] ? '<circle cx="'+X(gaugeSet(i))+'" cy="'+y+'" r="5.5" fill="url(#levelKnob)" stroke="#6d6d74"/>' : '<path d="M'+X(gaugeAt(i))+','+(y - 5)+' v10" stroke="#4a4a52" stroke-width="2.4"/>';
+  if (BYHAND[i]) s += '<rect class="hold" x="-7" y="'+(y - 12)+'" width="'+(w + 14)+'" height="'+(g.words ? 22 : 24)+'" fill="transparent"/>';
+  e.innerHTML = s + '<text x="'+(g.words ? 0 : w + 10)+'" y="'+(g.words ? 28 : 15)+'" font-size="15" fill="#1a1a1a" font-family="inherit" style="font-variant-numeric:tabular-nums">'+esc(t)+'</text>';
 }
+function updateGauges(){
+  GAUGES.forEach((g, i) => { const v = gaugeVal(i), t = gaugeSays(g, v), h = BYHAND[i] ? gaugeSet(i) : 0, k = t+' '+gaugeAt(i).toFixed(3)+' '+h.toFixed(3); if (k === gaugeShown[i]) return; gaugeShown[i] = k;
+    if (BYHAND[i]){ $('level'+i).setAttribute('aria-valuenow', Math.round(100*h)); $('level'+i).setAttribute('aria-valuetext', t); }
+    else $('gauge'+i).setAttribute('aria-label', g.unit !== undefined || g.words ? g.name+': '+t : g.name+' '+Math.round(v)+' percent');
+    drawGauge(i, t); });
+}
+// the reader sets the control: also where that switches the machine on, the chosen place counts and not what the first step holds
+function setControl(l){ eng.leverAnim = null; setLever(l, true); HOLD = null; eng.leverAnim = null; }
+// a gauge set to a share of its line, 0..1: the hand control goes where the gauge reads that
+function setGauge(i, k){
+  const S = BYHAND[i]; if (!S) return; k = clamp(k, 0, 1);
+  if (S.words){ const s = POS.stops[Math.round(k*(POS.stops.length - 1))][1]; if (POS.go ? POS.go.to !== s : Math.abs(POS.k - s) > 1e-3 || playing || HOLD) setPosition(s, true); return; }
+  if (POS){ setPosition(S.to(k)); return; }
+  setControl(S.to(k));
+}
+// the keys of the hand control, for its own slider and for the gauges that set it
+function controlKey(key){
+  if (POS){
+    const k = POS.go ? POS.go.to : POS.to ?? POS.k, up = POS.stops.find(s => s[1] > k + 0.01), down = POS.stops.slice().reverse().find(s => s[1] < k - 0.01);
+    if (key === 'ArrowUp' || key === 'ArrowRight') setPosition(k + 0.05); else if (key === 'ArrowDown' || key === 'ArrowLeft') setPosition(k - 0.05);
+    else if (key === 'PageUp') setPosition(up ? up[1] : 1, true); else if (key === 'PageDown') setPosition(down ? down[1] : 0, true);
+    else if (key === 'Home') setPosition(0, true); else if (key === 'End') setPosition(1, true); else return false;
+    return true;
+  }
+  let l = eng.lever;
+  if (key === 'ArrowUp' || key === 'ArrowRight') l = l < IDLE_L ? IDLE_L : l + 0.05;
+  else if (key === 'ArrowDown' || key === 'ArrowLeft') l = l <= IDLE_L + 1e-6 ? 0 : Math.max(IDLE_L, l - 0.05);
+  else if (key === 'PageUp') l = Math.max(IDLE_L, l + 0.2);
+  else if (key === 'PageDown') l = l <= IDLE_L + 1e-6 ? 0 : Math.max(IDLE_L, l - 0.2);
+  else if (key === 'Home') l = 0; else if (key === 'End') l = 1;
+  else return false;
+  setControl(l); return true;
+}
+BYHAND.forEach((S, i) => { if (!S) return;
+  const el = $('level'+i), {w} = gaugeLine(GAUGES[i]); let off = null;
+  const at = e => { const r = $('gauge'+i).getBoundingClientRect(); return ((e.clientX - r.left)/(r.width/118) - 1)/(w - 2); }, end = () => { off = null; };
+  el.addEventListener('pointerdown', e => { if (!e.target.classList.contains('hold')) return;
+    try { el.setPointerCapture(e.pointerId); } catch (err) {}
+    const d = at(e) - gaugeSet(i); off = Math.abs(d)*w < 8 ? d : 0; if (!off || POS || playing || HOLD) setGauge(i, at(e) - off); e.preventDefault(); el.focus({focusVisible:false}); });
+  el.addEventListener('pointermove', e => { if (off !== null) setGauge(i, at(e) - off); });
+  el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end);
+  // up is more on the gauge, also where the gauge falls as the control rises; words go from stop to stop
+  const DOWN = {ArrowUp:'ArrowDown', ArrowRight:'ArrowLeft', PageUp:'PageDown', Home:'End'}, UP = Object.fromEntries(Object.entries(DOWN).map(q => q.reverse())), STOP = {ArrowUp:'PageUp', ArrowRight:'PageUp', ArrowDown:'PageDown', ArrowLeft:'PageDown'};
+  el.addEventListener('keydown', e => { const k = S.words ? STOP[e.key] || e.key : S.way < 0 ? DOWN[e.key] || UP[e.key] || e.key : e.key; if (controlKey(k)){ e.preventDefault(); e.stopPropagation(); } });
+});
 (function(){
   const lv = $('lever'); let drag = null;
   const yOf = e => { const r = $('leverSvg').getBoundingClientRect(); return (e.clientY - r.top)/(r.height/128); };
@@ -800,13 +843,7 @@ function updateGauges(){
     });
     lv.addEventListener('pointermove', e => { if (drag) setPosition(at(e) - drag.off); });
     lv.addEventListener('pointerup', end); lv.addEventListener('pointercancel', end);
-    lv.addEventListener('keydown', e => {
-      const k = POS.to ?? POS.k, up = POS.stops.find(s => s[1] > k + 0.01), down = POS.stops.slice().reverse().find(s => s[1] < k - 0.01);
-      if (e.key === 'ArrowUp' || e.key === 'ArrowRight') setPosition(k + 0.05); else if (e.key === 'ArrowDown' || e.key === 'ArrowLeft') setPosition(k - 0.05);
-      else if (e.key === 'PageUp') setPosition(up ? up[1] : 1, true); else if (e.key === 'PageDown') setPosition(down ? down[1] : 0, true);
-      else if (e.key === 'Home') setPosition(0, true); else if (e.key === 'End') setPosition(1, true); else return;
-      e.preventDefault(); e.stopPropagation();
-    });
+    lv.addEventListener('keydown', e => { if (controlKey(e.key)){ e.preventDefault(); e.stopPropagation(); } });
     return;
   }
   if (SWITCH){
@@ -821,7 +858,7 @@ function updateGauges(){
     eng.leverAnim = null; lv.classList.add('drag');
     const y = yOf(e), ky = leverY(eng.lever);
     drag = {off: Math.abs(y - ky) < 9 ? y - ky : 0};
-    setLever((LV.bot - (y - drag.off))/(LV.bot - LV.top), true); e.preventDefault();
+    setControl((LV.bot - (y - drag.off))/(LV.bot - LV.top)); e.preventDefault();
   });
   lv.addEventListener('pointermove', e => { if (!drag) return; setLever((LV.bot - (yOf(e) - drag.off))/(LV.bot - LV.top), true); });
   const end = () => {
@@ -829,16 +866,7 @@ function updateGauges(){
     if (eng.lever < IDLE_L) setLever(eng.lever < OFF_L ? 0 : IDLE_L, true);
   };
   lv.addEventListener('pointerup', end); lv.addEventListener('pointercancel', end);
-  lv.addEventListener('keydown', e => {
-    let l = eng.lever;
-    if (e.key === 'ArrowUp' || e.key === 'ArrowRight') l = l < IDLE_L ? IDLE_L : l + 0.05;
-    else if (e.key === 'ArrowDown' || e.key === 'ArrowLeft') l = l <= IDLE_L + 1e-6 ? 0 : Math.max(IDLE_L, l - 0.05);
-    else if (e.key === 'PageUp') l = Math.max(IDLE_L, l + 0.2);
-    else if (e.key === 'PageDown') l = l <= IDLE_L + 1e-6 ? 0 : Math.max(IDLE_L, l - 0.2);
-    else if (e.key === 'Home') l = 0; else if (e.key === 'End') l = 1;
-    else return;
-    eng.leverAnim = null; setLever(l, true); e.preventDefault(); e.stopPropagation();
-  });
+  lv.addEventListener('keydown', e => { if (controlKey(e.key)){ e.preventDefault(); e.stopPropagation(); } });
 })();
 
 /* ---------------- player ---------------- */
@@ -890,7 +918,7 @@ $('play').onclick = togglePlay;
 document.addEventListener('keydown', e => {
   const tag = e.target && e.target.tagName;
   if (e.key === 'Escape' && ZM.tz > 1){ leaveInspect(true); e.preventDefault(); return; }
-  if (tag === 'INPUT' || (e.target && e.target.id === 'lever')) return;
+  if (tag === 'INPUT' || (e.target && (e.target.id === 'lever' || e.target.classList.contains('level')))) return;
   if (e.key === 'ArrowRight'){ stopPlay(); goStep(stepIdx < 0 || opening ? 0 : stepIdx + 1); e.preventDefault(); }
   else if (e.key === 'ArrowLeft'){ stopPlay(); goStep(stepIdx < 0 || opening ? NSTEP-1 : stepIdx - 1); e.preventDefault(); }
   else if ((e.key === ' ' || e.code === 'Space') && tag !== 'BUTTON'){ togglePlay(); e.preventDefault(); }
