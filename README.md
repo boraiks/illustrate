@@ -42,25 +42,46 @@ Ten of the pages that come with the skill.
 
 ## Install
 
-Clone the repository into your Claude Code skills directory (about 5 MB):
+Clone the repository into the skills folder of your agent (about 5 MB). The commands are the same in PowerShell on Windows and in a terminal on macOS and Linux.
+
+Claude Code:
 
 ```
-git clone --depth 1 https://github.com/boraiks/illustrate ~/.claude/skills/illustrate
+git clone --depth 1 https://github.com/boraiks/illustrate "$HOME/.claude/skills/illustrate"
 ```
 
-Or let the `skills` installer put it into the project you are in:
+Codex (CLI, desktop app and IDE extension):
+
+```
+git clone --depth 1 https://github.com/boraiks/illustrate "$HOME/.agents/skills/illustrate"
+```
+
+Antigravity (app, CLI and IDE):
+
+```
+git clone --depth 1 https://github.com/boraiks/illustrate "$HOME/.gemini/config/skills/illustrate"
+```
+
+Or let the `skills` installer put it into the project you are in (add `-a codex` or `-a antigravity` to choose the agent):
 
 ```
 npx skills add boraiks/illustrate
 ```
 
-It needs Python 3 and no packages. It is written for and tested with Claude Code.
+It needs Python 3 and no packages, and Chrome or Edge for the agent to look at its own page. So far it is tested with Claude models in Claude Code only; for Codex and Antigravity it follows their documented skill format, but it has not been tried there yet.
 
 Then ask, for example:
 
 ```
 illustrate a water pump
 ```
+
+To start it by name, type `/illustrate a water pump` in Claude Code and Antigravity, or `$illustrate a water pump` in Codex (in the ChatGPT desktop app, `@` picks a skill). The Codex CLI may show its model only the names of skills, so there the name is the surest way.
+
+What you may need to allow:
+
+- **Codex** runs commands without network access by default, and may start read-only in a folder that is not under version control. Choose a mode that may write to the folder (`/permissions` in the CLI), and approve `quotes.py` (it reads web pages) and `look.py` (it opens Chrome or Edge without a window) when it asks to run them outside the sandbox.
+- **Antigravity** asks before it reads a web page, and its sandbox has no network access. Approve the same two scripts when it asks. If its sandbox cannot read the skill's scripts, install the skill into the project instead.
 
 ## How to ask
 
