@@ -18,7 +18,10 @@ void main(){
   gl_Position = projectionMatrix * mvPosition;
   #include <clipping_planes_vertex>
 }`;
+  // what is drawn here is read by the pen (CFS): r, g the normal (it looks at the reader, so its depth follows), b what the line has
+  // to know: 0.5 for a cut face, and below that how the piece stands in the step (0 outside it, 0.245 none, 0.49 lit; one of many alike, a blade in its row, 0.37: heavier lines would run together there); a the piece
   const NFS = `
+uniform float stand;
 #include <clipping_planes_pars_fragment>
 varying vec3 vN; varying float vId; varying vec3 vP;
 #ifdef BORE
@@ -55,12 +58,21 @@ void main(){
   #ifdef FILLED
   if (!front){ n = vec3(0.0, 0.0, 1.0); id += 0.37; }
   #endif
-  gl_FragColor = vec4(n*0.5 + 0.5, fract(id));
+  #ifdef CUT_FACE
+  float cutFace = 0.5;
+  #elif defined(FILLED)
+  float cutFace = front ? 0.0 : 0.5;
+  #else
+  float cutFace = 0.0;
+  #endif
+  gl_FragColor = vec4(n.xy*0.5 + 0.5, cutFace + 0.245 + 0.245*stand, fract(id));
 }`;
   const CFS = `
 uniform sampler2D tN; uniform sampler2D tD; uniform vec2 px; uniform float near; uniform float far; uniform float k;
-uniform vec3 inkC; uniform vec4 P;${ifWhite(` uniform float sheet;   // how far the parts outside the step have turned white`)}
+uniform vec3 inkC; uniform vec4 P; uniform float stepOn;${ifWhite(` uniform float sheet;   // how far the parts outside the step have turned white`)}
 float lin(float d){ return near*far/(far - d*(far - near)); }
+vec3 normalOf(vec4 t){ vec2 q = t.xy*2.0 - 1.0; return vec3(q, sqrt(max(0.0, 1.0 - dot(q, q)))); }
+float standOf(vec4 t){ return (t.b - 0.5*step(0.496, t.b))/0.245 - 1.0; }
 void main(){
   vec2 vUv = gl_FragCoord.xy*px;
   vec2 o = px*k;
@@ -74,7 +86,9 @@ void main(){
   }
 ${ifWhite(`  // white against white paper: the outer edge gets a whole pen line, just inside the shape
   if (!bg && sheet > 0.0){ float firm = 0.0; for (int i=0; i<8; i++){ float a = float(i)*0.7853982; if (texture2D(tD, vUv + vec2(cos(a), sin(a))*o).r > 0.99999) firm += 0.4; } sil = mix(sil, max(sil, firm), sheet); }
-`)}  if (!bg){
+`)}  // a cut face is pale too: against the paper it gets the same line
+  if (!bg && nC.b > 0.496){ float firm = 0.0; for (int i=0; i<8; i++){ float a = float(i)*0.7853982; if (texture2D(tD, vUv + vec2(cos(a), sin(a))*o*1.5).r > 0.99999) firm += 0.4; } sil = mix(sil, max(sil, firm), ${I.cutEdge.toFixed(2)}); }
+  if (!bg){
     vec2 ax[4]; ax[0] = vec2(1.0, 0.0); ax[1] = vec2(0.0, 1.0); ax[2] = vec2(0.7071, 0.7071); ax[3] = vec2(0.7071, -0.7071);
     for (int i=0; i<4; i++){
       vec2 dd = ax[i]*o;
@@ -83,11 +97,15 @@ ${ifWhite(`  // white against white paper: the outer edge gets a whole pen line,
       float za = lin(da), zb = lin(db);
       ovl = max(ovl, smoothstep(0.12, 0.45, abs(za + zb - 2.0*zC)));
       vec4 na = texture2D(tN, vUv + dd), nb = texture2D(tN, vUv - dd);
-      cre = max(cre, smoothstep(0.18, 0.5, 1.0 - dot(na.xyz*2.0 - 1.0, nb.xyz*2.0 - 1.0)));
+      cre = max(cre, smoothstep(0.18, 0.5, 1.0 - dot(normalOf(na), normalOf(nb))));
       idE = max(idE, step(0.002, abs(na.a - nC.a)) + step(0.002, abs(nb.a - nC.a)) > 0.0 ? 1.0 : 0.0);
     }
   }
   float ink = max(min(1.0, sil), max(ovl, max(cre*P.w, idE*0.8)));
+  // in a step: grey lines on what stands outside it, and a heavier line round what it is about: it grows outward, so that a thin thing keeps its colour
+  float mine = bg ? 0.0 : standOf(nC); ink *= mix(1.0, ${(WHITE ? I.restWhite : I.rest).toFixed(2)}, clamp(-mine, 0.0, 1.0));
+  if (stepOn > 0.0 && mine <= 0.02){ float heavy = 0.0; for (int i=0; i<8; i++){ float a = float(i)*0.7853982; vec2 at = vUv + vec2(cos(a), sin(a))*o*${I.lit.toFixed(2)};
+    float other = texture2D(tD, at).r > 0.99999 ? 0.0 : standOf(texture2D(tN, at)); heavy = max(heavy, 2.0*other - 1.0); } ink = max(ink, heavy); }
   float occ = 0.0;
   if (!bg){
     for (int i=0; i<12; i++){
@@ -106,7 +124,7 @@ ${ifWhite(`  // white against white paper: the outer edge gets a whole pen line,
   const rt = new T.WebGLRenderTarget(1, 1, {depthTexture:new T.DepthTexture(1, 1), magFilter:T.NearestFilter, minFilter:T.NearestFilter});
   rt.depthTexture.type = T.UnsignedIntType;
   const comp = new T.ShaderMaterial({uniforms:{tN:{value:rt.texture}, tD:{value:rt.depthTexture}, px:{value:new T.Vector2(1, 1)},
-      near:{value:camera.near}, far:{value:camera.far}, k:{value:1}, inkC:{value:new T.Color(I.col)}, P:{value:new T.Vector4(I.ink, I.shadow, I.radius, I.crease)}},
+      near:{value:camera.near}, far:{value:camera.far}, k:{value:1}, inkC:{value:new T.Color(I.col)}, P:{value:new T.Vector4(I.ink, I.shadow, I.radius, I.crease)}, stepOn:{value:0}},
     vertexShader:'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }', fragmentShader:CFS,
     transparent:true, depthTest:false, depthWrite:false});
   if (WHITE) comp.uniforms.sheet = {value:0};
@@ -116,12 +134,13 @@ ${ifWhite(`  // white against white paper: the outer edge gets a whole pen line,
   function nmat(o){
     if (!o.userData.nmat){
       const m0 = Array.isArray(o.material) ? o.material[0] : o.material, clip = !!(m0 && m0.clippingPlanes && m0.clippingPlanes.length);
-      const m = new T.ShaderMaterial({uniforms:{oid:{value:(++oid*0.1372549) % 1}}, vertexShader:NVS, fragmentShader:NFS, clipping:clip, side:m0 ? m0.side : T.FrontSide});
+      const m = new T.ShaderMaterial({uniforms:{oid:{value:(++oid*0.1372549) % 1}, stand:{value:0}}, vertexShader:NVS, fragmentShader:NFS, clipping:clip, side:m0 ? m0.side : T.FrontSide});
       if (clip){ m.clippingPlanes = m0.clippingPlanes; m.clipIntersection = m0.clipIntersection; }
       if (m0 && m0.userData.bores){ m.defines = {BORE:m0.userData.bores.length}; m.uniforms.bore = m0.uniforms.bore; } if (m0 && m0.userData.filled) m.defines = Object.assign({FILLED:''}, m.defines); if (m0 && m0.defines && 'BACKED' in m0.defines) m.defines.BACKED = '';
       if (m0 && m0.userData.holed){ m.defines = Object.assign({HOLED:m0.userData.holed.length}, m.defines); Object.assign(m.uniforms, holeUniforms(m0.userData.holed)); }
       if (m0 && m0.userData.windows){ m.defines = {WIN_N:m0.defines.WIN_N, WIN_C:m0.defines.WIN_C}; ['winP', 'winI', 'winB', 'winO', 'winT', 'winM'].forEach(k => { m.uniforms[k] = m0.uniforms[k]; }); }
       if (m0 && m0.userData.voids){ m.defines = {VOIDS:m0.userData.voids.A.length}; m.uniforms.voidA = {value:m0.userData.voids.A}; m.uniforms.voidB = {value:m0.userData.voids.B}; m.side = T.DoubleSide; }
+      if (m0 && m0.userData.cutFace) m.defines = Object.assign({CUT_FACE:''}, m.defines);
       o.userData.nmat = m;
     }
     return o.userData.nmat;
@@ -134,11 +153,11 @@ ${ifWhite(`  // white against white paper: the outer edge gets a whole pen line,
     return !(m0.transparent && !m0.depthWrite);
   }
   const swapped = [], hidden = [], sz = new T.Vector2();
-  function normals(cam){
+  function normals(cam, plain){
     swapped.length = 0; hidden.length = 0;
     scene.traverse(o => {
       if (!o.visible || o === scene) return;
-      if ((o.isMesh) && solidNow(o)){ swapped.push(o, o.material); o.material = nmat(o); }
+      if ((o.isMesh) && solidNow(o)){ swapped.push(o, o.material); const n = nmat(o), p = plain ? null : parts[o.userData.part], s = p ? p.s || 0 : 0; n.uniforms.stand.value = s > 0 && o.isInstancedMesh ? s/2 : s; o.material = n; }
       else if (o.isMesh || o.isLine || o.isLineSegments || o.isPoints){ hidden.push(o); o.visible = false; }
     });
     try { renderer.setRenderTarget(rt); renderer.setClearColor(0x000000, 0); renderer.clear(); renderer.render(scene, cam); }
@@ -179,7 +198,7 @@ ${ifWhite(`  // white against white paper: the outer edge gets a whole pen line,
     render(){
       renderer.getDrawingBufferSize(sz);
       if (rt.width !== sz.x || rt.height !== sz.y) rt.setSize(sz.x, sz.y);
-      normals(camera);
+      normals(camera); comp.uniforms.stepOn.value = Math.max(...Object.values(parts).map(p => Math.abs(p.s || 0)));
       renderer.render(scene, camera);
       if (WHITE) comp.uniforms.sheet.value = Math.max(...Object.values(parts).map(p => p.w || 0));
       const f = inkFrame(camera);
@@ -191,7 +210,7 @@ ${ifWhite(`  // white against white paper: the outer edge gets a whole pen line,
       const pr = renderer.getPixelRatio(), gy = H - y - h;
       rt.scissor.set(Math.floor(x*pr), Math.floor(gy*pr), Math.ceil(w*pr), Math.ceil(h*pr)); rt.viewport.copy(rt.scissor); rt.scissorTest = true;
       renderer.setScissor(x, gy, w, h); renderer.setViewport(x, gy, w, h); renderer.setScissorTest(true);
-      normals(cam);
+      normals(cam, true); comp.uniforms.stepOn.value = 0;      // (a close-up shows its things alike)
       renderer.clear();
       const ac = renderer.autoClear; renderer.autoClear = false; renderer.render(scene, cam); renderer.autoClear = ac;
       if (WHITE) comp.uniforms.sheet.value = 0;   // a close-up is in full colour
@@ -273,7 +292,7 @@ const LENS = STEPS.every(S => S.lens) ? (function(){
   function wedgeFor(ports){ let w = HALF.slice(); ports.forEach(o => { const p = o.phi; if (p > w[0] + 1 && p < w[1] - 1){ if (p - w[0] < w[1] - p) w = [p, w[1]]; else w = [w[0], p]; } }); return w; }
   function portOf(S, vi, half){
     const w = wedgeFor([S.port]), c = half ? portCut(S.port, w[0]*D2R, w[1]*D2R) : null, g = portGeo(S.port, S.loop, c ? c[0] : 0, c ? c[1] : TAU), m = new T.Mesh(g.body, S.mesh.material); m.userData.part = S.id; own(m, engine, vi);
-    if (c){ const f = new T.Mesh(g.face, capM); f.userData.part = S.id; own(f, engine, vi); }
+    if (c){ const f = new T.Mesh(g.face, lensCap(S.look)); f.userData.part = S.id; own(f, engine, vi); }
   }
   function shellOf(S, vi, wedge){
     if (wedge) wedge = wedgeFor(S.ports);

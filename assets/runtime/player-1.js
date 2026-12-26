@@ -3,14 +3,16 @@ const LOOK = {
   // one palette for all metal: violet-black, violet, violet-grey, cool light, white
   palette:['#16121e', '#3e3854', '#8984a2', '#cecedb', '#fcfcfe'],
   ink:{line:'#16121e', quiet:'#d5d7da', fade:0.1, fadePin:0.72, edge:0.18,
-       screen:{col:'#1c1826', ink:0.74, shadow:0.3, radius:7, crease:0.5, silR:0.3, silIn:0.13, silOut:0.0},
+       screen:{col:'#1c1826', ink:0.74, shadow:0.3, radius:7, crease:0.5, silR:0.3, silIn:0.13, silOut:0.0,
+            cutEdge:1, lit:2, rest:0.5, restWhite:0.68},
        blade:{col:'#16121e', w:0, a:0, edge:0.2, bend:0.25, le:0.9}},
-  cut:{color:'#e2c9a4', center:-20},
+  cut:{color:'#e2c9a4', center:-20, share:0.34, glass:0.8, alike:0.06, step:0.78},      // alike, step: colours that near count as one, and how much light a deeper cut keeps
   tone:{lift:0.10, gamma:0.8, inner:0.7},
   flame:{o:'#e2702a', i:'#ffd08a'},
   flow:{across:2, per:4, len:1.3, rest:0.05, on:0.72, open:0.6, base:0.28,
         col:{cold:'#3f7fc6', hot:'#d8742c', gas:'#3f7fc6', liquid:'#2b8fa3', electric:'#d9a514', oil:'#8a5a1c', smoke:'#5f5a66', powder:'#7a4a24', steam:'#8794ab', 'blood-red':'#c62f2a', 'blood-blue':'#3f63b5', light:'#dd9f08'}, w:{cold:1.1, light:1.3}},
   turn:{w:1.5, hl:7, hw:7, push:[1.8, 9, 9], col:'#b3261e'},
+  // (screen: cutEdge, how much of a whole pen line a cut face gets against the paper; in a step, lit: how far the outline of its own parts reaches, rest: how much ink the lines of the others keep, restWhite: where they turn white)
   // one colour for one system: the tints of the painted metals below (paint-blue and so on), no louder than one painted part
   // on any page; and the plain metal of everything that is in no system
   system:{blue:'#a6c4f4', red:'#ff9e8c', yellow:'#ffe48a', green:'#b8dcae', plain:'#ececf4'},
@@ -277,6 +279,13 @@ function tinted(id, sp, role, own){
   if (s) return Object.assign({}, sp, {c:LOOK.system[s.color], val:Math.max(sp.val ?? 1, 0.92), off:Math.max(sp.off ?? 0, 0.1), env:Math.min(sp.env ?? 0.5, 0.62), warm:0});
   const light = h => { const c = parseInt(h.slice(1), 16); return 0.2126*(c >> 16) + 0.7152*((c >> 8) & 255) + 0.0722*(c & 255); }, c0 = sp.c || '#ffffff', k = Math.min(1.05, light(c0)/light(LOOK.system.plain));
   return Object.assign({}, sp, {c:mixHex('#000000', LOOK.system.plain, Math.min(1, k))});
+}
+// the cut face of a piece that has no `cap` of its own: the page's pale cut colour with a share of what the piece itself looks
+// like, so that two pieces cut side by side stay two; clear pieces keep mostly their own
+function cutTone(sp){
+  const v = clamp(0.72*(sp.val ?? 1) + (sp.off ?? 0), 0, 1)*4, i = Math.min(3, Math.floor(v)), light = parseInt(mixHex(LOOK.palette[i], LOOK.palette[i+1], v - i).slice(1), 16), c = parseInt((sp.c || '#ffffff').slice(1), 16);
+  const seen = '#'+[16, 8, 0].map(k => Math.round(((light >> k) & 255)*((c >> k) & 255)/255).toString(16).padStart(2, '0')).join('');
+  return mixHex(LOOK.cut.color, sp.glass ? sp.c : seen, sp.glass ? LOOK.cut.glass : LOOK.cut.share);
 }
 const PAL3 = LOOK.palette.map(h => new T.Color(h));
 const GLOW = Object.assign({by:null, s:[-1e5, -99999, 1e5, 100001], r:[-1, 0]}, (DATA.motion && DATA.motion.glow) || {});
@@ -550,12 +559,12 @@ function metal(id, sp, o){
   if (o.span){ defines.IRIS = ''; u.span = {value:new T.Vector2(...o.span)}; }
   if (WHITE) u.white = {value:0};
   if (o.tint){ defines.TINTED = ''; u.color2 = {value:new T.Color((ROLES[roleOf(o.tint)] || {}).c || '#ffffff')}; }
-  if ((o.clip || o.cuts) && !o.blade && !o.open){ defines.FILLED = ''; u.cutCol = {value:sp.cap ? new T.Color(sp.cap) : CUTC.clone()}; if (o.grain){ defines.GRAIN = GRAINS[o.grain]; u.unit = {value:GRAIN_UNIT()}; }
+  if ((o.clip || o.cuts) && !o.blade && !o.open){ defines.FILLED = ''; u.cutCol = {value:new T.Color(sp.cap || cutTone(sp))}; if (o.grain){ defines.GRAIN = GRAINS[o.grain]; u.unit = {value:GRAIN_UNIT()}; }
     if (o.side === T.BackSide) defines.BACKED = '';
     if (o.walls){ const W = o.walls, [a, b] = o.coats, own = {wHole:W.hole, wRind:W.rind, wBeat:W.beat, wLo:W.lo, wWide:W.wide}; defines.WALLED = ''; Object.assign(u, own, {wCoat:{value:new T.Vector4(a ? a.thickness : 0, b ? b.thickness : 0, 0, 0)}, wIn:{value:capOfRole(a ? a.material : 'membrane')}, wOut:{value:capOfRole(b ? b.material : 'membrane')}}); shared = own; } }
   const m = new T.ShaderMaterial({uniforms:u, vertexShader:METAL_VS, fragmentShader:METAL_FS, defines,
     polygonOffset:true, polygonOffsetFactor:1, polygonOffsetUnits:1, side:o.side || ((o.clip || o.cuts || o.open) && !o.blade ? T.DoubleSide : T.FrontSide), clipping:!!o.clip});
-  if (shared) m.userData.shared = shared;
+  if (shared) m.userData.shared = shared; if (u.cutCol && !sp.cap) m.userData.toned = true;
   m.color = u.color.value; m.userData.windows = o.windows || null; m.userData.bores = o.bores && o.bores.length ? o.bores : null; m.userData.filled = !!((o.clip || o.cuts) && !o.blade && !o.open); if (o.cuts) m.userData.holed = o.cuts;
   Object.defineProperty(m, 'opacity', {get(){ return u.opacity.value; }, set(v){ u.opacity.value = v; }, configurable:true});
   m.userData.base = m.color.clone(); if (sp.warm || sp.emit) hotMats.push(m);
@@ -576,15 +585,15 @@ function turnInto(m, a, b, by){
   const u = m.uniforms, look = r => ({c:new T.Color(r.c || '#ffffff'), s:new T.Vector4(r.val ?? 1, r.off ?? 0, r.env ?? 0.5, r.gloss ?? 0.45), p:r.spec ?? 0.25}), A = look(a), B = look(b); let was = -1;
   m.userData.turns = true; TURNS.push({by, m, set(v){ v = clamp(v, 0, 1); if (Math.abs(v - was) < 1e-3) return; was = v; u.color.value.copy(A.c).lerp(B.c, v); u.shade.value.copy(A.s).lerp(B.s, v); u.spec.value = A.p + (B.p - A.p)*v; }, now:() => was});
 }
-function capMaterial(c){ return new T.MeshBasicMaterial({color:c ? new T.Color(c) : CUTC.clone(), transparent:true, polygonOffset:true, polygonOffsetFactor:1, polygonOffsetUnits:1}); }
-// the cut face of a shape. Most faces are the page's one pale colour (a part has one material for them, capMat); tissue, rock and
+function capMaterial(c){ const m = new T.MeshBasicMaterial({color:c ? new T.Color(c) : CUTC.clone(), transparent:true, polygonOffset:true, polygonOffsetFactor:1, polygonOffsetUnits:1}); m.userData.cutFace = true; return m; }
+// the cut face of a shape. A machine's faces are the page's pale cut colour, tinted by the piece (cutTone); tissue, rock and
 // water show their own, and a see-through body cut across its middle keeps a see-through face, or it would hide all that is in it
-function capLook(sh){ const name = (sh.materials || [sh.material])[0], sp = ROLES[((DATA.materials || {})[name] || {}).role || name] || {}, P0 = sh.profile || [], s = P0.map(q => q[1]), r = Math.max(0, ...P0.map(q => q[0]));
+function capLook(sh, id){ const name = (sh.materials || [sh.material])[0], dm = (DATA.materials || {})[name], sp = tinted(id, ROLES[(dm || {}).role || name] || ROLES.casing, (dm || {}).role || name, dm && dm.becomes), P0 = sh.profile || [], s = P0.map(q => q[1]), r = Math.max(0, ...P0.map(q => q[0]));
   const area = Math.abs(P0.reduce((a, q, i) => { const w = P0[(i + 1) % P0.length]; return a + q[0]*w[1] - w[0]*q[1]; }, 0))/2, tall = Math.max(...s) - Math.min(...s), fat = !!sp.glass && r > 0.3*EXTENT.R && tall > 0.1*(EXTENT.s1 - EXTENT.s0) && area > 0.35*r*tall;
-  return fat ? {c:sp.cap || '#c6e4f6', see:0.3} : sp.cap ? {c:sp.cap, grain:sp.glass ? undefined : GRAIN_OF[roleOf(name)]} : null; }
+  return fat ? {c:sp.cap || '#c6e4f6', see:0.3} : sp.cap ? {c:sp.cap, grain:sp.glass ? undefined : GRAIN_OF[roleOf(name)]} : {c:cutTone(sp), toned:true}; }
 function capOf(id, look){ const p = P(id); if (!look) return p.capMat; const k = capKey(look); if (!p.caps[k]) p.caps[k] = lookedCap(look); return p.caps[k]; }
 const capKey = look => look.c + (look.see || '') + (look.grain || '');
-function lookedCap(look){ const m = look.grain ? grainCap(look) : capMaterial(look.c); m.userData.look = look; m.userData.own = new T.Color(look.c); if (look.see){ m.userData.clear = true; m.opacity = look.see; m.depthWrite = false; m.side = T.DoubleSide; } return m; }
+function lookedCap(look){ const m = look.grain ? grainCap(look) : capMaterial(look.c); m.userData.look = look; m.userData.cutFace = true; m.userData.own = new T.Color(look.c); if (look.see){ m.userData.clear = true; m.opacity = look.see; m.depthWrite = false; m.side = T.DoubleSide; } return m; }
 function eachCap(p, f){ f(p.capMat, CUTC, 1); Object.values(p.caps).forEach(m => f(m, m.userData.own, m.userData.look.see || 1)); }
 const RIM_VS = `varying vec3 vN; varying vec3 vV;
 void main(){ vec4 mv = modelViewMatrix*vec4(position,1.0); vN = normalize(normalMatrix*normal); vV = normalize(-mv.xyz); gl_Position = projectionMatrix*mv; }`;
@@ -1147,11 +1156,11 @@ const SECT = MECH && Math.abs(MECH.half[1] - MECH.half[0] - 180) < 0.01 ? (funct
     if (sh.type === 'tube' && sh.bore){ const c = pathCurve(sh), k = 14, P = []; for (let i=0;i<=k;i++) P.push(c.getPointAt(i/k).applyMatrix4(M)); inlays.push({sh, rank:2, seg:P.slice(1).map((q, i) => [P[i], q, sh.radius, 0])}); } }));
   const VS = 'varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix*modelViewMatrix*vec4(position, 1.0); }';
   const FS = 'uniform vec3 color; uniform float opacity; varying vec3 vP; uniform vec4 voidA[VOIDS]; uniform vec4 voidB[VOIDS];' + VOID_GLSL + 'void main(){ if (inVoid(vP)) discard; gl_FragColor = vec4(color, opacity);\n#include <colorspace_fragment>\n}';
-  function material(id, voids){
-    const m0 = P(id).capMat; if (!voids.length) return m0;
+  function material(id, voids, sh){
+    const m0 = capOf(id, capLook(sh, id)); if (!voids.length) return m0;
     const A = voids.map(v => new T.Vector4(v[0].x, v[0].y, v[0].z, v[2])), B = voids.map(v => new T.Vector4(v[1].x, v[1].y, v[1].z, v[3])), u = {color:{value:m0.color}, opacity:{value:1}, voidA:{value:A}, voidB:{value:B}};
     const m = new T.ShaderMaterial({uniforms:u, defines:{VOIDS:voids.length}, vertexShader:VS, fragmentShader:FS, transparent:true, side:T.DoubleSide, polygonOffset:true, polygonOffsetFactor:1, polygonOffsetUnits:1});
-    Object.defineProperty(m, 'opacity', {get:() => m0.opacity, set(v){}, configurable:true}); m.onBeforeRender = () => { u.opacity.value = m0.opacity; }; m.userData.voids = {A, B}; return m;
+    Object.defineProperty(m, 'opacity', {get:() => m0.opacity, set(v){}, configurable:true}); m.onBeforeRender = () => { u.opacity.value = m0.opacity; }; m.userData.voids = {A, B}; m.userData.cutFace = true; return m;
   }
   // the section face(s) of one shape, in the frame of the body it is fixed to
   function geometry(sh, M){
@@ -1175,7 +1184,7 @@ const SECT = MECH && Math.abs(MECH.half[1] - MECH.half[0] - 180) < 0.01 ? (funct
     add(id, sh, parent, N){
       const key = MECH.keyOf(sh), M = key ? MECH.pose(key, MECH.start) : new T.Matrix4(), I = M.clone().invert(), rank = (inlays.find(q => q.sh === sh) || {rank:3}).rank;
       const voids = MECH.moves(key) ? [] : [].concat(...inlays.filter(q => q.rank < rank).map(q => q.seg.map(v => [v[0].clone().applyMatrix4(I), v[1].clone().applyMatrix4(I), v[2], v[3]])));
-      geometry(sh, M).forEach(g => { const o = new T.Mesh(g, material(id, voids)); if (!voids.length) o.userData.both = true; o.userData.part = id; o.userData.outer = !MECH.moves(key); parent.add(o); pickables.push(o); N.meshes.push(o); faces.push(o); });
+      geometry(sh, M).forEach(g => { const o = new T.Mesh(g, material(id, voids, sh)); if (!voids.length) o.userData.both = true; o.userData.part = id; o.userData.outer = !MECH.moves(key); parent.add(o); pickables.push(o); N.meshes.push(o); faces.push(o); });
     },
     show(cf){ faces.forEach(o => { o.visible = cf > 0.995; }); }
   };
@@ -1230,7 +1239,7 @@ function buildShape(part, sh){
       const m = solid(id, revolveGeo(loops, 0, TAU, sh.segments || (sh.scallop ? 240 : 64), matOf, scallopOf(sh, loops[0])), mats.length > 1 ? mats : mats[0], parent === engine ? engine : parent, {spool:sh.spool});
       N.meshes.push(m); return;
     }
-    const S = shell(id, loops, mats, matOf, {outer:sh.outer, spool:sh.spool, layer:sh.layer || (sh.swells ? 'none' : undefined), segs:sh.segments || (sh.scallop ? 6*sh.scallop.count : 120), frill:scallopOf(sh, loops[0]), name:sh.name, inner:sh.inner, cap:capLook(sh), windows, lensMats:windows && (sh.materials || [sh.material]).map(m => M(id, m))});
+    const S = shell(id, loops, mats, matOf, {outer:sh.outer, spool:sh.spool, layer:sh.layer || (sh.swells ? 'none' : undefined), segs:sh.segments || (sh.scallop ? 6*sh.scallop.count : 120), frill:scallopOf(sh, loops[0]), name:sh.name, inner:sh.inner, cap:capLook(sh, id), windows, lensMats:windows && (sh.materials || [sh.material]).map(m => M(id, m))});
     if (sh.outer) outerParts.add(id);
     if (sh.swells) SWELLS.push(swell(S, sh)); if (extra.span) (S.each || (S.each = [])).push(() => { const q = reach(S.loops[0]); mats[0].uniforms.span.value.set(q[0], q[1]); });
     N.shells.push(S); return;
@@ -1475,7 +1484,7 @@ function buildShape(part, sh){
   if (sh.type === 'port'){
     const host = [].concat(...DATA.parts.map(p => p.shapes || [])).find(h => h.type === 'revolve' && h.name === sh.on); if (!host) fail('A port grows from "' + sh.on + '", which is not a turned shape on this page.');
     const loop = host.profile.map(p => [p[0], p[1]]), m0 = M(id, sh.material), S = {id, port:sh, loop, layer:host.whole ? null : host.layer, outer:!!host.outer};
-    S.mesh = new T.Mesh(new T.BufferGeometry(), m0); S.cap = new T.Mesh(new T.BufferGeometry(), P(id).capMat); S.mesh.add(S.cap); engine.add(S.mesh);
+    S.mesh = new T.Mesh(new T.BufferGeometry(), m0); S.look = capLook(sh, id); S.cap = new T.Mesh(new T.BufferGeometry(), capOf(id, S.look)); S.mesh.add(S.cap); engine.add(S.mesh);
     [S.mesh, S.cap].forEach(o => { o.userData.part = id; o.userData.outer = S.outer; pickables.push(o); }); if (S.outer) outerParts.add(id);
     S.build = cf => { const r = S.layer ? cutRange(S.layer, cf) : [0, 0], c = portCut(sh, r[0], r[1]), key = c ? c.map(x => x.toFixed(3)).join() : 'whole'; if (key === S.key) return; S.key = key;
       const g = portGeo(sh, loop, c ? c[0] : 0, c ? c[1] : TAU); S.mesh.geometry.dispose(); S.cap.geometry.dispose(); S.mesh.geometry = g.body; S.cap.geometry = g.face; S.cap.visible = !!c; };
@@ -1623,6 +1632,20 @@ DATA.parts.forEach(part => { P(part.id); (part.shapes || []).forEach(sh => build
 DATA.parts.forEach(part => (part.shapes || []).forEach(sh => { if (sh.tied) tieLimb(sh, NAMED[sh.name].meshes); }));
 engine.traverse(o => { const ms = Array.isArray(o.material) ? o.material : [o.material];
   if (o.isMesh && ms.some(m => m && m.userData && m.userData.glass)){ o.userData.noInk = true; o.renderOrder = 2; const p = parts[o.userData.part]; if (p){ p.capMat.color.set('#c6e4f6'); } } });
+// two parts that touch and are cut in nearly one colour: the smaller, which lies in the other, is cut a step deeper
+(function(){
+  const box = new T.Box3(), L = [], far = (a, b) => Math.hypot(a.r - b.r, a.g - b.g, a.b - b.b);
+  engine.updateMatrixWorld(true);
+  Object.values(parts).forEach(p => {
+    const looks = Object.values(p.caps).filter(m => m.userData.look.toned), fills = p.mats.filter(m => m.userData.toned), first = looks.map(m => m.userData.own).concat(fills.map(m => m.uniforms.cutCol.value))[0]; if (!first) return;
+    const B = new T.Box3(); engine.traverse(o => { if (o.isMesh && o.userData.part === p.id && o.geometry.attributes.position && o.geometry.attributes.position.count){ if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); B.union(box.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld)); } });
+    if (B.isEmpty()) return; const s = B.getSize(new T.Vector3()); L.push({p, looks, fills, tone:first.clone(), B, size:s.x*s.y*s.z, deep:0});
+  });
+  L.sort((a, b) => b.size - a.size);
+  L.forEach((a, i) => { const round = L.slice(0, i).filter(b => far(a.tone, b.tone) < LOOK.cut.alike && a.B.intersectsBox(b.B)).pop(); if (!round || round.deep) return;
+    a.deep = 1; a.looks.forEach(m => { m.userData.own.multiplyScalar(LOOK.cut.step); m.color.copy(m.userData.own); }); a.fills.forEach(m => m.uniforms.cutCol.value.multiplyScalar(LOOK.cut.step));
+    shells.forEach(S => { if (S.id === a.p.id && S.look && S.look.toned) S.look = Object.assign({}, S.look, {c:'#'+new T.Color(S.look.c).multiplyScalar(LOOK.cut.step).getHexString()}); }); });
+})();
 // an air passage the reader can point at: an invisible turned volume between two walls
 const AIR = {};
 DATA.parts.forEach(part => {

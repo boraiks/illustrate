@@ -1307,6 +1307,38 @@ def level_tests():
     return failed
 
 
+def cut_tests():
+    """the cut faces of machine parts, each tinted by its own material, and the lines round a cut face and round what a step is about"""
+    import shutil
+    import subprocess
+    failed = 0
+
+    def say(ok, text, why=""):
+        nonlocal failed
+        failed += not ok
+        print(("PASS" if ok else "FAIL") + "  cuts: " + text + ("" if ok else ": %s" % (why,)))
+    js = {f: (ROOT / "assets" / "runtime" / f).read_text(encoding="utf-8") for f in ("player-1.js", "player-2.js", "player-3.js")}
+    say(all(re.search(r"\b%s:[\d.]+" % k, js["player-1.js"]) for k in ("share", "step", "cutEdge", "lit", "rest")), "page: how much a cut face is tinted and how heavy the lines are is set in one place")
+    say(js["player-1.js"].count("userData.cutFace = true") == 3 and "CUT_FACE" in js["player-3.js"] and "nC.b > 0.496" in js["player-3.js"], "page: the pen knows every cut face, and gives it a line against the paper")
+    say("normals(cam, true); comp.uniforms.stepOn.value = 0" in js["player-3.js"], "page: a close-up draws its things alike, whatever the step is about")
+    if not shutil.which("node"):
+        print("PASS  cuts: the colours were not worked out (no node here)")
+        return failed
+    got = subprocess.run(["node", str(HERE / "cuts.mjs")], capture_output=True, text=True, encoding="utf-8")
+    if got.returncode:
+        say(False, "the colours of the cut faces", got.stderr[-400:])
+        return failed
+    d = json.loads(got.stdout)
+    rgb = lambda c: [int(c[i:i + 2], 16) for i in (1, 3, 5)]
+    far = lambda a, b: math.dist(rgb(a), rgb(b))
+    T = d["tones"]
+    say(all(far(T[a], T[b]) > 18 for a, b in (("brass", "steel"), ("copper", "casing"), ("rubber", "steel"), ("plastic-green", "casing"), ("paint-blue", "paint-red"), ("wood", "casing"), ("glass", "brass"))), "two machine materials side by side are cut in two colours", T)
+    solid = {k: c for k, c in T.items() if k not in ("glass", "plastic-clear")}
+    say(all(rgb(c)[0] > rgb(c)[2] and far(c, d["pale"]) < 105 for c in solid.values()), "and all of them stay in the family of the pale cut colour", {k: c for k, c in solid.items() if far(c, d["pale"]) >= 105})
+    say({"bone", "muscle", "cartilage", "rock", "water"} <= set(d["own"]), "tissue, rock and water keep the colours of their own", d["own"])
+    return failed
+
+
 def forms_tests():
     """the forms that a rule draws (crown, worm, clock spring, pins and what they pluck, pieces strewn about), several pieces under one
     name, limbs drawn taut round a joint, rods through a layer, where the reader stands, and what is said about each"""
@@ -1758,7 +1790,7 @@ def main():
         n = sum(x.startswith("=") for x in names) + 40
         lines, bare = [ex.submit(one, x) for x in names[:n]], [ex.submit(build_one, (x, {"names": None})) for x in NAMED]
         ready = dict([(x[1:] + "{}", r.result()[3]) for x, r in zip(names, lines) if x.startswith("=")] + [r.result() for r in bare])
-        longer = [ex.submit(aside, (t, ready)) for t in ("outside_tests", "trunk_tests", "word_tests", "link_tests", "rod_tests", "face_tests", "height_tests", "starter_tests", "quote_tests", "name_tests", "lens_gate_tests", "window_tests", "line_tests", "through_tests", "runtime_checks", "mech_tests", "driver_tests", "turning_tests", "change_tests", "follow_tests", "steam_tests", "closeup_tests", "surround_tests", "hidden_tests", "system_tests", "still_tests", "tissue_tests", "body_tests", "free_tests", "flesh_tests", "forms_tests", "face_and_draft_tests", "position_tests", "level_tests", "arrow_tests", "cause_tests", "measure_tests", "place_tests", "chain_tests", "rolling_tests", "source_tests")]
+        longer = [ex.submit(aside, (t, ready)) for t in ("outside_tests", "trunk_tests", "word_tests", "link_tests", "rod_tests", "face_tests", "height_tests", "starter_tests", "quote_tests", "name_tests", "lens_gate_tests", "window_tests", "line_tests", "through_tests", "runtime_checks", "mech_tests", "driver_tests", "turning_tests", "change_tests", "follow_tests", "steam_tests", "closeup_tests", "surround_tests", "hidden_tests", "system_tests", "still_tests", "tissue_tests", "body_tests", "free_tests", "flesh_tests", "forms_tests", "face_and_draft_tests", "position_tests", "level_tests", "cut_tests", "arrow_tests", "cause_tests", "measure_tests", "place_tests", "chain_tests", "rolling_tests", "source_tests")]
         lines += [ex.submit(one, x) for x in names[n:]]
         for line, bad, sets, _ in (r.result() for r in lines):
             print(line, flush=True)

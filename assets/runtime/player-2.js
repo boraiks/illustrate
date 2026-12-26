@@ -28,9 +28,11 @@ function updateEmphasis(dt){
     if (em){ p.qt = em !== p.id ? strong : 0; p.et = em === p.id ? 1 : 0; }
     else if (zone.length){ p.qt = zone.includes(p.id) ? 0 : LOOK.ghost/LOOK.ink.fade; p.et = zone.includes(p.id) ? 0.45 : 0; }
     else { p.qt = 0; p.et = 0; }
+    p.st = em ? (em === p.id ? 1 : -1) : zone.length ? (zone.includes(p.id) ? 1 : -1) : 0;      // for the lines: 1 what the step is about, -1 the others, 0 all alike
     // white instead of faded; a picked part still ghosts the rest as ever
     const w0 = p.w || 0; if (WHITE){ p.wt = !em && zone.length && !zone.includes(p.id) ? 1 : 0; if (p.wt) p.qt = 0; }
     const k = RM ? 1 : Math.min(1, dt*10), q0 = p.q, e0 = p.e;
+    p.s = (p.s || 0) + (p.st - (p.s || 0))*k; if (Math.abs(p.s - p.st) < 0.002) p.s = p.st;
     p.q += (p.qt - p.q)*k; p.e += (p.et - p.e)*k;
     if (Math.abs(p.q-p.qt) < 0.002) p.q = p.qt; if (Math.abs(p.e-p.et) < 0.002) p.e = p.et;
     if (WHITE){ p.w = w0 + (p.wt - w0)*k; if (Math.abs(p.w - p.wt) < 0.002) p.w = p.wt; }
