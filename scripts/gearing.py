@@ -1,5 +1,5 @@
-"""Parts that take their motion from another part, in a file placed by x, y and z: wheels whose teeth mesh or that a belt joins, a
-wheel or a slide that follows another at a ratio, a wheel let on tooth by tooth, a part that rests on the outline of a moving
+"""Parts that take their motion from another part, in a file placed by x, y and z: wheels whose teeth mesh (side by side, inside a
+ring, round a corner, or carried round on a turning part) or that a belt joins, a wheel or a slide that follows another at a ratio, a wheel let on tooth by tooth, a part that rests on the outline of a moving
 one, a slider or a rocker pinned to a crank's rod, and a swing to and fro. The author says what drives what; the angles, the
 directions and the lifts over time are worked out here, and the page plays them like any other motion (free.ways). Python
 standard library only."""
@@ -9,9 +9,10 @@ import re
 import moves as MV
 
 LINKS = ("meshes", "belt", "follows", "steps", "rests", "pinned", "sways")
-KEYS = {"meshes": {"meshes"}, "belt": {"belt"}, "follows": {"follows", "ratio", "radius", "hinge", "slide", "source", "_axis"}, "steps": {"steps", "teeth", "stroke", "hinge"},
+KEYS = {"meshes": {"meshes"}, "belt": {"belt"}, "follows": {"follows", "ratio", "radius", "hinge", "slide", "source", "_axis", "_mesh", "_between"}, "steps": {"steps", "teeth", "stroke", "hinge"},
         "rests": {"rests", "slide", "swing", "hinge"}, "pinned": {"pinned", "slide", "hinge"}, "sways": {"sways", "swing", "slide", "hinge"}}
 GRID = 160
+MET = []            # (a wheel carried round, a part it meets and does not name, how it would turn by it, that one's middle and way, the carrier), for slips
 
 
 def num(v):
@@ -92,10 +93,11 @@ def mesh(R, d, FR):
     """every {"meshes": part} and {"belt": solid} as a `follows` with its ratio and its hinge; a wheel driven by teeth is turned
     a little so that its teeth stand in the gaps of the other"""
     P, done = parts_of(d), set()
+    MET.clear()
     chains(R, P, FR)
 
-    def gears(p):
-        return [sh for sh in solids_of(p) if sh.get("form") == "gear" and triple(sh.get("at")) and num(sh.get("radius")) and sh["radius"] > 0 and isinstance(sh.get("teeth"), int)
+    def gears(p, forms=("gear",)):
+        return [sh for sh in solids_of(p) if sh.get("form") in forms and triple(sh.get("at")) and num(sh.get("radius")) and sh["radius"] > 0 and isinstance(sh.get("teeth"), int)
                 and sh["teeth"] > 0 and num(sh.get("depth")) and "repeat" not in sh and FR.way(sh.get("toward", "front")) and num(sh.get("spin", 0))]
 
     def others(p, form):
@@ -103,6 +105,10 @@ def mesh(R, d, FR):
             triple(sh.get("from")) and triple(sh.get("to")) and sh["from"] != sh["to"] and num(sh.get("turns")) and sh["turns"] > 0 if form == "worm" else
             triple(sh.get("at")) and isinstance(sh.get("teeth"), int) and sh["teeth"] > 0 and num(sh.get("depth")) and FR.way(sh.get("toward", "front")))
         return [sh for sh in solids_of(p) if sh.get("form") == form and ok(sh)]
+
+    steep = {id(sh): sh["cone"] for _, p in P.values() for sh in solids_of(p) if sh.get("form") == "bevel" and num(sh.get("cone"))}
+    TOOTHED = ("gear", "ring", "bevel", "crown", "worm")
+    toothed_ = lambda q: any(sh.get("form") in TOOTHED for sh in solids_of(P[q][1]))
 
     def one(pid):
         if pid in done:
@@ -119,20 +125,46 @@ def mesh(R, d, FR):
                 m.pop(kind)
             elif kind == "belt":
                 belt(R, P, FR, path, pid, m, one)
+            elif isinstance(on, list):
+                between(path, pid, m, on)
             else:
                 teeth(path, pid, p, m, on)
 
     def teeth(path, pid, p, m, on):
         if not isinstance(on, str) or on not in P or on == pid:
-            R.err(path, "meshes names the part whose wheel drives this one", "One of: %s." % ", ".join(q for q in P if q != pid and gears(P[q][1])))
+            R.err(path, "meshes names the part whose wheel drives this one", "One of: %s." % ", ".join(q for q in P if q != pid and toothed_(q)))
             m.pop("meshes")
             return
         one(on)
+        got = nearest(on, pid)
+        if not got:
+            both = bool(gears(P[on][1], ("gear", "ring"))) and bool(gears(p, ("gear", "ring")))
+            why = ": a ring has its teeth inside, and takes a `gear` that runs in it" if any(gears(P[q][1], ("ring",)) for q in (on, pid)) else ": their shafts do not run the same way" if both else ""
+            R.err(path, "'%s' and '%s' have no two wheels whose teeth can meet%s" % (pid, on, why), "Shafts that run the same way: two solids of the form `gear` with the same `toward`, or a `gear` in a `ring`. Shafts that cross: two of the form `bevel`, a `crown` (teeth on its face) with a `gear`, or a `worm` with a `gear`. For wheels without teeth: {\"follows\": \"%s\", \"ratio\": -first radius / second radius, \"hinge\": {...}}." % on)
+            m.pop("meshes")
+            return
+        if isinstance(got[3], dict):
+            crossed(R, path, pid, on, m, got, steep)
+        else:
+            level(R, path, pid, on, m, got, FR)
+        if P[pid][1].get("rides") or P[on][1].get("rides"):       # (one of the two is carried round: gearing.carried)
+            g = first_of(got)
+            m["_mesh"] = {"at": list(g.get("at") or g["from"]), "way": list(m.get("_axis") or got[3]), "ratio": m["ratio"]}
+
+
+    def nearest(on, pid):
+        """of the wheels of these two parts the two whose teeth come closest to meeting: (how far off, the driving wheel, the
+        driven one, ...), or None"""
         pairs = []
-        for a in gears(P[on][1]):
-            for b in gears(p):
+        for a in gears(P[on][1], ("gear", "ring")):
+            for b in gears(P[pid][1], ("gear", "ring")):
                 w, v = FR.way(a.get("toward", "front")), FR.way(b.get("toward", "front"))
-                if abs(dot(w, v)) < 0.999:
+                rings = [g["form"] for g in (a, b)].count("ring")
+                if rings == 2 or abs(dot(w, v)) < (0.94 if rings else 0.999):         # (a wheel in a ring may lean: its cutter goes to a point)
+                    continue
+                if rings:
+                    g = ringed(a, b, w, v)
+                    pairs.append((g["miss"], a, b, w, v, g))
                     continue
                 q = less(b["at"], a["at"])
                 h = dot(q, w)
@@ -140,50 +172,199 @@ def mesh(R, d, FR):
                 c, r = size(flat), a["radius"] + b["radius"]
                 pairs.append(((abs(c - r) + max(0.0, abs(h) - (a["depth"] + b["depth"]) / 2)) / r, a, b, w, v, flat, c, h))
         for form, meet in (("crown", crowned), ("worm", wormed)):
-            for swap, X, Y in ((False, others(P[on][1], form), gears(p)), (True, others(p, form), gears(P[on][1]))):
+            for swap, X, Y in ((False, others(P[on][1], form), gears(P[pid][1])), (True, others(P[pid][1], form), gears(P[on][1]))):
                 for x in X:
                     for y in Y:
                         got = meet(FR, x, y)
                         if got:
                             pairs.append((got["off"], x, y, got, swap))
-        got = min(pairs, key=lambda q: q[0]) if pairs else None
-        if got and isinstance(got[3], dict):
-            crossed(R, path, pid, on, m, got)
+        for x in others(P[on][1], "bevel"):
+            for y in others(P[pid][1], "bevel"):
+                got = bevelled(FR, x, y)
+                if got:
+                    pairs.append((got["off"], x, y, got, False))
+        return min(pairs, key=lambda q: q[0]) if pairs else None
+
+    def between(path, pid, m, on):
+        """a turning part that carries wheels which run on two others (a sun gear and a ring, or the two side wheels of a
+        differential): how fast it is taken round by the two"""
+        told = "{\"meshes\": [\"sun\", \"ring\"]}: the two parts whose wheels its own small ones run on; each small wheel is a part with \"rides\": \"%s\" and \"meshes\" with one of the two." % pid
+        small = [q for q, (_, p) in P.items() if p.get("rides") == pid and gears(p, ("gear", "bevel"))]
+        m.pop("meshes")
+        if len(on) != 2 or not all(isinstance(q, str) and q in P and q != pid for q in on) or on[0] == on[1]:
+            R.err(path, "a list in meshes names the two parts that a carrier is driven by", told)
             return
-        if not pairs:
-            slant = bool(gears(P[on][1])) and bool(gears(p))
-            R.err(path, "'%s' and '%s' have no two wheels whose teeth can meet%s" % (pid, on, ": their shafts do not run the same way" if slant else ""), "Shafts that run the same way: two solids of the form `gear` with the same `toward`. Shafts that cross: a `crown` (teeth on its face) with a `gear`, or a `worm` with a `gear`. For wheels without teeth: {\"follows\": \"%s\", \"ratio\": -first radius / second radius, \"hinge\": {...}}." % on)
-            m.pop("meshes")
+        if not small:
+            R.err(path, "no wheel rides on '%s', so nothing takes it round between '%s' and '%s'" % (pid, *on), told)
             return
-        _, a, b, w, v, flat, c, h = min(pairs, key=lambda q: q[0])
-        na, nb, r = a.get("name", on), b.get("name", pid), a["radius"] + b["radius"]
-        tooth = min(g["tooth"] if num(g.get("tooth")) and g["tooth"] > 0 else 2.1 * g["radius"] / g["teeth"] for g in (a, b))
+        for q in on + small:
+            one(q)
+        share, ax, hub = [], None, None
+        for x in on:
+            for q in small:
+                got, own, n = nearest(x, q), {}, len(R.errors)
+                if not got:
+                    R.err(path, "the wheel of '%s' does not run on '%s'" % (q, x), "Each wheel that '%s' carries meets both: with a sun gear of radius a and wheels of radius b the ring has the radius a + 2 b, and their middles lie a + b from its own." % pid)
+                    return
+                quiet = any(k.get("follows") == x for k in moves_of(P[q][1])) and type(R)() or R        # (what is wrong between these two has been said)
+                if isinstance(got[3], dict):
+                    crossed(quiet, path, q, x, own, got, steep, turn=False)
+                else:
+                    level(quiet, path, q, x, own, got, FR, turn=False)
+                if len(R.errors) > n or quiet is not R and quiet.errors:
+                    return
+                if q == small[0]:
+                    w, h = own.get("_axis") or got[3], own["hinge"]["toward"]
+                    ax, hub = ax or (list(first_of(got).get("at") or first_of(got)["from"]), list(w)), hub or h
+                    share.append(own["ratio"] * (1 if dot(w, ax[1]) > 0 else -1) * (1 if dot(h, hub) > 0 else -1))
+        k = share[0] - share[1]
+        if abs(k) < 1e-9:
+            R.err(path, "'%s' and '%s' turn the wheels between them alike, and say nothing of how '%s' goes" % (*on, pid), "A sun gear and a ring do, or two bevel wheels that face each other.")
+            return
+        m.update(follows=on[0], hinge={"at": ax[0], "toward": ax[1]}, _between=[[on[0], share[0] / k], [on[1], -share[1] / k]])
+
+    for pid in P:
+        one(pid)
+    if R.errors:
+        return
+    for C in sorted({p["rides"] for _, p in P.values() if isinstance(p.get("rides"), str)}):       # wheels carried round that also meet a wheel they do not name: its teeth are set to the first of them, and the others have to fit
+        small = [q for q, (_, p) in P.items() if p.get("rides") == C and any("_mesh" in m for m in moves_of(p))]
+        for x in P if small else ():
+            if x == C or P[x][1].get("rides") == C:
+                continue
+            named = [q for q in small if any(m.get("follows") == x for m in moves_of(P[q][1]))]
+            met = [(q, got) for q in small if q not in named for got in [nearest(x, q)] if got and meets(got)]
+            if met and not named and not any("_mesh" in m for m in moves_of(P[x][1])):
+                seat(met[0][1], FR, first=True)
+            for q, got in met:
+                own, g = {}, first_of(got)
+                if isinstance(got[3], dict):
+                    crossed(type(R)(), "", q, x, own, got, steep, turn=False)
+                else:
+                    level(type(R)(), "", q, x, own, got, FR, turn=False)
+                MET.append((q, x, own, g.get("at") or g["from"], own.get("_axis") or got[3], C))
+                off = abs(seat(nearest(x, q), FR, turn=False))
+                if off > 0.12:
+                    on = next(m["follows"] for m in moves_of(P[q][1]) if "_mesh" in m)
+                    a, b, n = first_of(nearest(on, q)).get("teeth", 1), first_of(got).get("teeth", 1), len(small)
+                    R.warn("parts/%d/move" % P[q][0], "the teeth of '%s' stand in the gaps of '%s' and not in those of '%s': they are %.2g of a tooth off" % (q, on, x, off),
+                           "%d wheels stand evenly round when the teeth of the two that they run on (%d and %d) add up to a number that %d divides. Change a number of teeth, or let '%s' stand elsewhere round." % (n, a, b, n, q))
+
+
+# ---------------- teeth that meet in one plane: two wheels side by side, or one inside a ring ----------------
+def tooth_high(g):
+    return g["tooth"] if num(g.get("tooth")) and g["tooth"] > 0 else 2.1 * g["radius"] / g["teeth"]
+
+
+def across(w):
+    """some direction across this one"""
+    c = cross(w, (0.0, 1.0, 0.0) if abs(w[1]) < 0.9 else (1.0, 0.0, 0.0))
+    return tuple(x / size(c) for x in c)
+
+
+def first_of(got):
+    """of two wheels that meet (nearest) the one of the part that drives"""
+    return got[2 if isinstance(got[3], dict) and got[4] else 1]
+
+
+def ringed(a, b, w, v):
+    """a ring and the wheel that runs in it, whose shaft may lean a little: where the wheel belongs, and how far off it is"""
+    ring_, g = (a, b) if a["form"] == "ring" else (b, a)
+    W, V = (w, v) if ring_ is a else (v, w)
+    q = less(g["at"], ring_["at"])
+    h = dot(q, W)
+    flat = tuple(q[k] - h * W[k] for k in range(3))
+    c = size(flat)
+    e = tuple(x / c for x in flat) if c > 1e-6 else across(W)
+    f = tuple(e[k] - dot(e, V) * V[k] for k in range(3))           # from the wheel's middle to where its teeth meet the ring's
+    n = size(f)
+    f = tuple(x / n for x in f)
+    out, along = c + g["radius"] * dot(f, e), h + g["radius"] * dot(f, W)
+    tooth, thick = min(tooth_high(a), tooth_high(b)), (a["depth"] + b["depth"]) / 2
+    to = tuple(g["at"][k] + (ring_["radius"] - out) * e[k] - (along * W[k] if abs(along) >= thick else 0) for k in range(3))
+    return {"ring": ring_, "gear": g, "e": e, "f": f, "W": W, "V": V, "out": out, "along": along, "tooth": tooth, "thick": thick, "to": to, "off": abs(out - ring_["radius"]) / (0.4 * tooth) + (2 if abs(along) >= thick else 0),
+            "miss": (abs(out - ring_["radius"]) + max(0.0, abs(along) - thick)) / ring_["radius"]}
+
+
+def meets(got):
+    """do the teeth of these two wheels (nearest) reach each other?"""
+    g = got[3] if isinstance(got[3], dict) else got[5] if isinstance(got[5], dict) else None
+    if g:
+        return g["off"] <= 1
+    _, a, b, _, _, _, c, h = got
+    return abs(h) < (a["depth"] + b["depth"]) / 2 and abs(c - a["radius"] - b["radius"]) <= 0.4 * min(tooth_high(a), tooth_high(b))
+
+
+def seat(got, FR, turn=True, first=False):
+    """stand the teeth of the second wheel (or of the first) in the gaps of the other; how far off they were, in teeth"""
+    if isinstance(got[3], dict):
+        _, x, y, g, swap = got
+        mine = (x if not swap else y) if first else (x if swap else y)
+        if mine is x:
+            k, per = g["px"] - g["sx"] * (g["sy"] * g["py"] - 0.5), -360.0 if g["what"] == "worm" else 360.0 / x["teeth"]
+        else:
+            k, per = g["py"] - g["sy"] * (g["sx"] * g["px"] - 0.5), 360.0 / y["teeth"]
+    else:
+        _, a, b, w, v = got[:5]
+        g = got[5] if isinstance(got[5], dict) else None
+        if g is None and got[6] <= 1e-6:
+            return 0.0
+        mine = a if first else b
+        e1 = tuple(x / got[6] for x in got[5]) if g is None else g["e"] if a is g["ring"] else g["f"]
+        e2 = tuple(-x for x in e1) if g is None else g["f"] if a is g["ring"] else g["e"]
+        sg = 1 if dot(v, w) > 0 else -1
+        x1, x2 = angle_to(FR, a, w, e1), sg * angle_to(FR, b, v, e2)
+        if g is None:
+            k = x1 - (0.5 - x2) if first else x2 - (0.5 - x1)
+        else:
+            k = x1 - (x2 + 0.5) if first else x2 - (x1 + 0.5)
+        per = 360.0 / mine["teeth"] * (1 if first else sg)
+    k = k % 1.0
+    k -= k > 0.5
+    if turn and (isinstance(got[3], dict) or "mirror" not in mine):
+        mine["spin"] = round(mine.get("spin", 0) + k * per, 4)
+    return k
+
+
+def level(R, path, pid, on, m, got, FR, turn=True):
+    """two wheels in one plane, the first driving: are they alike, do they meet; which way and how fast the second turns"""
+    _, a, b, w, v = got[:5]
+    na, nb, pa, pb = a.get("name", on), b.get("name", pid), a["radius"] / a["teeth"], b["radius"] / b["teeth"]
+    if isinstance(got[5], dict):
+        g = got[5]
+        ring_, small = g["ring"], g["gear"]
+        nr, ns = (na, nb) if ring_ is a else (nb, na)
+        if small["radius"] >= ring_["radius"] or small["teeth"] >= ring_["teeth"]:
+            R.err(path, "'%s' does not fit inside '%s': it has %d teeth on a radius of %g, and the ring %d on %g" % (ns, nr, small["teeth"], small["radius"], ring_["teeth"], ring_["radius"]),
+                  "The wheel in a ring is the smaller one, with fewer teeth: a third of the ring's looks right.")
+        elif ring_["teeth"] - small["teeth"] < 2:
+            R.err(path, "'%s' has %d teeth and the ring '%s' %d: with only one fewer they catch on each other all round" % (ns, small["teeth"], nr, ring_["teeth"]), "Give it at least two teeth fewer, on a radius smaller in proportion: a third of the ring's looks right.")
+        elif abs(g["along"]) >= g["thick"]:
+            R.err(path, "'%s' and '%s' do not lie in one plane: %.2f apart along their shafts" % (ns, nr, abs(g["along"])), "Move '%s' by %s, or the ring towards it." % (ns, [round(-g["along"] * x, 3) + 0.0 for x in g["W"]]))
+        elif abs(g["out"] - ring_["radius"]) > 0.4 * g["tooth"]:
+            R.err(path, "the teeth of '%s' and '%s' do not meet: the wheel reaches %.2f from the middle of the ring, and the ring's teeth stand at %.2f" % (ns, nr, g["out"], ring_["radius"]),
+                  "Put '%s', with everything on its shaft, at %s (a part's \"shift\" moves all of it): from the ring's middle to the wheel's it is the ring's radius less the wheel's. Or change a radius: radii go as the numbers of teeth." % (ns, [round(x, 3) + 0.0 for x in g["to"]]))
+    else:
+        flat, c, h = got[5:]
+        r = a["radius"] + b["radius"]
+        tooth = min(tooth_high(g) for g in (a, b))
         if abs(h) >= (a["depth"] + b["depth"]) / 2:
             R.err(path, "'%s' and '%s' lie beside each other, not in one plane: %.2f apart along their shafts" % (nb, na, abs(h)), "Move '%s' by %s, or the other one towards it." % (nb, [round(-h * x, 3) + 0.0 for x in w]))
         elif abs(c - r) > 0.4 * tooth:
             to = [round(a["at"][j] + (flat[j] / c if c > 1e-6 else 0) * r + h * w[j], 3) + 0.0 for j in range(3)]
             R.err(path, "the teeth of '%s' and '%s' do not meet: their middles are %.2f apart, and their radii add up to %.2f" % (nb, na, c, r),
                   "Put '%s', with everything on its shaft, at %s (a part's \"shift\" moves all of it); or change a radius: radii go as the numbers of teeth." % (nb, to))
-        pa, pb = a["radius"] / a["teeth"], b["radius"] / b["teeth"]
-        if not 1 / 1.12 < pa / pb < 1.12:
-            R.warn(path, "the teeth of '%s' and '%s' are not the same size: %d teeth on a radius of %g, %d on %g" % (nb, na, b["teeth"], b["radius"], a["teeth"], a["radius"]),
-                   "Teeth that mesh are alike: give '%s' %d teeth." % (nb, max(6, round(b["radius"] / pa))))
-        if c > 1e-6 and "mirror" not in b:      # stand its teeth in the gaps
-            e1 = tuple(x / c for x in flat)
-            top = lambda g, toward: FR.about(FR.basis(toward)[1], toward, g.get("spin", 0))
-            angle = lambda x, y: math.atan2(dot(cross(x, y), w), dot(x, y))        # from x to y, about w
-            x1 = angle(top(a, w), e1) * a["teeth"] / (2 * math.pi)
-            x2 = angle(top(b, v), tuple(-x for x in e1)) * b["teeth"] / (2 * math.pi)
-            off = (x2 - (0.5 - x1)) % 1.0
-            off -= off > 0.5
-            b["spin"] = round(b.get("spin", 0) + off * 360 / b["teeth"] * (1 if dot(v, w) > 0 else -1), 4)
-        m.clear()
-        m.update(follows=on, ratio=-a["teeth"] / b["teeth"], hinge={"at": list(b["at"]), "toward": list(w)})
-    for pid in P:
-        one(pid)
+    if not 1 / 1.12 < pa / pb < 1.12:
+        R.warn(path, "the teeth of '%s' and '%s' are not the same size: %d teeth on a radius of %g, %d on %g" % (nb, na, b["teeth"], b["radius"], a["teeth"], a["radius"]),
+               "Teeth that mesh are alike: give '%s' %d teeth." % (nb, max(6, round(b["radius"] / pa))))
+    if turn:
+        seat(got, FR)
+    sg = 1 if dot(v, w) > 0 else -1
+    m.clear()
+    m.update(follows=on, ratio=(1 if isinstance(got[5], dict) else -1) * a["teeth"] / b["teeth"], hinge={"at": list(b["at"]), "toward": list(w) if abs(dot(v, w)) > 0.999 else [sg * x for x in v]})
 
 
-# ---------------- teeth that meet round a corner: a crown wheel or a worm (x) with a plain wheel (y) ----------------
+# ---------------- teeth that meet round a corner: a crown wheel or a worm (x) with a plain wheel (y), two bevel wheels ----------------
 def tops(FR, sh, w):
     """the two ways across a wheel or a worm as it is drawn: right-handed with its own way w, turned by its spin"""
     U, V = FR.basis(w)
@@ -245,29 +426,61 @@ def wormed(FR, x, y):
             "sizes": (P_, 2 * math.pi * y["radius"] / y["teeth"]), "what": "worm", "turns": (L - t) * y["teeth"] / (2 * math.pi * y["radius"])}
 
 
-def crossed(R, path, pid, on, m, pair):
+def bevelled(FR, x, y):
+    """two bevel wheels, or None when their shafts run the same way. Each points with its narrow end to where the shafts cross; how
+    steep its cone is follows from the two numbers of teeth and the angle between the shafts"""
+    w, v = FR.way(x.get("toward", "front")), FR.way(y.get("toward", "front"))
+    more = y["teeth"] / x["teeth"]
+
+    def lies(w, v):
+        c = max(-1.0, min(1.0, dot(w, v)))
+        s = math.sqrt(1 - c * c)
+        if s < 0.26 or min(more + c, 1 / more + c) < 0.05:
+            return None
+        cones = [math.atan2(s, more + c), math.atan2(s, 1 / more + c)]
+        want = tuple(x["at"][k] + w[k] * x["radius"] / math.tan(cones[0]) - v[k] * y["radius"] / math.tan(cones[1]) for k in range(3))
+        return size(less(y["at"], want)) / (0.4 * min(tooth_high(x), tooth_high(y))), want, [math.degrees(k) for k in cones]
+    turned, got = lambda q: tuple(-k for k in q), lies(w, v)
+    back = next((q for q, L in (((True, False), lies(turned(w), v)), ((False, True), lies(w, turned(v))), ((True, True), lies(turned(w), turned(v)))) if L and L[0] <= 1), (False, False)) if not got or got[0] > 1 else (False, False)
+    got = got or lies(turned(w), v)
+    if not got:
+        return None
+    off, want, cones = got
+    e1, e2 = [tuple(dot(q, p) * p[k] - q[k] for k in range(3)) for p, q in ((w, v), (v, w))]          # from each shaft to where the teeth meet
+    return {"off": 0.0 if any(back) else off, "want": want, "ratio": -x["teeth"] / y["teeth"], "sx": 1, "sy": -1, "px": angle_to(FR, x, w, e1), "py": angle_to(FR, y, v, e2), "wx": w, "wy": v,
+            "sizes": (2 * math.pi * x["radius"] / x["teeth"], 2 * math.pi * y["radius"] / y["teeth"]), "what": "bevel", "cones": cones, "back": back}
+
+
+def coned(R, path, x, y, g, names, steep):
+    """give both bevel wheels the cone that this pair asks for"""
+    for q, k, name, other, back in zip((x, y), g["cones"], names, names[::-1], g["back"]):       # (a bevel pair is never swapped: the first is the driving one)
+        if back:
+            R.err(path, "the bevel wheel '%s' points away from where the two shafts cross" % name, "`toward` is the way its narrow end points: write %s." % [round(-c, 3) + 0.0 for c in g["wx" if q is x else "wy"]])
+        elif id(q) in steep and abs(steep[id(q)] - k) > 1.5:
+            R.err(path, "the bevel wheel '%s' has a cone of %.1f degrees, and with '%s' it needs %.1f" % (name, steep[id(q)], other, k), "Leave `cone` out: it follows from the two numbers of teeth. A wheel that meets several needs the same number of teeth on each of them.")
+        steep.setdefault(id(q), k)
+        q.setdefault("cone", round(k, 4))
+
+
+def crossed(R, path, pid, on, m, pair, steep, turn=True):
     """write out which way and how fast the second of the two turns, and stand its teeth in the gaps of the first"""
     _, x, y, g, swap = pair
     mine, other = (x, y) if swap else (y, x)
     na, nb = other.get("name", on), mine.get("name", pid)
+    if g["what"] == "bevel":
+        coned(R, path, x, y, g, (na, nb), steep)
     if g["off"] > 1:
         nx, ny = x.get("name", pid if swap else on), y.get("name", on if swap else pid)
         R.err(path, "the teeth of '%s' and '%s' do not meet" % (nb, na), "Put '%s', with everything on its shaft, at %s (a part's \"shift\" moves all of it). %s" % (ny, [round(k, 3) + 0.0 for k in g["want"]],
-              "Its shaft points at the middle of '%s', and it rolls on the teeth of its face." % nx if g["what"] == "crown" else "It stands beside the thread, as far off as both radii together."))
+              "Its shaft points at the middle of '%s', and it rolls on the teeth of its face." % nx if g["what"] == "crown" else "The narrow ends of both point to where the shafts cross; at a right angle each stands as far from there as the other's radius." if g["what"] == "bevel" else "It stands beside the thread, as far off as both radii together."))
     a, b = g["sizes"]
     if not 1 / 1.15 < a / b < 1.15:
         if g["what"] == "worm":
             R.warn(path, "one turn of the thread of '%s' is %.2f long, and a tooth of '%s' is %.2f wide" % (x.get("name", "it"), a, y.get("name", "it"), b), "Give the worm \"turns\": %.3g: each turn lets the wheel on by one tooth." % g["turns"])
         else:
             R.warn(path, "the teeth of '%s' and '%s' are not the same size: %d on a radius of %g, %d on %g" % (nb, na, mine["teeth"], mine["radius"], other["teeth"], other["radius"]), "Teeth that mesh are alike: give '%s' %d teeth." % (nb, max(6, round(2 * math.pi * mine["radius"] / (b if swap else a)))))
-    if swap:            # the crown or the worm is driven
-        k = g["px"] - (g["sx"] * (g["sy"] * g["py"] - 0.5))
-    else:
-        k = g["py"] - (g["sy"] * (g["sx"] * g["px"] - 0.5))
-    k = k % 1.0
-    k -= k > 0.5
-    per = -360.0 if swap and g["what"] == "worm" else 360.0 / mine["teeth"]
-    mine["spin"] = round(mine.get("spin", 0) + k * per, 4)
+    if turn:
+        seat(pair, None)
     at = list(mine["at"]) if "at" in mine else list(mine["from"])
     m.clear()
     m.update(follows=on, ratio=1 / g["ratio"] if swap else g["ratio"], hinge={"at": at, "toward": list(g["wx"] if swap else g["wy"])}, _axis=list(g["wy"] if swap else g["wx"]))
@@ -560,7 +773,7 @@ def compiled(R, path, m, S, FR, row, geo):
     kind = next(k for k in LINKS if k in m)
     n0, P, pid = len(R.errors), geo["P"], geo["pid"]
     if set(m) - KEYS[kind]:
-        R.err(path, "`%s` stands by itself: %s does not go with it" % (kind, ", ".join("`%s`" % k for k in sorted(set(m) - KEYS[kind]))), "With `%s` go: %s. A second motion of the part is a second member of the list `move`." % (kind, ", ".join(sorted(KEYS[kind] - {kind, "_axis"})) or "nothing else"))
+        R.err(path, "`%s` stands by itself: %s does not go with it" % (kind, ", ".join("`%s`" % k for k in sorted(set(m) - KEYS[kind]))), "With `%s` go: %s. A second motion of the part is a second member of the list `move`." % (kind, ", ".join(sorted(k for k in KEYS[kind] - {kind} if k[0] != "_")) or "nothing else"))
         return None
     if kind in ("sways", "steps", "rests", "pinned") and not geo["clock"]:
         R.err(path + "/" + kind, "there is no clock to follow", "Write \"motion\": {\"play\": {\"seconds\": 6}}.")
@@ -583,6 +796,8 @@ def compiled(R, path, m, S, FR, row, geo):
     if kind == "pinned":
         return pinned(R, path, m, S, FR, row, geo)
     on = m[kind]
+    if "_mesh" in m or "_between" in m:
+        return carried(R, path, m, S, FR, row, geo)
     if not isinstance(on, str) or on not in P or on == pid:
         R.err(path + "/" + kind, "%s names the part that drives this one" % kind, "One of: %s." % ", ".join(k for k in P if k != pid and (P[k][1].get("move") or P[k][1].get("rides"))))
         return None
@@ -618,6 +833,112 @@ def compiled(R, path, m, S, FR, row, geo):
         k, key = m.get("ratio", 1) * (1 if abs(c) < 0.999 or c > 0 else -1), "turn" if "turn" in e else "turns"
         out.append(dict({x: y for x, y in e.items() if x in ("when", "on")}, **{key: round(e[key] * k, 6), "line": line}))
     return by, out
+
+
+# ---------------- wheels that a turning part carries round ----------------
+def turning(E, line):
+    """what these motions do about one line: {its moments: (degrees or turns a second, the motion)}, or None when one of them turns
+    about another line"""
+    out = {}
+    for e in E:
+        k = "turn" if "turn" in e else "turns" if "turns" in e else None
+        if not k:
+            continue
+        c, q = dot(e["line"][1], line[1]), less(e["line"][0], line[0])
+        if abs(c) < 0.999 or size(tuple(q[j] - dot(q, line[1]) * line[1][j] for j in range(3))) > line[2]:
+            return None
+        key = (k, str(e.get("when")), bool(e.get("on")))
+        out[key] = (out.get(key, (0.0,))[0] + e[k] * (1 if c > 0 else -1), e)
+    return out
+
+
+def summed(L, line):
+    """several of them, each so many times, as motions about one line"""
+    out = {}
+    for f, T in L:
+        for key, (v, e) in T.items():
+            out[key] = (out.get(key, (0.0,))[0] + f * v, e)
+    return [dict({x: y for x, y in e.items() if x in ("when", "on")}, **{key[0]: round(v, 6), "line": line[:2]}) for key, (v, e) in out.items() if abs(v) > 1e-6]
+
+
+def carried(R, path, m, S, FR, row, geo):
+    """a wheel that meshes while its own shaft, or that of the other, is carried round; or the carrier between two wheels. What counts
+    at the teeth is how each turns as seen from the carrier"""
+    P, pid, on, n0 = geo["P"], geo["pid"], m["follows"], len(R.errors)
+    line = hinge_line(R, path, m, S, FR)
+    ride = lambda q: P[q][1].get("rides") if isinstance(P[q][1].get("rides"), str) and P[q][1]["rides"] in P and P[q][1]["rides"] != q else None
+    full = lambda q: row(q) if q else None
+    A, B = ride(pid), ride(on) if on in P else None
+    if line is None:
+        return None
+    all_ = {q: full(q) for q in {A, B, on} | {q for q, _ in m.get("_between", [])} if q}
+    if len(R.errors) > n0:
+        return None
+    by = {r[0] for r in all_.values() if r and r[1]}
+    if len(by) > 1:
+        R.err(path, "'%s' takes its motion from parts that follow different things: %s" % (pid, ", ".join(sorted(by))), "Give them all the same `by`, or leave it out.")
+        return None
+    of = lambda q: (all_.get(q) or (0, []))[1]
+    if not by:
+        if "_between" in m:         # (else what carries it stands still, and that is said of its `rides`)
+            R.err(path, "neither '%s' nor '%s' turns, so nothing takes '%s' round" % (*[q for q, _ in m["_between"]], pid), "Give the one that begins the motion a `turns`.")
+        return None
+
+    def past(E, F):         # what is left of one row beyond what it has in common with another
+        n = 0
+        while n < min(len(E), len(F)) and E[n] == F[n]:
+            n += 1
+        return E[n:]
+    off = "the wheel of '%s' is carried round about a line that does not run through the middle of the wheel it runs on" % pid
+    fix = "The hinge of the part that carries it has the same line as the sun gear and the ring: \"at\" %s."
+    if "_between" in m:
+        L = [(f, turning(past(of(q), of(A)), line + [0.05 * size_of(P[pid][1], S)])) for q, f in m["_between"]]
+        if any(T is None for _, T in L):
+            R.err(path, "'%s' and the two wheels that take it round do not turn about one line" % pid, "The sun gear, the ring and the part between them have one shaft line: at %s." % [round(x, 3) + 0.0 for x in m["hinge"]["at"]])
+            return None
+        E = summed(L, line)
+    else:
+        g = m["_mesh"]
+        mid = [[round(v, 5) for v in S.pt(g["at"])], [round(v, 6) for v in S.dir(tuple(g["way"]))], 0.02 * size(less(m["hinge"]["at"], g["at"])) + 1e-3]
+        own = line + [mid[2]]
+        a, b, o = past(of(A), of(on)), past(of(B), of(A)), past(of(on), of(A))
+        if turning(b, mid) is not None:              # this wheel is the one carried round, or neither
+            T = [turning(o, mid), turning(a, mid)]
+            if None in T:
+                R.err(path, off, fix % [round(x, 3) + 0.0 for x in g["at"]])
+                return None
+            E = summed([(g["ratio"], T[0]), (-g["ratio"], T[1])], line)
+        else:                                        # the other one is
+            T = [turning(b, own), turning(past(of(on), of(B)), mid), turning(a, own)]
+            if None in T:
+                R.err(path, off.replace("'%s'" % pid, "'%s'" % on, 1), fix % [round(x, 3) + 0.0 for x in m["hinge"]["at"]])
+                return None
+            E = summed([(1, T[0]), (g["ratio"], T[1]), (-1, T[2])], line)
+    if not E:
+        R.err(path, "'%s' does not turn: what it meshes with and what carries it go round together" % pid, "Hold one of them still, or let it turn at another speed.")
+        return None
+    return by.pop(), E
+
+
+def slips(R, S, FR, rows, P):
+    """a wheel carried round that also meets one it does not name: do the two go together at their teeth?"""
+    for q, x, own, at, w, C in MET:
+        if not rows.get(q) or C not in rows or any(k not in P for k in (q, x)):
+            continue
+        E, F, G = [(rows.get(k) or (0, []))[1] for k in (q, x, C)]
+        mid, line = [[S.pt(at), S.dir(tuple(w)), 0.05 * size(less(own["hinge"]["at"], at)) + 1e-3], [S.pt(own["hinge"]["at"]), S.dir(tuple(own["hinge"]["toward"])), 1e-2]]
+        T = [turning(E[len(G):], line), turning(F, mid), turning(G, mid)]
+        if None in T:
+            continue
+        left = summed([(1, T[0]), (-own["ratio"], T[1]), (own["ratio"], T[2])], line)
+        if any(abs(e.get("turn", e.get("turns", 0))) > 0.02 * max(abs(v) for L in T for v, _ in L.values()) for e in left):
+            R.warn("parts/%d/move" % P[q][0], "the teeth of '%s' and '%s' meet and do not go together: one slips through the other" % (q, x),
+                   "Of the sun gear, the ring and what carries the wheels between them one begins, one stands still, and the third follows: a carrier by {\"meshes\": [\"sun\", \"ring\"]}, a sun gear or a ring by {\"meshes\": \"%s\"}." % q)
+            return
+
+
+def size_of(p, S):
+    return max([1e-6] + [sh["radius"] for sh in p.get("shapes") or [] if isinstance(sh, dict) and num(sh.get("radius"))])
 
 
 def steps(R, path, m, S, FR, by, E, T, geo):

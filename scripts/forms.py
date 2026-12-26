@@ -1,4 +1,5 @@
-"""Forms of a solid that take a rule to draw: a crown wheel, whose teeth stand on its face; a worm; a clock spring, which is wound
+"""Forms of a solid that take a rule to draw: a crown wheel, whose teeth stand on its face; a ring with teeth inside; a bevel wheel,
+whose teeth lie on a cone; a worm; a clock spring, which is wound
 tighter or looser as the parts at its two ends turn; the pins of a drum, set by a tune, and the row of teeth that they pluck;
 like pieces strewn about at no even distance; and figures and capital letters that stand on a face. Each becomes the plain pieces and places of free.py; what moves in them the page
 works out by the same rules (assets/runtime/solid.js, the twin of what is measured here). Python standard library only."""
@@ -53,6 +54,66 @@ def crown(R, path, sh, slab):
             w = sorted((s * (d / 2 - 0.1 * t), s * (d / 2 + t)))
             out.append(slab(P, w[0], w[1], (), min(0.22 * t, 0.35 * lo * h)))
     return out
+
+
+SIDE = ((-0.36, -0.55), (-0.245, 0.0), (-0.12, 0.45), (0.12, 0.45), (0.245, 0.0), (0.36, -0.55))      # a tooth: [share of a tooth to the side, how high there, in tooth heights]
+
+
+def ring(R, path, sh, slab, circle):
+    """a ring with its teeth inside, one of them at the top"""
+    z, r, t = sh["teeth"], sh["radius"], tooth_of(sh) if isinstance(sh["teeth"], int) and sh["teeth"] > 0 else 0
+    if not (isinstance(z, int) and not isinstance(z, bool) and 14 <= z <= 200):
+        R.err(path + "/teeth", "a ring has 14 to 200 teeth on its inside", "Count them on the real one; a very fine one may have fewer.")
+        return []
+    rim = sh.get("rim", r + 1.6 * t)
+    if not num(rim) or rim < r + 0.8 * t:
+        R.err(path + "/rim", "rim is the radius of the ring's outside, beyond its teeth: at least %.3g here" % (r + 0.8 * t), "Leave it out (it is then %.3g), or make it larger." % (r + 1.6 * t))
+        return []
+    hole = [[q * math.sin(a), q * math.cos(a)] for i in range(z) for f, h in SIDE for q, a in [(r - h * t, 2 * math.pi * (i + f) / z)]]
+    return [slab(circle(0, 0, rim, 96), -sh["depth"] / 2, sh["depth"] / 2, [hole])]
+
+
+def bevel(R, path, sh):
+    """a wheel whose teeth lie on a cone and grow smaller toward its tip, where the shafts of the pair cross. w is 0 in the middle of
+    the circle on which the teeth meet at their wide end, and grows toward the tip"""
+    z, r, d, b = sh["teeth"], sh["radius"], sh["depth"], sh.get("bore", 0)
+    if not (isinstance(z, int) and not isinstance(z, bool) and 6 <= z <= 200):
+        R.err(path + "/teeth", "a bevel wheel has 6 to 200 teeth", "Count them on the real one; a very fine one may have fewer.")
+        return []
+    if "cone" not in sh:
+        R.err(path + "/cone", "nothing says how steep the cone of this bevel wheel is", "Let one of the pair `meshes` with the other's part: the cone follows from the teeth. A wheel that meets none takes \"cone\": 45, the degrees between its shaft and its teeth.")
+        return []
+    if not (num(sh["cone"]) and 5 <= sh["cone"] <= 85):
+        R.err(path + "/cone", "the cone of a bevel wheel is 5 to 85 degrees, between its shaft and its teeth", "Two alike at a right angle: 45. Beyond 85 it is a `crown`, below 5 a `gear`.")
+        return []
+    t, c, s = tooth_of(sh), math.cos(math.radians(sh["cone"])), math.sin(math.radians(sh["cone"]))
+    long = r / s                    # from the wide end to the tip, along the teeth
+    wide = sh.get("width", 0.32 * long)
+    if not (num(wide) and 0 < wide <= 0.7 * long):
+        R.err(path + "/width", "width is how long the teeth are, along the cone: at most %.3g here" % (0.7 * long), "Leave it out (it is then %.3g)." % (0.32 * long))
+        return []
+    k, foot = 1 - wide / long, r - 0.55 * t * c
+    low, top = -0.55 * t * s, wide * c
+    if not 0 <= b < 0.92 * k * foot:
+        R.err(path + "/bore", "the hole ends inside the narrow end of the teeth, which is %.3g from the middle" % (k * foot), "Make the bore smaller, or the teeth shorter (`width`).")
+        return []
+    return [{"k": "turned", "loop": [[b, low - d], [foot, low - d], [foot, low], [r, 0.0], [k * r, top], [k * foot, top + k * low], [b, top + k * low]],
+             "teeth": {"z": z, "at": [3, 4], "rise": [[t * c, t * s], [k * t * c, k * t * s]], "side": [list(q) for q in SIDE]}}]
+
+
+def section(g, angle):
+    """the half section of a turned piece at this angle about its line; one with teeth is higher and lower round about"""
+    q = g.get("teeth")
+    if not q:
+        return g["loop"]
+    f = (angle / (2 * math.pi) - 0.25) * q["z"]
+    f -= math.floor(f + 0.5)
+    S_ = q["side"]
+    h = S_[0][1] if abs(f) >= S_[-1][0] else next(a[1] + (b[1] - a[1]) * (f - a[0]) / (b[0] - a[0]) for a, b in zip(S_, S_[1:]) if a[0] <= f <= b[0])
+    L = [list(p) for p in g["loop"]]
+    for i, (x, y) in zip(q["at"], q["rise"]):
+        L[i] = [L[i][0] + h * x, L[i][1] + h * y]
+    return L
 
 
 def worm(R, path, sh, L):

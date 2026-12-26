@@ -30,11 +30,20 @@ const SOLID = (function(){
   }
   // a section turned about w; its corners stay sharp, its soft lines are shaded as one
   function turned(p){
+    if (p.teeth) return toothed(p);
     let L = p.loop; if (L.reduce((a, q, i) => { const r = L[(i + 1) % L.length]; return a + q[0]*r[1] - r[0]*q[1]; }, 0) < 0) L = L.slice().reverse();
     const n = 72, pos = [];
     L.forEach((a, i) => { const b = L[(i + 1) % L.length]; if (a[0] < 1e-6 && b[0] < 1e-6 || Math.hypot(a[0] - b[0], a[1] - b[1]) < 1e-9) return;
       for (let k=0;k<n;k++){ const c0 = Math.cos(k/n*TA), s0 = Math.sin(k/n*TA), c1 = Math.cos((k + 1)/n*TA), s1 = Math.sin((k + 1)/n*TA), A0 = [a[0]*c0, a[0]*s0, a[1]], A1 = [a[0]*c1, a[0]*s1, a[1]], B0 = [b[0]*c0, b[0]*s0, b[1]], B1 = [b[0]*c1, b[0]*s1, b[1]];
         if (a[0] > 1e-6) pos.push(...A0, ...A1, ...B0); if (b[0] > 1e-6) pos.push(...A1, ...B1, ...B0); } });
+    return smoothed(plain(pos), 24);
+  }
+  // one with teeth on a cone (a bevel wheel): two corners of its section stand higher and lower round about (forms.section is the twin)
+  function toothed(p){
+    const q = p.teeth, n = q.z*q.side.length, pos = [], row = Array.from({length:n}, (_, k) => { const [f, h] = q.side[k % q.side.length], a = TA*(0.25 + (Math.floor(k/q.side.length) + f)/q.z), c = Math.cos(a), s = Math.sin(a);
+      return p.loop.map((v, i) => { const j = q.at.indexOf(i), r = j < 0 ? v[0] : v[0] + h*q.rise[j][0], w = j < 0 ? v[1] : v[1] + h*q.rise[j][1]; return [r*c, r*s, w]; }); });
+    const tri = (A, B, C) => { const u = B.map((x, i) => x - A[i]), v = C.map((x, i) => x - A[i]); if (Math.hypot(u[1]*v[2] - u[2]*v[1], u[2]*v[0] - u[0]*v[2], u[0]*v[1] - u[1]*v[0]) > 1e-9) pos.push(...A, ...B, ...C); };
+    row.forEach((P, k) => { const Q = row[(k + 1) % n]; P.forEach((A, i) => { const j = (i + 1) % P.length; tri(A, Q[i], P[j]); tri(Q[i], Q[j], P[j]); }); });
     return smoothed(plain(pos), 24);
   }
   // a round section carried along a line without twisting; hollow with a bore, and closed at its ends

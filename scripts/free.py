@@ -32,12 +32,14 @@ FORMS = {"box": ({"at", "size", "round", "wall", "open", "holes"}, {"at", "size"
          "iris": ({"at", "radius", "opening", "blades", "depth"}, {"at", "radius", "opening", "blades"}),
          "gear": ({"at", "teeth", "radius", "tooth", "depth", "bore"}, {"at", "teeth", "radius", "depth"}),
          "crown": ({"at", "teeth", "radius", "tooth", "width", "depth", "bore", "both"}, {"at", "teeth", "radius", "depth"}),
+         "ring": ({"at", "teeth", "radius", "tooth", "depth", "rim"}, {"at", "teeth", "radius", "depth"}),
+         "bevel": ({"at", "teeth", "radius", "tooth", "width", "depth", "bore", "cone"}, {"at", "teeth", "radius", "depth"}),
          "worm": ({"from", "to", "radius", "turns", "tooth"}, {"from", "to", "radius", "turns"}),
          "spiral": ({"at", "inner", "radius", "turns", "depth", "thick", "ends"}, {"at", "inner", "radius", "turns", "depth"}),
          "pins": ({"at", "radius", "tall", "wire", "rows", "step", "tune"}, {"at", "radius", "tall", "wire", "rows", "step"}),
          "figures": ({"at", "text", "size", "thick", "radius", "angle", "turned", "rim", "step", "marks"}, {"at", "text", "size"})}
 SHARED = {"type", "form", "name", "material", "toward", "spin", "cut", "with", "repeat", "mirror", "loose", "pluck"}
-FACES_ON = {"box": "front", "plan": "front", "turned": "up", "lens": "left", "gear": "front", "ball": "up", "iris": "left", "belt": "front", "crown": "front", "spiral": "front", "pins": "right", "figures": "front"}      # toward, when it is not said
+FACES_ON = {"box": "front", "plan": "front", "turned": "up", "lens": "left", "gear": "front", "ball": "up", "iris": "left", "belt": "front", "crown": "front", "ring": "front", "bevel": "front", "spiral": "front", "pins": "right", "figures": "front"}      # toward, when it is not said
 MOST = 400          # copies of one solid
 APART = {}          # {(part, name): the box that took its other copies away}, for a message (with_box)
 
@@ -455,7 +457,7 @@ def pieces(R, path, sh):
     for k in ("wall", "round", "bevel", "bore", "bend", "tooth"):
         if k in sh and not (is_num(sh[k]) and sh[k] >= 0):
             R.err(path + "/" + k, "should be a number, 0 or more", "Leave it out for none.")
-    for k in ("depth", "edge", "wire", "turns") + (("radius",) if form in ("tube", "lens", "spring", "gear", "iris", "crown", "worm", "spiral", "pins") else ()):
+    for k in ("depth", "edge", "wire", "turns") + (("radius",) if form in ("tube", "lens", "spring", "gear", "iris", "crown", "ring", "bevel", "worm", "spiral", "pins") else ()):
         if k in sh and not (is_num(sh[k]) and (sh[k] > 0 or form == "spiral" and k == "turns" and sh[k])):
             R.err(path + "/" + k, "should be a number above 0", "Measure it on the real thing.")
     for k in ("at", "from", "to"):
@@ -511,6 +513,10 @@ def pieces(R, path, sh):
             got = [slab(O, -h, h, holes, min(sh.get("bevel", 0), 0.45 * sh["depth"]))]
     elif form == "crown":
         got = FM.crown(R, path, sh, slab)
+    elif form == "ring":
+        got = FM.ring(R, path, sh, slab, circle)
+    elif form == "bevel":
+        got = FM.bevel(R, path, sh)
     elif form == "worm":
         d = tuple(sh["to"][k] - sh["from"][k] for k in range(3))
         L = math.sqrt(dot(d, d))
@@ -889,6 +895,8 @@ def corners(g):
     elif g["k"] == "tube":
         b = [(min(q[k] for q in g["path"]) - g["r"], max(q[k] for q in g["path"]) + g["r"]) for k in range(3)]
     else:
+        if g.get("teeth"):
+            g = dict(g, loop=FM.section(g, math.pi / 2) + g["loop"])
         r, w = (max(q[0] for q in g["loop"]), [q[1] for q in g["loop"]]) if g["k"] == "turned" else (g["r"] + g["wire"], g["w"])
         b = [(-r, r), (-r, r), (min(w), max(w))]
     return [(x, y, z) for x in b[0] for y in b[1] for z in b[2]]
@@ -1123,6 +1131,8 @@ def ways(R, d, S, check_keys):
     for pid in list(P):
         own_of(pid)
         row(pid)
+    if len(R.errors) == n0:
+        GE.slips(R, S, sys.modules[__name__], done, P)
     for pid, (i, p) in P.items():       # what is wrong has been said: without its move the rest can be looked at
         if pid not in own and not ("rides" in p and done.get(pid)):
             p.pop("move", None)
@@ -1365,6 +1375,12 @@ def surface(g, step, faces=1):
                 q = (u0 + (u1 - u0) * (i + 0.5) / nu, v0 + (v1 - v0) * (j + 0.5) / nv)
                 if SO.poly_in(O, *q) and not any(SO.poly_in(h, *q) for h in H):
                     out += [(q[0], q[1], w0), (q[0], q[1], w1)]
+    elif g["k"] == "turned" and g.get("teeth"):
+        for i in range(g["teeth"]["z"]):
+            for f, _ in g["teeth"]["side"]:
+                a = 2 * math.pi * (0.25 + (i + f) / g["teeth"]["z"])
+                L = [tuple(q) for q in FM.section(g, a)]
+                out += [(r * math.cos(a), r * math.sin(a), w) for r, w in SO.line_pts(L + L[:1], step)]
     elif g["k"] == "turned":
         L = [tuple(q) for q in g["loop"]]
         for r, w in SO.line_pts(L + L[:1], step):
@@ -1403,6 +1419,8 @@ def distance(g):
     if g["k"] == "plan":
         O, H, (w0, w1) = g["outline"], g["holes"], g["w"]
         return lambda p: math.hypot(SO.poly_d(O, p[0], p[1], H), max(0.0, w0 - p[2], p[2] - w1))
+    if g["k"] == "turned" and g.get("teeth"):
+        return lambda p: SO.poly_d(FM.section(g, math.atan2(p[1], p[0])), math.hypot(p[0], p[1]), p[2])
     if g["k"] == "turned":
         L = g["loop"]
         return lambda p: SO.poly_d(L, math.hypot(p[0], p[1]), p[2])

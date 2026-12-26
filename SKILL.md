@@ -50,7 +50,7 @@ Leave the references closed; a build message names the section you need, and `py
 **Does not draw**
 
 - Whole people, animals and figures; maps, timelines, ideas.
-- In a file described round one axis (every kind but `free`) the build also refuses what it could only fake: engines with several cylinders, belts and chains that no crank drives, bevel, worm and planetary gears, clockwork, vehicles, locks, sewing machines. Its message leads to `free`, which draws them: teeth round a corner, a worm, a clock spring, a pinned drum.
+- In a file described round one axis (every kind but `free`) the build also refuses what it could only fake: engines with several cylinders, belts and chains that no crank drives, bevel, worm and planetary gears, clockwork, vehicles, locks, sewing machines. Its message leads to `free`, which draws them: teeth round a corner, wheels carried round inside a ring, a worm, a clock spring, a pinned drum.
 
 Say in one sentence what the page leaves out, and never fake a shape. A stage that is hidden in the real thing too (the worm in a hand mixer, the planetary gears in a cordless drill) is best a closed gear case that touches what it joins, with a label that says what is hidden ("Gear case. Hidden gears turn the two beaters opposite ways.").
 
