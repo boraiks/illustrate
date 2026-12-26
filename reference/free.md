@@ -193,7 +193,7 @@ A few large bare solids look like a toy; 40 to 100 pieces, most from a `repeat`,
 ### Labels and close-ups
 
 - Up to seven labels, one for each part that does something, about seven words after its name. Leave out `slot` and `anchors`: the build finds a point the reader sees. Pieces that need only a name go under `names`, by part and `shape` (or `anchors`, not both). Where there is no room for all labels, the last becomes a name.
-- Give each step a `zone` (its one or two parts) and a close-up with only a caption: `"lens": {"caption": "The mirror on its hinge"}`. **The caption begins with the name of a part or shape it shows**; all that it names stays in the circle, what stands before it is left out.
+- Give each step a `zone` (its one or two parts) and a close-up with only a caption: `"lens": {"caption": "The mirror on its hinge"}`. **The first words of the caption hold the name of a part or shape it shows, as the file has it**: this one needs one named `mirror`. All that it names stays, what stands before it is left out.
 - For one piece, name the shape: `"lens": {"look": ["hinge-pin"], "caption": "The pin it turns on"}`. Of several the one that the caption names first is framed; the build says which others the circle misses (`"zoom": 0.6` shows more round it).
 - The circle follows what swings or slides. It **stands still for what `turns`** on and on: look at the middle of the round, or zoom out until all of it is in.
 

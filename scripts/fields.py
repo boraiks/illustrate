@@ -648,7 +648,7 @@ SECTIONS = [
  ("label", "labels[]", [
   ("part", "part id", "required", ""), ("text", "text; name and text up to 16 words", "required", "what the part does, never a repeat of its name"),
   ("anchors", "1 to 6 points [r, s, phi]", "found by the build", "points on the part, best first (on a part with move: as it lies at rest); any inside the cut wedge are skipped, and with none left the build picks a visible point of the part"),
-  ("slot", "top-1..top-4, right-1, bottom-1, bottom-2", "chosen by the build", "leave out"),
+  ("slot", "lying: top-1..top-4, right-1, bottom-1, bottom-2; upright: left-1..left-4, right-1..right-4", "chosen by the build", "leave out"),
  ], '{"part": "fan", "text": "Its blades suck air in and push it toward the front.", "anchors": [[2.6, 1.8, -40]]}'),
  ("name", "names[]", [
   ("part", "part id", "required", "a part without a label; or a labelled one, then with shape, anchors or fork, for a piece of it"),
@@ -672,7 +672,7 @@ SECTIONS = [
  ("mark-turn", "steps[].marks[] turn", [("type", "\"turn\"", "required", ""), ("r", N, "required", ""), ("s", N, "required", ""), ("from", "degrees", "required", ""), ("to", "degrees", "required", ""), ("by", Q, "always", "while this is above 0"), ("about", "axis name", "the main axis", "r, s and the degrees are then its own")], '{"type": "turn", "r": 4, "s": 1.8, "from": -40, "to": -150}'),
  ("mark-push", "steps[].marks[] push", [("type", "\"push\"", "required", ""), ("from", "point", "required", ""), ("to", "point", "required", ""), ("by", Q, "always", "while this is above 0")], '{"type": "push", "from": [0, 30, 0], "to": [0, 24, 0]}'),
  ("lens-look", "steps[].lens in words (use this)", [
-  ("look", "list of part ids or shape names", "the step's zone", "what the close-up is about; name a small shape (a plug) to look at it alone"), ("caption", "up to 6 words", "\"The <part>, close up\"", "the first word names what the circle shows"),
+  ("look", "list of part ids or shape names", "the step's zone", "what the close-up is about; name a small shape (a plug) to look at it alone"), ("caption", "up to 6 words", "\"The <part>, close up\"", "its first words hold the name of a part or shape it shows"),
   ("recipe", "section, rotor, inside, whole", "section", "rotor: a rotor from the front quarter; inside: the housing cut open, the element whole; whole: from outside"),
   ("from", "side, front, back, front-quarter, back-quarter, above, below", "side", "where the eye is"),
   ("section", "true or false", "true", "a half section through the parts"), ("zoom", "0.3..4", "1", "closer above 1"),

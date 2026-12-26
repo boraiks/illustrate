@@ -1550,7 +1550,8 @@ def what_holds(R, C, d, ext, center, dist, off, free):
 
 
 def one_way(d, scene, across, high):
-    """the drawing reaches from edge to edge one way and is small the other: its own shape limits it, not the labels. (fact, fix)"""
+    """the drawing reaches from edge to edge one way and is small the other, and neither shorter labels nor one fewer would make it
+    larger (see labels_hold): its own shape limits it. (fact, fix)"""
     k = 0 if across >= high else 1
     q = [c for cell in scene.views[0]["occ"].values() for c in cell]
     ends = [str(f(q, key=lambda c: c[k])[2]) for f in (min, max)]
@@ -1559,6 +1560,65 @@ def one_way(d, scene, across, high):
     return ("the drawing fills only %.0f%% of the stage because it is %s: it takes %.0f%% of the %s already, from %s to %s, and only %.0f%% of the %s. Its own shape is the limit, not the labels" % (
                 across * high * 100, ("wide and low", "tall and narrow")[k], (across, high)[k] * 100, ("width", "height")[k], ends[0 if k == 0 else 1], ends[1 if k == 0 else 0], (high, across)[k] * 100, ("height", "width")[k]),
             "To draw it larger, show less of what reaches furthest %s (leave it out, or end it with a cut nearer to the middle), or draw the thing %s if it may be seen so. If all of it is needed, leave it so." % (("to the left and right", "up and down")[k], ("standing", "lying down")[k]))
+
+
+FEWEST = 4          # a label says what its part does in no fewer words than this
+HELPS = 1.15        # so many times more of the stage is clearly more
+
+
+def could_fill(C, d, ext, view, labels):
+    """the share of the stage that the drawing could fill with these labels in place of its own: the framing sought anew.
+    None when that finds none"""
+    q = dict(d, view={k: v for k, v in view.items() if k == "center"}, labels=[dict(l) for l in labels])
+    kept, state = (dict(OL.ORIENT), LINES[0], BENT[0]), dict(d["_move"].v) if d.get("_move") else None
+    for c in (BLOCK_CACHE, WARM):       # (they know a subject by its id, which this copy may have from one that is gone)
+        c.pop(id(q), None)
+    for k in [k for k in _FINE if k[0] == id(q)]:
+        del _FINE[k]
+    try:
+        OL.ORIENT["both"] = False
+        MV.use(d, (MV.stands(d, None) or [None])[0])
+        got = (_frame if DRAFT[0] else frame_subject)(Report(), C, q, ext)
+        return fill_of(got[3]) if got else None
+    finally:
+        OL.ORIENT.update(kept[0])
+        LINES[0], BENT[0] = kept[1:]
+        MV.use(d, state)
+
+
+def labels_hold(d, fill, could):
+    """is it the labels that keep the drawing small? Measured: could(labels) is the share of the stage that it could fill with
+    those. With one label fewer and the others as short as a label may be there is the most room: if that does not make the
+    drawing clearly larger, None. Else (fact, fix) by the least that does: shorter labels, one label fewer, or both"""
+    called = lambda l: "'%s'" % next((p.get("name", p["id"]) for p in d["parts"] if p["id"] == l["part"]), l["part"])
+    size = lambda l: words(str(l.get("text")))
+    short = lambda L: [dict(l, text=" ".join(str(l.get("text")).split()[:FEWEST])) for l in L]
+    but = lambda l: [q for q in d["labels"] if q is not l]
+    long = sorted((l for l in d["labels"] if size(l) > FEWEST), key=lambda l: -size(l))
+    least = cheapest(d, d["labels"])[:2] if len(d["labels"]) > 1 else []
+    both = could(short(but(least[0]) if least else d["labels"])) or 0
+    if both < fill * HELPS:
+        return None
+    now, small = "the drawing fills only %.0f%% of the stage because " % (fill * 100), "a small label under names, its name without its sentence"
+    longest = lambda L: ", ".join("%s, now %d words" % (called(l), size(l)) for l in L[:3])
+    to = long and could(short(d["labels"])) or 0
+    if to >= fill * HELPS:
+        return (now + "the labels beside it are long: with each cut to %d words after its name it could fill %.0f%%" % (FEWEST, to * 100),
+                "Shorten them, the longest first (%s)." % longest(long))
+    for l in least:
+        to = could(but(l)) or 0
+        if to >= fill * HELPS:
+            return (now + "%d labels stand beside it: with one fewer, without that of %s, it could fill %.0f%%" % (len(d["labels"]), called(l), to * 100),
+                    "Make %s %s. Shorter labels alone would not make the drawing larger." % (called(l), small))
+    if not least:
+        return None
+    return (now + "%d labels stand beside it, and they are long: without that of %s, and with the others cut to %d words after the name, it could fill %.0f%%" % (len(d["labels"]), called(least[0]), FEWEST, both * 100),
+            "Make %s %s, and shorten the others, the longest first (%s). One of the two alone would not make the drawing larger." % (called(least[0]), small, longest([l for l in long if l is not least[0]])))
+
+
+def cheapest(d, labels):
+    """the labels, the cheapest to give up first: named in the fewest steps, and the longest of those"""
+    return sorted(labels, key=lambda l: (sum(l["part"] in (s.get("zone") or []) for s in d["steps"]), -words(str(l.get("text")))))
 
 
 def gap(a, b):
@@ -2512,7 +2572,7 @@ def check_words(R, d):
         if long:
             R.warn(path, "'%s' is a long, hard word" % long[0], "Say it in plain words a ten-year-old knows, or explain it.")
     for i, l in enumerate(d.get("labels") or []):
-        if isinstance(l.get("text"), str) and len(l["text"].split()) < 4:
+        if isinstance(l.get("text"), str) and len(l["text"].split()) < FEWEST:
             R.warn("labels/%d/text" % i, "the label only names the part or says too little", "Say what this part does to what, in four words or more that begin with a verb.")
     meta = d.get("meta") or {}
     if isinstance(meta.get("title"), str) and isinstance(meta.get("intro"), str):
@@ -2739,10 +2799,6 @@ def layout_labels(R, C, d, ext, center, dist, scene, off=(0.0, 0.0), bent=2):
 
     fixed = {i: l["slot"] for i, l in enumerate(labels) if l.get("slot")}
     free = [i for i in range(len(labels)) if i not in fixed]
-    for i, s_ in fixed.items():
-        if s_ not in slots:
-            R.err("labels/%d/slot" % i, "unknown slot '%s'" % s_, "Use one of %s, or leave slot out and the build picks one." % ", ".join(slots))
-            return None
     if len(set(fixed.values())) != len(fixed):
         R.err("labels", "two labels name the same slot", "Give each label its own slot, or leave slot out.")
         return None
@@ -3569,6 +3625,8 @@ def explain_labels(R, d, scene, fixed, C=None, ext=None):
         rect, h = label_rect(d, d["labels"][i], s_)
         if rect[3] > limits_of(d)[s_]["maxBottom"] + 0.5:
             why.append("the label for '%s' in %s runs too low (%d lines)" % (d["labels"][i]["part"], s_, round(h / LAYOUT["text"]["labelLine"])))
+        elif any(gap(rect, b) < 16 for b in page_blocks(d).values()):
+            why.append("%s takes the place %s of the label for '%s'" % (next(n for n, b in page_blocks(d).items() if gap(rect, b) < 16), s_, d["labels"][i]["part"]))
         else:
             for v in scene.views:
                 pid = touching(v["occ"], rect)
@@ -3584,9 +3642,9 @@ def explain_labels(R, d, scene, fixed, C=None, ext=None):
         if wide and not why:
             R.err("view", *wide[:2])
             return
-        if why:         # the cheapest to give up: named in the fewest steps, and the longest of those
+        if why:
             used = lambda l: sum(l["part"] in (s.get("zone") or []) for s in d["steps"])
-            best = sorted(why, key=lambda l: (used(l), -words(str(l.get("text")))))[:2]
+            best = cheapest(d, why)[:2]
             why = ["without the label of %s there is one" % " or of ".join("'%s' (in %d of the steps)" % (names.get(l["part"], l["part"]), used(l)) for l in best)] + ([wide[0].replace("too wide", "wide")] if wide else [])
     R.err("labels", "no clean layout of the labels exists (leaders would cross, run through text, or the drawing would touch a label)%s" % (": " + "; ".join(why[:3]) if why else ""),
           "%s make the one named here a small label under names, or give it an anchor on the side of its part that faces the slot. Leave slot out so that the build may choose%s." % (
@@ -4440,6 +4498,9 @@ def _validate(d):
             check_text(R, lp + "/text", name + ". " + l["text"], LIMITS["label"], name="label (name and text together)")
             if l["text"].strip().lower().startswith(str(name).lower()):
                 R.err(lp + "/text", "the text repeats the part's name", "The page writes the name in front of the text; start with what it does.")
+        if isinstance(l.get("slot"), str) and l["slot"] not in slots_of(d):
+            R.err(lp + "/slot", "there is no place '%s' for a label on this page" % l["slot"],
+                  "The places round a %s thing are %s. Best leave slot out: the build picks one." % ("standing" if OL.ORIENT["up"] else "lying", ", ".join(slots_of(d))))
         if "anchors" not in l:
             pass   # the build finds a visible point of the part
         elif not isinstance(l.get("anchors"), list) or not (1 <= len(l["anchors"]) <= 6):
@@ -4914,6 +4975,15 @@ def _validate(d):
     if off != (0, 0) and off != (0.0, 0.0):
         out["view"]["offset"] = [off[0], off[1]]
     held = what_holds(R, C, out, ext_t, center, dist, off, free) if fill_of(scene) < FILL_WARN else None
+    crowd = held and ("there is no room for all" in held[0] or "no single thing" in held[0]) and not (out.get("_free") and slender(scene))
+    if crowd:
+        loose = dict(out, labels=[{k: v for k, v in l.items() if k != "slot" or i not in free} for i, l in enumerate(out["labels"])])
+        ask = lambda labels: could_fill(C, loose, ext_t, d.get("view") or {}, labels)
+        to = "distance" in (d.get("view") or {}) and ask(loose["labels"]) or 0
+        crowd = ("the drawing fills only %.0f%% of the stage because the file sets view.distance: without it, it could fill %.0f%%" % (fill_of(scene) * 100, to * 100),
+                 "Leave view.distance out: the build chooses the largest framing that fits.") if to >= fill_of(scene) * HELPS else labels_hold(loose, fill_of(scene), ask)
+        if not crowd and "no room for all" in held[0]:
+            held = held[0], "Shorter labels, or one fewer, would not make it clearly larger. Bring what stands far out nearer to the axis, or leave it so."
     DR.whirls(out, d.get("steps") or [])
     n_thumbs = TH.make(out, center, dist, off)
     out.pop("_boxy", None)
@@ -4942,6 +5012,8 @@ def _validate(d):
                            ". If a hand holds it (a pen, a key), \"lean\": 25 draws it slanting, longer and with more room round it; \"lean\": -25 puts its right end down. A thing that stands on the ground keeps level"))
         else:
             R.warn("view", "a long thin thing, and it goes across only %.0f%% of the stage: %s" % (slim[0] * 100, held[0]), "Keep its real length. If a hand holds it, write \"lean\": 25 (or -25): slanting it has more room. Else shorten a flow, a push arrow or the longest labels.")
+    elif fill < FILL_WARN and crowd:        # (measured)
+        R.warn("view", *crowd)
     elif fill < FILL_WARN and max(spread_of(scene, slots)) >= 0.88 and "there is no room for all" in held[0]:
         R.warn("view", *one_way(d, scene, *spread_of(scene, slots)))
     elif fill < FILL_WARN:

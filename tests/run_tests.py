@@ -1551,6 +1551,37 @@ def quote_tests():
     return failed
 
 
+def place_tests():
+    """a label may be put by hand into any place its page has; another name is refused with those there are"""
+    import start
+    failed = 0
+
+    def say(ok, text, why=""):
+        nonlocal failed
+        failed += not ok
+        print(("PASS" if ok else "FAIL") + "  places: " + text + ("" if ok else ": %s" % (why,)))
+
+    def put(kind, slot, title="[The thing]"):
+        d = start.load(kind)
+        d["labels"][0]["slot"], d["meta"]["title"] = slot, title
+        return validate.validate(d)
+    has = lambda L, *words: any(all(w in t for w in words) for t in L)
+    for kind, own, other, every in (("round", "slots", "left-1", True), ("free", "slots", "side-1", False), ("hanging", "slotsUpright", "bottom-1", True), ("joint", "slotsUpright", "top-1", False), ("organ", "slotsNarrow", "bottom-2", False)):
+        places = list(validate.LAYOUT[own])
+        for s in (other, "middle", "", places[0].upper()):
+            R, out = put(kind, s)
+            say(not out and not getattr(R, "internal", False) and has(R.errors, "labels/0/slot: there is no place '%s'" % s, ", ".join(places)), "%s: '%s' is refused with those there are" % (kind, s), R.errors[:2])
+        built = []
+        for s in places if every else places[2:4]:
+            R, out = put(kind, s)
+            built += [s] if out and out["labels"][0]["slot"] == s else []
+            say(not getattr(R, "internal", False) and not has(R.errors, "there is no place"), "%s: '%s' is one" % (kind, s), R.errors[:2])
+        say(len(built) >= (len(places) - 2 if every else 1), "%s: a label stands where it is put" % kind, built)
+    R, _ = put("hanging", "left-1", "[Something remarkably long standing everywhere]")
+    say(has(R.errors, "the title takes the place left-1"), "a place that the title takes is said to be taken", R.errors[:2])
+    return failed
+
+
 def main():
     from concurrent.futures import ProcessPoolExecutor
     failed, seen, t0 = 0, {}, time.time()
@@ -1561,7 +1592,7 @@ def main():
         n = sum(x.startswith("=") for x in names) + 40
         lines, bare = [ex.submit(one, x) for x in names[:n]], [ex.submit(build_one, (x, {"names": None})) for x in NAMED]
         ready = dict([(x[1:] + "{}", r.result()[3]) for x, r in zip(names, lines) if x.startswith("=")] + [r.result() for r in bare])
-        longer = [ex.submit(aside, (t, ready)) for t in ("outside_tests", "word_tests", "link_tests", "rod_tests", "face_tests", "height_tests", "starter_tests", "quote_tests", "name_tests", "lens_gate_tests", "window_tests", "line_tests", "through_tests", "runtime_checks", "mech_tests", "driver_tests", "turning_tests", "change_tests", "follow_tests", "steam_tests", "closeup_tests", "surround_tests", "hidden_tests", "system_tests", "still_tests", "tissue_tests", "body_tests", "free_tests", "flesh_tests", "forms_tests", "face_and_draft_tests", "position_tests", "arrow_tests", "cause_tests", "chain_tests")]
+        longer = [ex.submit(aside, (t, ready)) for t in ("outside_tests", "word_tests", "link_tests", "rod_tests", "face_tests", "height_tests", "starter_tests", "quote_tests", "name_tests", "lens_gate_tests", "window_tests", "line_tests", "through_tests", "runtime_checks", "mech_tests", "driver_tests", "turning_tests", "change_tests", "follow_tests", "steam_tests", "closeup_tests", "surround_tests", "hidden_tests", "system_tests", "still_tests", "tissue_tests", "body_tests", "free_tests", "flesh_tests", "forms_tests", "face_and_draft_tests", "position_tests", "arrow_tests", "cause_tests", "place_tests", "chain_tests")]
         lines += [ex.submit(one, x) for x in names[n:]]
         for line, bad, sets, _ in (r.result() for r in lines):
             print(line, flush=True)
@@ -2921,6 +2952,31 @@ def cause_tests():
     scene = type("S", (), {"views": [{"occ": {0: [q(300, 300, "a"), q(1030, 320, "flow in")]}}]})
     t = validate.one_way({"parts": [{"id": "a", "name": "Ear"}]}, scene, 0.95, 0.4)
     say("wide and low" in t[0] and "from 'Ear' to the flow 'in'" in t[0] and "not the labels" in t[0] and "standing" in t[1], "a wide low drawing is said to be one", t)
+
+    # whose fault a small drawing is: measured with shorter labels, and with one fewer
+    few = {"parts": [{"id": k, "name": k.title()} for k in "abc"], "steps": [{"zone": ["a", "b"]}], "labels": [{"part": k, "text": "It turns the wheel round and round%s." % (" again" * n)} for n, k in enumerate("abc")]}
+    asked = lambda share: lambda L: share(len(L), max(len(l["text"].split()) for l in L))
+    got = [validate.labels_hold(few, 0.3, asked(f)) for f in (
+        lambda n, w: 0.6 if w <= 4 else 0.3, lambda n, w: 0.6 if n < 3 else 0.3, lambda n, w: 0.6 if n < 3 and w <= 4 else 0.3, lambda n, w: 0.33, lambda n, w: None)]
+    say(got[0] and "are long" in got[0][0] and "60%" in got[0][0] and got[0][1].startswith("Shorten them, the longest first ('C', now 9 words"), "long labels that keep the drawing small are blamed for it", got[0])
+    say(got[1] and "3 labels stand beside it" in got[1][0] and "without that of 'C'" in got[1][0] and "names" in got[1][1], "one label too many is, where shorter ones would not help", got[1])
+    say(got[2] and "and they are long" in got[2][0] and "One of the two alone" in got[2][1], "both are, where it takes both", got[2])
+    say(got[3:] == [None, None], "and none of them where the drawing would hardly grow", got[3:])
+    small = lambda R: [w for w in R.warnings if w.startswith("view")]
+    fixture = lambda n: json.loads((HERE / "fixtures" / n).read_text(encoding="utf-8"))
+    R, out = validate.validate(fixture("ear.json"))
+    say(out and has(small(R), "wide and low", "Its own shape is the limit, not the labels"), "an ear from its funnel to its nerve is small by its own shape", R.errors[:1] + small(R))
+    fan = fixture("ceiling-fan-six-labels.json")
+    R, out = validate.validate(fan)
+    say(out and has(small(R), "6 labels stand beside it", "'Capacitor'", "52%") and not has(small(R), "Its own shape"), "a ceiling fan is small by the number of its labels", R.errors[:1] + small(R))
+    fan["labels"] = [l for l in fan["labels"] if l["part"] != "capacitor"]
+    fan["names"].append({"part": "capacitor", "name": "Capacitor"})
+    R, out = validate.validate(fan)
+    say(out and not small(R) and has(R.notes, "fills 52% of the stage"), "and as large as the message says when its advice is taken", R.errors[:1] + small(R))
+    R, out = check("hanging", lambda d: d.update(view={"distance": 190}))
+    say(out and has(small(R), "the file sets view.distance"), "one set far off by hand is small by that", R.errors[:1] + small(R))
+    R, out = check("hanging", lambda d: [l.update(text="Pushes refreshing currents steadily throughout the whole apartment underneath everybody sitting beneath the ceiling.") for l in d["labels"]])
+    say(out and has(small(R), "are long", "cut to 4 words") and not has(small(R), "Its own shape"), "one with long labels is small by their length", R.errors[:1] + small(R))
 
     # what a circle shows of what it was asked to
     d = {"parts": [{"id": "wheel", "move": {"each": [{"turns": 1, "line": ([0, 0, 0], [0, 0, 1])}]}, "shapes": [{"type": "sphere", "name": "knob", "at": [5, 0, 90], "radius": 0.4, "material": "steel"}]}]}

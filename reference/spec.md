@@ -2481,7 +2481,7 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 | `part` | part id | required |  |
 | `text` | text; name and text up to 16 words | required | what the part does, never a repeat of its name |
 | `anchors` | 1 to 6 points [r, s, phi] | found by the build | points on the part, best first (on a part with move: as it lies at rest); any inside the cut wedge are skipped, and with none left the build picks a visible point of the part |
-| `slot` | top-1..top-4, right-1, bottom-1, bottom-2 | chosen by the build | leave out |
+| `slot` | lying: top-1..top-4, right-1, bottom-1, bottom-2; upright: left-1..left-4, right-1..right-4 | chosen by the build | leave out |
 
 ```json
 {"part": "fan", "text": "Its blades suck air in and push it toward the front.", "anchors": [[2.6, 1.8, -40]]}
@@ -2585,7 +2585,7 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 | key | type and range | default | meaning |
 |---|---|---|---|
 | `look` | list of part ids or shape names | the step's zone | what the close-up is about; name a small shape (a plug) to look at it alone |
-| `caption` | up to 6 words | "The <part>, close up" | the first word names what the circle shows |
+| `caption` | up to 6 words | "The <part>, close up" | its first words hold the name of a part or shape it shows |
 | `recipe` | section, rotor, inside, whole | section | rotor: a rotor from the front quarter; inside: the housing cut open, the element whole; whole: from outside |
 | `from` | side, front, back, front-quarter, back-quarter, above, below | side | where the eye is |
 | `section` | true or false | true | a half section through the parts |

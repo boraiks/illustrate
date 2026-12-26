@@ -160,12 +160,12 @@ The organ must be known before a word is read. From a section drawing write down
 
 - **Take the section that anatomy books take**, and say in `drawingLabel` which side is seen (a left kidney from the front): it fixes left and right for every vessel.
 - Red is blood that brings, blue is blood that has been used; keep to it. A thin coat may be drawn thicker, small pieces larger; an order or a side is never changed.
-- Say what is left out on the page itself: `meta.opening`, the line under the drawing, has room ("Left out: skin and nerves."). No word about illness unless it is the topic: no advice, no cures.
+- Say on the page what is left out: `meta.opening`, the line under the drawing, has room ("Left out: skin and nerves."). No word about illness unless it is the topic: no advice, no cures.
 
 ### Labels and close-ups
 
 - Up to seven labels, one for each part that does something, about seven words after its name. Leave out `slot` and `anchors`. Pieces that need only a name go under `names`.
-- A step has a `zone` (its one or two parts) and a close-up with a caption that **begins with the name of what it shows**. `"look": ["knots"]` aims it at shapes by name. It is the drawing itself, seen larger: all that its caption names stays, what else stands before that is left out.
+- A step has a `zone` (its one or two parts) and a close-up. **The first words of its caption hold the name of a part or shape it shows, as the file has it**: "The ball in its cup" needs one named `ball`. `"look": ["knots"]` aims it at shapes. It is the drawing itself, larger: all that its caption names stays, what stands before that is left out.
 - A slider or a control only where a hand could move something.
 
 ### In this order
