@@ -300,24 +300,24 @@
    },
    "sources": [
     {
-     "name": "Wikipedia, Food processor",
-     "url": "https://en.wikipedia.org/wiki/Food_processor",
+     "name": "KitchenAid, food processor or blender",
+     "url": "https://www.kitchenaid.com/pinch-of-help/countertop-appliances/difference-between-food-processor-and-blender.html",
      "quote": [
-      "A food processor typically requires little to no liquid during use.",
-      "A blender, however, requires some liquid for the blade to properly blend the food."
+      "creating a vortex that draws ingredients downward toward the blades",
+      "Food processors can chop, slice or grate ingredients without adding any liquid"
      ]
     },
     {
-     "name": "Wikipedia, Blender (appliance)",
-     "url": "https://en.wikipedia.org/wiki/Blender_(appliance)",
-     "quote": "The blades create a whirlpool effect which moves solids from top to bottom, ensuring even contact with the blade."
+     "name": "Breville, food processor or blender",
+     "url": "https://www.breville.com/en-us/blog/cooking/food-processor-vs-blender",
+     "quote": "blenders typically require a liquid, like water or juice, to work best"
     }
    ]
   },
   {
    "title": "From kitchen to lab",
    "kind": "another use",
-   "captions": ["Not just for drinks: a scientist used one while making his polio vaccine."],
+   "captions": ["Not just for drinks: a laboratory model helped a scientist make his polio vaccine."],
    "bookPicture": {
     "height": 112,
     "turn": -20,
@@ -343,9 +343,9 @@
    },
    "sources": [
     {
-     "name": "Wikipedia, Fred Waring",
-     "url": "https://en.wikipedia.org/wiki/Fred_Waring",
-     "quote": "Jonas Salk used it while developing his polio vaccine."
+     "name": "Invention & Technology magazine, the blender",
+     "url": "https://inventionandtech.com/node/85384",
+     "quote": "used a Waring Aseptic Dispersal Blendor to prepare culture materials used in the development of his polio vaccine"
     }
    ]
   }

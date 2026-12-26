@@ -5706,11 +5706,20 @@
    },
    "sources": [
     {
-     "name": "Wikipedia, Swim bladder",
-     "url": "https://en.wikipedia.org/wiki/Swim_bladder",
+     "name": "Movement Ecology 2026, wels catfish",
+     "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC13063435/",
      "quote": [
-      "to stay at desired water depth without having to maintain lift",
-      "the gas gland has to introduce gas (usually oxygen) to the bladder"
+      "Teleost fishes with a swimbladder are able to achieve neutral buoyancy",
+      "which decreases energy expenditure in lift-generating locomotion",
+      "To control buoyancy, gases are exchanged between the swimbladder and the environment via the bloodstream"
+     ]
+    },
+    {
+     "name": "J Exp Biol 2024, a deep-sea fish",
+     "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC10917060/",
+     "quote": [
+      "use gas-filled structures for buoyancy",
+      "gas secretion glands"
      ]
     }
    ]
@@ -5814,12 +5823,17 @@
      "quote": "the pressure increases by one atmosphere"
     },
     {
-     "name": "Wikipedia, Underwater environment",
-     "url": "https://en.wikipedia.org/wiki/Underwater_environment",
+     "name": "Exp Physiol 2026, breath-hold diving",
+     "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC13131091/",
      "quote": [
-      "A comparable hydrostatic pressure occurs at a depth of only 10 metres",
-      "reduces in volume much more when under pressure"
+      "at 10 m the pressure exerted is two atmospheres (one of air and one of water)",
+      "halves the volume of the air contained"
      ]
+    },
+    {
+     "name": "US Navy, Submarine Report",
+     "url": "https://ibiblio.org/hyperwar/USN/rep/WDR/WDR58/WDR58-16.html",
+     "quote": "Submarine pressure hulls are therefore usually made circular for as great a proportion of the length as possible"
     }
    ]
   }

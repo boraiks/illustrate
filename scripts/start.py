@@ -518,6 +518,10 @@ def props(kind=""):
     return "Colours (most props take a `color`): %s. Surfaces of solids: %s. A `drink`: %s.\n\n" % (", ".join(c for c in P["paints"] if not re.match("skin|hair|cream2", c)), ", ".join(P["surfaces"]), drinks[5:].replace("|", ", ")) + "\n\n".join("**%s**: %s." % (g, "; ".join(L)) for g, L in groups.items())
 
 
+# how to find a page that a box or a proportion may stand on, for every guide with words in it
+FIRM = """**Firm sources.** A box and a proportion need a firm page; an encyclopedia anyone can edit does for a fun fact only. Search the thing's name with `patent` (how a mechanism works), `review article` or `PMC` (organs, animals, filters), `NASA`, `EPA`, `NOAA` or `navy manual` (engines, air, sea), `service manual` or the maker (household machines), `museum` (old things). `quotes.py` reads web pages, PMC articles (`https://pmc.ncbi.nlm.nih.gov/articles/PMC4643806/`) and Google Patents (the address that ends in `/en`), but no PDF: find the same text as a web page (the article in PMC, a report's abstract, an old manual copied out). When a page turns it away, take another. Not firm: other wikis, question sites, shops, blogs without a named expert, pages written by a machine. **If the firm page says less than your caption, change the caption.**"""
+
+
 def guide(kind, subject="subject.json"):
     if kind in XYZ:
         return free_guide(subject, kind)
@@ -564,7 +568,9 @@ For %s.
 2. Boxes and facts: **first look at what can be drawn** (the props at the end; `py scripts/start.py --props word word`), then look for a true story about one of these things. `py scripts/quotes.py "ADDRESS" word word` prints a page's own sentences, `py scripts/quotes.py %s` checks your quotes.
 3. Lengths: intro four lines, about 28 words; title 6 words; box title 4, some 20 letters; box caption 14; fact 18; label 16 with its name; close-up caption 6; step name 1 or 2.
 4. The title last. From then on the build refuses what is left of the starter: brackets, cardboard boxes, untouched pieces.
-""" % (kind, about, subject, subject, out, out, next(("`%s`" % s["name"] for p in d["parts"] for s in p["shapes"] if s.get("name") and (s.get("outer") or s["type"] == "housing")), "its largest piece"), out, 0, subject)
+
+%s
+""" % (kind, about, subject, subject, out, out, next(("`%s`" % s["name"] for p in d["parts"] for s in p["shapes"] if s.get("name") and (s.get("outer") or s["type"] == "housing")), "its largest piece"), out, 0, subject, FIRM)
     if not d.get("spools"):
         top = re.sub(r"(?s)\*\*Does it turn the right way\?\*\*.*?\n\n", "", top)
     if kind in ("still", "organ"):
@@ -709,7 +715,9 @@ For when the drawing stands. How the texts should sound is in SKILL.md, Writing 
 
 1. Every text in [square brackets] says what belongs there. Lengths: intro four lines, about 28 words; box title 4 words and about 20 letters, of a strip or a row 6 and 35 (it must fit its line by width); box caption 14; fact 18.
 2. Boxes and facts: **first look at what can be drawn** (the props at the end; `py scripts/start.py --props word word`), then look for a true story about one of these things. `py scripts/quotes.py "ADDRESS" word word` prints a page's own sentences, `py scripts/quotes.py %s` checks your quotes. What the props lack is put together with `made` from solids.
-3. The title last. From then on the build refuses what is left of the starter: brackets, cardboard boxes, untouched pieces.""" % (kind, subject)
+3. The title last. From then on the build refuses what is left of the starter: brackets, cardboard boxes, untouched pieces.
+
+%s%s""" % (kind, subject, FIRM, " Sizes of the body: `py scripts/measures.py knee`." if kind in ORGANS else "")
     xyz = lambda t: t.replace("(points `[r, s, phi]`)", "(points `[x, y, z]`)").replace("each with two or three anchors facing the reader (phi between -70 and -20 is the upper front; through the cut, inner parts show at phi near -40; on a part at phi 90, its side is at about phi 80). Leave `slot` out.", "without `anchors` and `slot`: the build finds a point the reader sees.")
     text = "\n\n".join([top] + [xyz(S[h]) for h in pick(S, ["Pictures", "Strips and rows"])] + [xyz(bare(A[h])) for h in a_] + ["## Field tables\n\n" + "\n\n".join(table(k, (), False, kind) for k in WORD_TABLES), "## Props for the pictures\n\nEach as `{\"prop\": \"name\", \"at\": [x, z], \"turn\": degrees, \"scale\": 1}` with its own keys; sizes are the real ones, in metres.\n\n" + props(kind)])
     return re.sub(r"\n{3,}", "\n\n", text) + "\n"
@@ -825,7 +833,8 @@ def main(argv):
         say("\n".join("%s: %s%s" % (k, scenes.PROPS[k]["about"], " [%s]" % ", ".join(scenes.PROPS[k]["params"]) if scenes.PROPS[k]["params"] else "") for k in got) if got else "The library has nothing for these words. Try others for the same thing, choose a fact that a prop shows, or put the thing together with \"made\" (guide, Side pictures).")
         return 0
     if argv[1] == "--section" and len(argv) > 2:
-        got = section(" ".join(argv[2:]))
+        asked = " ".join(argv[2:])
+        got = FIRM if asked.strip().lower() == "firm sources" else section(asked)
         say(got or "No heading of the references begins with these words.")
         return 0 if got else 2
     if len(argv) == 2 and argv[1] not in KINDS and not argv[1].startswith("-") and not argv[1].endswith(".json"):

@@ -251,21 +251,20 @@
    "picture": {"set": "beach", "turn": -38, "tilt": 14, "items": [{"prop": "hovercraft", "at": [0, 0.05, 0]}]},
    "sources": [
     {
-     "name": "Wikipedia, Hovercraft",
-     "url": "https://en.wikipedia.org/wiki/Hovercraft",
-     "quote": ["use blowers to produce a large volume of air below the hull", "produces lift, which causes the hull to float above the running surface"]
-    },
-    {
-     "name": "Wikipedia, Hovercraft",
-     "url": "https://en.wikipedia.org/wiki/Hovercraft",
-     "quote": "capable of travelling over land, water, mud, ice, and various other surfaces"
+     "name": "FAS, Landing Craft Air Cushion",
+     "url": "https://man.fas.org/dod-101/sys/ship/lcac.htm",
+     "quote": [
+      "rides on a cushion of air. The air is supplied to the cushion by four centrifugal fans",
+      "the entire hull rides approximately four feet above the surface",
+      "mud flats, sand dunes, ditches, marshlands, riverbanks, wet snow, or slippery and icy shorelines"
+     ]
     }
    ]
   },
   {
    "title": "Tail fan, ringed",
    "kind": "another use",
-   "captions": ["Some helicopters ring the tail fan, so its blades cannot hit people nearby."],
+   "captions": ["Some helicopters ring the tail fan, to guard people working on the ground."],
    "bookPicture": {
     "height": 112,
     "turn": -34,
@@ -283,12 +282,9 @@
    },
    "sources": [
     {
-     "name": "Wikipedia, Fenestron",
-     "url": "https://en.wikipedia.org/wiki/Fenestron",
-     "quote": [
-      "an enclosed helicopter tail rotor that operates like a ducted fan",
-      "Increased safety for people on the ground because the enclosure provides peripheral protection."
-     ]
+     "name": "Airbus, the Fenestron",
+     "url": "https://www.airbus.com/en/newsroom/stories/2022-07-safety-innovation-2-the-fenestron",
+     "quote": "The idea behind shrouding the tail rotor was initially developed to provide additional safeguards for workers on the ground"
     }
    ]
   }

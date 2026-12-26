@@ -332,27 +332,31 @@
     "to": ["white", "across"],
     "is": [0.36, 0.44],
     "source": {
-     "name": "Wikipedia, Lens (vertebrate anatomy)",
-     "url": "https://en.wikipedia.org/wiki/Lens_(vertebrate_anatomy)",
-     "quote": "In a human adult, the lens is typically about 10 mm in diameter and 4 mm thick, though its shape changes with accommodation and its size grows throughout a person's lifetime."}},
+     "name": "Optom Vis Sci 2016, the adult human eye",
+     "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC4692191/",
+     "quote": [
+      "Lens equatorial diameter (mm) MRI 9.60 ± 0.29 9.42 ± 0.24 9.46 ± 0.31",
+      "Axial length (mm) MRI 25.0 ± 1.1 23.4 ± 0.7 23.6 ± 0.9"]}},
    {
     "what": "the lens, front to back by across",
     "of": ["lens", "length"],
     "to": ["lens", "across"],
     "is": [0.36, 0.48],
     "source": {
-     "name": "Wikipedia, Lens (vertebrate anatomy)",
-     "url": "https://en.wikipedia.org/wiki/Lens_(vertebrate_anatomy)",
-     "quote": "In a human adult, the lens is typically about 10 mm in diameter and 4 mm thick, though its shape changes with accommodation and its size grows throughout a person's lifetime."}},
+     "name": "Optom Vis Sci 2016, the adult human eye",
+     "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC4692191/",
+     "quote": [
+      "Lens thickness (mm) MRI 3.95 ± 0.28 3.93 ± 0.30 4.15 ± 0.26",
+      "Lens equatorial diameter (mm) MRI 9.60 ± 0.29 9.42 ± 0.24 9.46 ± 0.31"]}},
    {
     "what": "the cornea across, by the ball",
     "of": ["cornea", "across"],
     "to": ["white", "across"],
     "is": [0.44, 0.52],
     "source": {
-     "name": "Wikipedia, Human eye",
-     "url": "https://en.wikipedia.org/wiki/Human_eye",
-     "quote": ["The cornea is typically about 11.5 mm (0.45 in) in diameter, and 0.5 mm (500 μm) in thickness near its centre.", "The posterior chamber constitutes the remaining five-sixths; its diameter is typically about 24 mm (0.94 in)."]}}]},
+     "name": "Indian J Ophthalmol 2019, eyes measured before surgery",
+     "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC6727703/",
+     "quote": "The mean AL, ACD, WTW, corneal power, IOL power, and body mass index (BMI) were 23.34 ± 1.12 mm, 3.12 ± 0.39 mm, 11.92 ± 0.54 mm"}}]},
  "labels": [
   {"part": "iris", "text": "Makes its hole, the pupil, wide or small."},
   {"part": "lens", "text": "Changes its shape to focus near or far.", "anchors": [[3.0, 7.05, -75], [3.6, 6.75, -80], [2.2, 7.35, -60], [3.0, 7.05, 60]]},
@@ -447,13 +451,19 @@
    "bookPicture": {"turn": -24, "tilt": 12, "items": [{"prop": "eyeball", "turn": -125, "open": 0.7}]},
    "sources": [
     {
-     "name": "Wikipedia, Blind spot (vision)",
-     "url": "https://en.wikipedia.org/wiki/Blind_spot_(vision)",
-     "quote": "Because there are no cells to detect light on the optic disc, the corresponding part of the field of vision is invisible."},
+     "name": "Scientific Reports 2018, the blind spot",
+     "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC5954096/",
+     "quote": "the optic disk contains no photoreceptors (rods or cones), and thus no visual events can be received within the blind spot"},
     {
-     "name": "Wikipedia, Blind spot (vision)",
-     "url": "https://en.wikipedia.org/wiki/Blind_spot_(vision)",
-     "quote": "In octopus eyes, the nerve fibers route behind the retina, and do not block light or disrupt the retina."}]},
+     "name": "Univ. of Illinois Physics Van, the blind spot",
+     "url": "https://van.physics.illinois.edu/ask/listing/785",
+     "quote": "Squids and octopuses happened to get it right, and have no blind spots"},
+    {
+     "name": "Frontiers in Physiology 2020, the octopus eye",
+     "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC6971404/",
+     "quote": [
+      "the retina of the octopus is everted instead of inverted",
+      "The axons of octopus photoreceptors project directly to the large optic lobes"]}]},
   {
    "title": "Not every pupil is round",
    "kind": "row",
@@ -465,17 +475,14 @@
     {"caption": "**Goat:** a bar lying down: it sees far to either side.", "items": [{"prop": "eyeball", "pupil": "bar", "open": 0.4, "color": "brass"}]}],
    "sources": [
     {
-     "name": "Wikipedia, Pupil",
-     "url": "https://en.wikipedia.org/wiki/Pupil",
-     "quote": "In humans, the pupil is circular, but its shape varies between species; some cats, reptiles, and foxes have vertical slit pupils, goats and sheep have horizontally oriented pupils, and some catfish have annular types."},
-    {
-     "name": "Wikipedia, Cat senses",
-     "url": "https://en.wikipedia.org/wiki/Cat_senses",
-     "quote": "In very bright light, the slit-like pupil closes very narrowly over the eye, reducing the amount of light on the sensitive retina, and improving depth of field."},
-    {
-     "name": "Wikipedia, Goat",
-     "url": "https://en.wikipedia.org/wiki/Goat",
-     "quote": "Goats have horizontal, slit-shaped pupils, allowing them to see well in both well-lit and dark conditions, as well as giving them a wide field of vision on either side to detect predators while avoiding being dazzled by sunlight from above."}]}],
+     "name": "Science Advances 2015, shapes of pupils",
+     "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC4643806/",
+     "quote": [
+      "vertical-slit pupil of the domestic cat",
+      "circular pupil of man",
+      "the vertical-slit pupils of the domestic cat and gecko undergo area changes of 135- and 300-fold",
+      "horizontally elongated pupils: sheep, goat, horse",
+      "creating a horizontally panoramic view that facilitates detection of predators from various directions"]}]}],
  "facts": [
   {
    "text": "With age the lens grows stiff, so many people over forty need glasses to read.",

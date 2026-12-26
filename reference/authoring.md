@@ -166,7 +166,7 @@ One control (`drive`), a target from a table, a `lag` toward it, a few derived q
 - Four to six steps, each one idea in one sentence. Name the parts in `zone`; the rest steps back. Open a layer wider (`cut`) where the part hides behind a casing. `camera` and `pan` (small nudges) are optional.
 - <!-- guide: crank rooms -->`systems` colours the machine by what its parts do ("Leads the steam", "Turns the wheel", "Moves the valve") and adds a small legend. It suits two to four jobs that run side by side with their parts mixed: an engine, a boat, a gearbox. Name each by its job in one to three words that a child would use, and put in only the parts that do it: a frame and a casing left in plain metal make the colours speak. Leave `systems` out where one thing simply follows the other along a pipe, or where the thing's real colours matter.<!-- /guide -->
 - <!-- guide: crank rooms -->`"outsideStep": "white"` draws what a step is not about in white paper and ink instead of paler colours. It suits a machine whose systems have their own colours (a boat with its tanks, batteries and motor; an engine with a copper rod in a green frame), and many small parts close together. Colour then says only "this is what we are talking about": keep each `zone` to the one or two parts of the sentence, in a material with a colour. Leave it out where nearly all is bare metal (the step stands out less), or glass or pale (a kettle: in white nothing is left to frame it).<!-- /guide -->
-- Write only the close-up's caption. **Its first words hold the name of a part or shape it shows, as the file has it**: `"lens": {"caption": "The toothed coupling"}` needs one named `coupling`. The build tries about fifty views and keeps the best (subject big and free, seen from its face, a little context, housings cut open, a turn arrow or flow dots on it); if none reads, the error says why and gives a fix it has tried. Steer only when needed (`look`, `hide`, `recipe`, `from`, `zoom`); `eye`, `at`, `fov` are the last resort.
+- Write only the close-up's caption. **Its first words hold the name of a part or shape it shows, as the file has it**: `"lens": {"caption": "The toothed coupling"}` needs one named `coupling`. The build tries about fifty views and keeps the best; if none reads, the error says why and gives a fix it has tried. Steer only when needed (`look`, `hide`, `recipe`, `from`, `zoom`); `eye`, `at`, `fov` are the last resort.
 - <!-- guide: - -->`look` lists what must be in the picture, the caption names what it is about: with a frame in `look` and "The crank and its rod" as the caption, the build finds a side from which the frame does not cover the crank.<!-- /guide -->
 - Put into the step's `zone` what the reader should see beside the subject: for a piston, the chest with the ports the steam comes through. The close-up keeps those and drops strangers.
 - The caption names the piece that matters: a long part is then shown from its side, a switch from its face; `"from": "above"` or `"front"` shows a long part's end when that is the point (the mouth of a pipe).
@@ -174,7 +174,7 @@ One control (`drive`), a target from a table, a `lag` toward it, a few derived q
 
 ## 8. Framing and labels
 
-Leave `view` out: the build finds the largest drawing that fits every step and reports how much of the stage it fills. Up to seven labels, one per part the steps talk about, each with two or three anchors facing the reader (phi between -70 and -20 is the upper front; through the cut, inner parts show at phi near -40; on a part at phi 90, its side is at about phi 80). Leave `slot` out. **Write about 7 words after the name**: 16 with the name is the most the page allows, but with five labels or a machine that fills the stage only the short ones find room. Leaders are routed for you: straight when nothing is in the way, else with one calm bend; the build adds further points of the part they may go to.
+Leave `view` out. Up to seven labels, one per part the steps talk about, each with two or three anchors facing the reader (phi between -70 and -20 is the upper front; through the cut, inner parts show at phi near -40; on a part at phi 90, its side is at about phi 80). Leave `slot` out. **Write about 7 words after the name**: 16 with the name is the most the page allows, but with five labels or a machine that fills the stage only the short ones find room. Leaders are routed for you, straight or with one calm bend.
 
 **Small labels** (`names`) give a bare name to parts that deserve one but no sentence, as the books do between their full labels. Which is which:
 
@@ -220,7 +220,7 @@ Rules behind the table:
 
 ## 10. Side pictures
 
-Boxes and facts are pictures first: the reader looks, then reads. <!-- guide: - -->Each is a small pen and wash drawing on the bare paper, `bookPicture` (spec, Pictures). The books show **the thing, not the place**. <!-- /guide -->A few compositions cover nearly all of their small pictures; pick one before choosing props:
+Boxes and facts are pictures first: the reader looks, then reads. <!-- guide: - -->Each is a small pen and wash drawing on the bare paper, `bookPicture` (spec, Pictures). The books show **the thing, not the place**. <!-- /guide -->Pick one of these compositions before choosing props:
 
 | composition | when | how |
 |---|---|---|
@@ -235,7 +235,7 @@ Boxes and facts are pictures first: the reader looks, then reads. <!-- guide: - 
 - Plain, strong colours: one main colour for the thing (red, blue, yellow, green), steel and white for the rest. A cut edge is red.
 - The page's own machine as a prop shows it as it is today: never under words about early ones, hand power or another kind. Draw what those words name.
 - <!-- guide: - -->Every picture on the page is another one. The build refuses the same prop drawn twice in the same state, and warns when a picture shows a thing the words do not name: a wind turbine is no picture of a fan.<!-- /guide -->
-- **Choose the story after looking at what can be drawn.** One good fact is enough for the card. A fact about a law, a date, a sum of money or a chemical has no picture. Go through the props first, then look for a true story about one of them (`py scripts/start.py --props word word` finds props by their words).
+- **Choose the story after looking at what can be drawn.** One good fact is enough for the card. A fact about a law, a date, a sum of money or a chemical has no picture. Go through the props first (`py scripts/start.py --props word word`), then look for a true story about one of them.
 - **A thing the library lacks is `made` from solids**, in a box or a fact alike, six or more, until its outline alone would name it; two or three bare boxes and cylinders are refused. In this order: its body as one shaped solid (`turned` for what is round, `plate` for what is flat, `limb` for what is bent or soft); the two or three things one knows it by (a handle, wheels, a spout, a dark opening, bristles), each a solid of its own that touches the body; two or three colours, steel for metal. Its real size in metres. A coffee mill:
 
 ```json

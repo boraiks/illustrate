@@ -236,7 +236,7 @@ An organ that is no turned shape (a heart, a stomach, a kidney, a lung) is a **`
 
 ```json
 {"likeness": {"knownBy": ["cornea", "iris-ring", "lens-body", "screen", "cable"],
- "proportions": [{"what": "the lens across, by the length of the ball", "of": ["lens", "across"], "to": ["white", "length"], "is": [0.36, 0.46], "source": {"name": "Wikipedia, Lens", "url": "https://en.wikipedia.org/wiki/Lens_(vertebrate_anatomy)", "quote": "the lens is typically about 10 mm in diameter and 4 mm thick"}}]}}
+ "proportions": [{"what": "the lens across, by the length of the ball", "of": ["lens", "across"], "to": ["white", "length"], "is": [0.36, 0.46], "source": {"name": "Optom Vis Sci 2016, the adult human eye", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC4692191/", "quote": ["Lens equatorial diameter (mm) MRI 9.60", "Axial length (mm) MRI 25.0"]}}]}}
 ```
 
 For the body the numbers are there already: `py scripts/measures.py knee` prints sizes and movements from published studies, each with its page. `{"measure": ["thigh bone depth", "shin bone depth"], "of": ["thigh-bone", "wide"], "to": ["shin-bone", "wide"]}` compares two of them, without `what`, `is` and `source`; outside their range is a warning. How far a joint swings is held against them unasked.
@@ -506,7 +506,7 @@ A piston pump is the same without the valve's drive: the same `slider`, driven b
 
 ## Gears in a machine that lies down
 
-A drill or an electric screwdriver has a fast motor and a slow shaft, with gears between them. There are two honest ways to show it, and one that is refused:
+A drill or an electric screwdriver has a fast motor and a slow shaft, with gears between them. There are two honest ways to show it:
 
 - **A closed gear case.** The real ones are mostly planetary, and those cannot be drawn. Draw the case whole (a `revolve` with `"whole": true`), a thin shaft going in and a thick one coming out on a slower `spool`, and let the label say what is hidden: "Gear case. Hidden gears swap the motor's speed for turning strength." No `axes`, nothing else to add.
 - **One pair of plain gears**, for a machine that has them: a small gear on the motor's shaft beside a big one on the tool's. It needs a second shaft, so the file names `axes`, `links` and a `cycle`:
@@ -602,7 +602,7 @@ A hand mixer: two beaters on shafts of their own turn opposite ways, driven thro
 
 ## Pictures
 
-The pictures of the two side boxes and the fact card are drawn like the small pictures of the reference books: pen and wash. A firm dark line, a thin colour that leaves the paper white where light falls, and **the thing itself, not the place**: it floats on the page with no room, sky or landscape behind it. Each box and each fact describes its own, `bookPicture`:
+The pictures of the side boxes and the fact card are pen and wash, as in the reference books: a firm dark line, a thin colour that leaves the paper white where light falls, and **the thing itself, not the place**: no room, sky or landscape behind it. Each box and each fact describes its own, `bookPicture`:
 
 ```json
 {"height": 128, "turn": 40, "tilt": 10, "items": [
@@ -611,12 +611,12 @@ The pictures of the two side boxes and the fact card are drawn like the small pi
  "notes": [{"text": "Fan air", "at": [174, 98], "to": [1.35, -0.28, 0.45]}]}
 ```
 
-You write which props there are and where they stand, in metres; the page draws them in perspective from slightly above and frames them as large as the picture allows.<!-- guide: - --> `reference/library.md` lists every prop.<!-- /guide -->
+You write which props stand where, in metres; the page draws them in perspective from slightly above, as large as the picture allows.<!-- guide: - --> `reference/library.md` lists every prop.<!-- /guide -->
 
 - <!-- guide: - -->Every box and every fact has one, and it shows the thing the words are about. One thing, or a tight group that touches or nearly touches, as large as the frame allows. No `set`, `place` or `sky`.<!-- /guide -->
 - `at` is `[x, z]` or `[x, height, z]`: x to the right, z toward the reader. Turn things a little (`turn`), so that two sides show.
 - `flowArrow` is the books' fat shaded arrow. One colour, one meaning: `blue` for air and cold water, `orange` for hot gas, `red` for a push, a pull or a turn, `yellow` for the way a whole thing travels, `green` for a third stream (waste gas).
-- `notes` are a few words in the white of the picture, each with a hairline that the page routes like its own lines. Name what the words under the picture talk about. The build knows only that the words fit into the picture; whether they lie over the drawing is seen in the page itself, opened with `#check`. When you cannot open it, put the words into a corner that the things leave free (the props are framed in the middle, so the top left and the bottom right corner are the safest), use at most one, or none.
+- `notes` are a few words in the white of the picture, each with a hairline that the page routes like its own lines. Name what the words under the picture talk about. The build knows only that the words fit into the picture; whether they lie over the drawing shows in the page itself, opened with `#check`. When you cannot open it, write one at most, in a corner that the things leave free (top left and bottom right are the safest), or none.
 - <!-- guide: - -->A row to compare (kinds side by side, or one thing in two or three states) stands level: all seen from the same side, all at one distance. With `turn` t, a thing d metres along the row stands at `[d cos t, height, -d sin t]`; choose the heights so that their middles line up, and write `"ground": "none"`.<!-- /guide -->
 - <!-- guide: - -->One picture, one thing: a picture that is on the page already is refused, and a picture of a thing the words do not speak of is warned about. The same thing in another state (cut open, blocked, bent) is another picture.<!-- /guide -->
 - Things stand on a soft shadow; `"ground": "none"` for things in the air or hung up as a diagram, `patch` for a patch of grass, earth or water under them.
@@ -643,7 +643,7 @@ A strip describes the thing once, as it is in the first frame, and then only wha
  "sources": [{"name": "...", "url": "https://...", "quote": "..."}]}
 ```
 
-- All frames share one view and one framing, worked out over all of them together, so that only what changes moves. `turn`, `tilt`, `height` and the rest of the view stand in `bookPicture`, never in a frame.
+- All frames share one view and one framing, so that only what changes moves: `turn`, `tilt`, `height` and the rest of the view stand in `bookPicture`, never in a frame.
 - `change` sets keys of a prop that has an `id` (a part bent, opened, filled, moved, turned, coloured); `add` and `remove` bring things in and take them away. Two neighbouring frames that draw the same picture are refused, and so is a prop that turns into another one: that is a row.
 - Props made for changing are <!-- guide: - -->in `reference/library.md`, <!-- /guide -->Things with states. `{"prop": "machine"}` is the page's own machine, cut open as on the opening page: white, with only the parts named in `paint` in colour. `fill` stands a liquid in it, `arrows` go where flows and labels go (points `[r, s, phi]`), `move` puts its moving parts either way, `hide` leaves parts out.
 - <!-- guide: - -->A frame with `step` or `drive` can be clicked: the big drawing goes to that step, or the control to that setting (0 switches it off), and the frame stays marked for as long as the machine is in that state. The word in bold is underlined as a sign of it. Other frames are plain pictures. Nothing plays by itself.<!-- /guide --><!-- guide says: A frame with `step` or `drive` can be clicked: the big drawing goes to that step, or the control to that setting. -->
@@ -2814,7 +2814,7 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 | `quote` | text, or a list of separate excerpts; up to 80 words in all | required | the words on that page that support yours, each one unbroken stretch (no ellipsis joins) |
 
 ```json
-{"name": "Wikipedia, Heat gun", "url": "https://en.wikipedia.org/wiki/Heat_gun", "quote": "A heat gun is a device used to emit a stream of hot air"}
+{"name": "Patent US 4229981, hammer drill", "url": "https://patents.google.com/patent/US4229981A/en", "quote": "drops off the tooth corners to deliver a hammer blow"}
 ```
 
 ### a book picture (pen and wash, on bare paper)
@@ -3480,7 +3480,7 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 
 ## Limits in one place
 
-Labels 7, label words 16, intro four lines at the page's width (about 26 to 32 words, and never more than 35: count on 28), title 6 words on one line, steps 4 to 6, step name 1 or 2 words (one short word, about 8 letters, with six steps beside a strip or a row), step caption one sentence on one line (about 85 letters), lens caption 6 words, boxes 0 or 2, box caption 14 words, facts 1 to 3, fact words 18, props in a picture 40, solids in one `made` thing 6 to 80, parts 16, gauges 2, quote words 80.
+Labels 7, label words 16, intro four lines at the page's width (never more than 35 words: count on 28), title 6 words on one line, steps 4 to 6, step name 1 or 2 words (one short word, about 8 letters, with six steps beside a strip or a row), step caption one sentence on one line (about 85 letters), lens caption 6 words, boxes 0 or 2, box caption 14 words, facts 1 to 3, fact words 18, props in a picture 40, solids in one `made` thing 6 to 80, parts 16, gauges 2, quote words 80.
 
 ## What the build checks, and what needs a browser
 
@@ -3503,6 +3503,7 @@ Every message names the place, what is wrong and what to do; most need no more. 
 | `WARNING steps/3/caption: '2000 W' is a raw figure` | Compare with something familiar instead. |
 | `WARNING labels/1/text: 'thousands of' is a figure without a source` | Approximate magnitudes count as figures too: compare ("faster than you can see") or put the number in a sourced fun fact. |
 | `steps/3/lens: the close-up of step 4 shows smoothie hidden behind shape 'body-1'` | Add `hide`, use `"recipe": "inside"`, or look from another side. See-through parts never hide anything. |
+| `WARNING boxes/0/sources: the box "Taking turns" stands only on an encyclopedia that anyone can edit` | Look for one firmer page that says the same (`py scripts/start.py --section "Firm sources"` says how). If a real search finds none, keep the old source and say so at hand-over. |
 | `labels/2: on step 3, no line can lead from the label of 'motor' to its part without touching a text or another line` | Give the part an anchor on the side that faces its label, shorten the label in the way, or leave `slot` out. |
 | `NOTE the magnifier's line is left out on step 1` | Another label's leader lies across every way there. Harmless; a different label order (leave `slot` out) or an anchor nearer the magnifier may free it. |
 | `parts/2/shapes/0: The tube of part 'outlet' is left hanging in the air in the opening cut` | The cut takes away the wall it sits on. Make it a `port`, or move it to the wall that stays, or `"with"` that layer. |

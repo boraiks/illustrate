@@ -3954,7 +3954,7 @@
   {
    "part": "flywheel",
    "kind": "info",
-   "text": "Only one stroke in four pushes, so a heavy flywheel carries the engine through the rest.",
+   "text": "A heavy flywheel stores each push, then gives it back to squeeze the next air and fuel.",
    "bookPicture": {
     "height": 110,
     "items": [
@@ -3969,7 +3969,7 @@
    "source": {
     "name": "Wikipedia, Flywheel",
     "url": "https://en.wikipedia.org/wiki/Flywheel",
-    "quote": "a flywheel is used to smooth the fast angular velocity fluctuations"
+    "quote": "a crankshaft flywheel stores energy when torque is exerted on it by a firing piston and then returns that energy to the piston to compress a fresh charge of air and fuel"
    }
   }
  ],
@@ -3979,7 +3979,7 @@
    "kind": "another use",
    "captions": [
     "Many cars have four cylinders, each with its own piston.",
-    "They fire in turn, so one is always pushing."
+    "They fire in turn: one push for every half turn of the crank."
    ],
    "bookPicture": {
     "height": 98,
@@ -4071,12 +4071,14 @@
    },
    "sources": [
     {
-     "name": "Wikipedia, Straight-four engine",
-     "url": "https://en.wikipedia.org/wiki/Straight-four_engine",
-     "quote": [
-      "A four-stroke inline-four engine always has a cylinder on its power stroke",
-      "they were used in about 60% of new vehicles"
-     ]
+     "name": "Hong Kong PolyU, piston engine",
+     "url": "https://www.polyu.edu.hk/aae/AAEVirtualLab/modules/piston-engine/",
+     "quote": "one every half turn, so the crankshaft gets a push twice per revolution"
+    },
+    {
+     "name": "Automotive Fleet 2008, four-cylinder sales",
+     "url": "https://www.automotive-fleet.com/news/four-cylinder-vehicles-surpass-50-percent-for-first-time",
+     "quote": "four-cylinder engines climbed to 51 percent of all new-vehicle sales"
     }
    ]
   },
@@ -4142,17 +4144,17 @@
    ],
    "sources": [
     {
-     "name": "Wikipedia, Fire piston",
-     "url": "https://en.wikipedia.org/wiki/Fire_piston",
+     "name": "US Department of Energy, combustion engine basics",
+     "url": "https://www.energy.gov/eere/vehicles/articles/internal-combustion-engine-basics",
      "quote": [
-      "causes the interior temperature to rise sharply",
-      "which is used to kindle fire"
+      "In a diesel engine, only air is inducted into the engine and then compressed",
+      "spray the fuel into the hot compressed air at a suitable, measured rate, causing it to ignite"
      ]
     },
     {
-     "name": "Wikipedia, Diesel engine",
-     "url": "https://en.wikipedia.org/wiki/Diesel_engine",
-     "quote": "caused by the elevated temperature of the air in the cylinder due to mechanical compression"
+     "name": "US Department of Energy, diesel cars",
+     "url": "https://afdc.energy.gov/vehicles/how-do-diesel-cars-work",
+     "quote": "ignited by the high temperatures achieved when the gas is compressed by the engine piston"
     }
    ]
   }

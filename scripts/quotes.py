@@ -1,10 +1,10 @@
 """Quotes, word for word: show a page's own sentences, and check that every quote of a subject file stands on its page.
 
-    py scripts/quotes.py "https://en.wikipedia.org/wiki/Kettle" whistle steam   the sentences of that page with any of these words
-    py scripts/quotes.py "https://en.wikipedia.org/wiki/Kettle"                 what it is about: its first sentences and those with a surprise
-    py scripts/quotes.py "https://en.wikipedia.org/wiki/Kettle" --all           the whole text of that page
-    py scripts/quotes.py subject.json                                           look up every source and find its quote there
-    py scripts/quotes.py reference/measures.json                                the same for the table of measures of the human body
+    py scripts/quotes.py "https://patents.google.com/patent/US6914514B2/en" bimetallic steam  the sentences of that page with any of these words
+    py scripts/quotes.py "https://patents.google.com/patent/US6914514B2/en"                   what it is about: its first sentences and those with a surprise
+    py scripts/quotes.py "https://patents.google.com/patent/US6914514B2/en" --all             the whole text of that page
+    py scripts/quotes.py subject.json                                                         look up every source and find its quote there
+    py scripts/quotes.py reference/measures.json                                              the same for the table of measures of the human body
 
 It reads the page itself, not a summary of it. A page that cannot be reached is reported as NOT CHECKED and is no error; a
 quote that is not on its page is one (exit code 1). Standard library only.

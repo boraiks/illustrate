@@ -2083,11 +2083,16 @@
    },
    "sources": [
     {
-     "name": "Wikipedia, Thrust reversal",
-     "url": "https://en.wikipedia.org/wiki/Thrust_reversal",
+     "name": "Patent US 9212624, thrust reverser",
+     "url": "https://patents.google.com/patent/US9212624B2/en",
+     "quote": "employ thrust reversers to reduce speed during aircraft landing. Thrust reversers generally exhaust fan air in the forward direction to create reverse thrust"
+    },
+    {
+     "name": "Patent US 6170254, sliding sleeve",
+     "url": "https://patents.google.com/patent/US6170254B1/en",
      "quote": [
-      "an operating mode for jet engines equipped with a thrust reverser when thrust is directed forwards",
-      "use a vane cascade that is uncovered by a sleeve around the perimeter of the engine"
+      "translate the translating sleeve structure rearwardly",
+      "block the fan air and redirect it outwardly"
      ]
     }
    ]
@@ -2103,16 +2108,26 @@
    ],
    "sources": [
     {
-     "name": "Wikipedia, Turbofan",
-     "url": "https://en.wikipedia.org/wiki/Turbofan",
-     "quote": ["Most commercial aviation jet engines in use are of the high-bypass type", "turbofan engines are significantly quieter than a pure-jet of the same thrust"]
+     "name": "NASA Glenn, Turbofan Engine",
+     "url": "https://www.grc.nasa.gov/www/k-12/airplane/aturbf.html",
+     "quote": [
+      "Most modern airliners use turbofan engines",
+      "passes through the fan and bypasses, or goes around the engine"
+     ]
     },
     {
-     "name": "Wikipedia, Turboprop",
-     "url": "https://en.wikipedia.org/wiki/Turboprop",
-     "quote": ["The propeller is coupled to the turbine through a reduction gear", "turboprops are most efficient at flight speeds below 725 km/h"]
+     "name": "NASA Glenn, Turboprop Engine",
+     "url": "https://www.grc.nasa.gov/www/k-12/airplane/aturbp.html",
+     "quote": [
+      "The turboprop uses a gas turbine core to turn a propeller",
+      "turboprops are used only for low speed aircraft"
+     ]
     },
-    {"name": "Wikipedia, Turbojet", "url": "https://en.wikipedia.org/wiki/Turbojet", "quote": "It consists of a gas turbine with a propelling nozzle"}
+    {
+     "name": "NASA, Jet Engine Noise",
+     "url": "https://ntrs.nasa.gov/citations/20050198876",
+     "quote": "turbojet engines were in wide use. This type of engine produces high velocity hot exhaust jets during takeoff generating a great deal of noise"
+    }
    ]
   }
  ],

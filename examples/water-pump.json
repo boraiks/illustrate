@@ -221,7 +221,7 @@
   {
    "title": "Water towers",
    "kind": "another use",
-   "captions": ["Pumps fill it at night; by day the water's own weight feeds the taps.", "So the taps keep running even in a power cut."],
+   "captions": ["Pumps fill it at night; by day the water's own weight feeds the taps.", "So the taps keep running for a time even in a power cut."],
    "bookPicture": {
     "height": 98,
     "turn": -12,
@@ -255,14 +255,12 @@
    },
    "sources": [
     {
-     "name": "Wikipedia, Water tower",
-     "url": "https://en.wikipedia.org/wiki/Water_tower",
-     "quote": ["a pump fills it back up during the night", "they rely on hydrostatic pressure produced by elevation of water (due to gravity)"]
-    },
-    {
-     "name": "Wikipedia, Water tower",
-     "url": "https://en.wikipedia.org/wiki/Water_tower",
-     "quote": "Water towers are able to supply water even during power outages"
+     "name": "Univ. of Houston, Engines of Our Ingenuity 2578",
+     "url": "https://engines.egr.uh.edu/episode/2578",
+     "quote": [
+      "We can still get water even if the power goes out. Once the water's in the tower, gravity will do the rest",
+      "tend to empty during the day, when the pumps can't keep up, then fill at night"
+     ]
     }
    ]
   },
@@ -310,9 +308,20 @@
    ],
    "sources": [
     {
-     "name": "Wikipedia, Centrifugal pump",
-     "url": "https://en.wikipedia.org/wiki/Centrifugal_pump",
-     "quote": ["All centrifugal pumps require liquid in the liquid casing to prime", "If the pump casing becomes filled with vapors or gases, the pump impeller becomes gas-bound and incapable of pumping", "their impellers are designed to move liquid, which is far denser than air"]
+     "name": "US DOE Fundamentals Handbook, Pumps",
+     "url": "https://engineeringlibrary.org/reference/pumps-doe-handbook",
+     "quote": [
+      "the pump casing must be filled with liquid before the pump is started, or the pump will not be able to function",
+      "the pump impeller becomes gas-bound and incapable of pumping"
+     ]
+    },
+    {
+     "name": "Pumps & Systems 2022, Jim Elsey on priming",
+     "url": "https://pumpsandsystems.com/its-priming-time-again-part-1",
+     "quote": [
+      "water is approximately 800 times denser than air",
+      "most centrifugal pumps can operate with a suction lift if they are primed first"
+     ]
     }
    ]
   }

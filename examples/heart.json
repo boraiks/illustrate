@@ -687,20 +687,22 @@
     "what": "the left ventricle's wall, by the right one's",
     "of": ["left-ventricle", "wall"],
     "to": ["right-ventricle", "wall"],
-    "is": [3, 6],
+    "is": [2.5, 3.5],
     "source": {
-     "name": "Wikipedia, Ventricle (heart)",
-     "url": "https://en.wikipedia.org/wiki/Ventricle_(heart)",
-     "quote": "By young adulthood, the walls of the left ventricle have thickened from three to six times greater than that of the right ventricle."}},
+     "name": "Oxid Med Cell Longev 2021, the two ventricles",
+     "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC8421158/",
+     "quote": "it has about one-third of LV's thickness"}},
    {
     "what": "the ring of the mitral valve, by the length of the heart",
     "of": ["two-leaf", "broad"],
     "to": ["heart-wall", "long"],
     "is": [0.18, 0.3],
     "source": {
-     "name": "Wikipedia, Mitral valve",
-     "url": "https://en.wikipedia.org/wiki/Mitral_valve",
-     "quote": "The normal diameter of the mitral annulus is 2.7 to 3.5 centimetres (1.1 to 1.4 in), and the circumference is 8 to 9 centimetres (3.1 to 3.5 in)."}}]},
+     "name": "Iran J Med Sci 2016, anatomy of 550 hearts",
+     "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC5075360/",
+     "quote": [
+      "the mean length of a normal heart was 11.41 cm",
+      "circumference of the mitral valves, and tricuspid and mitral areas were 8.80 ± 1.11 cm, 9.43 ± 1.44 cm"]}}]},
  "labels": [
   {"part": "atria-r", "text": "Collects used blood from the body.", "slot": "left-3", "anchors": [[7.76, 11.6, -127.9], [6.91, 12.5, -128.1], [8.03, 10.4, -124.9]]},
   {"part": "pump-r", "text": "Pumps it to the lungs, close by.", "slot": "left-4", "anchors": [[2.48, 3.9, -155.9], [2.38, 4.4, -173.8], [1.94, 3.6, 152.1]]},
@@ -961,13 +963,13 @@
         "color": "cream"}]}]},
    "sources": [
     {
-     "name": "Wikipedia, Artificial heart valve",
-     "url": "https://en.wikipedia.org/wiki/Artificial_heart_valve",
-     "quote": "Introduced in 1979, bileaflet valves are made of two semicircular leaflets that revolve around struts attached to the valve housing."},
+     "name": "Rev Cardiovasc Med 2022, prosthetic valves",
+     "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC11267339/",
+     "quote": "These valves consist of two semicircular disks"},
     {
-     "name": "Wikipedia, Artificial heart valve",
-     "url": "https://en.wikipedia.org/wiki/Artificial_heart_valve",
-     "quote": "Bovine (cow) tissue is most commonly used, but some are made from porcine (pig) tissue."}]},
+     "name": "J Clin Med 2025, prosthetic heart valves",
+     "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC12112632/",
+     "quote": "Biologic valves, typically composed of either porcine or bovine tissue"}]},
   {
    "title": "Not every heart has four rooms",
    "kind": "row",
@@ -1012,14 +1014,13 @@
         {"shape": "limb", "points": [[-0.004, 0.03, 0.013], [0.003, 0.042, 0.012], [0.014, 0.046, 0.009]], "radii": [0.005, 0.0046, 0.004], "color": "blue"}]}]}],
    "sources": [
     {
-     "name": "Wikipedia, Heart",
-     "url": "https://en.wikipedia.org/wiki/Heart",
-     "quote": "Fish have what is often described as a two-chambered heart, consisting of one atrium to receive blood and one ventricle to pump it."},
-    {"name": "Wikipedia, Amphibian", "url": "https://en.wikipedia.org/wiki/Amphibian", "quote": "They have a heart that consists of a single ventricle and two atria."},
+     "name": "Nature Communications 2023, heart chambers",
+     "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC10485058/",
+     "quote": "all fish possess hearts with two cardiac chambers, amphibians and some reptiles have three (two atria and a single ventricle), while birds and mammals have four"},
     {
-     "name": "Wikipedia, Heart",
-     "url": "https://en.wikipedia.org/wiki/Heart",
-     "quote": "In humans, the heart is divided into four chambers: upper left and right atria and lower left and right ventricles."}]}],
+     "name": "J Cardiovasc Dev Dis 2025, heart adaptations",
+     "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC11942974/",
+     "quote": "Full ventricular septation allows complete separation of oxygenated and deoxygenated blood"}]}],
  "facts": [
   {
    "text": "The first stethoscope was a rolled-up sheet of paper, held between a chest and an ear.",

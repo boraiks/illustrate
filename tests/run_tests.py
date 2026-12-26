@@ -1749,6 +1749,41 @@ def quote_tests():
     return failed
 
 
+def firm_tests():
+    """a box or a proportion that stands only on an encyclopedia anyone can edit is named in one warning; a fact never is"""
+    failed = 0
+
+    def say(ok, what, why=""):
+        nonlocal failed
+        failed += not ok
+        print(("PASS" if ok else "FAIL") + "  firm sources: " + what + ("" if ok else ": %s" % (why,)))
+
+    wrong = []
+
+    def told(d):
+        R = validate.Report()
+        validate.check_firm(R, d)
+        wrong.extend(R.errors)
+        return R.warnings
+    src = lambda u: {"name": "A", "url": u, "quote": "four words of it"}
+    wiki, firm = src("https://en.wikipedia.org/wiki/Kettle"), src("https://pmc.ncbi.nlm.nih.gov/articles/PMC4643806/")
+    page = lambda a, b, p, f=wiki: {"boxes": [{"title": "One", "sources": a}, {"title": "Two", "sources": b}], "likeness": {"proportions": [{"what": "long by wide", "source": p}, {"measure": ["a", "b"]}]}, "facts": [{"source": f}]}
+    W = told(page([wiki], [wiki, wiki], wiki))
+    say(len(W) == 1 and W[0].startswith("boxes/0/sources: the box \"One\", the box \"Two\" and the proportion \"long by wide\" stand only on") and "hand the page over" in W[0], "one warning names every box and proportion", W)
+    W = told(page([firm], [wiki, firm], wiki))
+    say(len(W) == 1 and W[0].startswith("likeness/proportions/0/source: the proportion \"long by wide\" stands only on"), "one firm page beside it is enough", W)
+    say(not told(page([firm], [firm], firm)) and not told({"boxes": None, "likeness": [], "facts": "offline"}), "a fact may rest on it, and a page without boxes is no trouble")
+    yes = ["https://de.m.wikipedia.org/wiki/Auge", "http://WIKIPEDIA.org/", "https://commons.wikimedia.org/wiki/X", "https://www.wikiwand.com/en/Eye", "https://cars.fandom.com/wiki/Engine", "https://www.wikidoc.org/index.php/Heart"]
+    no = ["https://www.nasa.gov/wikipedia", "https://example.org/?from=en.wikipedia.org", "https://wiki.seg.org/x", "https://patents.google.com/patent/US4229981A/en", None, "wikipedia"]
+    say(all(map(validate.anyones, yes)) and not any(map(validate.anyones, no)), "the wiki family is known by the host of its address", ([u for u in yes if not validate.anyones(u)], [u for u in no if validate.anyones(u)]))
+    import start
+    say(all("**Firm sources.**" in (start.words_guide("a.json", k) if k in start.SPLIT else start.guide(k, "a.json")) for k in start.KINDS), "every kind's guide says how to find one")
+    left = [(p.stem, w) for p in sorted((ROOT / "examples").glob("*.json")) for w in told(json.loads(p.read_text(encoding="utf-8")))]
+    say(not left, "every box and proportion of the finished examples has a firm page", left)
+    say(not wrong, "it is never an error", wrong)
+    return failed
+
+
 def place_tests():
     """a label may be put by hand into any place its page has; another name is refused with those there are"""
     import start
@@ -1790,7 +1825,7 @@ def main():
         n = sum(x.startswith("=") for x in names) + 40
         lines, bare = [ex.submit(one, x) for x in names[:n]], [ex.submit(build_one, (x, {"names": None})) for x in NAMED]
         ready = dict([(x[1:] + "{}", r.result()[3]) for x, r in zip(names, lines) if x.startswith("=")] + [r.result() for r in bare])
-        longer = [ex.submit(aside, (t, ready)) for t in ("outside_tests", "trunk_tests", "word_tests", "link_tests", "rod_tests", "face_tests", "height_tests", "starter_tests", "quote_tests", "name_tests", "lens_gate_tests", "window_tests", "line_tests", "through_tests", "runtime_checks", "mech_tests", "driver_tests", "turning_tests", "change_tests", "follow_tests", "steam_tests", "closeup_tests", "surround_tests", "hidden_tests", "system_tests", "still_tests", "tissue_tests", "body_tests", "free_tests", "flesh_tests", "forms_tests", "face_and_draft_tests", "position_tests", "level_tests", "cut_tests", "arrow_tests", "cause_tests", "measure_tests", "place_tests", "chain_tests", "rolling_tests", "source_tests")]
+        longer = [ex.submit(aside, (t, ready)) for t in ("outside_tests", "trunk_tests", "word_tests", "link_tests", "rod_tests", "face_tests", "height_tests", "starter_tests", "quote_tests", "firm_tests", "name_tests", "lens_gate_tests", "window_tests", "line_tests", "through_tests", "runtime_checks", "mech_tests", "driver_tests", "turning_tests", "change_tests", "follow_tests", "steam_tests", "closeup_tests", "surround_tests", "hidden_tests", "system_tests", "still_tests", "tissue_tests", "body_tests", "free_tests", "flesh_tests", "forms_tests", "face_and_draft_tests", "position_tests", "level_tests", "cut_tests", "arrow_tests", "cause_tests", "measure_tests", "place_tests", "chain_tests", "rolling_tests", "source_tests")]
         lines += [ex.submit(one, x) for x in names[n:]]
         for line, bad, sets, _ in (r.result() for r in lines):
             print(line, flush=True)

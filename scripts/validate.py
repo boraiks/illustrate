@@ -1113,6 +1113,31 @@ def check_source(R, path, s):
         R.err(path + "/quote", "the quote is longer than %d words" % LIMITS["quote"], "Quote only the sentence that supports the text.")
 
 
+def anyones(url):
+    """an address of the wiki family: an encyclopedia that anyone can edit, or a copy of one"""
+    m = re.match(r"https?://(?:[^/@]*@)?([^/:?#]+)", url if isinstance(url, str) else "", re.I)
+    return bool(m) and any(re.match(r"(?:media)?wiki[a-z]+$|fandom$", part) for part in m.group(1).lower().split(".")[:-1])
+
+
+def check_firm(R, d):
+    """one warning for the page: the side boxes and the proportions for which it has no source but such an encyclopedia. The facts
+    may rest on one"""
+    k, weak = d.get("likeness"), []
+    rows = k.get("proportions") if isinstance(k, dict) else None
+    for i, b in enumerate(d.get("boxes") or [] if isinstance(d.get("boxes"), list) else []):
+        srcs = b.get("sources") if isinstance(b, dict) else None
+        if isinstance(srcs, list) and srcs and all(isinstance(s, dict) and anyones(s.get("url")) for s in srcs):
+            weak.append(("boxes/%d/sources" % i, "the box \"%s\"" % b.get("title")))
+    for i, p in enumerate(rows if isinstance(rows, list) else []):
+        if isinstance(p, dict) and isinstance(p.get("source"), dict) and anyones(p["source"].get("url")):
+            weak.append(("likeness/proportions/%d/source" % i, "the proportion \"%s\"" % p.get("what")))
+    if weak:
+        names = [n for _, n in weak]
+        R.warn(weak[0][0], "%s stand%s only on an encyclopedia that anyone can edit: that is enough for a fun fact, not for a side box or a proportion" % (" and ".join([", ".join(names[:-1])] * (len(names) > 1) + names[-1:]), "s" if len(names) == 1 else ""),
+               "Look for one firmer page%s that says the same: a peer-reviewed article (PMC), a public body, a patent, a professional body, the maker, a museum or a university (py scripts/start.py --section \"Firm sources\" says how to find one). Check its words with quotes.py, and where it says less than yours, change yours. "
+               "If a real search finds none, keep the old source and say so when you hand the page over." % ("" if len(names) == 1 else " for each"))
+
+
 def check_credits(R, d):
     """whose work the page has taken something from, under which licence; shown at the end of its Sources"""
     if "credits" not in d:
@@ -4757,7 +4782,7 @@ def _validate(d):
     if not isinstance(boxes, list) or len(boxes) != 2 and not (away and not boxes):
         R.err("boxes", "the page has %s: every page has two" % ("no side boxes" if not boxes else "one side box" if isinstance(boxes, list) and len(boxes) == 1 else "more than two side boxes"),
               "%s, each a neighbouring topic that teaches something, for example {\"title\": \"Water towers\", \"kind\": \"related object\", \"captions\": [\"Pumps fill it at night; by day the water's own weight feeds the taps.\"], "
-              "\"bookPicture\": {\"items\": [{\"prop\": \"waterTower\"}]}, \"sources\": [{\"name\": \"Wikipedia, Water tower\", \"url\": \"https://en.wikipedia.org/wiki/Water_tower\", \"quote\": \"a sentence of that page, word for word\"}]}. "
+              "\"bookPicture\": {\"items\": [{\"prop\": \"waterTower\"}]}, \"sources\": [{\"name\": \"Univ. of Houston, water towers\", \"url\": \"https://engines.egr.uh.edu/episode/2578\", \"quote\": \"Once the water's in the tower, gravity will do the rest\"}]} (the quote stands on that page, word for word). "
               "Good topics: another way to do the same job, the first one ever made, what goes wrong, the same idea in something very different." % ("Write two" if not boxes else "Write one more" if isinstance(boxes, list) and len(boxes) == 1 else "Keep the best two"))
         boxes = boxes[:2] if isinstance(boxes, list) else []
     for i, b in enumerate(boxes):
@@ -4840,7 +4865,7 @@ def _validate(d):
         if not (draft and SR.held(f["source"])):
             check_source(R, fp + "/source", f["source"])
         if isinstance(f["source"], dict) and isinstance(f["source"].get("name"), str) and text_width("Source: " + f["source"]["name"], 11.5) > 204:
-            R.err(fp + "/source/name", "the source's name does not fit on one line of the card", "Name the site and the page in a few words: \"Wikipedia, Kettle\".")
+            R.err(fp + "/source/name", "the source's name does not fit on one line of the card", "Name the site and the page in a few words: \"NASA Glenn, Turbofan Engine\".")
     if checked is not R:
         for key in ("boxes", "facts"):
             for i in range(len(d[key]) if isinstance(d.get(key), list) else 0):
@@ -4852,6 +4877,8 @@ def _validate(d):
         checked.notes += R.notes
         R = checked
         fit_pictures(d)
+    else:
+        check_firm(R, d)
     # then what the build decides: lens shorthand, the framing, the label slots
     check_scope(R, d)
     if not any(e.startswith("parts/") for e in R.errors):

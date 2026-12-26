@@ -234,7 +234,7 @@
   {
    "title": "Tea on a mountain",
    "kind": "related object",
-   "captions": ["High up, the air is thin, so water boils before it is really hot.", "Too cool for the leaves: the tea tastes of nothing."],
+   "captions": ["High up, the air is thin, so water boils before it is really hot.", "Too cool for the leaves: the tea comes out weak."],
    "bookPicture": {
     "height": 112,
     "turn": -14,
@@ -260,17 +260,17 @@
    },
    "sources": [
     {
-     "name": "Advnture, cooking an egg at altitude",
-     "url": "https://www.advnture.com/features/does-it-really-take-longer-to-cook-an-egg-at-altitude",
-     "quote": [
-      "The perfect cup of tea or coffee becomes increasingly difficult to achieve the higher up you go",
-      "Too cold and the tannins won't dissolve, resulting in a tasteless tea."
-     ]
+     "name": "USDA, High Altitude Cooking",
+     "url": "https://www.fsis.usda.gov/food-safety/safe-food-handling-and-preparation/food-safety-basics/high-altitude-cooking",
+     "quote": "As atmospheric pressure decreases, water boils at lower temperatures"
     },
     {
-     "name": "Wikipedia, High-altitude cooking",
-     "url": "https://en.wikipedia.org/wiki/High-altitude_cooking",
-     "quote": "the boiling point of water is lower at higher altitudes due to the decreased atmospheric pressure"
+     "name": "Univ. of Illinois Physics Van, tea altitude",
+     "url": "https://van.physics.illinois.edu/ask/listing/16234",
+     "quote": [
+      "the rates at which chemicals leach from the tea can be very sensitive to small temperature differences",
+      "it isn't surprising that the high-altitude tea was weak"
+     ]
     }
    ]
   },
@@ -308,14 +308,19 @@
    ],
    "sources": [
     {
-     "name": "Explain that Stuff, Electric kettles",
-     "url": "https://www.explainthatstuff.com/how-electric-kettles-work.html",
-     "quote": ["a disc of two different metals bonded tightly together", "one of which expands faster than the other as the temperature rises", "makes it suddenly snap and flex in the opposite direction", "a bit like an umbrella turning inside out in the wind"]
+     "name": "Patent US 6640646, bimetal snap disc",
+     "url": "https://patents.google.com/patent/US6640646B2/en",
+     "quote": "materials of relatively low and high thermal expansion coefficients joined together along a common interface"
     },
     {
-     "name": "Wikipedia, Bimetallic strip",
-     "url": "https://en.wikipedia.org/wiki/Bimetallic_strip",
-     "quote": "The different expansion rates cause the strip to bend one way if heated"
+     "name": "Patent US 6874368, bimetal disc",
+     "url": "https://patents.google.com/patent/US6874368B2/en",
+     "quote": "One of the members 2 is formed of a material having a relatively high coefficient or rate of thermal expansion"
+    },
+    {
+     "name": "Patent US 6914514, kettle steam switch",
+     "url": "https://patents.google.com/patent/US6914514B2/en",
+     "quote": "a bimetallic element of dished shape which inverts above said predetermined temperature"
     }
    ]
   }

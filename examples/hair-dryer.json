@@ -275,7 +275,7 @@
   {
    "title": "Hotter cousin",
    "kind": "related object",
-   "captions": ["A heat gun works the same way, but it can soften old paint.", "Then the paint scrapes off, with no sanding."],
+   "captions": ["A heat gun works the same way, but it can soften old paint.", "Then the paint scrapes off."],
    "bookPicture": {
     "height": 113,
     "turn": -20,
@@ -301,14 +301,12 @@
    },
    "sources": [
     {
-     "name": "Wikipedia, Heat gun",
-     "url": "https://en.wikipedia.org/wiki/Heat_gun",
-     "quote": "A heat gun is a device used to emit a stream of hot air, usually at temperatures between 100 and 550 °C"
-    },
-    {
-     "name": "Wikipedia, Heat gun",
-     "url": "https://en.wikipedia.org/wiki/Heat_gun",
-     "quote": "Different types of heat gun operating at different temperatures and with different airflow can be used to strip paint"
+     "name": "Bosch, hot air gun manual",
+     "url": "https://vn.bosch-pt.com/manuals/professional/vn/vi/online-manual/200372110/en-GB/21335269232522012043.html",
+     "quote": [
+      "Briefly soften the varnish with hot air and remove it with a clean spatula",
+      "You can remove the paint from profiled surfaces with a suitable spatula"
+     ]
     }
    ]
   },
@@ -333,9 +331,17 @@
    },
    "sources": [
     {
-     "name": "Wikipedia, Dyson Airblade",
-     "url": "https://en.wikipedia.org/wiki/Dyson_Airblade",
-     "quote": ["a thin layer of unheated air", "as a squeegee to remove water", "rather than using heat to evaporate the water"]
+     "name": "Mitsubishi Electric, types of hand dryer",
+     "url": "https://wave.mitsubishielectric.co.uk/types-of-hand-dryer/what-are-the-different-types-of-hand-dryer/",
+     "quote": [
+      "These dryers use fast moving air to blow water droplets off the surface of the skin",
+      "they do not need to include a heating element"
+     ]
+    },
+    {
+     "name": "Patent US 8490291, Dyson hand dryer",
+     "url": "https://patents.google.com/patent/US8490291B2/en",
+     "quote": "in the form of very thin, stratified sheets of high velocity, high pressure air"
     }
    ]
   }
