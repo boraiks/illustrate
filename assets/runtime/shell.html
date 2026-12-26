@@ -68,6 +68,21 @@
   #cutctl .ticks{display:flex;justify-content:space-between;margin:3px 0 0 72px;color:var(--soft);font-size:12px}
   #cutctl .rv{margin-top:10px}
   button.link{font-size:13px;color:var(--text);background:none;border:0;padding:0;border-bottom:1px solid #999;cursor:pointer}
+  /* the sources: a control at the right end of the row of Reset view, and the list it opens, which lies over the page in the window's own px */
+  #cutctl .rv{position:relative}
+  #sources{position:absolute;right:0;top:0}
+  #sources[hidden],#sourceList[hidden]{display:none}
+  #sourceList{position:fixed;z-index:20;box-sizing:border-box;width:min(40em,calc(100vw - 24px));overflow:auto;overscroll-behavior:contain;padding:1em 1.3em 1.2em;background:#fff;border:1px solid #a3a3a8;box-shadow:0 2px 14px rgba(40,40,60,.12);font-size:13px;line-height:1.4;color:var(--text)}
+  #sourceList:focus{outline:none}
+  #sourceList h2{margin:0;font-size:1.6em;line-height:1.1;color:#111}
+  #sourceList h3{margin:1.1em 0 0;padding-top:.7em;border-top:1px solid #d9d9de;font-size:1.08em;line-height:1.25;color:#111}
+  #sourceList ul{margin:0;padding:0;list-style:none}
+  #sourceList li{margin:.55em 0 0}
+  #sourceList p{margin:0;overflow-wrap:anywhere}
+  #sourceList .from{color:var(--soft)}
+  #sourceList a{color:var(--text);text-decoration:underline;text-decoration-color:#999;text-underline-offset:2px}
+  #sourceList a:hover{text-decoration-color:#111}
+  #sourceList a:focus-visible{outline:1px dotted var(--ink);outline-offset:3px}
   #timeline{left:0;width:1280px;top:614px;display:flex;justify-content:center;gap:16px;pointer-events:none}
   .thumb{pointer-events:auto;background:none;border:0;padding:0;margin:0;width:76px;cursor:pointer;opacity:.62;transition:opacity .2s;color:var(--text)}
   .thumb:hover{opacity:.9}
@@ -161,10 +176,15 @@
     #turn{display:block;position:absolute;left:0;top:calc(50% + 31.25vw + 18px);width:100%;margin:0;text-align:center;font-size:13px;line-height:18px;color:var(--soft);pointer-events:none}
     #stage.inspect + #turn{display:none}
   }
+  /* where a narrow window shows the page small, the control stands under it at its full size */
+  body>#sources{left:50%;right:auto;top:calc(50% + 31.25vw + 48px);transform:translateX(-50%);z-index:20}
+  #stage.inspect~#sources{display:none}
+  body>#sources::after{content:'';position:absolute;left:-16px;right:-16px;top:-14px;bottom:-14px}
   /* fingers get more room round the small controls than the eye sees */
   @media (pointer:coarse){
     button,.lab,.small{touch-action:manipulation}
     #transport button,.fact .dots button,#reset{position:relative}
+    #cutctl #sources::after{content:'';position:absolute;left:-9px;right:-9px;top:-14px;bottom:-14px}
     #transport button::after,.fact .dots button::after,#reset::after{content:'';position:absolute;left:-9px;right:-9px;top:-14px;bottom:-14px}
     .fact .dots button::after{left:-1px;right:-1px}
     #cut{position:relative;height:44px;margin:-14px 0}
@@ -190,7 +210,7 @@
   <div id="cutctl" class="abs" data-block="cutaway">
     <div class="row"><label class="nm" for="cut">Cutaway</label><input id="cut" type="range" min="0" max="1000" value="1000" aria-valuetext="open"></div>
     <div class="ticks"><span>closed</span><span>see-through</span><span>open</span></div>
-    <div class="rv"><button id="reset" class="link" type="button">Reset view</button><span id="zoomInd" aria-live="polite"></span><span id="pickhint" data-block="pickhint" aria-live="polite">Scroll to zoom. Click a part to single it out.</span></div>
+    <div class="rv"><button id="reset" class="link" type="button">Reset view</button><button id="sources" class="link" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="sourceList" hidden>Sources</button><span id="zoomInd" aria-live="polite"></span><span id="pickhint" data-block="pickhint" aria-live="polite">Scroll to zoom. Click a part to single it out.</span></div>
   </div>
   <div id="timeline" class="abs" role="group" aria-label="Steps"></div>
   <p id="caption" class="abs" aria-live="polite"><span data-block="caption"><span class="n" id="count"></span><span id="captext"></span></span></p>
@@ -211,6 +231,7 @@
   <div id="checkBanner" role="status"></div>
 </div>
 <p id="turn">Turn your phone sideways for a bigger view.</p>
+<section id="sourceList" role="dialog" aria-labelledby="sourcesT" tabindex="-1" hidden><h2 id="sourcesT">Sources</h2><div></div></section>
 <script type="application/json" id="illustrate-data">/*@@DATA@@*/</script>
 <script>
 // shown instead of a blank page when the drawing cannot start
