@@ -19,6 +19,9 @@ import re
 import shutil
 import sys
 
+sys.dont_write_bytecode = True
+import language as LA  # noqa: E402
+
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parent
 STARTERS = ROOT / "starters"
@@ -299,10 +302,10 @@ def kept(now, was):
 
 def another(R, d):
     """a starter bent into a machine of another kind: the title names one thing, the drawing still shows the other"""
-    title, own = str(d["meta"]["title"]), d.get("starter")
+    title, own = LA.thing(d), d.get("starter")
     if d.get("space"):
         return
-    if HOLD.search(title) or own and named(title, own):
+    if HOLD.search(str(d["meta"]["title"])) or own and named(title, own):
         return
     right = named(title)
     if not right and not own:
@@ -352,7 +355,7 @@ def still(R, d):
     who = [x.get("name") or "a %s of '%s'" % (x.get("type"), p.get("id")) for p in d.get("parts") or [] if isinstance(p, dict) for x in p.get("shapes") or [] if isinstance(x, dict)]
     same = [n for n, x in zip(who, now) if x in old]
     import mech
-    name = mech.heads(title)
+    name = mech.heads(LA.thing(d))
     if kind in SELF and re.fullmatch(SELF[kind], name):
         if "cordless" in name.split() and "cord" in who:
             R.err("parts", "the title says %s, but the drawing still has the starter's power cord" % title, "Make it a cordless one: the guide has the exact edit (A cordless one).")
@@ -442,7 +445,7 @@ def linked(kind, d):
 # what a guide leaves out of its field tables. PLAIN: keys that every starter already shows. SPARE: keys that few pages need,
 # named in one line under their table, unless the kind's own starter uses them
 PLAIN = {"top": {"format", "starter", "meta", "walls", "cut", "materials", "spools", "motion", "simplified"}, "lens-top": {"openCaption", "offCaption", "offView"}, "box": {"picture"}, "fact": {"picture"}}
-SPARE = {"top": {"hangs", "systems", "outsideStep", "likeness", "floats"}, "meta": {"language"}, "motion": {"glow", "hand"}, "part": {"air", "detail"}, "shape:revolve": {"swells", "curved", "holes", "materials", "faces", "segments", "inner", "windows", "clip", "vents", "scallop"},
+SPARE = {"top": {"hangs", "systems", "outsideStep", "likeness", "floats"}, "meta": {"language", "english", "words"}, "motion": {"glow", "hand"}, "part": {"air", "detail"}, "shape:revolve": {"swells", "curved", "holes", "materials", "faces", "segments", "inner", "windows", "clip", "vents", "scallop"},
          "shape:lathe": {"spline", "segments", "paint"}, "shape:array": {"merge", "phase"}, "small": {"offset", "sides"}, "shape:coil": {"phase", "sides", "clip", "former", "squeeze"}, "shape:tube": {"segments", "sides", "clamps", "wound", "bundles", "tendon", "ends", "roll", "hugs", "sheath", "swells", "tied"},
          "shape:blades": {"chordStep", "thicknessRatio", "mesh", "phase", "follow", "sweep"}, "shape:port": {"name", "fillet", "loose"}, "shape:gear": {"loose"}, "link-gears": {"behind"}, "shape:cylinder": {"sides", "offset", "part"}, "shape:sphere": {"offset"}, "shape:box": {"offset"},
          "flow-band": {"entry", "heat"}, "flow-path": {"spread"}, "step": {"thumb", "crank", "moment", "pan"}, "lens-look": {"marks", "section"}, "box": {"part", "anchors"}, "box-wide": {"part", "anchors"}, "fact": {"part"}, "frame-strip": {"notes"},
@@ -560,11 +563,11 @@ For %s.
 
 **Then read on as far as `## Field tables`** (about %d KB); the tables and the props after it are for looking up: search this file for a key, or `py scripts/start.py --table loft coil`, `--props soap box`, `--section "Side pictures"`. Leave `reference/`, `examples/` and the code closed until a build message names a section. Delete this file when the page is done.
 
-**Is this the right kind?** If your machine only shares a part with the ones above (a bin, a handle, a motor), run `py scripts/start.py "name of the machine"`. A page that is still this starter under another name is refused, and so is one with 6 in 10 pieces untouched. Only the very machine that the starter draws may keep them: then change what the real one has otherwise.
+**Is this the right kind?** If your machine only shares a part with the ones above (a bin, a handle, a motor), run `py scripts/start.py "name of the machine"`. This starter under another name is refused, and so is a page with 6 in 10 pieces untouched. Only the very machine it draws may keep them: change what the real one has otherwise.
 
 **Then the words**
 
-1. Every text in [square brackets] says what belongs there.
+1. Every text in [square brackets] says what belongs there. Not in English: see SKILL.md.
 2. Boxes and facts: **first look at what can be drawn** (the props at the end; `py scripts/start.py --props word word`), then look for a true story about one of these things. `py scripts/quotes.py "ADDRESS" word word` prints a page's own sentences, `py scripts/quotes.py %s` checks your quotes.
 3. Lengths: intro four lines, about 28 words; title 6 words; box title 4, some 20 letters; box caption 14; fact 18; label 16 with its name; close-up caption 6; step name 1 or 2.
 4. The title last. From then on the build refuses what is left of the starter: brackets, cardboard boxes, untouched pieces.
@@ -713,7 +716,7 @@ def words_guide(subject="subject.json", kind="free"):
 
 For when the drawing stands. How the texts should sound is in SKILL.md, Writing like the book.
 
-1. Every text in [square brackets] says what belongs there. Lengths: intro four lines, about 28 words; box title 4 words and about 20 letters, of a strip or a row 6 and 35 (it must fit its line by width); box caption 14; fact 18.
+1. Every text in [square brackets] says what belongs there; for a page that is not in English see `py scripts/start.py --section "The page's language"`. Lengths: intro four lines, about 28 words; box title 4 words and about 20 letters, of a strip or a row 6 and 35 (it must fit its line by width); box caption 14; fact 18.
 2. Boxes and facts: **first look at what can be drawn** (the props at the end; `py scripts/start.py --props word word`), then look for a true story about one of these things. `py scripts/quotes.py "ADDRESS" word word` prints a page's own sentences, `py scripts/quotes.py %s` checks your quotes. What the props lack is put together with `made` from solids.
 3. The title last. From then on the build refuses what is left of the starter: brackets, cardboard boxes, untouched pieces.
 

@@ -6,6 +6,7 @@ Python standard library only."""
 import math
 
 import moves as MV
+import language as LA
 import mech as MX
 import names as NM
 import outline as OL
@@ -52,9 +53,9 @@ def check(V, R, C, d):
         if isinstance(name, str) and name.strip():
             if V.text_width(name, SPEC["size"]) > SPEC["widest"]:
                 R.err(path + "/name", "'%s' is too wide for the small legend" % name, "One to three short words: what this group of parts does.")
-            if name.strip().lower() in names:
+            if LA.lower(name.strip()) in names:
                 R.err(path + "/name", "two systems are called '%s'" % name, "Give each its own name, or join them.")
-            names[name.strip().lower()] = i
+            names[LA.lower(name.strip())] = i
         who = "'%s'" % name if isinstance(name, str) and name.strip() else "this system"
         if "color" in s:
             c = s["color"]

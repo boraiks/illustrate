@@ -10,11 +10,11 @@
   const entry = (claim, S) => '<li>' + (claim ? '<p>' + esc(claim) + '</p>' : '') + S.map(s => '<p class="from">' + link(s.name, s.url)
     + [].concat(s.quote || []).map(q => ' <q>' + esc(q) + '</q>').join('') + '</p>').join('') + '</li>';
   const group = (title, items) => items.length ? '<h3>' + esc(title) + '</h3><ul role="list">' + items.join('') + '</ul>' : '';
-  const html = group('What this drawing simplifies', (DATA.simplified || []).map(t => entry(t, [])))
-    + group('Facts', (DATA.facts || []).filter(f => f.source).map(f => entry(f.text, [f.source])))
+  const html = group(word('simplifies'), (DATA.simplified || []).map(t => entry(t, [])))
+    + group(word('facts'), (DATA.facts || []).filter(f => f.source).map(f => entry(f.text, [f.source])))
     + (DATA.boxes || []).map(b => group(b.title, (b.sources || []).map(s => entry('', [s])))).join('')
-    + group('Proportions', (DATA.measured || []).map(m => entry(m.what.charAt(0).toUpperCase() + m.what.slice(1), m.sources)))
-    + group('Credits', (DATA.credits || []).map(c => '<li><p class="from">' + link(c.name, c.url) + '</p><p>' + esc(c.what) + '. Licence: ' + esc(c.licence) + '.</p></li>'));
+    + group(word('proportions'), (DATA.measured || []).map(m => entry(m.what.charAt(0).toLocaleUpperCase(LANG) + m.what.slice(1), m.sources)))
+    + group(word('creditsTitle'), (DATA.credits || []).map(c => '<li><p class="from">' + link(c.name, c.url) + '</p><p>' + esc(word('credit', c)) + '</p></li>'));
   if (!html){ btn.remove(); panel.remove(); return; }
   body.innerHTML = html;
   const small = window.matchMedia('(orientation:portrait) and (max-width:600px)');

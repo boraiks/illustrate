@@ -15,6 +15,8 @@ Python standard library only."""
 import math
 import re
 
+import language as LA
+
 FOLLOWS = []        # the `follows` of the file in hand as the author wrote them: [(part, the part it follows, path, has a source)]
 
 
@@ -34,6 +36,8 @@ BRINGS = re.compile(r"\b(?:(?:power|mains) lead|(?:cord|cable|wire|wiring|flex|p
 
 def powered(R, d):
     """an electric machine shows what brings its electricity, or says it in words (a warning, never more: words are only words)"""
+    if not LA.english():
+        return
     texts = [(d.get("meta") or {}).get(k) for k in ("intro", "opening")] + [q.get("text") for q in d.get("labels") or []] + [q.get("caption") for q in d.get("steps") or []]
     names = [q.get("name") for q in d.get("names") or []] + [x.get(k) for p in d.get("parts") or [] for x in [p] + (p.get("shapes") or []) for k in ("id", "name")]
     said = next((t for t in texts if isinstance(t, str) and SAYS.search(t)), None)

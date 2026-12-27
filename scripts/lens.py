@@ -14,6 +14,7 @@ import re
 
 import expand as EX
 import free as FR
+import language as LA
 import mech as MX
 import moves as MV
 import body as BD
@@ -1703,6 +1704,8 @@ def vocab(d, ids, step):
 
 
 def caption_head(cap):
+    if not LA.english():        # what it names of the drawing, as the file calls it
+        return [_stem(w) for k in LA.speaks_of(str(cap or "")) for w in words_of(k) if w not in STOP]
     ws = re.findall(r"[a-z]+", str(cap or "").lower())
     while ws and ws[0] in STOP:
         ws = ws[1:]
@@ -1718,7 +1721,7 @@ def caption_head(cap):
 def caption_check(d, step, look, cap):
     """None when the caption names what the close-up shows; else (fact, fix)"""
     head = caption_head(cap)
-    if not head:
+    if not head or not LA.english():     # (which word of it is the subject cannot be told in every language)
         return None
     mine = vocab(d, set(look), step)
     texts0 = " ".join(str(l.get("text", "")) for l in d.get("labels", []) if l.get("part") in look)
@@ -1763,7 +1766,7 @@ def said_in(d, cap):
     """the parts and shapes that a caption speaks of by the last word of their names, wherever it stands in it: {word: (what it
     is called, [shape names])}. A word that several things share names none of them, and neither does one that says a place
     ("the far side"): of a name that ends so all words must be there, two at least"""
-    said = words_of(cap)
+    said = words_of(cap) if LA.english() else [w for k in LA.speaks_of(str(cap or "")) for w in words_of(k)]
     ws, have = [w for w in said if w not in STOP | PREP and len(w) > 2], {}
     after = {w: said[i - 1] if i else "" for i, w in enumerate(said)}
     for p in d.get("parts", []):
@@ -2204,6 +2207,8 @@ def said_to_act(cap):
     """the words of a caption that say something moves at this moment: "the switch clicks", "the flap closing". The plain form
     is a state or another word altogether ("coils close to the magnets", "the gearbox, cut open", "the open valve")"""
     out = set()
+    if not LA.english():
+        return out
     W = re.findall(r"[a-z]+", str(cap).lower())
     for i, w in enumerate(W):
         if w.endswith("s") and _stem(w) in ACTION and i and W[i - 1] not in ("the", "a", "its", "and", "of", "two", "three", "with"):
@@ -2217,7 +2222,7 @@ def named_share(d, step, look, cap, m, built=None):
     """the share of the circle the part the caption names covers (None when the caption names no single part)"""
     head = caption_head(cap)
     keys, more = m.get("keys") or {}, m.get("through") or {}
-    if not head or not keys:
+    if not head or not keys or not LA.english():
         return None
     for p in d.get("parts", []):
         if p["id"] not in look:

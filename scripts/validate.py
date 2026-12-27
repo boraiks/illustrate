@@ -18,8 +18,8 @@ HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parent
 LAYOUT = json.loads((ROOT / "assets" / "runtime" / "layout.json").read_text(encoding="utf-8"))
 PIECES = json.loads((HERE / "pieces.json").read_text(encoding="utf-8"))
-METRICS = json.loads((HERE / "cabin-metrics.json").read_text(encoding="utf-8"))
 sys.path.insert(0, str(HERE))
+import language as LA  # noqa: E402
 import outline as OL  # noqa: E402
 import detail as DT  # noqa: E402
 import thumbs as TH  # noqa: E402
@@ -46,6 +46,8 @@ import solids as SO  # noqa: E402
 import steam as ST  # noqa: E402
 import windows as WN  # noqa: E402
 import route as RO  # noqa: E402
+
+METRICS = LA.METRICS
 
 ROLES = ["paint", "paint-cowl", "paint-inner", "acoustic-panel", "casing", "frame", "liner", "drum-light", "drum-dark", "disc-warm", "disc-hot",
          "plug", "polished", "marking", "fan-blade", "blade-light", "blade-dark", "blade-hot", "blade-warm", "vane", "vane-hot", "vane-light",
@@ -84,7 +86,7 @@ class Report:
 
 
 def words(t):
-    return len([w for w in re.split(r"\s+", t.strip()) if re.search(r"[A-Za-z0-9]", w)])
+    return LA.count(t)
 
 
 EMOJI = re.compile("[\U0001F000-\U0001FAFF\u2600-\u27BF\uFE0F\u200D\u2B00-\u2BFF]")
@@ -97,13 +99,13 @@ def check_text(R, path, t, max_words=None, sentences=None, name="text"):
         return
     if EMOJI.search(t):
         R.err(path, "%s contains an emoji or pictograph" % name, "Use plain words only.")
-    if DASH.search(t):
+    if DASH.search(t) and LA.base() not in LA.DASHES:
         R.err(path, "%s contains a long dash" % name, "Use a comma, colon or full stop instead.")
     if "<" in t or ">" in t:
         R.err(path, "%s contains < or >" % name, "Text is plain; no HTML.")
     if max_words is not None and words(t) > max_words:
         R.err(path, "%s has %d words, more than %d" % (name, words(t), max_words), "Shorten it; do not squeeze, say less.")
-    if sentences == 1 and len(re.findall(r"[.!?](\s|$)", t.strip())) > 1:
+    if sentences == 1 and LA.sentences(t.strip()) > 1:
         R.err(path, "%s has more than one sentence" % name, "Make it one sentence.")
 
 
@@ -1060,6 +1062,8 @@ TEACH_RE = re.compile(r"\b(because|instead|without|until|unless|only|never|not|n
 
 
 def dull(R, path, t):
+    if not LA.english():
+        return
     t = t.replace("**", "")
     m = DULL_RE.search(t)
     if m and not TEACH_RE.search(re.sub(r"\bbut (?:also|other|others|some)\b.*", "", t)):
@@ -1081,6 +1085,7 @@ def check_frame_captions(R, path, b):
         check_text(R, p, c.replace("**", "") if isinstance(c, str) else c, LIMITS["frameCaption"], name="frame caption")
         if len(R.errors) > n0:
             continue
+        long_word(R, p, c.replace("**", ""), SC.frame_width(n), 11.5 if n == 4 else 12)
         if frame_lines(b, f, n) > 3:
             R.err(p, "the caption runs past three lines under its frame", "Shorten it: with %d frames there is room for about %d words." % (n, {2: 12, 3: 10, 4: 7}[n]))
         w = {x for x in re.findall(r"[^\W\d_]+", c.lower()) if x not in SMALL_WORDS}
@@ -1174,20 +1179,33 @@ def check_credits(R, d):
 
 # ---------------- label layout ----------------
 def text_width(t, size, bold=False):
-    a = METRICS["advances"]
-    return sum(a.get(c, METRICS["default"]) for c in t) * size * (METRICS["boldFactor"] if bold else 1)
+    a, own = METRICS["advances"], True
+    w = 0
+    for c in t:
+        if c in a:
+            w += a[c]
+        else:
+            w, own = w + LA.advance(c), False
+    return w * size * ((METRICS["boldFactor"] if own else METRICS["boldElsewhere"]) if bold else 1)
 
 
 def wrapped(t, width, size):
     lines, cur = [], ""
-    for w in t.split():
-        trial = (cur + " " + w) if cur else w
+    for w, apart in LA.pieces(t):
+        trial = (cur + " " * apart + w) if cur else w
         if cur and text_width(trial, size) > width:
             lines.append(cur)
             cur = w
         else:
             cur = trial
     return lines + ([cur] if cur else [])
+
+
+def long_word(R, path, t, width, size):
+    """a word longer than its column runs out of it: the page breaks no word"""
+    bad = next((w for w, _ in LA.pieces(t) if text_width(w, size) > width), None)
+    if bad:
+        R.err(path, "'%s' alone is %d px wide, and its column is %d" % (bad, math.ceil(text_width(bad, size)), width), "Use a shorter word, or say it in two.")
 
 
 @functools.lru_cache(maxsize=4096)
@@ -1201,7 +1219,7 @@ def page_blocks(d, step_index=None):
     meta = d.get("meta") or {}
     steps = [x for x in d.get("steps") or [] if isinstance(x, dict)]
     title = str(meta.get("title", ""))
-    b = {"the title": [40, 18, 40 + text_width(title, 52, True) - 0.8 * len(title), 70],
+    b = {"the title": [40, 18, 40 + (max(250, text_width(title, 52, True)) if LA.to_left(LA.NOW["code"]) else text_width(title, 52, True) - 0.8 * len(title) * (LA.base() != "hi")), 70],
          "the intro": [40, 92, 290, 92 + wrap_lines(str(meta.get("intro", "")), 250, 15) * 21.75],
          "the control and gauges": [1032, 44, 1240, 194],
          "the magnifier": [1040, 212, 1240, 437],
@@ -1216,9 +1234,9 @@ def page_blocks(d, step_index=None):
     tw = n * wide["thumb"] + (n - 1) * wide["thumbGap"] if wide and n > 5 else n * 76 + (n - 1) * 16
     b["the step thumbnails"] = [mid - tw / 2, 614, mid + tw / 2, 682]
     if step_index == "off":   # the switched-off page shows its own caption
-        cw = text_width(str(meta.get("offCaption") or "Off: move the control up to start it."), 15)
+        cw = text_width(str(meta.get("offCaption") or LA.word("offCaption")), 15)
     elif step_index is None:
-        cap = str(meta.get("opening", "Press play to see how it works, one step at a time."))
+        cap = str(meta.get("opening", LA.word("opening")))
         cw = text_width(cap, 15)
     else:
         cw = text_width(str(steps[step_index].get("caption", "")), 15) + text_width("%d / %d" % (step_index + 1, n), 13) + 10
@@ -1321,7 +1339,7 @@ def limits_of(d):
 def label_rect(d, l, slot):
     S = slots_of(d)[slot]
     name = next((p.get("name", "") for p in d.get("parts", []) if isinstance(p, dict) and p.get("id") == l.get("part")), "")
-    h = wrap_lines(name + ". " + str(l.get("text", "")), S["w"] * 0.985, LAYOUT["text"]["labelSize"]) * LAYOUT["text"]["labelLine"]
+    h = wrap_lines(name + LA.word("nameEnd") + str(l.get("text", "")), S["w"] * 0.985, LAYOUT["text"]["labelSize"]) * LAYOUT["text"]["labelLine"]
     return [S["x"], S["y"], S["x"] + S["w"], S["y"] + h], h
 
 
@@ -1653,7 +1671,7 @@ def labels_hold(d, fill, could):
     drawing clearly larger, None. Else (fact, fix) by the least that does: shorter labels, one label fewer, or both"""
     called = lambda l: "'%s'" % next((p.get("name", p["id"]) for p in d["parts"] if p["id"] == l["part"]), l["part"])
     size = lambda l: words(str(l.get("text")))
-    short = lambda L: [dict(l, text=" ".join(str(l.get("text")).split()[:FEWEST])) for l in L]
+    short = lambda L: [dict(l, text=LA.first(str(l.get("text")), FEWEST)) for l in L]
     but = lambda l: [q for q in d["labels"] if q is not l]
     long = sorted((l for l in d["labels"] if size(l) > FEWEST), key=lambda l: -size(l))
     least = cheapest(d, d["labels"])[:2] if len(d["labels"]) > 1 else []
@@ -2356,7 +2374,7 @@ def lens_view_check(R, d):
 
 
 # ---------------- plain words: checks on the writing ----------------
-UNIT_RE = re.compile(r"\b\d[\d.,]*\s?(rpm|km/h|mph|km|kg|mm|cm|m|kw|kW|W|watts?|volts?|V|\u00b0C|\u00b0F|degrees|bar|psi|hp|tonnes?|tons?|litres?|liters?|%)(?![A-Za-z])")
+UNIT_RE = re.compile(r"\b\d[\d.,]*\s?(rpm|km/h|mph|km|kg|mm|cm|m|kw|kW|W|watts?|volts?|V|\u00b0C|\u00b0F|degrees|bar|psi|hp|tonnes?|tons?|litres?|liters?|%)(?![^\W\d_])")
 # a magnitude in words is still a figure: "thousands of times a minute" needs a source, or a comparison instead
 MAGNITUDE_RE = re.compile(r"\b(hundreds|thousands|millions|billions|dozens|tens of thousands) of\b|\b\d[\d,]* times (a|per|each) (second|minute|hour)\b", re.I)
 
@@ -2438,7 +2456,7 @@ def check_names(R, C, d):
         R.err("names", "should list at most %d small labels" % LIMITS["names"], "With the labels that makes a full page; name the parts a reader would ask about.")
         return
     labelled = {l.get("part") for l in d.get("labels") or [] if isinstance(l, dict)}
-    taken = {str(C.parts[p].get("name", "")).lower(): "the label of '%s'" % p for p in labelled if p in C.parts}
+    taken = {LA.lower(str(C.parts[p].get("name", ""))): "the label of '%s'" % p for p in labelled if p in C.parts}
     for i, n in enumerate(names):
         p = "names/%d" % i
         if not check_keys(R, p, n, {"part", "name", "shape", "anchors", "fork"}, {"part"}):
@@ -2479,11 +2497,11 @@ def check_names(R, C, d):
                 R.err(p + "/name", "a small label is a bare name, without punctuation", "Say what the part does in a label, or leave it to the reader.")
             elif re.search(r"\b[A-Z]{2,}\b|[a-z][A-Z]|_|\d", t):
                 R.err(p + "/name", "%r reads like a code, not a name" % t, "Write the plain name in full: \"Fan blades\", not \"HPC\" or \"fanRow\".")
-            elif not t[0].isupper():
+            elif not t[0].isupper() and not (t[0].isalpha() and t[0].lower() == t[0].upper()):      # (a script without capitals has nothing to write large)
                 R.err(p + "/name", "a small label starts with a capital letter", "As the labels do: \"Nose cone\".")
             if text_width(t, 12) > 150:
                 R.err(p + "/name", "this name is too long to stand beside its part", "Use one to three short words.")
-            low = t.lower()
+            low = LA.lower(t)
             if low in taken:
                 R.err(p + "/name", "%r is already the name of %s" % (t, taken[low]), "Every name stands on the page once; one label may fork to like parts.")
             taken.setdefault(low, "another small label")
@@ -2583,7 +2601,7 @@ def few_names(R, C, d, labels):
 
 def held_tool(R, d):
     """a drill or a screwdriver: its closed gear case is no wider than its motor's case, and its grip is cut open"""
-    if d.get("orientation") == "upright" or SR.named(str(d["meta"].get("title"))) != "hand-tool":
+    if d.get("orientation") == "upright" or SR.named(LA.thing(d)) != "hand-tool":
         return
     turned = [(pi, i, p, sh, max(q[0] for q in sh["profile"])) for pi, p in enumerate(d["parts"]) for i, sh in enumerate(p["shapes"]) if sh.get("type") == "revolve" and not sh.get("spool") and not sh.get("about")]
     case = max((r for _, _, _, sh, r in turned if sh.get("layer")), default=0)
@@ -2609,7 +2627,7 @@ def stands_up(title):
 
 
 def check_scope(R, d):
-    t = str((d.get("meta") or {}).get("title", "")).lower()
+    t = LA.thing(d).lower()
     if d.get("orientation", "horizontal") != "upright" and stands_up(t):
         R.warn("orientation", "a %s stands up, but the file draws it lying on its side" % t,
                "Add \"orientation\": \"upright\" (s is then the height, from the base up).")
@@ -2623,20 +2641,24 @@ def check_words(R, d):
     for path, t in texts:
         if not isinstance(t, str):
             continue
-        m2 = MAGNITUDE_RE.search(t)
+        m2 = MAGNITUDE_RE.search(t) if LA.english() else LA.many_in(t)
         if m2:
             R.warn(path, "'%s' is a figure without a source" % m2.group(0), "Say it as a comparison (faster than you can see), or put the number in a sourced fun fact.")
-        m = UNIT_RE.search(t)
+        m = UNIT_RE.search(t) or LA.unit_in(t)
         if m:
             R.warn(path, "'%s' is a raw figure" % m.group(0), "Compare it with something familiar instead (as fast as a racing car, hotter than an oven).")
-        long = [w for w in re.findall(r"[A-Za-z]+", t) if len(w) > 14]
+        long = [w for w in re.findall(r"[A-Za-z]+", t) if len(w) > 14] if LA.english() else [w for w in re.findall(r"[^\W\d_]+", t) if len(w) > 20 and not LA.WIDE.search(w)]
         if long:
             R.warn(path, "'%s' is a long, hard word" % long[0], "Say it in plain words a ten-year-old knows, or explain it.")
     for i, l in enumerate(d.get("labels") or []):
-        if isinstance(l.get("text"), str) and len(l["text"].split()) < FEWEST:
+        if isinstance(l.get("text"), str) and LA.count(l["text"]) < (FEWEST if LA.english() else FEWEST - 1):
             R.warn("labels/%d/text" % i, "the label only names the part or says too little", "Say what this part does to what, in four words or more that begin with a verb.")
     meta = d.get("meta") or {}
-    if isinstance(meta.get("title"), str) and isinstance(meta.get("intro"), str):
+    if not LA.english():
+        opens = re.split("(?<=[.!?\u0964])\\s|(?<=[\u3002\uff01\uff1f])", str(meta.get("intro")))[0]
+        if isinstance(meta.get("title"), str) and not LA.names_it(meta["title"], opens):
+            R.warn("meta/intro", "the intro's first sentence does not name what the title names, '%s'" % meta["title"], "Start with what the thing is.")
+    elif isinstance(meta.get("title"), str) and isinstance(meta.get("intro"), str):
         name = MX.heads(meta["title"])          # ("How a vacuum cleaner works" names a vacuum cleaner)
         key = name.split()[-1].rstrip("s") if name else ""
         first = re.split(r"(?<=[.!?])\s", meta["intro"])[0].lower()
@@ -3241,6 +3263,13 @@ def captions_of(d):
     return [None] + ([] if (d.get("motion") or {}).get("still") else ["off"]) + list(range(len(d["steps"])))
 
 
+def taken_away(sight, p, zone, now, own):
+    """has this view's cut (now) taken away the piece at this point, which the cut of the close-up's own step leaves standing?"""
+    near = [n for n in sight.nodes if n.pid in zone and n.dist(p) < 0.03 * sight.L]
+    wedge = lambda w: SO.in_wedge(SO.deg(p), w) if isinstance(w, (list, tuple)) and len(w) == 2 else False
+    return bool(near) and all(wedge(now.get(n.layer or n.clip or "")) and not wedge(own.get(n.layer or n.clip or "")) for n in near)
+
+
 def line_states(d):
     """the plain views a reader reaches: (key, name, step whose view and close-up show, step whose caption shows)"""
     n = len(d["steps"])
@@ -3265,7 +3294,7 @@ def route_lines(R, d, ext, center, dist, off, slots, scene=None, free=()):
     own = []
     for i, l in enumerate(labels):
         S = slots_of(d)[slots.get(i, l.get("slot"))]
-        t = names.get(l["part"], "") + ". " + str(l.get("text", ""))
+        t = names.get(l["part"], "") + LA.word("nameEnd") + str(l.get("text", ""))
         ls = wrapped(t, S["w"] * 0.985, T["labelSize"])
         w = min(S["w"], max(text_width(x, T["labelSize"]) for x in ls) + 1)
         x0 = S["x"] + S["w"] - w if S["side"] == "L" else S["x"]
@@ -3395,7 +3424,9 @@ def route_lines(R, d, ext, center, dist, off, slots, scene=None, free=()):
                 e += points(z, BL.inner(d, z, more[z]), e[0]["p"])        # (the same points as the page has)
             if d.get("_mech"):      # the magnifier's line stands still: it never leads to a part that moves away
                 e = [x for x in e if len(x.get("a") or ()) < 4]
-            lens = {"lens": LENS_CIRCLE, "ends": near([x for x in e if x["p"]]), "starts": RO.rim_starts(LENS_CIRCLE)}
+            if taken_away(sight, OL.spot(F, L["spot"]), L.get("zone") or steps[li].get("zone") or [], cuts, dict(cuts0, **(steps[li].get("cut") or {}))):
+                e, L["away"] = e[1:], True       # to what is left of it in this view; where nothing is, there is no line
+            lens = None if not e else {"lens": LENS_CIRCLE, "ends": near([x for x in e if x["p"]]), "starts": RO.rim_starts(LENS_CIRCLE)}
         linked = [b for b in d.get("boxes") or [] if b.get("part")]
         mine = [blocks["the side box %d" % (d["boxes"].index(b) + 1)] for b in linked]
         bx = [{"ends": near(ends(b["part"], b.get("anchors"), 0, more.get(b["part"]) or [])), "own": r, "starts": RO.box_starts(r)} for b, r in zip(linked, mine)]
@@ -3674,7 +3705,7 @@ def helps_most(d, C, ext, scene):
     """which label to shorten: each long one alone is cut to a few words, and the layout asked again: (the labels for which
     that is enough, those tried), longest first"""
     long = sorted((l for l in d["labels"] if words(str(l.get("text"))) > SHORT + 1), key=lambda l: -words(str(l["text"])))
-    cut = lambda l: dict(l, text=" ".join(str(l["text"]).split()[:SHORT]).rstrip(",;") + ".")
+    cut = lambda l: dict(l, text=LA.first(str(l["text"]), SHORT).rstrip(",;") + ".")
     return [l for l in long if layout_labels(Report(), C, dict(d, labels=[cut(q) if q is l else q for q in d["labels"]]), ext, scene.center, scene.dist, scene, scene.off)], long
 
 
@@ -3917,7 +3948,7 @@ def resolve(R, d, ext):
         if isinstance(L, dict) and "look" in L:
             d.setdefault("_lens_words", {})[i] = L
             names = {p["id"]: p.get("name", p["id"]) for p in d["parts"]}
-            cap = L.get("caption") or ("The %s, close up" % names.get(L["look"][0], L["look"][0]).lower() if L["look"] else "Close up")
+            cap = L.get("caption") or (LA.word("closeUp", name=(lambda n: n.lower() if LA.english() else n)(names.get(L["look"][0], L["look"][0]))) if L["look"] else LA.word("closeUpAny"))
             hints = dict(L, _zone=s_.get("zone") or [])
             if set(LN.caption_head(cap)) & LN.MOTION_WORDS["boil"] and any(sh.get("type") == "contents" for _, sh in LN.subject_shapes(d, L["look"])):
                 hints["_band"] = (0.0, 0.6)   # bubbles form on the hot floor: look low in the liquid
@@ -4050,9 +4081,9 @@ def gauge_room(R, mo):
     line = GAUGE["line"]
     for i, g in G:
         g.pop("line", None)
-        most, unit = (g["most"], g.get("unit", "")) if is_num(g.get("most")) else (100, "%")
+        most, said_so = (g["most"], "{n}" + str(g.get("unit", ""))) if is_num(g.get("most")) else (100, LA.word("percent"))
         most = math.floor(most + 0.5)
-        said = max(("%d%s" % (n, unit) for n in range(max(0, most - 2000), most + 1)), key=lambda t: text_width(t, GAUGE["size"]))
+        said = max((said_so.replace("{n}", str(n)) for n in range(max(0, most - 2000), most + 1)), key=lambda t: text_width(t, GAUGE["size"]))
         w = text_width(said, GAUGE["size"]) + 1
         left = (SLIDER["gauge"] if slider else GAUGE["room"]) - GAUGE["gap"] - w
         if left < GAUGE["least"]:
@@ -4079,7 +4110,7 @@ def beside_slider(R, mo):
         if w > room - SLIDER["words"]:
             R.err("motion/position/stops/%d" % i, "the stop '%s' is %d px wide, and beside the slider%s there is room for %d" % (n, w, " and its gauges" if G else "", room - SLIDER["words"]), "One short word (\"Bent\", \"Half\")%s." % (", or leave the gauges out" if G else ""))
     for i, g in enumerate(G):
-        if str(g.get("name")).strip().lower() == str(P["name"]).strip().lower():
+        if LA.lower(str(g.get("name")).strip()) == LA.lower(str(P["name"]).strip()):
             R.warn("motion/gauges/%d/name" % i, "the slider and the gauge beside it are both called '%s'" % g["name"], "Call the slider by what the hand moves (\"Knee\", \"Key\", \"Handle\"), and the gauge by what it shows (\"Bend\").")
         for n, size in [(g.get("name"), 13)] + [(w, 15) for w in g.get("words") or []]:
             if isinstance(n, str) and text_width(n, size, size == 13) > SLIDER["gauge"]:
@@ -4147,6 +4178,7 @@ def _validate(d):
         R.notes += said_
     if not structure(R, d):
         return R, None
+    LA.use(d)
     draft = SR.still(R, d)
     d = copy.deepcopy(d)       # housings and stands become plain shapes; the author's data stays as it is
     MS.look(d)
@@ -4170,26 +4202,28 @@ def _validate(d):
     C = Ctx(d)
     C.rows = []
     meta = d.get("meta") or {}
-    if check_keys(R, "meta", meta, {"title", "intro", "language", "opening", "offCaption", "drawingLabel"}, {"title", "intro", "drawingLabel"}):
+    if check_keys(R, "meta", meta, {"title", "intro", "language", "english", "words", "opening", "offCaption", "drawingLabel"}, {"title", "intro", "drawingLabel"}):
         check_text(R, "meta/title", meta.get("title"), LIMITS["title"], name="title")
         whole, R = R, Report() if SR.held(meta.get("title")) else R        # (while the title is a draft, too long an intro is only mentioned)
         check_text(R, "meta/intro", meta.get("intro"), LIMITS["intro"], name="intro")
         if isinstance(meta.get("intro"), str) and wrap_lines(meta["intro"], LAYOUT["text"]["introWidth"], LAYOUT["text"]["introSize"]) * LAYOUT["text"]["introLine"] + 92 > LAYOUT["text"]["introMaxBottom"]:
             n_lines = wrap_lines(meta["intro"], LAYOUT["text"]["introWidth"], LAYOUT["text"]["introSize"])
-            words = meta["intro"].split()
-            keep = len(words)
-            while keep > 1 and wrap_lines(" ".join(words[:keep]), LAYOUT["text"]["introWidth"], LAYOUT["text"]["introSize"]) > 4:
+            many = LA.count(meta["intro"])
+            keep = many
+            while keep > 1 and wrap_lines(LA.first(meta["intro"], keep), LAYOUT["text"]["introWidth"], LAYOUT["text"]["introSize"]) > 4:
                 keep -= 1
-            R.err("meta/intro", "the intro takes %d lines; it must fit in four (you have %d words; about %d of them fit)" % (n_lines, len(words), keep),
-                  "Cut about %d." % max(1, len(words) - keep))
+            R.err("meta/intro", "the intro takes %d lines; it must fit in four (you have %d words; about %d of them fit)" % (n_lines, many, keep),
+                  "Cut about %d." % max(1, many - keep))
         if whole is not R:
             whole.warnings += R.errors
         R = whole
         for k, n in (("opening", 14), ("offCaption", 16), ("drawingLabel", 40)):
             if k in meta:
                 check_text(R, "meta/" + k, meta[k], n, name=k)
-        if "language" in meta and not re.match(r"^[a-z]{2}(-[A-Z]{2})?$", str(meta["language"])):
+        if "language" in meta and not LA.CODE.match(str(meta["language"])):
             R.err("meta/language", "language should be a code like en or de", "Write a two-letter language code.")
+        LA.check_words(R, meta, text_width)
+        LA.check(whole if SR.held(meta.get("title")) else R, d)
     if "view" in d and check_keys(R, "view", d["view"], {"center", "distance", "offset"}, set()):
         if "offset" in d["view"]:
             numlist(R, "view/offset", d["view"]["offset"], 2, -200, 200)
@@ -4248,6 +4282,9 @@ def _validate(d):
             if "labels" in dr and not (isinstance(lb, list) and len(lb) in nl and all(isinstance(x, str) and 0 < len(x) <= 8 for x in lb)):
                 R.err("motion/drive/labels", "the control's labels are %s single words of up to 8 letters, for %s" % ("two" if nl == (2, 3) else "three", "off and on" if nl == (2, 3) else "off, idle and full"),
                       "For example [\"Off\", \"On\"]." if nl == (2, 3) else "For example [\"Off\", \"Idle\", \"Full\"].")
+            elif isinstance(lb, list) and not LA.english() and mo.get("gauges") and any(text_width(x, 12) > 48 for x in lb):
+                bad = max(lb, key=lambda x: text_width(x, 12))
+                R.err("motion/drive/labels", "'%s' is %d px wide, and between the control and its gauges there is room for 48" % (bad, math.ceil(text_width(bad, 12))), "A shorter word.")
             elif isinstance(lb, list) and any(isinstance(x, str) and " " in x.strip() for x in lb):
                 bad = next(x for x in lb if " " in x.strip())
                 R.err("motion/drive/labels", "each control label is a single word; '%s' has %d" % (bad, len(bad.split())), "Write one word, for example \"%s\"." % bad.split()[0])
@@ -4355,7 +4392,7 @@ def _validate(d):
                 if check_keys(R, "motion/gauges/%d" % i, {k: v for k, v in x.items() if k not in ("most", "line")} if isinstance(x, dict) else x, {"name", "of", "words", "unit", "from", "to"}, {"name", "of"}):
                     if "space" not in d and set(x) & {"words", "unit", "from", "to"}:
                         R.err("motion/gauges/%d" % i, "`words`, `unit`, `from` and `to` belong to a file whose places are x, y and z", "Leave them out: here a gauge shows a quantity as a percentage.")
-                    if isinstance(mo.get("drive"), dict) and str(x.get("name")).strip().lower() == str(mo["drive"].get("name", "")).strip().lower():
+                    if isinstance(mo.get("drive"), dict) and LA.lower(str(x.get("name")).strip()) == LA.lower(str(mo["drive"].get("name", "")).strip()):
                         R.warn("motion/gauges/%d/name" % i, "the control and the gauge beside it are both called '%s'" % x.get("name"), "Call the gauge by what it shows ('Fan speed', 'Air flow', 'Turning'), and the control by what the hand moves ('Switch', 'Speed').")
                     check_text(R, "motion/gauges/%d/name" % i, x.get("name"), 3, name="gauge name")
                     if x.get("of") not in C.quantities:
@@ -4585,8 +4622,10 @@ def _validate(d):
         seen_parts.add(l.get("part"))
         name = (C.parts.get(l.get("part")) or {}).get("name", "")
         if isinstance(l.get("text"), str):
-            check_text(R, lp + "/text", name + ". " + l["text"], LIMITS["label"], name="label (name and text together)")
-            if l["text"].strip().lower().startswith(str(name).lower()):
+            check_text(R, lp + "/text", name + LA.word("nameEnd") + l["text"], LIMITS["label"], name="label (name and text together)")
+            if not LA.english():
+                long_word(R, lp + "/text", name + LA.word("nameEnd") + l["text"], 142, LAYOUT["text"]["labelSize"])
+            if name and LA.lower(l["text"].strip()).startswith(LA.lower(str(name))):
                 R.err(lp + "/text", "the text repeats the part's name", "The page writes the name in front of the text; start with what it does.")
         if isinstance(l.get("slot"), str) and l["slot"] not in slots_of(d):
             R.err(lp + "/slot", "there is no place '%s' for a label on this page" % l["slot"],
@@ -4809,7 +4848,7 @@ def _validate(d):
                           {"title", "kind", "frames", "sources"} if wide else {"title", "kind", "captions", "sources"}):
             continue
         check_text(R, bp + "/title", b.get("title"), 6 if wide else 4, name="box title")
-        long_t, room_t = text_width(str(b.get("title")), 21, True), (330 if b.get("toScale") is False else 420) if wide else 214 if i == 0 else 242
+        long_t, room_t = text_width(str(b.get("title")), 21, True), (420 - max(90, math.ceil(text_width(LA.word("notToScale"), 11.5)) + 12) if b.get("toScale") is False else 420) if wide else 214 if i == 0 else 242
         if long_t > room_t:
             R.err(bp + "/title", "the title does not fit on one line: it is %d wide, and there is room for %d" % (math.ceil(long_t), room_t), "Take out about %d letters: the width counts as well as the number of words, and this line holds about %d letters." % (math.ceil((long_t - room_t) / 9.6), 5 * int(room_t / 9.6 / 5 + 0.5)))
         if b.get("kind") not in ("related object", "another use", "kinds", "strip", "row"):
@@ -4828,6 +4867,9 @@ def _validate(d):
         else:
             for j, c in enumerate(caps):
                 check_text(R, bp + "/captions/%d" % j, c.replace("**", "") if isinstance(c, str) else c, LIMITS["boxCaption"], name="caption")
+                if isinstance(c, str):
+                    k_ = len(caps)
+                    long_word(R, bp + "/captions/%d" % j, c.replace("**", ""), ((244, 272)[i] - 30 - (12 if k_ == 2 else 16 if k_ == 3 else 0)) / k_, 11.5 if k_ == 3 else 12)
         if "part" in b and b["part"] not in C.parts:
             R.err(bp + "/part", "unknown part %r" % b.get("part"), "Name the part this topic belongs to, or leave part out.")
         if "part" in b and not b.get("anchors"):
@@ -4881,7 +4923,7 @@ def _validate(d):
             continue
         if not (draft and SR.held(f["source"])):
             check_source(R, fp + "/source", f["source"])
-        if isinstance(f["source"], dict) and isinstance(f["source"].get("name"), str) and text_width("Source: " + f["source"]["name"], 11.5) > 204:
+        if isinstance(f["source"], dict) and isinstance(f["source"].get("name"), str) and text_width(LA.word("source") + f["source"]["name"], 11.5) > 204:
             R.err(fp + "/source/name", "the source's name does not fit on one line of the card", "Name the site and the page in a few words: \"NASA Glenn, Turbofan Engine\".")
     if checked is not R:
         for key in ("boxes", "facts"):

@@ -47,6 +47,18 @@ Leave these out; the build fills them in and prints what it chose:
 - <!-- guide: - -->**Lens cameras**: a lens asked for in words (`look`) is aimed by the build, and every step's close-up is checked: the step's parts must fill enough of the lens where nothing else covers them.<!-- /guide -->
 - <!-- guide: - -->**Shape names**: unnamed shapes are called `partid-1`, `partid-2`, ...<!-- /guide -->
 
+## The page's language
+
+Write the whole page in the language the user wrote their request in, unless they ask for another, and set `meta.language` to its code (`tr`, `pt-BR`). Any language will do. Think and write in it, as a children's reference book there would say it: a sentence made in English first and then translated is heard at once.
+
+- **Every text a reader sees**: title, intro, `drawingLabel`, part names, labels, names, steps, close-up captions, boxes, facts, `simplified`, the control's name and `labels`, gauges, `what` under `likeness`.
+- **As they are**: `id`s, shape names and all other keys; the `quote` and the `name` of a source (a quote stands in the language of its page).
+- **`"english": "kettle"`** in `meta` says in plain English what is drawn: the rules about subjects go by it. `scripts/start.py` too is asked in English.
+- **The page's own words** (buttons, headings, hints) are there in `en`, `zh` (simplified), `es`, `hi`, `pt`, `fr`, `ru`, `ja`, `de` and `tr`. For any other language they stand in `meta.words`: the first build prints a NOTE with exactly the ones this page needs, ready to paste and write over. What is left out stays English.
+- The limits are the same. In Chinese and Japanese two characters count as one word, and three kana as one. The build says which long word is wider than its column.
+- A close-up is chosen by the parts its caption names; steer with `look` where it chose another.
+- Arabic, Hebrew, Persian and Urdu read from right to left by themselves; the drawing, the labels and the controls keep their places. Letters that the page's font lacks come from the reader's own fonts.
+
 ## Materials and roles
 
 A material names a `role` and may add `seams`, `ribs`, `rivets`; a shape may also name a role directly. Roles:
@@ -721,7 +733,9 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 | `drawingLabel` | text, up to 40 words | required | one sentence describing the drawing for screen readers |
 | `opening` | text, up to 14 words | "Press play to see how it works, one step at a time." | the caption before any step |
 | `offCaption` | text, up to 16 words | a plain default | the caption while the machine is off; only with a control (`motion.drive`) |
-| `language` | code like en or de | "en" | the page language |
+| `language` | code like en or de | "en" | the language of the page: see The page's language |
+| `words` | object of texts | the shipped ones, else English | the page's own words (buttons, headings, hints) in a language that has none here: a NOTE of the build lists the ones to write |
+| `english` | text | none | the plain English name of what is drawn, "kettle": required on a page in another language, refused on an English one; not shown |
 
 ```json
 {"title": "Hair dryer", "intro": "A hair dryer is a small fan with a hot wire in front of it. ...", "drawingLabel": "Cutaway drawing of ..."}
@@ -3506,6 +3520,7 @@ Every message names the place, what is wrong and what to do; most need no more. 
 | `WARNING labels/1/text: 'thousands of' is a figure without a source` | Approximate magnitudes count as figures too: compare ("faster than you can see") or put the number in a sourced fun fact. |
 | `steps/3/lens: the close-up of step 4 shows smoothie hidden behind shape 'body-1'` | Add `hide`, use `"recipe": "inside"`, or look from another side. See-through parts never hide anything. |
 | `WARNING boxes/0/sources: the box "Taking turns" stands only on an encyclopedia that anyone can edit` | Look for one firmer page that says the same (`py scripts/start.py --section "Firm sources"` says how). If a real search finds none, keep the old source and say so at hand-over. |
+| `NOTE language: ...` | What the build could not do for a page in another language: buttons that stay in English, letters from the reader's own fonts, texts it could not judge. Read the page through. |
 | `NOTE simplified: the page does not say what its drawing simplifies` | Write `simplified`: one to three short sentences, such as "The wiring is left out." or "Wall thickness is an estimate." Only what is true of this drawing. |
 | `labels/2: on step 3, no line can lead from the label of 'motor' to its part without touching a text or another line` | Give the part an anchor on the side that faces its label, shorten the label in the way, or leave `slot` out. |
 | `NOTE the magnifier's line is left out on step 1` | Another label's leader lies across every way there. Harmless; a different label order (leave `slot` out) or an anchor nearer the magnifier may free it. |

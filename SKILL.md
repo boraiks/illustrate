@@ -9,7 +9,7 @@ description: Illustrate how a physical thing works as one offline HTML page, an 
 
 You produce one HTML file that works offline and reads like a spread from a children's reference book: a big cutaway drawing in the middle, plain labels round it, a short story in steps, and side boxes and facts with small pen and wash drawings. You write only a subject file (JSON), and `scripts/build.py` checks it and assembles the page from the fixed runtime in `assets/`. The build also frames the drawing, places the labels, adds small detail, draws the step thumbnails and aims the close-ups.
 
-**First ask what to begin from**: `py scripts/start.py "vacuum cleaner"` (where there is no `py`, write `python3`, here and in every command below; `scripts/` lies beside this file: from another folder, give the full path) with the name of your thing. Its first words say what to do:
+**First ask what to begin from**: `py scripts/start.py "vacuum cleaner"` (where there is no `py`, write `python3`, here and in every command below; `scripts/` lies beside this file: from another folder, give the full path) with the name of your thing in English. Its first words say what to do:
 
 | it says | do |
 |---|---|
@@ -17,6 +17,8 @@ You produce one HTML file that works offline and reads like a spread from a chil
 | ``begin from `free` `` | no kind describes the thing: you put it together from solids placed by x, y and z. Answer its three questions, then begin with the starter `free` |
 | `NOT DRAWN` | a person or an animal: tell the user so in one sentence and offer the organ it names |
 | `NOT A THING` | the honest sentence about ideas (above), then wait for the user |
+
+**Write the page in the language the user writes in**, whichever it is, unless they ask for another: natively, not translated (`py scripts/start.py --section "The page's language"`).
 
 **Then begin with a starter.** `py scripts/start.py KIND subject.json` writes two files: `subject.json`, a small valid page of that kind to reshape, and `subject-guide.md`, every rule, field table and picture prop that this kind needs, with a first build on its first page: make that one early, then read the guide as far as its field tables. The tables and the list of props after them are for looking up. Leave `reference/` closed until a build message sends you there. The guide is yours to delete when the page is done; it is no part of what you hand over. (`free` and the organs' starters write a third file, `subject-words.md`, for the texts and pictures once the drawing stands.)
 

@@ -424,7 +424,7 @@ const LENS = STEPS.every(S => S.lens) ? (function(){
   return {
     el:lensEl, box, captionOf:capOf,
     circle:[L.cx, L.cy, r], key:() => viewOf(cur) + '|' + cap.textContent, path:() => path,
-    target:() => ({only:VIEWS[viewOf(cur)].line === 'spot', spot:VIEWS[viewOf(cur)].spot, zone:VIEWS[viewOf(cur)].zone || STEPS[viewOf(cur)].zone, points:VIEWS[viewOf(cur)].points || []}), captionRect:() => textRect(cap),
+    target:() => ({only:VIEWS[viewOf(cur)].line === 'spot', away:VIEWS[viewOf(cur)].away, spot:VIEWS[viewOf(cur)].spot, zone:VIEWS[viewOf(cur)].zone || STEPS[viewOf(cur)].zone, points:VIEWS[viewOf(cur)].points || []}), captionRect:() => textRect(cap),
     route(P){ path = P; line.setAttribute('d', P ? pathOf(P) : ''); line.style.display = P ? '' : 'none'; },
     line, ride:null, span:null, fader:{}, rideTo(p){ if (line.dataset.stop) return; path[path.length-1] = p; line.setAttribute('d', pathOf(path)); }, fadeLine(v){ line.style.strokeOpacity = v; },
     step:() => cur, caption:() => cap.textContent, busy:() => phase === 'out' || fade < 1,
@@ -631,7 +631,7 @@ function checkAll(noLines){
 }
 function readPage(){
   const on = [...document.querySelectorAll('.thumb')].map((b,i)=>b.classList.contains('on') ? i : -1).filter(i=>i>=0);
-  const num = id => { const t = $(id).querySelector('text'); return t ? parseInt(t.textContent) : NaN; };
+  const num = id => { const t = $(id).querySelector('text'); return t ? +(/-?\d+/.exec(t.textContent) || [NaN])[0] : NaN; };
   const layer = document.querySelector('#fact .layer.on');
   return {
     thumbs:on, count:$('count').textContent, caption:$('captext').textContent,

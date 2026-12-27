@@ -1,6 +1,6 @@
 /* ---------------- steps ---------------- */
-const OFF_CAP = DATA.meta.offCaption || 'Off: move the control up to start it.';
-const OPEN_CAP = DATA.meta.opening || 'Press play to see how it works, one step at a time.';
+const OFF_CAP = DATA.meta.offCaption || word('offCaption');
+const OPEN_CAP = DATA.meta.opening || word('opening');
 let stepIdx = 0, prevStep = -1, stepT0 = -1e9, playing = false, playTimer = 0;
 // the page opens with nothing chosen: the whole model, no step yet, an inviting caption; Play or next goes to step 1
 let opening = true;
@@ -14,13 +14,12 @@ let hover = null, hoverSpool = null, pinned = null, pinnedSpool = null;
 const emphId = () => pinned;
 function release(){
   pinned = null; pinnedSpool = null;
-  if (stepIdx >= 0 && !overview){ overview = true; setStepCut(-1); }
+  if (stepIdx >= 0 && !overview){ overview = true; setStepCut(-1); bump(); }      // (the lines were laid for the step: they are laid anew)
 }
 const emphSpool = () => pinned ? pinnedSpool : null;
 function updateEmphasis(dt){
   if (pinned !== lastPinShown){ lastPinShown = pinned;
-    $('pickhint').textContent = ZM.on ? (byTouch ? 'Drag to turn it. Two fingers move it.' : 'Drag to turn it, right-drag to move it.')
-      : pinned ? (byTouch ? 'Tap' : 'Click') + ' it again, or empty space, to see all.' : byTouch ? 'Pinch to zoom. Tap a part to single it out.' : 'Scroll to zoom. Click a part to single it out.';
+    $('pickhint').textContent = word((ZM.on ? 'turn' : pinned ? 'back' : 'hint') + (byTouch ? 'Touch' : 'Mouse'));
     LABELS.concat(NAMES).forEach(L => L.el && L.el.setAttribute('aria-pressed', String(pinned === L.id))); }
   const em = emphId(), zone = (!em && stepIdx >= 0 && !overview) ? STEPS[stepIdx].zone : [];
   Object.values(parts).forEach(p => {
@@ -85,13 +84,14 @@ function stepCut(now){
   const k = clamp((now - cutAnim.t0)/cutAnim.dur, 0, 1), e = ease(k);
   if (k < 1 && now - cutAnim.last < 70) return;
   Object.keys(cutAnim.to).forEach(key => { const a = cutAnim.from[key], b = cutAnim.to[key]; LAYER[key] = [a[0] + (b[0]-a[0])*e, a[1] + (b[1]-a[1])*e]; });
-  cutAnim.last = now; applyCut(cutS);
+  cutAnim.last = now; applyCut(cutS); bump();      // (no line is laid before the cut has come to rest)
   if (k >= 1) cutAnim.to = null;
 }
 
 /* ---------------- cut slider, views ---------------- */
 let cutS = 1;
-$('cut').addEventListener('input', e => { cutS = e.target.value/1000; applyCut(cutS); $('cut').setAttribute('aria-valuetext', cutS < 0.2 ? 'closed' : cutS < 0.75 ? 'see-through' : 'open'); bump(); });
+$('cut').addEventListener('input', e => { cutS = e.target.value/1000; applyCut(cutS); $('cut').setAttribute('aria-valuetext', word(cutS < 0.2 ? 'closed' : cutS < 0.75 ? 'seeThrough' : 'open')); bump(); });
+if (!/^en\b/.test(LANG)) (document.fonts ? document.fonts.ready : Promise.resolve()).then(() => { document.querySelector('#cutctl .ticks').style.marginLeft = $('cut').offsetLeft + 'px'; });      // the slider begins where its word ends
 $('reset').onclick = () => { if (ZM.tz > 1){ leaveInspect(true); return; } const v = stepView(overview ? -1 : stepIdx); camTo(v.az, v.el, 650, v.pan); };
 function stepView(i){
   if (i < 0) return {az:CAM.az, el:CAM.el, pan:0};
@@ -117,7 +117,7 @@ $('ov').insertAdjacentHTML('afterbegin', '<defs><filter id="halo" x="-5%" y="-5%
 leadersEl.setAttribute('filter', 'url(#halo)');
 LABELS.forEach(L => {
   const d = document.createElement('div'); d.className = 'lab ' + L.side;
-  const nm = document.createElement('span'); nm.className = 'nm'; nm.textContent = L.name; d.appendChild(nm); d.appendChild(document.createTextNode('. ' + L.t));
+  const nm = document.createElement('span'); nm.className = 'nm'; nm.textContent = L.name; d.appendChild(nm); d.appendChild(document.createTextNode(word('nameEnd') + L.t));
   d.setAttribute('role', 'button'); d.tabIndex = 0; d.setAttribute('aria-pressed', 'false'); d.dataset.part = L.id; d.dataset.block = 'label:' + L.id; if (L.side === 'L') d.style.textAlign = 'right';
   d.style.left = L.x + 'px'; d.style.top = L.y + 'px'; d.style.width = L.w + 'px';
   labelsEl.appendChild(d);
@@ -148,7 +148,7 @@ NAMES.forEach((N, i) => {
    Small, in room the build found free in every step and every turned view. In a step, or with a part picked, the systems
    it is about stay dark and the others step back, as the labels do; the colour chips always keep their colour. */
 const LEGEND = DATA.legend && SYSTEMS ? (function(){
-  const G = DATA.legend, el = document.createElement('ul'), n = G.columns.length; el.id = 'legend'; el.dataset.block = 'legend'; el.setAttribute('aria-label', 'What the colours mean');
+  const G = DATA.legend, el = document.createElement('ul'), n = G.columns.length; el.id = 'legend'; el.dataset.block = 'legend'; el.setAttribute('aria-label', word('colours'));
   el.style.cssText = 'left:' + G.box[0] + 'px;top:' + G.box[1] + 'px;width:' + (G.box[2] - G.box[0]) + 'px;height:' + (G.box[3] - G.box[1]) + 'px';
   const rows = SYSTEMS.map((s, i) => { const li = document.createElement('li'), chip = document.createElement('i'), c = new T.Color(LOOK.system[s.color]).multiply(PAL3[3]);
     li.style.cssText = 'left:' + G.columns[i % n] + 'px;top:' + Math.floor(i/n)*G.line + 'px'; chip.style.background = '#' + c.getHexString(); li.append(chip, s.name); el.appendChild(li); return {el:li, parts:s.parts}; });
@@ -233,7 +233,7 @@ function buildFrames(B){
   const b = B.data, n = b.frames.length, pics = framePics(b), w = frameW(n), shared = {pics, like:b.kind === 'strip' ? 'strip' : b.toScale === false ? 'apart' : 'row', views:null}, host = document.createElement('div'); host.className = 'frames n' + n;
   b.frames.forEach((f, i) => { const go = f.step !== undefined || f.drive !== undefined, el = document.createElement(go ? 'button' : 'div'); el.className = 'frame' + (go ? ' go' : ''); el.innerHTML = '<div class="sidepic"></div><p>' + (b.numbered ? '<span class="num">' + (i + 1) + '.</span>' : '') + richText(f.caption) + '</p>';
     const c = picCanvas({bookPicture:pics[i]}, w, 'pic', b.title + ', frame ' + (i + 1)), q = PICQ[PICQ.length-1]; q.shared = shared; q.i = i; el.querySelector('.sidepic').appendChild(c); host.appendChild(el);
-    if (go){ el.type = 'button'; el.title = f.step !== undefined ? 'Show step ' + f.step + ' in the drawing' : 'Set the control to ' + Math.round(f.drive*100) + '%'; const F = {el, f, on:false, set:false}; FRAMES.push(F); el.addEventListener('click', e => { e.stopPropagation(); pressFrame(F); }); } });
+    if (go){ el.type = 'button'; el.title = f.step !== undefined ? word('showStep', {n:f.step}) : word('setControl', {n:Math.round(f.drive*100)}); const F = {el, f, on:false, set:false}; FRAMES.push(F); el.addEventListener('click', e => { e.stopPropagation(); pressFrame(F); }); } });
   return host;
 }
 const atDrive = F => F.set && Math.abs((eng.leverAnim ? eng.leverAnim.to : eng.lever) - F.f.drive) < 0.02;   // the control was set by this frame and nobody has moved it since
@@ -247,7 +247,7 @@ function updateFrames(){ FRAMES.forEach(F => { const on = frameShown(F); if (on 
 BOXES.forEach(B => {
   const b = B.data, caps = b.captions || [];
   B.el.setAttribute('aria-label', b.title);
-  if (isWide(b)){ B.el.innerHTML = '<h2>'+(b.toScale === false && b.kind === 'row' ? '<span class="apart">not to scale</span>' : '')+esc(b.title)+'</h2>'; B.el.appendChild(buildFrames(B)); }
+  if (isWide(b)){ B.el.innerHTML = '<h2>'+(b.toScale === false && b.kind === 'row' ? '<span class="apart">'+esc(word('notToScale'))+'</span>' : '')+esc(b.title)+'</h2>'; B.el.appendChild(buildFrames(B)); }
   else {
     B.el.innerHTML = '<h2>'+esc(b.title)+'</h2><div class="sidepic"></div>'
       + '<div class="sidecaps n'+caps.length+'">'+caps.map(c => '<p>'+richText(c)+'</p>').join('')+'</div>';
@@ -365,7 +365,8 @@ function endSet(id, anchors, more){
 }
 function lensSet(sets){      // (never a point of a part that moves away: this line stands still)
   const t = LENS.target(), spot = endPoint(t.spot, t.zone, 0), near = LABELS.map((L, i) => !t.only && t.zone.includes(L.id) ? sets[i].own.filter(e => !e.a[3] || moverOf(e.a)) : []).flat(), rest = (t.only ? [] : t.points).filter(a => !a[3] || moverOf(a)).map(a => endPoint(a, t.zone, LINE.cost.morePoint)); spot.always = true;
-  return {own:[spot].concat(near), rest, list:deep => [{p:spot.p, k:spot.known() === false ? LINE.cost.hiddenAnchor : 0, e:spot}].concat(near.map(e => ({p:e.p, k:e.k + LINE.cost.otherAnchor, e})), deep ? rest.map(e => farther(e, spot.p)) : [])};
+  const away = t.away && (opening || overview || stepIdx < 0);      // the step's own cut leaves it standing, the plain cut does not
+  return {own:away ? near : [spot].concat(near), rest, list:deep => (away ? [] : [{p:spot.p, k:spot.known() === false ? LINE.cost.hiddenAnchor : 0, e:spot}]).concat(near.map(e => ({p:e.p, k:e.k + LINE.cost.otherAnchor, e})), deep ? rest.map(e => farther(e, spot.p)) : [])};
 }
 // which of the states the build has routed is on the page now, if any (the plain views, not turned, cut fully open)
 function stateKey(){
@@ -633,7 +634,7 @@ if (!FACTS.length) factCard.remove();
 else {
   if (RM) factCard.classList.add('rm');
   FACTS.forEach((F, i) => {
-    const b = document.createElement('button'); b.type = 'button'; b.setAttribute('aria-label', 'Fact '+(i+1)+' of '+FACTS.length); b.innerHTML = '<i></i>';
+    const b = document.createElement('button'); b.type = 'button'; b.setAttribute('aria-label', word('factOf', {i:i + 1, n:FACTS.length})); b.innerHTML = '<i></i>';
     b.addEventListener('click', e => { e.stopPropagation(); factReturn = 0; showFact(i); });
     $('factDots').appendChild(b);
   });
@@ -641,11 +642,11 @@ else {
   factCard.addEventListener('mouseenter', () => { overCard = true; });
   factCard.addEventListener('mouseleave', () => { overCard = false; });
 }
-function factHTML(i){ const F = FACTS[i], src = '<p class="src">Source: <a href="'+esc(F.source.url)+'" target="_blank" rel="noopener">'+esc(F.source.name)+'</a></p>';
+function factHTML(i){ const F = FACTS[i], src = '<p class="src">'+esc(word('source'))+'<a href="'+esc(F.source.url)+'" target="_blank" rel="noopener">'+esc(F.source.name)+'</a></p>';
   return '<p>'+esc(F.text)+'</p>'+src; }
 const FACT_PIC = FACTS.map((F, i) => picCanvas(F, PICW[2], 'factpic', 'fact ' + (i + 1)));
 // a story with a surprise is a fun fact; a plain, useful one says so
-const KICK = {fun:'Did you know?', info:'Good to know'};
+const KICK = {fun:word('didYouKnow'), info:word('goodToKnow')};
 function setKick(i){ const t = KICK[FACTS[i].kind || 'fun']; factCard.querySelector('.kick b').textContent = t; factCard.setAttribute('aria-label', t); }
 function showFact(i){
   if (i === factShown || !FACTS.length) return;
@@ -707,7 +708,7 @@ function thumbSvg(i){ return STEPS[i].thumb ? PIC.render(STEPS[i].thumb) : AUTO_
 const timeline = $('timeline');
 STEPS.forEach((S, i) => {
   const b = document.createElement('button'); b.type = 'button'; b.className = 'thumb'; b.dataset.block = 'step'+(i+1);
-  b.setAttribute('aria-label', 'Step '+(i+1)+': '+S.name);
+  b.setAttribute('aria-label', word('step', {n:i + 1, name:S.name}));
   const vb = S.thumb ? S.thumb.view.join(' ') : '-2 2 102 52';
   b.innerHTML = '<svg viewBox="'+vb+'" aria-hidden="true">'+thumbSvg(i)+'</svg><span><b>'+(i+1)+'</b>'+esc(S.name)+'</span>';
   b.addEventListener('click', () => { stopPlay(); goStep(i); });
@@ -717,7 +718,7 @@ STEPS.forEach((S, i) => {
 /* ---------------- the control and the gauges ---------------- */
 const LV = {top:12, bot:112, x:16};
 const leverY = l => LV.bot - (LV.bot - LV.top)*l;
-const DL = DRV.labels || ['Off', 'Idle', 'Full'];
+const DL = DRV.labels || [word('off'), word('idle'), word('full')];
 $('thrT').textContent = POS ? POS.name : DRV.name;
 const SWITCH = DRV.kind === 'switch';
 function drawSwitch(){
@@ -728,7 +729,7 @@ function drawSwitch(){
   s += '<circle cx="'+LV.x+'" cy="'+y.toFixed(1)+'" r="8" fill="url(#b3metal)" stroke="#4a4656" stroke-width="0.7"/>';
   $('leverSvg').innerHTML = s;
   const lv = $('lever'); lv.setAttribute('role', 'switch'); lv.setAttribute('aria-checked', on ? 'true' : 'false');
-  lv.setAttribute('aria-valuenow', Math.round(eng.lever*100)); lv.setAttribute('aria-valuetext', (on ? DL[DL.length-1] : DL[0]).toLowerCase());
+  lv.setAttribute('aria-valuenow', Math.round(eng.lever*100)); lv.setAttribute('aria-valuetext', lower(on ? DL[DL.length-1] : DL[0]));
 }
 // the slider of a position: a tick and a name at each stop, the first at the foot; no off and no idle
 let posDrawn = '';
@@ -741,7 +742,7 @@ function drawPosition(){
     s += '<path d="M'+(LV.x+12)+','+ty.toFixed(1)+' L'+(LV.x+17)+','+ty.toFixed(1)+'" stroke="#7a7a82" stroke-width="0.8"/>';
     s += '<text data-stop="'+k+'" x="'+(LV.x+20)+'" y="'+(ty+4).toFixed(1)+'" font-size="12" fill="'+(on ? '#1a1a1a' : '#6e6e6e')+'" font-family="inherit" style="cursor:pointer">'+esc(n)+'</text>'; });
   s += knobSvg(y); $('leverSvg').innerHTML = s;
-  lv.setAttribute('aria-valuenow', Math.round(POS.k*100)); lv.setAttribute('aria-valuetext', at ? near[0].toLowerCase() : 'between '+POS.stops[i-1][0].toLowerCase()+' and '+POS.stops[i][0].toLowerCase());
+  lv.setAttribute('aria-valuenow', Math.round(POS.k*100)); lv.setAttribute('aria-valuetext', at ? lower(near[0]) : word('between', {a:lower(POS.stops[i-1][0]), b:lower(POS.stops[i][0])}));
 }
 const knobSvg = y => '<rect x="'+(LV.x-10.5)+'" y="'+(y-5.4).toFixed(1)+'" width="21" height="11" rx="3.4" fill="#2c2838" opacity="0.18" transform="translate(0.8,1.2)"/>'
   + '<rect x="'+(LV.x-10.5)+'" y="'+(y-5.5).toFixed(1)+'" width="21" height="11" rx="3.4" fill="url(#b3metal)" stroke="#4a4656" stroke-width="0.7"/>'
@@ -760,7 +761,7 @@ function drawLever(){
   $('leverSvg').innerHTML = s + knobSvg(y);
   const lv = $('lever'), thr = clamp((eng.lever - IDLE_L)/(1 - IDLE_L), 0, 1);
   lv.setAttribute('aria-valuenow', Math.round(eng.lever*100));
-  lv.setAttribute('aria-valuetext', !eng.fuelOn ? DL[0].toLowerCase() : thr < 0.01 ? DL[1].toLowerCase() : Math.round(thr*100)+' percent');
+  lv.setAttribute('aria-valuetext', !eng.fuelOn ? lower(DL[0]) : thr < 0.01 ? lower(DL[1]) : word('percentSaid', {n:Math.round(thr*100)}));
 }
 const GAUGES = (MO.gauges || []).slice(0, 2), BYHAND = GAUGES.map(g => LEVELS.of(MO, g));      // BYHAND: how a gauge is set by hand, or null
 (function(){ const host = $('gauges');
@@ -770,7 +771,7 @@ if (STILL && !POS){ $('lever').parentElement.style.display = 'none'; if (!GAUGES
 const gaugeShown = GAUGES.map(() => -1);
 const gaugeVal = i => 100*(Q[GAUGES[i].of] || 0);
 // a gauge of a part reads in its own unit; one of words says the word of the nearest stop
-const gaugeSays = (g, v) => g.words ? g.words[POS.stops.reduce((a, s, i) => Math.abs(s[1] - POS.k) < Math.abs(POS.stops[a][1] - POS.k) ? i : a, 0)] : g.unit !== undefined ? Math.round(v*g.most/100)+g.unit : Math.round(v)+'%';
+const gaugeSays = (g, v) => g.words ? g.words[POS.stops.reduce((a, s, i) => Math.abs(s[1] - POS.k) < Math.abs(POS.stops[a][1] - POS.k) ? i : a, 0)] : g.unit !== undefined ? Math.round(v*g.most/100)+g.unit : word('percent', {n:Math.round(v)});
 // how far along its line a gauge stands (0..1), and its handle: where the control has set it, which the value follows in its own time
 const gaugeAt = i => clamp(GAUGES[i].words ? interp(POS.stops.map((s, k, S) => [s[1], k/(S.length - 1)]), POS.k) : gaugeVal(i)/100, 0, 1);
 const gaugeSet = i => BYHAND[i].words || POS ? gaugeAt(i) : clamp(BYHAND[i].at(eng.lever, HOLD) ?? 0, 0, 1);
@@ -789,7 +790,7 @@ function drawGauge(i, t){
 function updateGauges(){
   GAUGES.forEach((g, i) => { const v = gaugeVal(i), t = gaugeSays(g, v), h = BYHAND[i] ? gaugeSet(i) : 0, k = t+' '+gaugeAt(i).toFixed(3)+' '+h.toFixed(3); if (k === gaugeShown[i]) return; gaugeShown[i] = k;
     if (BYHAND[i]){ $('level'+i).setAttribute('aria-valuenow', Math.round(100*h)); $('level'+i).setAttribute('aria-valuetext', t); }
-    else $('gauge'+i).setAttribute('aria-label', g.unit !== undefined || g.words ? g.name+': '+t : g.name+' '+Math.round(v)+' percent');
+    else $('gauge'+i).setAttribute('aria-label', g.unit !== undefined || g.words ? g.name+': '+t : g.name+' '+word('percentSaid', {n:Math.round(v)}));
     drawGauge(i, t); });
 }
 // the reader sets the control: also where that switches the machine on, the chosen place counts and not what the first step holds
@@ -901,7 +902,7 @@ function goStep(i){
   bump();
 }
 const PLAY_SVG = '<path d="M5,2.5 L15.5,9 L5,15.5 Z" fill="currentColor"/>', PAUSE_SVG = '<rect x="4" y="3" width="3.6" height="12" fill="currentColor"/><rect x="10.4" y="3" width="3.6" height="12" fill="currentColor"/>';
-function stopPlay(){ playing = false; clearInterval(playTimer); $('playIcon').innerHTML = PLAY_SVG; $('play').setAttribute('aria-label','Play'); }
+function stopPlay(){ playing = false; clearInterval(playTimer); $('playIcon').innerHTML = PLAY_SVG; $('play').setAttribute('aria-label', word('play')); }
 // Pause opens the whole model again: nothing picked, no step spotlight, the base cut and the base view
 function showAll(){
   if (POS) letGo();
@@ -910,7 +911,7 @@ function showAll(){
 }
 function togglePlay(){
   if (playing){ stopPlay(); showAll(); return; }
-  playing = true; $('playIcon').innerHTML = PAUSE_SVG; $('play').setAttribute('aria-label','Pause');
+  playing = true; $('playIcon').innerHTML = PAUSE_SVG; $('play').setAttribute('aria-label', word('pause'));
   goStep(stepIdx < 0 || opening ? 0 : stepIdx + 1); playOn();
 }
 function playOn(){ clearInterval(playTimer); if (playing && !ZM.on) playTimer = setInterval(() => goStep(stepIdx + 1), 4200); }   // while the reader looks closely the steps wait
@@ -1099,10 +1100,10 @@ function stepZoom(dt){
   if (ZM.z !== z0 || ZM.x !== x0 || ZM.y !== y0) bump();
   if (ZM.home && !close() && !viewAnim){ const h = ZM.home; az = h.az; el = h.el; pan = h.pan; ZM.home = null; bump(); }
   const on = upClose(), still = clock() - lastMotion > 260;
-  if (on !== ZM.on){ ZM.on = on; VR.still = still; cover(on); playOn(); stage.classList.toggle('inspect', on); $('reset').textContent = on ? 'Back to page' : 'Reset view'; lastPinShown = undefined; }
+  if (on !== ZM.on){ ZM.on = on; VR.still = still; cover(on); playOn(); stage.classList.toggle('inspect', on); $('reset').textContent = word(on ? 'backToPage' : 'resetView'); lastPinShown = undefined; }
   if (on && still !== VR.still){ VR.still = still; cover(true); }
   INNER.forEach(([m, src]) => { m.visible = on && src.visible; });
-  if (on){ const t = ZM.tz.toFixed(1)+'\u00d7'; if ($('zoomInd').textContent !== t) $('zoomInd').textContent = t; }
+  if (on){ const t = ZM.tz.toLocaleString(LANG + '-u-nu-latn', {minimumFractionDigits:1, maximumFractionDigits:1})+'\u00d7'; if ($('zoomInd').textContent !== t) $('zoomInd').textContent = t; }
   else if ($('zoomInd').textContent) $('zoomInd').textContent = '';
   const id = on ? (hover || pinned) : null, tag = $('partTag');
   if (id){

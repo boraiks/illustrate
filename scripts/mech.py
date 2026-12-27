@@ -11,6 +11,7 @@ import math
 import re
 
 import gearing as GE
+import language as LA
 import moves as MV
 import solids
 import steam as ST
@@ -84,12 +85,12 @@ def scope(R, d):
     """refuse, in plain words, what would have to be faked. A file whose solids are placed freely can show nearly all of it: there only
     people and animals are refused"""
     if d.get("space"):
-        got = hard((d.get("meta") or {}).get("title", "")) if isinstance(d.get("meta"), dict) else None
+        got = hard(LA.thing(d)) if isinstance(d.get("meta"), dict) else None
         if got and got[1]:
             R.err("meta/title", "%s: %s not drawn" % (str(d["meta"]["title"]).lower(), PEOPLE), "Tell the user so in one sentence. Offer one organ of it, cut open: an eye, a heart, a tooth, a knee joint.")
         return
     meta = d.get("meta") if isinstance(d.get("meta"), dict) else {}
-    title, head = str(meta.get("title", "")).lower(), heads(meta.get("title", ""))
+    title, head = LA.thing(d).lower(), heads(LA.thing(d))
     many = re.search(r"\b%s[ -]cylinders?\b" % NUM, title)
     for pat, what, fix in SUBJECTS:
         if re.fullmatch(r"(?:%s)s?" % pat, head) or pat is SUBJECTS[0][0] and many:
@@ -104,7 +105,7 @@ def scope(R, d):
     if re.fullmatch(r"(?:%s)s?" % WITH_PISTON, head):
         if not sliders:
             R.err("links", "a %s works by a piston and a crank, but nothing here links one to the other" % head, "Add axes, a slider link and a cycle: reference/spec.md, Machines with more than one axis. A drawing that does not move so would be wrong.")
-        elif "car" in head.split() and not re.search(r"\bone\b|\bsingle\b", str(meta.get("intro", "")).lower()):
+        elif LA.english() and "car" in head.split() and not re.search(r"\bone\b|\bsingle\b", str(meta.get("intro", "")).lower()):
             R.warn("meta/intro", "most car engines have several cylinders, and the page shows one", "Say so in the intro: 'here is one of its four cylinders'.")
 
 
@@ -860,7 +861,7 @@ def strokes(R, d, m):
             if j not in jobs:
                 R.err("links", "a four-stroke engine has an %s valve; none is linked" % j, "Add a follower with \"job\": \"%s\"." % j)
         sp = (d.get("cycle") or {}).get("spark")
-        diesel = "diesel" in heads((d.get("meta") or {}).get("title", ""))
+        diesel = "diesel" in heads(LA.thing(d))
         plug = next(("parts/%d/shapes/%d" % (i, j) for i, p in enumerate(d["parts"]) for j, sh in enumerate(p["shapes"]) if sh["type"] == "spark"), None)
         if diesel and (sp is not None or plug):
             R.err("cycle/spark" if sp is not None else plug, "a diesel engine has no spark: the squeezed air is hot enough to light the fuel", "Leave out the spark, and draw an injector instead of a plug.")

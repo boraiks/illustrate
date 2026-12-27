@@ -20,6 +20,7 @@ ROOT = HERE.parent
 RUNTIME = ROOT / "assets" / "runtime"
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(HERE))
+import language  # noqa: E402
 import measures  # noqa: E402
 import quotes  # noqa: E402
 import validate  # noqa: E402
@@ -126,20 +127,24 @@ def assemble(data, tokens=False):
     runtime = "\n".join((RUNTIME / f).read_text(encoding="utf-8") for f in RUNTIME_FILES)
     layout = json.loads((RUNTIME / "layout.json").read_text(encoding="utf-8"))
     runtime = runtime.replace("/*@@LAYOUT@@*/null", json.dumps({"slots": layout["slots"], "slotsUpright": layout["slotsUpright"], "slotsBoth": layout["slotsBoth"], "slotsNarrow": layout["slotsNarrow"], "lines": layout["lines"], "wide": layout["wide"], "names": layout["names"]}))
+    words = language.words_of(data)
+    runtime = runtime.replace("/*@@WORDS@@*/null", json.dumps(words, ensure_ascii=False).replace("</", "<\\/"))
+    page = re.sub(r"\{\{(\w+)\}\}", lambda m: html.escape(words[m.group(1)], quote=True), page)
     three = classic_three((ROOT / "assets" / "three" / "three.module.min.js").read_text(encoding="utf-8"))
     font = font_css((ROOT / "assets" / "fonts" / "illustrate-cabin.woff").read_bytes())
     blob = json.dumps(data, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/").replace("<!--", "<\\!--")
     meta = data["meta"]
     subs = {"/*@@FONT@@*/": font, "/*@@THREE@@*/": three, "/*@@RUNTIME@@*/": runtime, "/*@@DATA@@*/": blob,
             "/*@@TITLE@@*/": html.escape(meta["title"]), "/*@@INTRO@@*/": html.escape(meta["intro"]),
-            "/*@@DRAWING_LABEL@@*/": html.escape(meta["drawingLabel"], quote=True), "/*@@LANG@@*/": html.escape(meta.get("language", "en"), quote=True)}
+            "/*@@DRAWING_LABEL@@*/": html.escape(meta["drawingLabel"], quote=True), "/*@@LANG@@*/": html.escape(meta.get("language", "en"), quote=True),
+            "/*@@DIR@@*/": ' dir="rtl"' if language.to_left(language.code_of(data)) else ""}
     for k in subs:
         if k not in page:
             raise SystemExit("runtime shell is missing the marker " + k)
     # replace the big blobs last, so text in them is never taken for a marker
     if tokens:
         subs.update({"/*@@TITLE@@*/": "@@TITLE@@", "/*@@INTRO@@*/": "@@INTRO@@", "/*@@DRAWING_LABEL@@*/": "@@LABEL@@", "/*@@DATA@@*/": "@@DATA@@"})
-    for k in ["/*@@TITLE@@*/", "/*@@INTRO@@*/", "/*@@DRAWING_LABEL@@*/", "/*@@LANG@@*/", "/*@@FONT@@*/", "/*@@DATA@@*/", "/*@@RUNTIME@@*/", "/*@@THREE@@*/"]:
+    for k in ["/*@@TITLE@@*/", "/*@@INTRO@@*/", "/*@@DRAWING_LABEL@@*/", "/*@@LANG@@*/", "/*@@DIR@@*/", "/*@@FONT@@*/", "/*@@DATA@@*/", "/*@@RUNTIME@@*/", "/*@@THREE@@*/"]:
         page = page.replace(k, subs[k])
     return page
 

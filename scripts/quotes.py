@@ -20,6 +20,9 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
+sys.dont_write_bytecode = True
+import language as LA  # noqa: E402
+
 SKIP = {"script", "style", "noscript", "template", "svg", "math", "head", "journal-meta", "ref-list", "tex-math"}
 VOID = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track", "wbr"}
 BLOCK = {"p", "div", "li", "ul", "ol", "dl", "dt", "dd", "br", "tr", "td", "th", "table", "section", "article", "blockquote", "figcaption", "h1", "h2", "h3", "h4", "h5", "h6", "title", "article-title", "abstracttext"}
@@ -116,12 +119,12 @@ def same(t):
 
 
 def sentences(text):
-    return [s for line in text.split("\n") for s in re.split(r"(?<=[.!?])\s+(?=[\"'(]?[A-Z0-9])", line) if len(s.split()) > 3]
+    return [s for line in text.split("\n") for s in re.split(r"(?<=[.!?])\s+(?=[\"'(\u201c\u201e\u00ab\u00bf\u00a1]?[A-Z0-9\u00c0-\u00de\u0106-\u017d\u0410-\u042f\u0900-\u097f])|(?<=[\u3002\uff01\uff1f\u0964])\s*", line) if LA.count(s) > 3]
 
 
 def digest(text):
     """a page in a few sentences: its first ones, then those that tell a story (a year, a first, a reason, a surprise)"""
-    S = [s for s in sentences(text) if 6 <= len(s.split()) <= 45]
+    S = [s for s in sentences(text) if 6 <= LA.count(s) <= 45]
     tale = [s for s in S[5:] if re.search(r"\b1[5-9]\d\d\b|\bfirst\b|\binvented\b|\bbecause\b|\bsurpris|\bunlike\b|\bso that\b|\bonly\b|\bused to\b", s)]
     return S[:5] + sorted(sorted(tale, key=lambda s: -len(re.findall(r"\b1[5-9]\d\d\b|first|invented|because|surpris|unlike|so that|used to", s)))[:15], key=S.index)
 

@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="/*@@LANG@@*/">
+<html lang="/*@@LANG@@*/"/*@@DIR@@*/>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -12,6 +12,11 @@
     --paper:#ffffff; --ink:#1a1a1a; --text:#222; --quiet:#8c8c8c; --soft:#6e6e6e;
     --gill:"Illustrate Cabin",Cabin,"Gill Sans Nova","Gill Sans MT","Gill Sans",Candara,"Trebuchet MS",sans-serif;
   }
+  /* scripts that Cabin does not hold: the reader's own fonts, by name, so that the page does not take whatever comes first. Latin letters and figures stay in Cabin */
+  html:lang(ru){--gill:"Illustrate Cabin","PT Sans","Segoe UI","Noto Sans","Helvetica Neue",sans-serif}
+  html:lang(zh):not(:lang(zh-TW)):not(:lang(zh-HK)){--gill:"Illustrate Cabin","PingFang SC","Microsoft YaHei UI","Microsoft YaHei","Noto Sans CJK SC","Noto Sans SC",sans-serif}
+  html:lang(ja){--gill:"Illustrate Cabin","Hiragino Sans","Hiragino Kaku Gothic ProN","Yu Gothic UI","Meiryo","Noto Sans CJK JP","Noto Sans JP",sans-serif}
+  html:lang(hi){--gill:"Illustrate Cabin","Kohinoor Devanagari","Nirmala UI","Noto Sans Devanagari",sans-serif}
   html,body{margin:0;height:100%;background:var(--paper);overflow:hidden}
   /* the page is laid out at 1280 x 800 and scaled to the window; the fixed body keeps that width from widening a phone's screen */
   @media (any-pointer:coarse){ html{-webkit-text-size-adjust:100%;text-size-adjust:100%} body{position:fixed;left:0;top:0;width:100%} }
@@ -194,6 +199,17 @@
   }
   #failed{position:absolute;left:40px;top:120px;max-width:min(620px,calc(100vw - 80px));font-size:16px;line-height:1.5;color:#222}
   #failed b{display:block;font-size:22px;margin-bottom:8px}
+  html:lang(hi){word-spacing:.05em} html:lang(hi) #head h1{letter-spacing:0}
+  /* a page that is read from right to left: the texts turn, their places do not. The words of a label stay flush with its line; pictures, sliders and
+     the play controls keep their direction */
+  [dir=rtl]{--gill:"Illustrate Cabin","Segoe UI","Geeza Pro","Arial Hebrew","Noto Sans Arabic","Noto Sans Hebrew",sans-serif}
+  [dir=rtl] #head{min-width:250px} [dir=rtl] #head h1{letter-spacing:0}
+  [dir=rtl] svg,[dir=rtl] #power,[dir=rtl] #cutctl,[dir=rtl] #transport{direction:ltr}
+  [dir=rtl] #pickhint{direction:rtl}
+  [dir=rtl] .lab{text-align:left}
+  [dir=rtl] #caption .n{direction:ltr;unicode-bidi:isolate;margin:0 0 0 10px}
+  [dir=rtl] .thumb b{margin:0 0 0 3px} [dir=rtl] .frame{text-align:right} [dir=rtl] .frame .num{margin:0 0 0 4px} [dir=rtl] #legend i{margin:0 0 0 7px} [dir=rtl] .box h2 .apart{float:left}
+  [dir=rtl] .fact .layer p.src a,[dir=rtl] #sourceList .from{unicode-bidi:plaintext} [dir=rtl] #sourceList .from{text-align:start} [dir=rtl] #sourceList q{quotes:'\201c' '\201d'}
 </style>
 </head>
 <body>
@@ -211,30 +227,30 @@
     <div id="gauges"></div>
   </div>
   <div id="cutctl" class="abs" data-block="cutaway">
-    <div class="row"><label class="nm" for="cut">Cutaway</label><input id="cut" type="range" min="0" max="1000" value="1000" aria-valuetext="open"></div>
-    <div class="ticks"><span>closed</span><span>see-through</span><span>open</span></div>
-    <div class="rv"><button id="reset" class="link" type="button">Reset view</button><button id="sources" class="link" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="sourceList" hidden>Sources</button><span id="zoomInd" aria-live="polite"></span><span id="pickhint" data-block="pickhint" aria-live="polite">Scroll to zoom. Click a part to single it out.</span></div>
+    <div class="row"><label class="nm" for="cut">{{cutaway}}</label><input id="cut" type="range" min="0" max="1000" value="1000" aria-valuetext="{{open}}"></div>
+    <div class="ticks"><span>{{closed}}</span><span>{{seeThrough}}</span><span>{{open}}</span></div>
+    <div class="rv"><button id="reset" class="link" type="button">{{resetView}}</button><button id="sources" class="link" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="sourceList" hidden>{{sources}}</button><span id="zoomInd" aria-live="polite"></span><span id="pickhint" data-block="pickhint" aria-live="polite">{{hintMouse}}</span></div>
   </div>
-  <div id="timeline" class="abs" role="group" aria-label="Steps"></div>
+  <div id="timeline" class="abs" role="group" aria-label="{{steps}}"></div>
   <p id="caption" class="abs" aria-live="polite"><span data-block="caption"><span class="n" id="count"></span><span id="captext"></span></span></p>
   <div id="transport" class="abs">
     <span style="display:flex;gap:18px;align-items:center;pointer-events:auto" data-block="transport">
-    <button id="prev" class="sm" type="button" aria-label="Previous step"><svg width="18" height="18" viewBox="0 0 18 18"><rect x="2" y="3" width="2.2" height="12" fill="currentColor"/><path d="M15.5,3 L5.5,9 L15.5,15 Z" fill="currentColor"/></svg></button>
-    <button id="play" class="big" type="button" aria-label="Play"><svg id="playIcon" width="18" height="18" viewBox="0 0 18 18"><path d="M5,2.5 L15.5,9 L5,15.5 Z" fill="currentColor"/></svg></button>
-    <button id="next" class="sm" type="button" aria-label="Next step"><svg width="18" height="18" viewBox="0 0 18 18"><rect x="13.8" y="3" width="2.2" height="12" fill="currentColor"/><path d="M2.5,3 L12.5,9 L2.5,15 Z" fill="currentColor"/></svg></button>
+    <button id="prev" class="sm" type="button" aria-label="{{previous}}"><svg width="18" height="18" viewBox="0 0 18 18"><rect x="2" y="3" width="2.2" height="12" fill="currentColor"/><path d="M15.5,3 L5.5,9 L15.5,15 Z" fill="currentColor"/></svg></button>
+    <button id="play" class="big" type="button" aria-label="{{play}}"><svg id="playIcon" width="18" height="18" viewBox="0 0 18 18"><path d="M5,2.5 L15.5,9 L5,15.5 Z" fill="currentColor"/></svg></button>
+    <button id="next" class="sm" type="button" aria-label="{{next}}"><svg width="18" height="18" viewBox="0 0 18 18"><rect x="13.8" y="3" width="2.2" height="12" fill="currentColor"/><path d="M2.5,3 L12.5,9 L2.5,15 Z" fill="currentColor"/></svg></button>
     </span>
   </div>
   <section id="box1" class="box abs side" data-block="box:1"></section>
   <section id="box2" class="box abs side" data-block="box:2"></section>
-  <section id="fact" class="fact abs" data-block="fact" aria-label="Did you know?">
-    <div class="kick"><b>Did you know?</b><span class="dots" id="factDots" role="group" aria-label="Facts"></span></div>
+  <section id="fact" class="fact abs" data-block="fact" aria-label="{{didYouKnow}}">
+    <div class="kick"><b>{{didYouKnow}}</b><span class="dots" id="factDots" role="group" aria-label="{{facts}}"></span></div>
     <div class="fstage"><div class="layer on" id="factA"></div><div class="layer" id="factB" aria-hidden="true"></div></div>
   </section>
   <div id="partTag" aria-hidden="true"></div>
   <div id="checkBanner" role="status"></div>
 </div>
-<p id="turn">Turn your phone sideways for a bigger view.</p>
-<section id="sourceList" role="dialog" aria-labelledby="sourcesT" tabindex="-1" hidden><h2 id="sourcesT">Sources</h2><div></div></section>
+<p id="turn">{{turnPhone}}</p>
+<section id="sourceList" role="dialog" aria-labelledby="sourcesT" tabindex="-1" hidden><h2 id="sourcesT">{{sources}}</h2><div></div></section>
 <script type="application/json" id="illustrate-data">/*@@DATA@@*/</script>
 <script>
 // shown instead of a blank page when the drawing cannot start
@@ -243,7 +259,7 @@ window.__illustrateFail = function(e){
   var s = document.getElementById('stage'); if (!s) return;
   var msg = (e && e.illustrate) ? e.message : 'The drawing stopped (' + (e && e.message ? e.message : e) + '). Build the page again with scripts/build.py; if the build passes, this is a bug in the runtime.';
   if (window.innerWidth < 700) s.style.transform = 'none';
-  s.innerHTML = '<div id="failed"><b>This page could not be drawn.</b></div>';
+  s.innerHTML = '<div id="failed"><b>{{failed}}</b></div>';
   s.firstChild.appendChild(document.createTextNode(msg));
   window.__illustrateFailed = msg;
 };

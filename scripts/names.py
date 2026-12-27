@@ -74,10 +74,10 @@ class Field:
 def layouts(V, text):
     """the ways to set a name: on one line, or on two of about equal length; [(lines, width, height)]"""
     w = lambda t: V.text_width(t, SIZE) * 1.02 + 2
-    ws = text.split()
+    ws = [(" " * apart + q) for q, apart in V.LA.pieces(text)]
     out = [([text], w(text), LINE_H)]
     if len(ws) > 1:
-        two = min(([" ".join(ws[:k]), " ".join(ws[k:])] for k in range(1, len(ws))), key=lambda L: max(w(x) for x in L))
+        two = min((["".join(ws[:k]).strip(), "".join(ws[k:]).strip()] for k in range(1, len(ws))), key=lambda L: max(w(x) for x in L))
         out.append((two, max(w(x) for x in two), 2 * LINE_H))
     return out
 

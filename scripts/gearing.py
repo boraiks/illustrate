@@ -7,6 +7,7 @@ import math
 import re
 
 import moves as MV
+import language as LA
 
 LINKS = ("meshes", "belt", "follows", "steps", "rests", "pinned", "sways")
 KEYS = {"meshes": {"meshes"}, "belt": {"belt"}, "follows": {"follows", "ratio", "radius", "hinge", "slide", "source", "_axis", "_mesh", "_between"}, "steps": {"steps", "teeth", "stroke", "hinge"},
@@ -1365,6 +1366,8 @@ THING = r"(?!\s+(?:the|a|an|its|their|both|each|every|two|three|all|other|this|t
 
 def said(R, d):
     """a label or a step that says a part turns, falls or creeps, while the part has no move"""
+    if not LA.english():
+        return
     still = {p["id"]: p for p in d["parts"] if not p.get("move") and not any(MV.held(sh) or sh.get("runs") or sh.get("squeeze") or sh.get("plucks") for sh in p["shapes"])}
     told = {}
     for i, l in enumerate(d.get("labels") or []):

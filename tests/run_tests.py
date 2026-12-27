@@ -1825,7 +1825,7 @@ def main():
         n = sum(x.startswith("=") for x in names) + 40
         lines, bare = [ex.submit(one, x) for x in names[:n]], [ex.submit(build_one, (x, {"names": None})) for x in NAMED]
         ready = dict([(x[1:] + "{}", r.result()[3]) for x, r in zip(names, lines) if x.startswith("=")] + [r.result() for r in bare])
-        longer = [ex.submit(aside, (t, ready)) for t in ("outside_tests", "trunk_tests", "word_tests", "link_tests", "rod_tests", "face_tests", "height_tests", "starter_tests", "quote_tests", "firm_tests", "name_tests", "lens_gate_tests", "window_tests", "line_tests", "through_tests", "runtime_checks", "mech_tests", "driver_tests", "turning_tests", "change_tests", "follow_tests", "steam_tests", "closeup_tests", "surround_tests", "hidden_tests", "system_tests", "still_tests", "tissue_tests", "body_tests", "free_tests", "flesh_tests", "forms_tests", "face_and_draft_tests", "position_tests", "level_tests", "cut_tests", "arrow_tests", "cause_tests", "measure_tests", "place_tests", "chain_tests", "rolling_tests", "source_tests")]
+        longer = [ex.submit(aside, (t, ready)) for t in ("language_tests", "outside_tests", "trunk_tests", "word_tests", "link_tests", "rod_tests", "face_tests", "height_tests", "starter_tests", "quote_tests", "firm_tests", "name_tests", "lens_gate_tests", "window_tests", "line_tests", "through_tests", "runtime_checks", "mech_tests", "driver_tests", "turning_tests", "change_tests", "follow_tests", "steam_tests", "closeup_tests", "surround_tests", "hidden_tests", "system_tests", "still_tests", "tissue_tests", "body_tests", "free_tests", "flesh_tests", "forms_tests", "face_and_draft_tests", "position_tests", "level_tests", "cut_tests", "arrow_tests", "cause_tests", "measure_tests", "place_tests", "chain_tests", "rolling_tests", "source_tests")]
         lines += [ex.submit(one, x) for x in names[n:]]
         for line, bad, sets, _ in (r.result() for r in lines):
             print(line, flush=True)
@@ -1960,6 +1960,31 @@ def line_tests():
     old = [RO.go((1140, 312), RO.unit((1140, 312), (630, 470)), 100), (630, 470)]       # as in the reported case
     bad += say(nearest(old, texts(out, "s0")) == 0 and step["lens"] and nearest(step["lens"], texts(out, "s0")) >= 6,
                "the blender's motor step: the magnifier's line keeps clear of the 'Coupling' label it used to cross (%.1f px)" % (nearest(step["lens"], texts(out, "s0")) if step["lens"] else -1))
+    # a close-up whose own step shuts the cut again: in the open view its line goes to what the cut has left of the thing, or nowhere
+    for n, i in (("heart", 5), ("eye", 1)):
+        o = built(n)
+        validate.OL.set_orientation(o)
+        F, v, L, end = validate.OL.Frame(o), o["view"], o["steps"][i]["lens"], o["routes"]["o%d" % i]["lens"]
+        cam_ = validate.OL.Camera(v["center"], v["distance"], off=v.get("offset", (0, 0)))
+        at_ = lambda a: cam_.project([validate.OL.loc(*F.point(a))])[0]
+        w = o["cut"]["layers"][next(iter(o["steps"][i]["cut"]))]
+        left = [a for a in L["points"] + [a for l in o["labels"] if l["part"] in o["steps"][i]["zone"] for a in l["anchors"]] if not w[0] < a[2] < w[1]]
+        ok = w[0] < L["spot"][2] < w[1] and L.get("away") and (end is None or math.dist(end[-1], at_(L["spot"])) > 5 and any(math.dist(end[-1], at_(a)) < 1 for a in left))
+        bad += say(ok, "%s, after step %d: the magnifier's line does not lead to a place that the open cut has taken away" % (n, i + 1))
+    # the page's own code, without a page: once the reader lets go of a step, the lines are laid again, on the plain cut at rest
+    import shutil
+    import subprocess
+    import tempfile
+    if not shutil.which("node"):
+        print("PASS  lines: letting go of a step was not run (no node here)")
+    else:
+        for n in ("heart", "eye", "jet-engine", "ducted-fan", "blender"):
+            with tempfile.TemporaryDirectory() as t:
+                p = pathlib.Path(t) / "built.json"
+                p.write_text(json.dumps(built(n)), encoding="utf-8")
+                got = subprocess.run(["node", str(HERE / "running.mjs"), "leave", str(p)], capture_output=True, text=True, encoding="utf-8")
+            runs = json.loads(got.stdout) if got.returncode == 0 else []
+            bad += say(len(runs) == 2 * len(built(n)["steps"]) and all(rest and times == 1 for rest, times in runs), "%s: letting go of any step lays the lines once more, when the cut has come to rest%s" % (n, "" if runs else " (%s)" % got.stderr[-300:]))
     gate = {"rects": texts(out, "s0"), "circle": (1140.0, 312.0, 100.0)}
     none = {"labels": [], "lens": None, "boxes": []}
     crossing = [[(400, 580), (500, 600)], [(400, 600), (500, 580)]]
@@ -2055,8 +2080,14 @@ def mech_tests():
     # the chain: closed and evenly linked, round all three wheels, their teeth between its links when the page opens
     c, run = m.links["timing"], MX.run_of(m, m.links["timing"])
     L, F = run["links"], m.pose("about crank")
-    step = [math.dist(a, b) for a, b in zip(L, L[1:] + L[:1])]
-    bad += say(max(step) - min(step) < 0.02 * max(step) and abs(max(step) / (math.pi * c["module"]) - 1) < 0.02 and min(run["wrap"]) > 90, "the chain is closed, its %d links are alike, and it lies at least %d degrees round each wheel" % (len(L), min(run["wrap"])))
+    mids = [(MX.back(F, m.pose("spool " + w)[1]), z * c["module"] / 2) for w, z in zip(MX.wheels(c), c["teeth"])]
+
+    def along(a, b):        # from link to link along the chain: straight, or round the wheel on which both lie (its fewer teeth make the straight way shorter)
+        s = math.dist(a, b)
+        r = next((r for o, r in mids if all(abs(math.hypot(q[0] - o[0], q[1] - o[2]) - r) < 0.01 * r for q in (a, b))), None)
+        return 2 * r * math.asin(s / 2 / r) if r else s
+    step = [along(a, b) for a, b in zip(L, L[1:] + L[:1])]
+    bad += say(max(step) - min(step) < 0.01 * max(step) and abs(max(step) / (math.pi * c["module"]) - 1) < 0.02 and min(run["wrap"]) > 90, "the chain is closed, its %d links are alike, and it lies at least %d degrees round each wheel" % (len(L), min(run["wrap"])))
     worst = 9.0
     for i, w in enumerate(MX.wheels(c)):
         rim = MX.rim_of(m, {"type": "gear", "link": "timing", "end": w})
@@ -2125,11 +2156,15 @@ def driver_tests():
         d = load()
         P = {p["id"]: p for p in d["parts"]}
         d["links"].pop("timing")
-        d["links"].update(timing={"type": "timing", "from": "crank", "to": "cam-in", "ratio": 0.5, "behind": "chain"}, camgears={"type": "gears", "from": "cam-in", "to": "cam-out", "teeth": [22, 22], "module": 0.14091})
+        d["links"].update(timing={"type": "timing", "from": "crank", "to": "cam-in", "ratio": 0.5, "behind": "chain"}, camgears={"type": "gears", "from": "cam-in", "to": "cam-out", "teeth": [22, 22], "module": round((d["axes"]["cam-in"]["at"][0] + d["axes"]["cam-out"]["at"][0]) / 22, 5)})
         P["cams"]["shapes"] += [{"type": "gear", "link": "camgears", "end": e, "s": 1.5, "thickness": 0.4, "material": "drum-dark"} for e in ("from", "to")]
         P["chain"].update(name="Timing case", shapes=[{"type": "plate", "name": "plain-case", "plane": "cross", "about": "middle", "s": 4.5, "thickness": 0.5, "material": "casing", "outline": [[-3, 25], [3, 25], [2, 4 if reaches else 14], [-2, 4 if reaches else 14]]}])
         d["systems"][1]["parts"].remove("chain")
-        d["names"] = [n for n in d["names"] if n["part"] != "chain"] + ([{"part": "chain", "anchors": [[4.8, 24.2, -145]], "name": "Timing case"}] if told else [])
+        gone = {"links", "crankSprocket", "inletSprocket", "exhaustSprocket"}
+        for st in d["steps"]:
+            st["lens"]["show"] = [q for q in st["lens"]["show"] if q["use"] not in gone]
+        d["labels"] = [q for q in d["labels"] if q["part"] != "chain"]
+        d["names"] = [n for n in d["names"] if n["part"] != "chain"][:validate.LIMITS["names"] - 1] + ([{"part": "chain", "anchors": [[4.8, 24.2, -145]], "name": "Timing case"}] if told else [])
         return validate.validate(d)[0]
     R = hidden(False)
     say(len(R.errors) == 1 and "the page does not say by what" in R.errors[0] and "'cams'" in R.errors[0] and "`chain`" in R.errors[0], "a shaft whose drive is neither drawn nor told is refused, with the part that turns and what to draw", R.errors[:2])
@@ -3383,6 +3418,114 @@ def cause_tests():
     d = start.load("free")
     d["lens"] = {"step": 2}
     say(has(validate.validate(d)[0].errors, '"opening": {"step": 2}'), "the step of the opening close-up is told its place")
+    return failed
+
+
+def language_tests():
+    """a page in another language than English: its own words, the ones a file brings, and the checks of its texts"""
+    import shutil
+    import subprocess
+    import tempfile
+    import build
+    import language as LA
+    failed = 0
+
+    def say(ok, what, why=""):
+        nonlocal failed
+        failed += not ok
+        print(("PASS" if ok else "FAIL") + "  language: " + what + ("" if ok else ": %s" % ascii(why)))
+    T, rt = LA.TABLE, ROOT / "assets" / "runtime"
+    holes = lambda t: sorted(re.findall(r"\{\w+\}", t))
+    bad = ["%s/%s" % (c, k) for c, W in T.items() for k in set(T["en"]) | set(W) if not W.get(k, "").strip() or holes(W[k]) != holes(T["en"].get(k, ""))]
+    say(list(T) == ["en", "zh", "es", "hi", "pt", "fr", "ru", "ja", "de", "tr"] and not bad, "each of the ten tables has every word, with its numbers and names", bad[:5])
+    bad = ["%s %s" % (c, q) for c, W in T.items() for q in LA.crowded(W, validate.text_width)]
+    say(not bad, "and every word fits its place", bad[:3])
+    shell = (rt / "shell.html").read_text(encoding="utf-8")
+    asked = set(re.findall(r"\{\{(\w+)\}\}", shell)) | {k for f in build.RUNTIME_FILES for k in re.findall(r"\bword\('(\w+)'", (rt / f).read_text(encoding="utf-8"))}
+    say(len(asked) > 25 and asked <= set(T["en"]), "the page asks for no word that the table lacks", asked - set(T["en"]))
+    mended = [c for c in T["tr"].values() if re.search("[\u015e\u015f\u011e\u011f\u0131\u0130\u00f6\u00fc\u00e7]", c)]
+    say(len(mended) > 15 and not any(re.search(r"\b(?:kapali|acik|adim|calis)", c) for c in T["tr"].values()), "Turkish is written with its own letters")
+
+    fan = json.loads((ROOT / "examples" / "ducted-fan.json").read_text(encoding="utf-8"))
+
+    def page(code, **meta):
+        d = copy.deepcopy(fan)
+        d["meta"].update({"language": code, "english": "ducted fan"} if code != "en" else {}, **meta)
+        d["meta"] = {k: v for k, v in d["meta"].items() if v is not None}
+        R, out = validate.validate(d)
+        return R, out and build.assemble(out), d
+    said = lambda R: next((n for n in R.notes if n.startswith("language: the page's own words")), None)
+    listed = lambda n: json.loads(n[n.index('"words": ') + 9:])
+    body = lambda h: h[h.index("<body>"):h.index('<script type="application/json"')]
+    left = lambda h: [w for k, w in T["en"].items() if ">%s<" % w in body(h) or '"%s"' % w in body(h)]
+    R, h, _ = page("en")
+    say(h and '<html lang="en">' in h and "Scroll to zoom. Click a part to single it out." in h and len(left(h)) > 12 and not R.notes[0].startswith("language") and "{{" not in body(h), "an English page is as it was", R.errors[:2])
+    R, h, _ = page("tr")
+    say(h and '<html lang="tr">' in h and not left(h) and ">Kaynaklar<" in h and '"play": "Oynat"' in h and said(R) is None, "a shipped language: no English word is left in the page's own", h and left(h) or R.errors[:2])
+    R, h, d = page("pl")
+    note = said(R)
+    say(h and not R.errors and note and listed(note) == {k: T["en"][k] for k in LA.needed(d)} and "Reset view" in body(h), "another language: it builds with English words, and one note lists exactly the ones to write", R.errors[:2] or note)
+    many = listed(note) if note else {}
+    say(15 < len(many) < 30 and "colours" not in many and "hintTouch" not in many and "proportions" not in many and "off" not in many, "only words that this page shows are asked for", list(many))
+    mine = {k: "\u017c" + re.sub("[A-Za-z]+(?![^{]*})", "\u00f3", w) for k, w in many.items()}
+    R, h, _ = page("pl", words=mine)
+    say(h and said(R) is None and not left(h) and mine["resetView"] in body(h), "with them in `meta.words` the note is gone and so is the English", R.errors[:2] or h and left(h))
+    half = {k: w for k, w in mine.items() if k not in ("play", "sources")}
+    R, h, _ = page("pl", words=half)
+    say(h and said(R) and set(listed(said(R))) == {"play", "sources"} and ">Sources<" in body(h), "a half-filled block leaves only the rest to write", R.errors[:2] or said(R))
+    W = LA.words_of({"meta": {"language": "pl", "words": {"hintMouse": "a", "percent": "{n} %"}}})
+    say(W["hintTouch"] == "a" and W["percentSaid"] == "{n} %" and W["step"] == "{n}: {name}" and W["play"] == "Play", "what is left out reads as its nearest word, else English")
+    say(LA.words_of({"meta": {"language": "de", "words": {"play": "Los"}}})["play"] == "Los" and LA.words_of({"meta": {"language": "zh-TW"}})["play"] == "Play" and LA.words_of({"meta": {"language": "pt-BR"}})["play"] == T["pt"]["play"], "a file may say a word of a shipped language its own way")
+    for words, says in (({"plai": "x"}, "no word called 'plai'"), ({"showStep": "x"}, "should hold {n}"), ({"play": ""}, "plain text"), (["x"], "an object")):
+        R, _, _ = page("pl", words=words)
+        say(any(says in e for e in R.errors), "a word that cannot be used is refused (%s)" % says, R.errors[:2])
+    R, h, _ = page("ar")
+    say(h and '<html lang="ar" dir="rtl">' in h and any("right to left" in n for n in R.notes) and said(R), "a language read from right to left turns the texts of the page", R.errors[:2])
+    say(not any(LA.to_left(c) for c in T), "and no other does")
+    R, _, _ = page("de", english=None)
+    say(any(e.startswith("meta/english") for e in R.errors), "a page in another language says in English what it draws", R.errors[:2])
+    R, _, _ = page("en", english="fan")
+    say(any(e.startswith("meta/english") for e in R.errors), "an English one does not", R.errors[:2])
+    R, _, _ = page("de", title="Auto", english="car")
+    say(any("not supported yet" in e for e in R.errors), "what cannot be drawn is refused in every language", R.errors[:2])
+
+    # the measures of a text
+    def spoken(code):
+        LA.use({"meta": {"language": code}})
+    checked = lambda f, *a, **k: (lambda R: (f(R, *a, **k), R.errors + R.warnings)[1])(validate.Report())
+    spoken("tr")
+    say(LA.lower("ISITICI \u0130\u011eNE") == "\u0131s\u0131t\u0131c\u0131 i\u011fne", "the small letters of Turkish", LA.lower("ISITICI"))
+    say(validate.LA.word("percent", n=40) == "%40", "a Turkish percentage")
+    say(LA.sentences("19. y\u00fczy\u0131lda bulundu.") == 1 and LA.sentences("Su \u0131s\u0131n\u0131r. Buhar \u00e7\u0131kar.") == 2, "an ordinal ends no sentence")
+    spoken("de")
+    say(LA.sentences("Um 1850, im 19. Jahrhundert, z. B. in Wien, war das neu.") == 1 and not LA.unit_in("5 W\u00fcrfel") and not validate.UNIT_RE.search("5 W\u00fcrfel") and LA.unit_in("80 Grad") and LA.many_in("Tausende Tropfen"), "German dots, units and magnitudes")
+    say(checked(validate.long_word, "x", "Geschwindigkeitsregelungsanlage", 100, 12) and not checked(validate.long_word, "x", "Der Regler", 100, 12), "a word wider than its column is named")
+    LA.use({"meta": {"language": "de"}, "parts": [{"id": "lid", "name": "Deckel"}, {"id": "motor", "name": "Motor"}], "names": [{"part": "motor", "shape": "fanWheel", "name": "L\u00fcfterrad"}]})
+    say(LA.speaks_of("Das L\u00fcfterrad unter dem Deckel") == ["fan Wheel", "lid"], "a caption is followed to the parts it names", LA.speaks_of("Das L\u00fcfterrad unter dem Deckel"))
+    spoken("zh")
+    zh = "\u7535\u8ba9\u58f6\u5e95\u7684\u52a0\u70ed\u5668\u53d8\u70ed\uff0c\u6c34\u5f00\u4e86\u3002"
+    say(LA.count(zh) == 7 and LA.sentences(zh + zh) == 2 and LA.sentences(zh) == 1 and LA.count(LA.first(zh, 3)) == 3, "Chinese is measured without spaces", LA.count(zh))
+    lines = validate.wrapped(zh * 3, 100, 12.5)
+    say("".join(lines) == zh * 3 and all(validate.text_width(x, 12.5) <= 113 for x in lines) and not any(x[0] in "\uff0c\u3002" for x in lines), "and broken into lines, none of which begins with a comma", lines)
+    say(checked(validate.check_text, "x", "\u6c34" * 34, 16) and not checked(validate.check_text, "x", "\u6c34" * 32, 16), "sixteen words are thirty-two characters")
+    spoken("ja")
+    say(LA.count("\u30b9\u30a4\u30c3\u30c1") == 2 and LA.count("\u96fb\u6c17") == 1, "Japanese: three kana or two Han characters to a word")
+    spoken("hi")
+    say(LA.count("\u092a\u093e\u0928\u0940 \u0909\u092c\u0932\u0924\u093e \u0939\u0948\u0964") == 3 and LA.sentences("\u092a\u093e\u0928\u0940 \u0939\u0948\u0964 \u092d\u093e\u092a \u0939\u0948\u0964") == 2 and validate.text_width("\u0915\u0941", 10) == validate.text_width("\u0915", 10), "Hindi: words, the end of a sentence, a sign that adds no width")
+    spoken("ru")
+    say(LA.count("\u0412\u043e\u0434\u0430 \u043a\u0438\u043f\u0438\u0442") == 2 and validate.text_width("\u0449", 10) > validate.text_width("\u0433", 10), "Russian words are counted, and its letters have widths")
+    say(not checked(validate.check_text, "x", "\u0427\u0430\u0439\u043d\u0438\u043a \u2014 \u044d\u0442\u043e \u043a\u0443\u0432\u0448\u0438\u043d."), "and it may use its long dash")
+    spoken("th")
+    say(len(validate.wrapped("\u0e19\u0e49\u0e33\u0e23\u0e49\u0e2d\u0e19" * 6, 60, 12)) > 1, "Thai breaks without spaces too")
+    LA.use({})
+    say(LA.english() and LA.lower("ISI") == "isi" and validate.words("a b-c, 3 --") == 3 and LA.sentences("In 19. Then.") == 2, "and English is measured as before")
+
+    if shutil.which("node"):
+        with tempfile.TemporaryDirectory() as t:
+            f = pathlib.Path(t) / "d.json"
+            f.write_text(json.dumps({"meta": {"language": "tr"}, "simplified": ["x"], "measured": [{"what": "i\u011fne", "sources": []}]}), encoding="utf-8")
+            got = subprocess.run(["node", str(HERE / "running.mjs"), "sources", str(f)], capture_output=True, text=True, encoding="utf-8")
+        say(T["tr"]["simplifies"] in got.stdout and "\u0130\u011fne" in got.stdout, "the list of sources, with the capital of a Turkish i", got.stdout[:200] or got.stderr[-200:])
     return failed
 
 

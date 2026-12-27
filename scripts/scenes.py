@@ -5,6 +5,8 @@ import math
 import pathlib
 import re
 
+import language as LA
+
 HERE = pathlib.Path(__file__).resolve().parent
 LIB = json.loads((HERE / "props.json").read_text(encoding="utf-8"))
 PROPS, SETS, HELPERS = LIB["props"], LIB["sets"], set(LIB["helpers"])
@@ -161,7 +163,7 @@ def check_book(R, path, pic, w, h, width, words=""):
         if n.get("align", "left") not in ("left", "right"):
             R.err(p + "/align", "should be left or right", "right: at is the top right corner of the words.")
         ls = n["text"].split("\n")
-        if len(ls) > 2 or any(len(x.split()) > 3 for x in ls):
+        if len(ls) > 2 or any(LA.count(x) > 3 for x in ls):
             R.err(p + "/text", "a caption in a picture has at most 2 lines of 3 words", "Name the part; explain it in the text under the picture.")
         tw = max(width(x) for x in ls)
         x0 = n["at"][0] - (tw if n.get("align") == "right" else 0)
@@ -222,6 +224,8 @@ VAGUE = {"hand", "power", "powered", "people", "person", "down", "back", "air", 
 
 def offer(text, but=(), used=()):
     """a sentence for a message: what the library has for these words and the page does not show yet"""
+    if not LA.english():
+        return "Search the library with English words: py scripts/start.py --props word word."
     got = nearest(text, but=set(but) | VAGUE, used=used, strict=True)
     return "For these words the library has %s." % ", ".join("`%s` (%s)" % (k, re.split(r"[:,;]", PROPS[k]["about"])[0]) for k in got) if got else \
         "The library has nothing that these words name (py scripts/start.py --props word word lists what it has for other words)."
@@ -306,7 +310,7 @@ def look_through(R, d):
     """the pictures of a page side by side: no picture stands there twice, and none shows a thing the words do not speak of"""
     title, seen = str((d.get("meta") or {}).get("title", "")), []
     import mech
-    name = mech.heads(title)
+    name = mech.heads(LA.thing(d))
     todo = [("boxes/%d" % i, b, " ".join([str(b.get("title"))] + [str(c) for c in b.get("captions") or []])) for i, b in enumerate(d.get("boxes") or [])]
     todo += [("facts/%d" % i, f, str(f.get("text"))) for i, f in enumerate(d["facts"] if isinstance(d.get("facts"), list) else [])]
     shown = {}
@@ -333,7 +337,7 @@ def look_through(R, d):
                       "%s Best: choose a fact or a topic that a prop shows. Else build the thing from six solids or more: its outline as one plate, turned shape or bent limb, then what one knows it by (a handle, wheels, a knob, an opening), in two or three colours." % offer(said, used=used))
                 break
         props = {json.loads(x)["prop"] for q in own for x in q}
-        if not is_wide(o) and len(props) == 1:
+        if LA.english() and not is_wide(o) and len(props) == 1:       # (the library speaks English, and so do these checks)
             k = next(iter(props))
             if k not in HOLDS | {"made", "machine"} and not (told(k) | told(PROPS[k]["about"])) - {"the", "and", "with", "for", "one", "its", "from", "early", "plain", "left"} & told(words + " " + title):
                 R.warn(path + "/bookPicture", "the picture shows %s, and the words do not speak of one" % re.split(r"[:,;]", PROPS[k]["about"])[0],

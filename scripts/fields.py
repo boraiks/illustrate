@@ -51,7 +51,9 @@ SECTIONS = [
   ("drawingLabel", "text, up to 40 words", "required", "one sentence describing the drawing for screen readers"),
   ("opening", "text, up to 14 words", "\"Press play to see how it works, one step at a time.\"", "the caption before any step"),
   ("offCaption", "text, up to 16 words", "a plain default", "the caption while the machine is off; only with a control (`motion.drive`)"),
-  ("language", "code like en or de", "\"en\"", "the page language"),
+  ("language", "code like en or de", "\"en\"", "the language of the page: see The page's language"),
+  ("words", "object of texts", "the shipped ones, else English", "the page's own words (buttons, headings, hints) in a language that has none here: a NOTE of the build lists the ones to write"),
+  ("english", "text", "none", "the plain English name of what is drawn, \"kettle\": required on a page in another language, refused on an English one; not shown"),
  ], '{"title": "Hair dryer", "intro": "A hair dryer is a small fan with a hot wire in front of it. ...", "drawingLabel": "Cutaway drawing of ..."}'),
  ("view", "view (advanced)", [
   ("center", N, "middle of the machine", "s the view centres on"),

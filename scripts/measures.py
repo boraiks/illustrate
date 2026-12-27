@@ -13,6 +13,9 @@ import pathlib
 import re
 import sys
 
+sys.dont_write_bytecode = True
+import language as LA  # noqa: E402
+
 FILE = pathlib.Path(__file__).resolve().parent.parent / "reference" / "measures.json"
 AS = {"sd": "mean less and plus one standard deviation", "means": "lowest to highest mean", "all": "least to greatest found", "2sd": "mean less and plus two standard deviations"}
 TABLE = {}
@@ -125,7 +128,7 @@ def look(d):
     trunk = next((sh["trunk"] for _, sh in shapes if isinstance(sh.get("trunk"), dict)), {})
     s = k.get("structure")
     if s is None and (d.get("starter") in ("organ", "solid-organ", "joint") or any(sh.get("type") in ("body", "coats", "vessels") for _, sh in shapes)):
-        s = called((d.get("meta") or {}).get("title", "")) or (trunk.get("joint") if trunk.get("joint") in ("hip", "shoulder") else None)
+        s = called(LA.thing(d)) or (trunk.get("joint") if trunk.get("joint") in ("hip", "shoulder") else None)
     NOW.update(structure=s if isinstance(s, str) and s in table()["structures"] else None, swings=[], thick={}, plane={"right": "front", "left": "front", "away": "side"}.get(trunk.get("middle") if isinstance(trunk.get("middle"), str) else None))
     if not d.get("space"):
         return

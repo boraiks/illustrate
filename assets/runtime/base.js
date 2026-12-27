@@ -35,6 +35,10 @@ const DATA = (function(){
   if (!Array.isArray(d.parts) || !d.parts.length || !Array.isArray(d.steps) || !d.steps.length) fail('The subject data has no parts or no steps.');
   return d;
 })();
+// the page's own words, in the language of the page (words.json; the build puts in the one table that is needed, for a language it lacks the subject file brings them)
+const LANG = DATA.meta.language || 'en', WORDS = /*@@WORDS@@*/null;
+const word = (k, v) => WORDS[k].replace(/\{(\w+)\}/g, (m, q) => v && q in v ? v[q] : m);
+const lower = t => /^en\b/.test(LANG) ? t.toLowerCase() : t;     // what is read out inside a phrase; other languages keep the letters as written (a German noun, a Turkish \u0130)
 if (!T || !T.WebGLRenderer) fail('The drawing library did not load.');
 const LAYOUT = /*@@LAYOUT@@*/null;
 // an upright subject (standing on its base) uses its own label slots: two columns either side of a tall drawing
