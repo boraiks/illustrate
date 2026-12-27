@@ -1,7 +1,8 @@
 /* ---------------- sources: the list of what each claim of the page rests on ----------------
    The control stands in the row of Reset view, at its right end; under the page, at its full size, where a narrow window
    shows the page small. The list lies over the page in the window's own px, so that it can be read at any scale, and nothing
-   of the page moves for it. It holds the facts, the side boxes, the proportions that were measured, and the credits. */
+   of the page moves for it. It holds what the drawing simplifies, the facts, the side boxes,
+   the proportions that were measured, and the credits. */
 (() => {
   const btn = $('sources'), row = btn.parentNode, panel = $('sourceList'), body = panel.querySelector('div');
   const web = u => /^https?:\/\//i.test(u || '') ? u : null;
@@ -9,7 +10,8 @@
   const entry = (claim, S) => '<li>' + (claim ? '<p>' + esc(claim) + '</p>' : '') + S.map(s => '<p class="from">' + link(s.name, s.url)
     + [].concat(s.quote || []).map(q => ' <q>' + esc(q) + '</q>').join('') + '</p>').join('') + '</li>';
   const group = (title, items) => items.length ? '<h3>' + esc(title) + '</h3><ul role="list">' + items.join('') + '</ul>' : '';
-  const html = group('Facts', (DATA.facts || []).filter(f => f.source).map(f => entry(f.text, [f.source])))
+  const html = group('What this drawing simplifies', (DATA.simplified || []).map(t => entry(t, [])))
+    + group('Facts', (DATA.facts || []).filter(f => f.source).map(f => entry(f.text, [f.source])))
     + (DATA.boxes || []).map(b => group(b.title, (b.sources || []).map(s => entry('', [s])))).join('')
     + group('Proportions', (DATA.measured || []).map(m => entry(m.what.charAt(0).toUpperCase() + m.what.slice(1), m.sources)))
     + group('Credits', (DATA.credits || []).map(c => '<li><p class="from">' + link(c.name, c.url) + '</p><p>' + esc(c.what) + '. Licence: ' + esc(c.licence) + '.</p></li>'));

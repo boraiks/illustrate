@@ -705,6 +705,7 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 | `lens` | object | step 1 for both | the magnifier on the opening page and while off |
 | `boxes` | list of 2 | required | the two side boxes, each a neighbouring topic; may be left out only with "facts": "offline", and the page is then incomplete |
 | `facts` | list of 1 to 3, or "offline" | required | the card under the first box: fun facts, or useful ones; "offline" only when there is truly no web access |
+| `simplified` | list of 1 to 3 texts, each one sentence of up to 14 words | none, and the build says so | what the drawing leaves out, enlarges or only estimates; the page shows it at the top of its Sources, under "What this drawing simplifies" |
 | `credits` | list of 1 to 8 | none | whose work something was taken from and under which licence; the page lists them at the end of its Sources |
 
 ```json
@@ -3505,6 +3506,7 @@ Every message names the place, what is wrong and what to do; most need no more. 
 | `WARNING labels/1/text: 'thousands of' is a figure without a source` | Approximate magnitudes count as figures too: compare ("faster than you can see") or put the number in a sourced fun fact. |
 | `steps/3/lens: the close-up of step 4 shows smoothie hidden behind shape 'body-1'` | Add `hide`, use `"recipe": "inside"`, or look from another side. See-through parts never hide anything. |
 | `WARNING boxes/0/sources: the box "Taking turns" stands only on an encyclopedia that anyone can edit` | Look for one firmer page that says the same (`py scripts/start.py --section "Firm sources"` says how). If a real search finds none, keep the old source and say so at hand-over. |
+| `NOTE simplified: the page does not say what its drawing simplifies` | Write `simplified`: one to three short sentences, such as "The wiring is left out." or "Wall thickness is an estimate." Only what is true of this drawing. |
 | `labels/2: on step 3, no line can lead from the label of 'motor' to its part without touching a text or another line` | Give the part an anchor on the side that faces its label, shorten the label in the way, or leave `slot` out. |
 | `NOTE the magnifier's line is left out on step 1` | Another label's leader lies across every way there. Harmless; a different label order (leave `slot` out) or an anchor nearer the magnifier may free it. |
 | `parts/2/shapes/0: The tube of part 'outlet' is left hanging in the air in the opening cut` | The cut takes away the wall it sits on. Make it a `port`, or move it to the wall that stays, or `"with"` that layer. |

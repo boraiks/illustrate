@@ -360,5 +360,10 @@
     ]
    }
   }
+ ],
+ "simplified": [
+  "The electronics that feed the motor are left out.",
+  "The magnets inside the motor are not shown.",
+  "The fan turns far slower than in life, so that you can see it."
  ]
 }

@@ -3387,7 +3387,10 @@ def cause_tests():
 
 
 def source_tests():
-    """what a subject file rests on reaches the page: every source, and the credits"""
+    """what a subject file rests on reaches the page: every source, what the drawing simplifies, and the credits"""
+    import shutil
+    import subprocess
+    import tempfile
     import build
     import quotes
     import start
@@ -3435,6 +3438,45 @@ def source_tests():
         R = validate.Report()
         validate.check_credits(R, {"credits": bad})
         say(any(says in e for e in R.errors), "a credit that is not whole is refused (%s)" % says, R.errors)
+
+    # what the drawing simplifies: the list, what is refused, and the page that has none
+    told = ["The wiring is left out.", "Wall thickness is an estimate."]
+    d = load("kettle")
+    d["simplified"] = told
+    R, with_ = validate.validate(d)
+    with_ = with_ and build.give_sources(with_, d)
+    say(with_ and data(build.assemble(with_))["simplified"] == told and not R.warnings and not any(n.startswith("simplified") for n in R.notes), "what the drawing simplifies reaches the page", (R.errors + R.warnings)[:2])
+    d.pop("simplified")
+    R, bare = validate.validate(d)
+    bare = bare and build.give_sources(bare, d)
+    said = [n for n in R.notes if n.startswith("simplified: ")]
+    say(bare and "simplified" not in bare and bare == {k: v for k, v in with_.items() if k != "simplified"} and not R.warnings and len(said) == 1 and '"simplified": ["' in said[0], "a file without the list builds the same page, with a note that says what to write", (R.errors + R.warnings + said)[:2])
+    for bad, says in (("The wiring is left out.", "1 to 3 short sentences"), ({"a": "b"}, "1 to 3 short sentences"), ([], "1 to 3 short sentences"), (None, "1 to 3 short sentences"), (told * 2, "1 to 3 short sentences"), ([3], "missing or empty"), ([" "], "missing or empty"), ([["The wiring."]], "missing or empty"),
+                      ([" ".join(["word"] * 15) + "."], "more than 14"), (["The wiring is left out. The valve is too."], "more than one sentence"), (["The wiring is <b>left out</b>."], "contains < or >"), (["The wiring \u2014 left out."], "long dash")):
+        R = validate.Report()
+        validate.check_simplified(R, {"simplified": bad})
+        say(any(e.startswith("simplified") and says in e for e in R.errors), "what is no such list is refused (%s)" % json.dumps(bad)[:40], R.errors[:2])
+    R = validate.Report()
+    validate.check_simplified(R, {"simplified": [" ".join(["word"] * 14) + "."] * 3})
+    say(not R.errors, "three sentences of fourteen words are not", R.errors)
+    R, out = validate.validate(dict(d, simplified="The wiring is left out."))
+    say(out is None and len(R.errors) == 1, "and such a file builds no page", R.errors[:2])
+    R = validate.Report()
+    start.still(R, {"meta": {"title": "Thermos flask"}, "simplified": start.load("still")["simplified"]})
+    say(any(e.startswith("simplified/0") and "square brackets" in e for e in R.errors), "a starter's placeholder may not stay on a finished page", R.errors)
+    missing = [p.stem for p in sorted((ROOT / "examples").glob("*.json")) + sorted(start.STARTERS.glob("*.json")) if not json.loads(p.read_text(encoding="utf-8")).get("simplified")]
+    say(not missing, "every example says what it simplifies, and every starter has a place for it", missing)
+    if shutil.which("node"):
+        def listed(page):
+            with tempfile.TemporaryDirectory() as t:
+                f = pathlib.Path(t) / "d.json"
+                f.write_text(json.dumps(page), encoding="utf-8")
+                got = subprocess.run(["node", str(HERE / "running.mjs"), "sources", str(f)], capture_output=True, text=True, encoding="utf-8")
+            return json.loads(got.stdout)[0] if not got.returncode else "failed: " + got.stderr[-300:]
+        a, b = listed(with_), listed(bare)
+        group = '<h3>What this drawing simplifies</h3><ul role="list">' + "".join("<li><p>%s</p></li>" % t for t in told) + "</ul>"
+        say(b.startswith("<h3>Facts</h3>") and a == group + b, "the list of sources begins with it, and without it is as it was", (a[:200], b[:200]))
+        say(listed({}) is None and listed({"simplified": told}) == group, "a page with nothing to list has no such control")
 
     shell, js = [(ROOT / "assets" / "runtime" / f).read_text(encoding="utf-8") for f in ("shell.html", "sources.js")]
     say('rel="noopener"' in js and 'target="_blank"' in js and "'Escape'" in js and re.search(r'<button id="sources"[^>]*aria-controls="sourceList"', shell), "the list opens from a button, shuts with Escape, and its links open apart")

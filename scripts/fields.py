@@ -42,6 +42,7 @@ SECTIONS = [
   ("lens", "object", "step 1 for both", "the magnifier on the opening page and while off"),
   ("boxes", "list of 2", "required", "the two side boxes, each a neighbouring topic; may be left out only with \"facts\": \"offline\", and the page is then incomplete"),
   ("facts", "list of 1 to 3, or \"offline\"", "required", "the card under the first box: fun facts, or useful ones; \"offline\" only when there is truly no web access"),
+  ("simplified", "list of 1 to 3 texts, each one sentence of up to 14 words", "none, and the build says so", "what the drawing leaves out, enlarges or only estimates; the page shows it at the top of its Sources, under \"What this drawing simplifies\""),
   ("credits", "list of 1 to 8", "none", "whose work something was taken from and under which licence; the page lists them at the end of its Sources"),
  ], '{"format": "illustrate/1", "meta": {...}, "parts": [...], "motion": {...}, "labels": [...], "steps": [...]}'),
  ("meta", "meta", [

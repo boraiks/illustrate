@@ -65,7 +65,7 @@ FLOW_KINDS = ["cold", "gas", "hot", "liquid", "electric", "oil", "smoke", "powde
 DRAFT = [False]        # build.py --draft: a quick framing, for looking at the shapes
 ALWAYS = "always"        # the quantity that is 1 all the time: what flows by itself, on a page without a control
 MARKS = ["in", "squeeze", "heat", "turn", "out"]
-LIMITS = {"intro": 35, "label": 16, "caption": 1, "lensCaption": 6, "boxCaption": 14, "frameCaption": 12, "fact": 18, "title": 6, "stepName": 2,
+LIMITS = {"intro": 35, "label": 16, "caption": 1, "lensCaption": 6, "boxCaption": 14, "frameCaption": 12, "fact": 18, "simplified": 14, "title": 6, "stepName": 2,
           "labels": 7, "names": 8, "name": 3, "steps": (4, 6), "facts": (1, 3), "boxes": 2, "quote": 80, "named": (4, 6)}
 
 
@@ -1138,6 +1138,20 @@ def check_firm(R, d):
         R.warn(weak[0][0], "%s stand%s only on an encyclopedia that anyone can edit: that is enough for a fun fact, not for a side box or a proportion" % (" and ".join([", ".join(names[:-1])] * (len(names) > 1) + names[-1:]), "s" if len(names) == 1 else ""),
                "Look for one firmer page%s that says the same: a peer-reviewed article (PMC), a public body, a patent, a professional body, the maker, a museum or a university (py scripts/start.py --section \"Firm sources\" says how to find one). Check its words with quotes.py, and where it says less than yours, change yours. "
                "If a real search finds none, keep the old source and say so when you hand the page over." % ("" if len(names) == 1 else " for each"))
+
+
+def check_simplified(R, d):
+    """what the drawing leaves out, enlarges or only estimates; shown at the top of the page's Sources"""
+    how = "\"simplified\": [\"The wiring is left out.\", \"The valve is drawn larger than life.\"]"
+    if "simplified" not in d:
+        R.notes.append("simplified: the page does not say what its drawing simplifies. Write one to three short sentences on what it leaves out, enlarges or only estimates, such as %s; they stand at the top of its Sources." % how)
+        return
+    L = d["simplified"]
+    if not isinstance(L, list) or not 1 <= len(L) <= 3:
+        R.err("simplified", "simplified is a list of 1 to 3 short sentences", "Say what the drawing leaves out, enlarges or only estimates: %s." % how)
+        return
+    for i, t in enumerate(L):
+        check_text(R, "simplified/%d" % i, t, LIMITS["simplified"], 1, name="the entry")
 
 
 def check_credits(R, d):
@@ -4109,8 +4123,9 @@ def _validate(d):
     if not isinstance(d, dict):
         R.err("", "the file should hold one JSON object", "See the example in reference/spec.md.")
         return R, None
-    top = {"format", "starter", "space", "seen", "lean", "orientation", "hangs", "floats", "face", "detail", "sidePictures", "outsideStep", "systems", "likeness", "meta", "view", "walls", "cut", "materials", "spools", "motion", "parts", "flows", "labels", "names", "steps", "lens", "boxes", "facts", "credits", "axes", "links", "cycle"}
+    top = {"format", "starter", "space", "seen", "lean", "orientation", "hangs", "floats", "face", "detail", "sidePictures", "outsideStep", "systems", "likeness", "meta", "view", "walls", "cut", "materials", "spools", "motion", "parts", "flows", "labels", "names", "steps", "lens", "boxes", "facts", "simplified", "credits", "axes", "links", "cycle"}
     check_keys(R, "", d, top, {"format", "meta", "parts", "labels", "steps"})
+    check_simplified(R, d)
     check_credits(R, d)
     if d.get("orientation", "horizontal") not in ("horizontal", "upright"):
         R.err("orientation", "orientation is \"horizontal\" (the default: the axis lies left to right) or \"upright\" (the axis stands up, on a base)",

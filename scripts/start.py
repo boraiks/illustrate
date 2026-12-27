@@ -328,7 +328,7 @@ def shapes(d):
 
 def still(R, d):
     """is this file a draft (its title is not written yet)? A finished one may keep nothing of a starter"""
-    left = held({k: d.get(k) for k in ("meta", "parts", "labels", "names", "steps", "lens", "boxes", "facts", "motion", "systems")})
+    left = held({k: d.get(k) for k in ("meta", "parts", "labels", "names", "steps", "lens", "boxes", "facts", "motion", "systems", "simplified")})
     title = (d.get("meta") or {}).get("title") if isinstance(d.get("meta"), dict) else None
     if isinstance(title, str) and HOLD.search(title):
         R.warn("meta/title", "THIS IS A DRAFT, NOT A PAGE TO SHOW: %d texts still stand in [square brackets] and say what belongs there" % len(left),
@@ -441,7 +441,7 @@ def linked(kind, d):
 
 # what a guide leaves out of its field tables. PLAIN: keys that every starter already shows. SPARE: keys that few pages need,
 # named in one line under their table, unless the kind's own starter uses them
-PLAIN = {"top": {"format", "starter", "meta", "walls", "cut", "materials", "spools", "motion"}, "lens-top": {"openCaption", "offCaption", "offView"}, "box": {"picture"}, "fact": {"picture"}}
+PLAIN = {"top": {"format", "starter", "meta", "walls", "cut", "materials", "spools", "motion", "simplified"}, "lens-top": {"openCaption", "offCaption", "offView"}, "box": {"picture"}, "fact": {"picture"}}
 SPARE = {"top": {"hangs", "systems", "outsideStep", "likeness", "floats"}, "meta": {"language"}, "motion": {"glow", "hand"}, "part": {"air", "detail"}, "shape:revolve": {"swells", "curved", "holes", "materials", "faces", "segments", "inner", "windows", "clip", "vents", "scallop"},
          "shape:lathe": {"spline", "segments", "paint"}, "shape:array": {"merge", "phase"}, "small": {"offset", "sides"}, "shape:coil": {"phase", "sides", "clip", "former", "squeeze"}, "shape:tube": {"segments", "sides", "clamps", "wound", "bundles", "tendon", "ends", "roll", "hugs", "sheath", "swells", "tied"},
          "shape:blades": {"chordStep", "thicknessRatio", "mesh", "phase", "follow", "sweep"}, "shape:port": {"name", "fillet", "loose"}, "shape:gear": {"loose"}, "link-gears": {"behind"}, "shape:cylinder": {"sides", "offset", "part"}, "shape:sphere": {"offset"}, "shape:box": {"offset"},

@@ -449,5 +449,10 @@
     "quote": "The depth from which a hand pump will suck is limited by atmospheric pressure to less than seven meters."
    }
   }
+ ],
+ "simplified": [
+  "The motor's windings are drawn as one plain block.",
+  "The ball bearings that hold the shaft are left out.",
+  "The wheel turns far slower than in life, so that you can see it."
  ]
 }
