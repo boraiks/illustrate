@@ -61,6 +61,11 @@ def share(a, b=None):
     return min(out), max(out), both or list(dict.fromkeys([*A, *B]))
 
 
+def pairs(t):
+    """pairs of measures worth comparing. `ask`: the build will have one of them; `offer`: it only says so"""
+    return t.get("ask") or t.get("offer") or []
+
+
 def names(keys):
     return "; ".join(table()["sources"][k]["name"] for k in dict.fromkeys(keys))
 
@@ -80,8 +85,8 @@ def listed(name):
         out.append("- %s: %s to %s %s [%s]%s" % (m["name"], *map(g, span(m)), m["unit"], ", ".join(str(keys.index(f["source"]) + 1) for f in m["from"]), " (%s)" % m["what"] if "what" in m else ""))
     if any("swing" in m for m in t["measures"]):
         out.append("A `swing` is held against the degrees.")
-    if t.get("ask"):
-        a, b = t["ask"][0]
+    if pairs(t):
+        a, b = pairs(t)[0]
         out.append("Compare two sizes under likeness, no source needed: %s (here %s to %s). `of` and `to` name your piece and how it is measured: \"wide\", \"high\", \"deep\", or a place [x, y, z] in a limb, for its thickness there." % (line(a, b), *map(g, share(rows(name)[a], rows(name)[b])[:2])))
     out.append("; ".join("[%d] %s (%s)" % (i + 1, T["sources"][k]["name"], short(T["sources"][k]["url"])) for i, k in enumerate(keys)))
     return "\n".join(out)
@@ -239,8 +244,8 @@ def wanted(d):
     k = d.get("likeness") or {}
     if k.get("proportions") or k.get("of") and any("size" in m for m in t.get("measures", [])):
         return None
-    if t.get("ask"):
-        return True, "Compare two of its sizes with the table: \"proportions\": [%s]; `py scripts/measures.py %s` prints them. For others write what, is and source yourself." % (line(*t["ask"][0]), s)
+    if pairs(t):
+        return bool(t.get("ask")), "Compare two of its sizes with the table: \"proportions\": [%s]; `py scripts/measures.py %s` prints them. For others write what, is and source yourself." % (line(*pairs(t)[0]), s)
     return False, "Find a page that gives two sizes of the real one and write them under likeness.proportions with `what`, `is` and `source` (py scripts/start.py --table proportion). %s" % (
         "`py scripts/measures.py %s` prints what is known of it." % s if s else "Is it one of %s? Then add \"structure\" to likeness, and the table gives the numbers." % ", ".join(table()["structures"]))
 

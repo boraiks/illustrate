@@ -7,13 +7,13 @@
 - Sensors 2023, shoulder motion sensors: https://pmc.ncbi.nlm.nih.gov/articles/PMC10490745/. 15 healthy students, by goniometer, the whole arm. Licence: CC BY 4.0.
 - Sensors 2018, motion of the wrist and the hand: https://pmc.ncbi.nlm.nih.gov/articles/PMC6210232/. 20 healthy adults, 20 to 26 years, by goniometer. Licence: CC BY 4.0.
 - Indian J Plast Surg 2024, range of motion of fingers: https://pmc.ncbi.nlm.nih.gov/articles/PMC11436331/. 390 hands of healthy adults, 18 to 60 years, India. Licence: CC BY-NC-ND 4.0.
-- Clin Orthop Surg 2020, knees of Indian adults: https://pmc.ncbi.nlm.nih.gov/articles/PMC7237262/. 100 healthy knees on MRI, India. Licence: CC BY-NC 4.0.
-- Biomed Res Int 2013, thigh bones of Malay adults: https://pmc.ncbi.nlm.nih.gov/articles/PMC3835611/. 100 healthy adults, 19 to 38 years, Malaysia. Licence: CC BY 3.0.
-- J Orthop Surg Res 2025, shin bones of Chinese adults: https://pmc.ncbi.nlm.nih.gov/articles/PMC12243352/. 241 knees of adults, on CT, China. Licence: CC BY-NC-ND 4.0.
+- Clin Orthop Surg 2020, knees, India: https://pmc.ncbi.nlm.nih.gov/articles/PMC7237262/. 100 healthy knees on MRI, India. Licence: CC BY-NC 4.0.
+- Biomed Res Int 2013, thigh bones, Malaysia: https://pmc.ncbi.nlm.nih.gov/articles/PMC3835611/. 100 healthy adults, 19 to 38 years, Malaysia. Licence: CC BY 3.0.
+- J Orthop Surg Res 2025, shin bones, China: https://pmc.ncbi.nlm.nih.gov/articles/PMC12243352/. 241 knees of adults, on CT, China. Licence: CC BY-NC-ND 4.0.
 - Cureus 2024, anatomy of the kneecap: https://pmc.ncbi.nlm.nih.gov/articles/PMC11157160/. Dry kneecaps, Turkey. Licence: CC BY 4.0.
 - Cureus 2022, dry human kneecaps: https://pmc.ncbi.nlm.nih.gov/articles/PMC8981413/. Dry kneecaps, right and left. Licence: CC BY 3.0.
 - Anat Cell Biol 2017, kneecaps on MRI: https://pmc.ncbi.nlm.nih.gov/articles/PMC5509906/. Adults, South India. Licence: CC BY-NC 4.0.
-- Knee Surg Sports Traumatol 2012, knee cartilage on MRI: https://pmc.ncbi.nlm.nih.gov/articles/PMC3740362/. The unhurt knees of 22 adults. Licence: author manuscript, no licence shown.
+- Knee Surg Sports Traumatol 2012, knee cartilage: https://pmc.ncbi.nlm.nih.gov/articles/PMC3740362/. The unhurt knees of 22 adults. Licence: author manuscript, no licence shown.
 - J Orthop Surg Res 2022, the outer knuckle of the elbow: https://pmc.ncbi.nlm.nih.gov/articles/PMC9675147/. 37 adults, 25 to 74 years, on CT. Licence: CC BY 4.0.
 - J Am Acad Orthop Surg Glob 2026, bowing of the upper arm bone: https://pmc.ncbi.nlm.nih.gov/articles/PMC13209487/. 849 normal upper arm bones, USA. Licence: CC BY-NC-ND 4.0.
 - BMC Musculoskelet Disord 2025, ankles on CT: https://pmc.ncbi.nlm.nih.gov/articles/PMC12275382/. 50 adults, China. Licence: CC BY-NC-ND 4.0.
@@ -45,3 +45,26 @@
 - J Dent Shiraz 2014, root-crown ratio: https://pmc.ncbi.nlm.nih.gov/articles/PMC4247840/. 1994 teeth of 185 people, on x-rays, Iran. Licence: CC BY 3.0.
 - Med Sci Monit 2022, root-to-crown ratio: https://pmc.ncbi.nlm.nih.gov/articles/PMC8900441/. 81 adults, 16 to 35 years, on x-rays, Saudi Arabia. Licence: CC BY-NC-ND 4.0.
 - BMC Oral Health 2023, lower first molars: https://pmc.ncbi.nlm.nih.gov/articles/PMC10228077/. 25 teeth, China, quoted there from other work. Licence: CC BY 4.0.
+- Skeletal Radiol 2025, kneecap MRI: https://pmc.ncbi.nlm.nih.gov/articles/PMC11953148/. 409 healthy knees, 21 to 88 years, Germany. Licence: CC BY 4.0.
+- Diagnostics 2026, knee artery: https://pmc.ncbi.nlm.nih.gov/articles/PMC13206076/. 23 knees, straight and bent, on MRI, Japan. Licence: CC BY 4.0.
+- PLoS One 2018, knee scans: https://pmc.ncbi.nlm.nih.gov/articles/PMC5761889/. 14 healthy adults, on average 34 years, by tape and scanner. Licence: CC BY 4.0.
+- Sci Rep 2018, distance of optic disc and fovea: https://pmc.ncbi.nlm.nih.gov/articles/PMC5869586/. Healthy short-sighted eyes of adults, China. Licence: CC BY 4.0.
+- Br J Ophthalmol 2019, distance of optic disc and fovea: https://pmc.ncbi.nlm.nih.gov/articles/PMC6582723/. Healthy eyes of adults. Licence: author manuscript, no licence shown.
+- Tomography 2024, sizes in the eye socket on MRI: https://pmc.ncbi.nlm.nih.gov/articles/PMC11598162/. 204 eye sockets of healthy adults, Turkey. Licence: CC BY 4.0.
+- J Thorac Dis 2020, diameter of the thoracic aorta: https://pmc.ncbi.nlm.nih.gov/articles/PMC7475554/. Adults with two CT scans some seven years apart. Licence: CC BY-NC-ND 4.0.
+- Interact Cardiovasc Thorac Surg 2022, pulmonary artery diameter: https://pmc.ncbi.nlm.nih.gov/articles/PMC9026207/. 497 adults, on CT. Licence: CC BY 4.0.
+- J Korean Med Sci 2005, brain templates: https://pmc.ncbi.nlm.nih.gov/articles/PMC2782208/. 78 healthy adults, on MRI, Korea. Licence: CC BY-NC 3.0.
+- Neurol Res Int 2018, corpus callosum dimensions: https://pmc.ncbi.nlm.nih.gov/articles/PMC5954955/. Two groups of healthy adults, on MRI, Iran. Licence: CC BY 4.0.
+- Hum Brain Mapp 2022, cortical thickness: https://pmc.ncbi.nlm.nih.gov/articles/PMC8933257/. Quoted there from Fischl and Dale. Licence: CC BY-NC 4.0.
+- Cureus 2026, front to back sizes of the brain stem: https://pmc.ncbi.nlm.nih.gov/articles/PMC13760409/. Adults with normal scans, 18 to 84 years, on MRI. Licence: CC BY 4.0.
+- Cureus 2022, variations of the stomach: https://pmc.ncbi.nlm.nih.gov/articles/PMC9515405/. 50 bodies of adults, by dissection, India. Licence: CC BY 3.0.
+- Ann Saudi Med 2026, liver measurements on CT: https://pmc.ncbi.nlm.nih.gov/articles/PMC12820764/. 2500 adults without liver disease, Saudi Arabia. Licence: CC BY-NC-ND 4.0.
+- Surg Radiol Anat 2024, shape of the lumbar vertebrae: https://pmc.ncbi.nlm.nih.gov/articles/PMC11624215/. 1481 people, many studies taken together. Licence: CC BY 4.0.
+- JOR Spine 2023, measures of lumbar discs: https://pmc.ncbi.nlm.nih.gov/articles/PMC10540817/. 76 adults, 22 to 75 years, after back pain had gone, on MRI. Licence: CC BY-NC 4.0.
+- Biomed Res Int 2021, sizes of lumbar vertebrae: https://pmc.ncbi.nlm.nih.gov/articles/PMC8437646/. The control group of men, on CT, Israel. Licence: CC BY 4.0.
+- Quant Imaging Med Surg 2025, normal skin thickness: https://pmc.ncbi.nlm.nih.gov/articles/PMC12209672/. 74 healthy adults, by ultrasound, China. Licence: CC BY-NC-ND 4.0.
+- Diabetes Metab J 2014, skin and the fat under it: https://pmc.ncbi.nlm.nih.gov/articles/PMC4021299/. Adults with diabetes, by ultrasound, Korea. Licence: CC BY-NC 3.0.
+- PLoS One 2020, the ulna on CT: https://pmc.ncbi.nlm.nih.gov/articles/PMC7241821/. 100 adults, on average 63 years, Germany. Licence: CC BY 4.0.
+- JNMA 2020, heads of dry radii: https://pmc.ncbi.nlm.nih.gov/articles/PMC7580317/. Dry bones, quoted there from Captier and from Gupta. Licence: CC BY 4.0.
+- BMC Oral Health 2026, enamel of first molars: https://pmc.ncbi.nlm.nih.gov/articles/PMC12794409/. Two pulled first molars, on micro CT. Licence: CC BY-NC-ND 4.0.
+- Cureus 2026, lengths of the hand bones: https://pmc.ncbi.nlm.nih.gov/articles/PMC13723288/. 353 hands of adults, on x-rays, United Kingdom. Licence: CC BY 4.0.

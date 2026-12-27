@@ -103,7 +103,7 @@ One bone stands still, one `move`s, all between them follows:
 **One `tube` with `"flesh": true` is its whole outside**, flat end to flat end: skin, fat, room for the rest. It bends as one skin and bulges over **whatever lies in it**: a kneecap, a thick muscle.
 
 ```json
-{"shapes": [{"type": "tube", "name": "leg", "path": [[-0.8, 8.3, 0], [-0.6, 4, 0], [-0.3, 0, 0], [0.7, -3.8, 0], [0.6, -7.9, 0]], "radius": [[3.6, 3.7], [3.3, 3.4], [3, 3.2], [2.9, 3], [2.2, 2.4]], "flesh": true, "cut": "front", "material": "skin", "tied": {"to": "lower"}}]}
+{"shapes": [{"type": "tube", "name": "leg", "path": [[-0.5, 8.3, 0], [-0.3, 4, 0], [0.1, 0, 0], [0.7, -3.8, 0], [0.9, -7.9, 0]], "radius": [[4.3, 4.6], [4.2, 4.4], [4, 4.2], [3.7, 3.9], [3.5, 3.7]], "flesh": true, "cut": "front", "material": "skin", "tied": {"to": "lower"}}]}
 ```
 
 - Trace the limb **from the side you draw**: its front and back lines give the middle of `path` and the radius across. Points: both ends, the joint, the thickest place on either side; the first and last two in line with the bone.
