@@ -5,6 +5,9 @@
  "patch": [
   {
    "delete": "parts/11/shapes/0"
+  },
+  {
+   "delete": "steps/4/lens/show/4"
   }
  ]
 }
