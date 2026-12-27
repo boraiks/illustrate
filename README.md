@@ -104,7 +104,7 @@ What you may need to allow:
 
 - **What the build demands.** Every fact, side box and measured proportion names a page, its web address and a quote from it. The build refuses one without them, but does not open the page.
 - **What a second script checks.** `py scripts/quotes.py subject.json` opens each address and looks for the quote there, word for word. It reports a quote that is missing and a page it could not read.
-- **What no script checks.** Whether the quote really supports the sentence is left to you. A fact has its link on the page; the sources of the side boxes and proportions are in the subject file. The labels and steps carry no source.
+- **What no script checks.** Whether the quote really supports the sentence is left to you. A fact has its link on the page, and the page's Sources list shows every source with its quote, those of the side boxes and proportions too, under what the drawing simplifies. The labels and steps carry no source.
 
 ## What it can draw today
 
