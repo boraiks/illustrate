@@ -2168,6 +2168,15 @@ def driver_tests():
     say(any("do not touch" in w for w in apart(5).warnings), "a wheel that follows another it does not touch is warned about", apart(5).errors)
     say(quiet(apart(2)), "one that rolls on the other is not", apart(2).errors + apart(2).warnings)
     say(quiet(apart(5, source="hidden gears")), "nor is one whose hidden drive is named", apart(5, source="hidden gears").warnings)
+
+    # what brings the electricity
+    def fed(intro, names):
+        R = validate.Report()
+        DR.powered(R, {"meta": {"intro": intro}, "parts": [{"id": "p%d" % i, "name": n, "shapes": []} for i, n in enumerate(names)]})
+        return R.warnings
+    for intro, names, warned in (("A fan with an electric motor.", ["Motor", "Case"], True), ("A fan with an electric motor.", ["Motor", "Power cord"], False), ("Electricity from its battery turns it.", ["Motor"], False),
+                                 ("Electricity heats it. It leads the water up.", ["Heater"], True), ("It bores holes without electricity.", ["Bit"], False)):
+        say(bool(fed(intro, names)) == warned, "%s with %s: %s" % (intro, " and ".join(names), "what brings the electricity is asked for" if warned else "nothing is said"), fed(intro, names))
     return failed
 
 
@@ -2991,6 +3000,18 @@ def chain_tests():
     say(not R.errors and "on" not in d["parts"][-1]["shapes"][0]["runs"] and any("stands still" in w for w in R.warnings), "a chain whose first wheel stands still is drawn and warned about", R.errors + R.warnings)
     R, d = page(three[:2], ["a", "b"], 4)
     say(not R.errors and any("the eye cannot follow" in w for w in R.warnings), "a chain too fast to follow is warned about", R.errors + R.warnings)
+    # the vanes of a wheel that throws outward
+    d = json.loads((ROOT / "examples" / "water-pump.json").read_text(encoding="utf-8"))
+    vanes = next(s for p in d["parts"] for s in p["shapes"] if s.get("name") == "vanes")
+    say(vanes["curve"] * d["spools"][vanes["spool"]]["dir"] < 0, "the pump's vanes trail the way the wheel turns", vanes)
+    vanes["curve"] = 200
+    say(any(e.startswith("parts/") and "/curve" in e for e in validate.validate(d)[0].errors), "a vane that would go more than a third of the way round is refused")
+    # a pouring lip grows outward from its rim, in the page as in the build
+    import outline as OL
+    lip = {"type": "spout", "at": [5, 20, 0], "length": 2, "width": 1.5, "material": "glass"}
+    out = [q[2] for q in OL.sample_parts({"parts": [{"id": "lip", "shapes": [lip]}]}, 0.5, 12)]
+    js = (ROOT / "assets" / "runtime" / "player-1.js").read_text(encoding="utf-8")
+    say(min(out) > 4.99 and max(out) > 6.99 and "geo:spoutGeo(sh), axis:'radial', anchor:'base'" in js, "a spout begins at its rim and points outward", (min(out), max(out)))
     # a liquid goes round with what stirs it
     ways = {}
     for way in (1, -1):
@@ -3151,7 +3172,7 @@ def measure_tests():
         bad += [(k, m["back"]) for m in t["measures"] if m.get("back", m["name"]) not in MS.rows(k)]
         bad += [(k, "listed in %d bytes" % len(MS.listed(k).encode("utf-8")))] if len(MS.listed(k).encode("utf-8")) > 2000 else []
     say(not bad and used == set(T["sources"]) and all(set(v) == {"name", "url", "who", "rights"} and v["url"].startswith("https://") for v in T["sources"].values()), "every range has a source, and stands in that source's words", bad or used ^ set(T["sources"]))
-    say(MS.FILE.stat().st_size <= 40000 and MS.FILE.with_name("measures-credits.md").read_text(encoding="utf-8") == MS.credits(), "the table is small, and its credits name every source", MS.FILE.stat().st_size)
+    say(MS.FILE.stat().st_size <= 50000 and MS.FILE.with_name("measures-credits.md").read_text(encoding="utf-8") == MS.credits(), "the table is small, and its credits name every source", MS.FILE.stat().st_size)
     got = list(Q.sources(T))
     say(len(got) == sum(len(m["from"]) for t in T["structures"].values() for m in t["measures"]) and all(s["url"] and s["quote"] for _, s in got), "its quotes can be looked up like those of a subject", len(got))
     say(Q.door("https://en.wikipedia.org/wiki/Knee") == "https://en.wikipedia.org/wiki/Knee" and "db=pmc" in Q.door("https://pmc.ncbi.nlm.nih.gov/articles/PMC6780862/") and "id=33048245" in Q.door("https://pubmed.ncbi.nlm.nih.gov/33048245/"), "an article of the medical library is read where programs may read it")

@@ -9,8 +9,11 @@ What the file says and what this can tell from it:
   mistake; `source` names what moves such a part when nothing drawn does.
 - One main axis and nothing else: a spool has a speed, and no key says what turns it. Nor does a part that goes with a quantity
   or by its own moments say whose hand, spring or flow it is. Of these nothing is said.
+- A page that says electricity drives its machine draws, or at least names, what brings it: a cord, a cable, a battery, a
+  generator. Without any of them it is warned.
 Python standard library only."""
 import math
+import re
 
 FOLLOWS = []        # the `follows` of the file in hand as the author wrote them: [(part, the part it follows, path, has a source)]
 
@@ -23,6 +26,20 @@ def on_spool(d, m, spool):
     """the parts that turn on this shaft, as a reader would name them"""
     L = list(dict.fromkeys(p["id"] for _, p, sh in shapes(d) if m.key_of(sh) == "spool " + spool))
     return " and ".join("'%s'" % k for k in L[:3]) or "the shaft '%s'" % spool
+
+
+SAYS = re.compile(r"\b(?<!without )(?<!no )(?:electricity|electric (?:motor|coil|heater|current))\b", re.I)
+BRINGS = re.compile(r"\b(?:(?:power|mains) lead|(?:cord|cable|wire|wiring|flex|plug|mains|batter(?:y|ies)|cell|accumulator|solar|dynamo|generator|magneto|alternator|charger|terminal)s?)\b", re.I)
+
+
+def powered(R, d):
+    """an electric machine shows what brings its electricity, or says it in words (a warning, never more: words are only words)"""
+    texts = [(d.get("meta") or {}).get(k) for k in ("intro", "opening")] + [q.get("text") for q in d.get("labels") or []] + [q.get("caption") for q in d.get("steps") or []]
+    names = [q.get("name") for q in d.get("names") or []] + [x.get(k) for p in d.get("parts") or [] for x in [p] + (p.get("shapes") or []) for k in ("id", "name")]
+    said = next((t for t in texts if isinstance(t, str) and SAYS.search(t)), None)
+    if said and not any(BRINGS.search(re.sub(r"(?<=[a-z])(?=[A-Z])|[-_]", " ", t)) for t in texts + names if isinstance(t, str)):
+        R.warn("parts", "the page says \"%s\", and nothing on it brings the electricity" % said,
+               "Draw what the real thing has: a power cord out of the case (a shape {\"type\": \"tube\", \"name\": \"cord\", ..., \"material\": \"rubber\"}), or its battery. If it lies out of the picture, say so in a label.")
 
 
 def told(d, pid):

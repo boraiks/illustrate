@@ -1718,9 +1718,10 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 | `taper` | number | 1 | tip/root when chord is one number |
 | `thickness` | number or [root, tip] | required |  |
 | `thicknessRatio` | number | none |  |
-| `stagger` | [root, tip] degrees | required | twist; above 0 it drives the flow toward higher s with `dir` -1, toward lower s with `dir` 1 |
+| `stagger` | [root, tip] degrees | required | twist; above 0 it drives the flow toward higher s with `dir` -1, toward lower s with 1 |
 | `camber` | number | 0 | curve |
 | `sweep` | number | 0 | lean along the axis |
+| `curve` | degrees | 0 | for a wheel that throws outward: how far round its tip trails the root; below 0 with `dir` 1 |
 | `mesh` | [along chord, root to tip] | [6, 6] |  |
 | `foil` | true | false | aerofoil section |
 | `hub` | radius: number, {wall, add} or {between, f, add} | required | root radius |
@@ -1728,7 +1729,7 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 | `follow` | false | true | fix root and tip at the row's s |
 | `phase` | degrees | 0 |  |
 | `spool` | spool name | none | a turning row |
-| `open` | true | none | a turning row with no casing round it, which may reach far beyond the body. See Blades in the open |
+| `open` | true | none | a turning row with no casing round it: see Blades in the open |
 | `cutWith` | cut layer | none | a fixed row removed in that wedge |
 | `material` | material or role | required |  |
 | `loose` | a reason in words | none | only for a thing that really is apart (a lid shown lifted off); everything else must touch the machine |

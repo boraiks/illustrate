@@ -832,8 +832,12 @@ function bladeGeo(o){
       const sAx = sc + d*Math.cos(b);
       const r = o.hubF ? o.hubF(sAx) + (o.tipF(sAx) - o.hubF(sAx))*v : o.rh + (o.rt-o.rh)*v;
       const arc = d*Math.sin(b) + (o.camber||0)*c*u*(1-u);
-      const a = arc/r, sa = Math.sin(a), ca = Math.cos(a);
+      const a = arc/r + (o.curve||0)*v, sa = Math.sin(a), ca = Math.cos(a);
       const n = [-ca*Math.cos(b), Math.sin(b), sa*Math.cos(b)];
+      if (o.curve){      // a vane bent round from root to tip is as thick across its own line, not across the radius
+        const g = o.hubF ? o.tipF(sAx) - o.hubF(sAx) : o.rt - o.rh, t = r*o.curve, l = Math.hypot(g, t), T1 = [(sa*g + ca*t)/l, 0, (ca*g - sa*t)/l], k = n[0]*T1[0] + n[2]*T1[2], q = Math.sqrt(1 - k*k);
+        n[0] = (n[0] - k*T1[0])/q; n[1] /= q; n[2] = (n[2] - k*T1[2])/q;
+      }
       const dd = [ca*Math.sin(b), Math.cos(b), -sa*Math.sin(b)];
       const tt = o.foil ? 0.5*th*Math.max(0.12, Math.sqrt(u)*(1-u)/0.385) : 0.5*th*Math.pow(Math.sin(Math.PI*(0.06+0.88*u)), 0.6);
       const p = [r*sa, sAx, r*ca];
@@ -1115,8 +1119,8 @@ function knobGeo(sh){
   if (sh.pointer !== false){ const p = new T.BoxGeometry(R*0.16, L*0.12, R*0.8); p.translate(0, L/2 + L*0.05, R*0.42); return mergeGeos([g, p]); }
   return g;
 }
-// a spout or pouring lip: half a short tube, open on top, pointing out along its axis
-function spoutGeo(sh){ const g = new T.CylinderGeometry(sh.width/2, sh.width*0.36, sh.length, 20, 1, true, Math.PI*0.5, Math.PI); return g; }
+// a spout or pouring lip: half a short tube, open on top, wide at the rim it grows from and narrower at its lip, seen from both sides
+function spoutGeo(sh){ const g = new T.CylinderGeometry(sh.width*0.3, sh.width/2, sh.length, 20, 1, true, -Math.PI/2, Math.PI); return mergeGeos([g, turnedOver(g)]); }
 // a handle that follows a path (a C-shaped jar handle): an oval section swept along a smooth line
 function handleGeo(sh){
   const curve = new T.CatmullRomCurve3(sh.path.map(p => eLocal(radius(p[0], p[1]), p[1], (p[2] ?? 0)*D2R)), false, 'centripetal');
@@ -1128,8 +1132,8 @@ function handleGeo(sh){
   const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); return g;
 }
 
-// faces that only a reader who has gone close and turned the machine can look at: where a handle ends (it may stand on glass) and
-// the inner side of a spout. They are there while the reader inspects, so the page itself is drawn as if there were none
+// faces that only a reader who has gone close and turned the machine can look at: where a handle ends (it may
+// stand on glass). They are there while the reader inspects, so the page itself is drawn as if there were none
 const INNER = [];
 function inner(src, geo){ const m = new T.Mesh(geo, src.material); m.userData.part = src.userData.part; m.visible = false; src.parent.add(m); INNER.push([m, src]); return src; }
 function handleEnds(g){
@@ -1275,7 +1279,7 @@ function buildShape(part, sh){
       const th0 = Array.isArray(sh.thickness) ? sh.thickness[0] : sh.thickness;
       const th1 = Array.isArray(sh.thickness) ? sh.thickness[1] : sh.thickness*(sh.thicknessRatio ?? 1);
       const o = {n:sh.count, s, ch:ch0, ct:ct0, bh:sh.stagger[0]*D2R, bt:sh.stagger[1]*D2R, thh:th0, tht:th1, phase:(sh.phase || 0)*D2R,
-        camber:sh.camber || 0, sweep:sh.sweep || 0, nu:(sh.mesh || [4, 2])[0], nv:(sh.mesh || [4, 2])[1], foil:!!sh.foil};
+        camber:sh.camber || 0, sweep:sh.sweep || 0, curve:(sh.curve || 0)*D2R, nu:(sh.mesh || [4, 2])[0], nv:Math.max((sh.mesh || [4, 2])[1], sh.curve ? 14 : 0), foil:!!sh.foil};
       if (sh.follow === false){ o.rh = radius(sh.hub, s); o.rt = radius(sh.tip, s); }
       else { o.hubF = x => radius(sh.hub, x); o.tipF = x => radius(sh.tip, x); }
       return instRow(id, o, mat, sh.spool ? SPOOLS[sh.spool].group : engine, sh.spool);
@@ -1397,7 +1401,7 @@ function buildShape(part, sh){
   if (sh.type === 'charge'){ makeCharge(part, sh, N, C); return; }
   if (sh.type === 'spark'){ makeSpark(part, sh, N); return; }
   if (sh.type === 'knob'){ put(shapeGeo(Object.assign({}, sh, {shape:'custom', geo:knobGeo(sh), axis:sh.axis || 'radial'})), sh.material); return; }
-  if (sh.type === 'spout'){ const g = shapeGeo(Object.assign({}, sh, {shape:'custom', geo:spoutGeo(sh), axis:'radial'})); inner(put(g, sh.material), turnedOver(g)); return; }
+  if (sh.type === 'spout'){ put(shapeGeo(Object.assign({}, sh, {shape:'custom', geo:spoutGeo(sh), axis:'radial', anchor:'base'})), sh.material); return; }
   if (sh.type === 'handle'){ const g = handleGeo(sh); inner(put(g, sh.material), handleEnds(g)); return; }
   if (sh.type === 'coil'){
     // a helix of wire round the axis, optionally wound on a former (a cross of two flat plates, or a thin tube)

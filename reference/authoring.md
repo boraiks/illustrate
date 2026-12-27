@@ -30,7 +30,7 @@ Walls are radius tables `[[s, r], ...]` shared by blades, flows and pipes, so th
 | turbine vane | about 72 | about 0.44 | -40, -48 | 0.08 | camber 0.22, `cutWith` the casing |
 | small fan | 5 | 1.3 to 1.5 | 30, 58 | 0.1 to 0.05 | camber 0.18 |
 | desk fan, wind turbine, ceiling fan | 3 to 5 | | | | `"open": true`: spec, Blades in the open |
-| pump impeller vanes | 6 to 8 | the vane's axial width | 0 to 10 | about 0.04 of its radius | straight radial plates between two discs |
+| pump impeller vanes | 6 to 8 | the vane's axial width | 0 | about 0.04 of its radius | bent back between two discs: `curve` -80 |
 
 Rotors get a `spool`; fixed rows get `cutWith`. Rows alternate rotor and stator about one and a half chords apart. `foil: true` and a light `camber` read as real aerofoils.
 

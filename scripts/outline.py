@@ -379,9 +379,9 @@ def sample_parts(d, step_len, n_round, solid=False, sweep=False, outline=False):
                             r0, r1 = F.radius(sh["hub"], s), F.radius(sh["tip"], s)
                             nr = max(2, int((r1 - r0) / step_len))
                             for j in range(nr + 1):
-                                r = r0 + (r1 - r0) * j / nr
+                                r, ac = r0 + (r1 - r0) * j / nr, a0 + sh.get("curve", 0) * j / nr
                                 for ds in (-ch / 2, -ch / 4, 0, ch / 4, ch / 2):
-                                    q = loc(r, s + ds * math.cos(math.radians(st)), a0 + math.degrees(ds * math.sin(math.radians(st)) / max(r, 1e-6)))
+                                    q = loc(r, s + ds * math.cos(math.radians(st)), ac + math.degrees(ds * math.sin(math.radians(st)) / max(r, 1e-6)))
                                     add((q[0], q[1], q[2], pid))
             elif t == "array":
                 n, a0, a1, ph = sh["count"], sh.get("from", 0), sh.get("to", 360), sh.get("phase", 0)
@@ -529,7 +529,7 @@ def sample_parts(d, step_len, n_round, solid=False, sweep=False, outline=False):
                 for y in (sh["s"] - sh["thickness"] / 2, sh["s"] + sh["thickness"] / 2):
                     ring(sh["r"], y, pid)
             elif t in ("knob", "spout"):
-                dsh = dict(sh, shape="cylinder", radius=sh.get("radius", sh.get("width", 0) / 2), axis=sh.get("axis", "radial"))
+                dsh = dict(sh, shape="cylinder", radius=sh.get("radius", sh.get("width", 0) / 2), axis=sh.get("axis", "radial"), **({"anchor": "base"} if t == "spout" else {}))
                 for q in small(dsh, 0, pid):
                     add((q[0], q[1], q[2], pid))
             elif t == "handle":

@@ -42,6 +42,12 @@ def variant(d, name, **deco):
     return new
 
 
+def has_cord(d):
+    """does the author's own page have a power cord? Then the machine gets no second one"""
+    cord = lambda *names: any(w in ("cord", "cable", "lead", "flex") for n in names for w in str(n or "").lower().replace("-", " ").split())
+    return any(sh.get("type") == "tube" and cord(sh.get("name"), p.get("id"), p.get("name")) for p in d.get("parts") or [] for sh in p.get("shapes") or [])
+
+
 def profile_span(prof):
     rs = [p[0] for p in prof]
     ss = [p[1] for p in prof]
@@ -180,8 +186,9 @@ def apply(d, R_ext):
                     # a flat base: a bright trim round its top edge and a cable leaving the back
                     new.append({"type": "ring", "name": "%s-trim" % tag, "auto": True, "r": r2(rmax * 0.985), "s": r2(s1 - 0.12 * L), "thickness": r2(max(0.012 * rmax, 0.08 * L)), "material": "fitting-metal",
                                 **({"clip": sh["layer"]} if sh.get("layer") else {})})
-                    new.append({"type": "tube", "name": "%s-cable" % tag, "auto": True, "radius": r2(0.035 * rmax), "material": "rubber",
-                                "path": [[r2(rmax * 0.95), r2(s0 + 0.4 * L), 150], [r2(rmax * 1.2), r2(s0 + 0.3 * L), 152], [r2(rmax * 1.45), r2(s0 + 0.12 * L), 158]]})
+                    if not has_cord(d):
+                        new.append({"type": "tube", "name": "%s-cable" % tag, "auto": True, "radius": r2(0.035 * rmax), "material": "rubber",
+                                    "path": [[r2(rmax * 0.95), r2(s0 + 0.4 * L), 150], [r2(rmax * 1.2), r2(s0 + 0.3 * L), 152], [r2(rmax * 1.45), r2(s0 + 0.12 * L), 158]]})
                     added += 1
                     note("base trim and cable")
             elif t == "tube" and role in PIPE and "clamps" not in sh and isinstance(sh.get("path"), list):

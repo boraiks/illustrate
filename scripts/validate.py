@@ -369,7 +369,7 @@ def mat_ok(R, C, path, m):
 SHAPE_KEYS = {
     "revolve": ({"type", "name", "profile", "holes", "material", "materials", "faces", "outer", "layer", "segments", "spool", "whole", "vents", "windows", "inner", "swells", "curved"}, {"type", "profile"}),
     "lathe": ({"type", "name", "profile", "spline", "segments", "material", "paint", "spool"}, {"type", "profile", "material"}),
-    "blades": ({"type", "name", "at", "count", "chord", "chordStep", "taper", "thickness", "thicknessRatio", "stagger", "camber", "sweep", "mesh", "foil",
+    "blades": ({"type", "name", "at", "count", "chord", "chordStep", "taper", "thickness", "thicknessRatio", "stagger", "camber", "sweep", "curve", "mesh", "foil",
                 "hub", "tip", "follow", "phase", "spool", "cutWith", "material", "open"}, {"type", "at", "count", "chord", "thickness", "stagger", "hub", "tip", "material"}),
     "array": ({"type", "name", "count", "from", "to", "phase", "shapes", "material", "clip", "with", "spool", "merge"}, {"type", "count", "shapes", "material"}),
     "tube": ({"type", "name", "path", "radius", "segments", "sides", "material", "clip", "with", "clamps", "wound"}, {"type", "path", "radius", "material"}),
@@ -565,6 +565,8 @@ def check_shape(R, C, path, sh, pid, extents):
         else:
             num(R, path + "/thickness", th, 0.0001)
         numlist(R, path + "/stagger", sh.get("stagger"), 2, -89, 89)
+        if "curve" in sh:
+            num(R, path + "/curve", sh["curve"], -120, 120)
         if "mesh" in sh:
             numlist(R, path + "/mesh", sh["mesh"], 2, 1, 16)
         if "spool" in sh and "cutWith" in sh:
@@ -4890,6 +4892,7 @@ def _validate(d):
     if not any(e.startswith(("parts/", "flows/", "steps/", "walls/", "materials/")) for e in R.errors):
         hidden_flows(R, d)
         held_tool(R, d)
+        DR.powered(R, d)
     if R.errors:
         return R, None
     if "axes" in d:
