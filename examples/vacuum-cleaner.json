@@ -27,6 +27,7 @@
     {"type": "revolve", "name": "cuff", "whole": true, "profile": [[0.8, -1.5, 1], [1.2, -1.5, 1], [1.5, 0.2], [1.5, 1.5], [0.8, 1.5]], "material": "plastic-black"}]},
   {"id": "case", "name": "Case", "shapes": [
     {"type": "revolve", "name": "skin", "layer": "case", "outer": true, "material": "plastic-blue", "profile": [[1.4, 0.2, 0], [1.79, 0.29, 1], [2.36, 0.45, 1], [2.9, 0.75, 1], [3.39, 1.24, 1], [3.86, 1.86, 1], [4.25, 2.6, 1], [4.52, 3.43, 1], [4.71, 4.37, 1], [4.85, 5.4, 1], [4.94, 6.53, 1], [4.98, 7.74, 1], [5, 9, 1], [5.01, 10.31, 1], [4.99, 11.67, 1], [4.95, 13, 1], [4.89, 14.33, 1], [4.81, 15.64, 1], [4.7, 16.8, 1], [4.56, 17.77, 1], [4.39, 18.6, 1], [4.2, 19.3, 1], [3.96, 19.87, 1], [3.69, 20.31, 1], [3.5, 20.6, 0], [3.22, 20.41, 0], [3.4, 20.13, 1], [3.66, 19.72, 1], [3.88, 19.19, 1], [4.06, 18.52, 1], [4.22, 17.71, 1], [4.36, 16.76, 1], [4.47, 15.61, 1], [4.55, 14.31, 1], [4.61, 12.99, 1], [4.65, 11.66, 1], [4.67, 10.31, 1], [4.66, 9, 1], [4.64, 7.75, 1], [4.6, 6.55, 1], [4.51, 5.44, 1], [4.37, 4.43, 1], [4.19, 3.52, 1], [3.94, 2.73, 1], [3.57, 2.04, 1], [3.13, 1.46, 1], [2.69, 1.02, 1], [2.23, 0.76, 1], [1.7, 0.62, 1], [1.4, 0.53, 0]], "vents": {"phi": [50, 78], "s": [18, 19.6], "count": 3}},
+    {"type": "revolve", "name": "eyeWall", "layer": "case", "profile": [[4.72, 12.3], [2.1, 12.3], [1.8, 12.05], [1.65, 12.12], [1.95, 12.5], [4.72, 12.5]], "material": "plastic-black"},
     {"type": "revolve", "name": "bumper", "layer": "case", "outer": true, "material": "rubber", "profile": [[4.95, 9.7], [5.3, 9.8, 1], [5.3, 10.5, 1], [4.95, 10.6]]},
     {"type": "handle", "name": "carry", "path": [[4.8, 5.4, -90], [6.3, 6.6, -90], [6.5, 9, -90], [6.3, 11.6, -90], [4.8, 12.8, -90]], "width": 1.2, "depth": 0.6, "material": "plastic-black"},
     {"type": "cylinder", "name": "button", "at": [4.9, 16, -90], "radius": 0.85, "length": 0.8, "axis": "radial", "material": "plastic-white"}]},
@@ -66,7 +67,7 @@
     {"type": "revolve", "name": "foam", "layer": "core", "profile": [[0, 10.95], [3.6, 10.95], [3.6, 11.6], [0, 11.6]], "material": "plastic-yellow"}]},
   {"id": "fan", "name": "Fan", "shapes": [
     {"type": "lathe", "name": "disc", "profile": [[0.3, 12.7], [0.8, 12.9], [1, 14], [3.9, 14.15], [3.9, 14.3], [0.3, 14.35]], "spool": "rotor", "material": "polished"},
-    {"type": "blades", "name": "vanes", "at": 13.45, "count": 10, "chord": [1.5, 1.15], "stagger": [4, 14], "thickness": [0.16, 0.14], "hub": 0.8, "tip": 3.85, "spool": "rotor", "material": "brass"}]},
+    {"type": "blades", "name": "vanes", "at": 13.45, "count": 10, "chord": [1.5, 1.15], "stagger": [0, 0], "curve": -65, "thickness": [0.16, 0.14], "hub": 0.8, "tip": 3.85, "spool": "rotor", "material": "brass"}]},
   {"id": "motor", "name": "Motor", "shapes": [
     {"type": "lathe", "name": "shaft", "profile": [[0.3, 12.6], [0.3, 19]], "spool": "rotor", "material": "shaft-light"},
     {"type": "revolve", "name": "can", "layer": "core", "profile": [[0.35, 14.8], [2.1, 14.8, 1], [2.35, 15.1, 1], [2.35, 18.6, 1], [1.9, 19.2, 1], [0, 19.3], [0, 19.05], [1.8, 18.95], [2.1, 18.5], [2.1, 15.2], [0.35, 15.1]], "material": "metal-brushed"},
@@ -104,7 +105,7 @@
   {"part": "cord", "name": "Power cord"},
   {"part": "case", "shape": "button", "name": "Switch"}],
 "steps": [
-  {"name": "Spin", "caption": "Electricity turns the motor, and on the motor's shaft sits a fan.", "zone": ["motor", "fan"], "mark": "turn", "lens": {"caption": "The motor turns the fan"}},
+  {"name": "Spin", "caption": "Electricity turns the motor, and on the motor's shaft sits a fan.", "zone": ["motor", "fan"], "mark": "turn", "lens": {"caption": "The motor turns the fan", "hide": ["wheels", "cord"], "recipe": "section", "from": "side", "zoom": 0.6}},
   {"name": "Throw", "caption": "The fan flings the air inside outward and back, which leaves an emptier space in front of it.", "zone": ["fan"], "flows": [{"flow": "clean", "from": 10, "to": 17}], "mark": "turn", "lens": {"caption": "The fan flinging air outward", "eye": [16.553, -1, -25.02], "at": [0, 13.7, 0], "fov": 27, "spot": [3.28, 13.6, -52.43], "show": [{"use": "fan"}, {"use": "shaft"}, {"use": "can", "section": true}], "marks": [{"type": "flow", "kind": "cold", "points": [[1.612, 10.4, -29.74], [2.263, 12.6, -45], [4, 13.5, -53.13], [5.964, 14.2, -55.24]], "dots": 3, "arrow": true, "rate": "flow"}, {"type": "flow", "kind": "cold", "points": [[1.612, 10.4, 29.74], [2.193, 12.6, 43.15], [3.97, 13.5, 40.91], [5.967, 14.2, 39.56]], "dots": 3, "arrow": true, "rate": "flow", "delay": 0.5}]}},
   {"name": "Rush", "caption": "The air of the room pushes in to fill that space, and sweeps dust and crumbs along.", "zone": ["head", "wand", "hose"], "flows": [{"flow": "room"}, {"flow": "dusty"}], "mark": "in", "lens": {"caption": "The mouth above the floor", "look": ["head"]}},
   {"name": "Catch", "caption": "In the bag the dust stays behind, while the air slips out through tiny holes in the paper.", "zone": ["bag", "dust"], "flows": [{"flow": "room"}, {"flow": "dusty"}, {"flow": "clean", "from": 3, "to": 12}], "mark": "in", "lens": {"caption": "The dust in its bag", "hide": ["wheels"]}},

@@ -69,7 +69,22 @@
     },
     {"type": "array", "name": "coils", "count": 12, "material": "copper", "shapes": [{"shape": "box", "size": [0.28, 2.6, 0.22], "at": [0.7, 5.6]}]},
     {"type": "ring", "name": "coil-end-1", "r": 0.7, "s": 4.35, "thickness": 0.11, "material": "copper"},
-    {"type": "ring", "name": "coil-end-2", "r": 0.7, "s": 6.85, "thickness": 0.11, "material": "copper"}
+    {"type": "ring", "name": "coil-end-2", "r": 0.7, "s": 6.85, "thickness": 0.11, "material": "copper"},
+    {"type": "revolve", "name": "frontBearing", "profile": [[0.25, 2.45], [0.42, 2.45], [0.42, 2.95], [0.25, 2.95]], "whole": true, "material": "brass"},
+    {
+     "type": "revolve",
+     "name": "backBearing",
+     "profile": [[0.25, 7.85], [0.82, 7.85], [0.82, 8.05], [0.45, 8.3], [0.25, 8.3]],
+     "whole": true,
+     "material": "brass"
+    },
+    {
+     "type": "tube",
+     "name": "cable",
+     "path": [[0.9, 7.35, 80], [2.4, 7.35, 80], [3.6, 7.4, 80], [4.4, 7.6, 80], [4.9, 8.3, 81]],
+     "radius": 0.09,
+     "material": "rubber"
+    }
    ]
   },
   {
@@ -169,11 +184,7 @@
   }
  ],
  "labels": [
-  {
-   "part": "rotor",
-   "text": "Its twisted blades push the air back through the duct.",
-   "anchors": [[2.6, 2.75, -40], [2.2, 2.75, -60], [1.8, 2.75, -20]]
-  },
+  {"part": "rotor", "text": "Its twisted blades push the air back through the duct.", "anchors": [[2.6, 2.75, -40], [2.2, 2.75, -60], [1.8, 2.75, -20]]},
   {"part": "duct", "text": "A smooth ring that guides the air and keeps it off the blade tips.", "anchors": [[3.9, 5.0, -50], [3.8, 7.0, -40]]},
   {"part": "motor", "text": "Electric coils inside turn the shaft.", "anchors": [[0.7, 5.6, -20], [1.1, 8.5, -40]]},
   {"part": "vanes", "text": "They turn the swirling air so it streams straight out.", "anchors": [[2.4, 6.2, -35], [2.8, 6.2, -55]]}
@@ -227,7 +238,7 @@
    "flows": [{"flow": "air", "from": 8, "to": 16}],
    "marks": [{"type": "push", "from": [0, 0.6, 0], "to": [0, -1.0, 0]}],
    "mark": "out",
-   "lens": {"caption": "Fast air leaving the duct"}
+   "lens": {"caption": "Fast air leaving the duct", "recipe": "whole", "from": "back-quarter"}
   }
  ],
  "lens": {"opening": {"step": 1, "caption": "The motor, close up"}, "off": {"step": 1, "caption": "The motor, switched off"}},

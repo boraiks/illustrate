@@ -38,12 +38,14 @@
     },
     {"type": "cylinder", "name": "plug", "at": [0, 0.8, 0], "anchor": "base", "radius": 0.9, "length": 0.55, "sides": 24, "material": "plastic-white"},
     {
-     "type": "array",
-     "name": "pins",
-     "count": 3,
-     "from": 0,
-     "material": "fitting-brass",
-     "shapes": [{"shape": "cylinder", "at": [0.45, 1.35, 0], "radius": 0.12, "length": 0.5, "anchor": "base"}]
+     "type": "cylinder",
+     "name": "pin",
+     "at": [0, 1.35, 0],
+     "anchor": "base",
+     "radius": 0.14,
+     "length": 0.55,
+     "sides": 16,
+     "material": "fitting-brass"
     },
     {
      "type": "array",
@@ -52,6 +54,20 @@
      "material": "rubber",
      "shapes": [{"shape": "cone", "at": [4.8, -0.2, 0], "radius": [0.45, 0.6], "length": 0.4}],
      "with": "shell"
+    },
+    {
+     "type": "revolve",
+     "name": "pinRing",
+     "whole": true,
+     "profile": [[0.45, 1.3], [0.58, 1.3], [0.58, 1.75], [0.45, 1.75]],
+     "material": "fitting-brass"
+    },
+    {
+     "type": "tube",
+     "name": "cord",
+     "path": [[5.9, 0.42, -128], [6.6, 0.4, -130], [7.2, 0.25, -130], [7.7, 0.18, -126]],
+     "radius": 0.22,
+     "material": "rubber"
     }
    ]
   },
@@ -72,6 +88,13 @@
      "outer": true,
      "layer": "shell"
     },
+    {
+     "type": "revolve",
+     "name": "socket",
+     "profile": [[0.98, 1.3], [1.3, 1.3], [1.3, 2.2], [0, 2.2], [0, 2.0], [0.98, 2.0]],
+     "material": "plastic-white",
+     "layer": "shell"
+    },
     {"type": "spout", "at": [4.7, 21.2, -90], "length": 1.6, "width": 2.2, "tilt": 25, "material": "plastic-black"}
    ]
   },
@@ -81,9 +104,40 @@
    "shapes": [
     {
      "type": "handle",
-     "path": [[4.8, 20.6, 90], [7.6, 20.0, 90], [8.5, 17.5, 90], [8.5, 9.0, 90], [8.0, 6.0, 90], [6.2, 4.6, 90]],
+     "path": [[4.8, 20.6, 90], [7.6, 20.0, 90], [8.5, 17.5, 90], [8.6, 9.0, 90], [8.55, 6.5, 90], [8.45, 4.8, 90]],
      "width": 1.2,
      "depth": 0.9,
+     "material": "plastic-black"
+    },
+    {
+     "type": "plate",
+     "name": "box",
+     "phi": 90,
+     "outline": [
+      [3.35, 5.85],
+      [3.35, 8.45],
+      [3.9, 8.75],
+      [5.25, 8.75],
+      [5.25, 7.8],
+      [5.07, 7.8],
+      [5.07, 8.55],
+      [3.98, 8.55],
+      [3.53, 8.33],
+      [3.53, 6.05],
+      [5.07, 6.05],
+      [5.07, 6.2],
+      [5.25, 6.2],
+      [5.25, 5.75]
+     ],
+     "thickness": 1.5,
+     "material": "plastic-black"
+    },
+    {
+     "type": "plate",
+     "name": "boxBack",
+     "phi": 96,
+     "outline": [[3.35, 5.85], [3.35, 8.45], [3.9, 8.75], [5.25, 8.75], [5.25, 5.75]],
+     "thickness": 0.12,
      "material": "plastic-black"
     }
    ]
@@ -91,8 +145,18 @@
   {
    "id": "switch",
    "name": "Switch",
-   "shapes": [{"type": "box", "at": [7.2, 5.2, 90], "size": [0.9, 0.8, 0.6], "tilt": -30, "material": "plastic-red"}],
-   "move": {"by": "drive", "turn": 28, "axis": "round", "pivot": [7.2, 5.2, 90]}
+   "shapes": [
+    {
+     "type": "plate",
+     "name": "rocker",
+     "phi": 90,
+     "outline": [[5.06, 6.38], [5.13, 6.85], [4.05, 7.02], [4.08, 7.22], [5.16, 7.05], [5.24, 7.52], [5.59, 7.51], [5.4, 6.28]],
+     "thickness": 0.8,
+     "bevel": 0.05,
+     "material": "plastic-red"
+    }
+   ],
+   "move": {"by": "drive", "turn": -18, "axis": "round", "pivot": [6.98, 4.95, 90]}
   },
   {
    "id": "lid",
@@ -111,9 +175,17 @@
    "id": "element",
    "name": "Heating element",
    "shapes": [
-    {"type": "revolve", "name": "jugFloor", "profile": [[0, 3.0, 0], [5.65, 3.0, 0], [5.65, 3.3, 0], [0, 3.3, 0]], "material": "steel", "layer": "core"},
+    {
+     "type": "revolve",
+     "name": "jugFloor",
+     "profile": [[0, 3.0, 0], [5.65, 3.0, 0], [5.65, 3.3, 0], [0, 3.3, 0]],
+     "material": "steel",
+     "layer": "core"
+    },
     {"type": "ring", "r": 3.6, "s": 2.75, "thickness": 0.35, "material": "hot-wire"},
-    {"type": "ring", "r": 2.2, "s": 2.75, "thickness": 0.3, "material": "hot-wire"}
+    {"type": "ring", "r": 2.2, "s": 2.75, "thickness": 0.3, "material": "hot-wire"},
+    {"type": "tube", "name": "leadIn", "path": [[1.1, 2.15, -35], [1.5, 2.45, -35], [2.2, 2.7, -35]], "radius": 0.13, "material": "polished"},
+    {"type": "tube", "name": "leadOut", "path": [[1.1, 2.15, 145], [2.2, 2.35, 145], [3.6, 2.7, 145]], "radius": 0.13, "material": "polished"}
    ]
   },
   {
@@ -141,7 +213,7 @@
    "shapes": [
     {
      "type": "tube",
-     "path": [[4.1, 21.0, 80], [4.25, 20, 80], [4.8, 14, 80], [5.05, 8, 80], [5.2, 4.4, 80], [6.2, 3.4, 88]],
+     "path": [[4.1, 21.0, 80], [4.25, 20, 80], [4.8, 14, 80], [5.05, 8, 80], [5.15, 5.2, 82], [5.6, 4.3, 88], [6.15, 4.15, 90]],
      "radius": 0.3,
      "material": "plastic-white"
     }
@@ -150,17 +222,40 @@
   {
    "id": "disc",
    "name": "Bimetal disc",
-   "shapes": [{"type": "cylinder", "at": [6.45, 3.4, 90], "radius": 0.7, "length": 0.15, "axis": "radial", "material": "polished"}],
-   "move": {"by": "snap", "shift": [0.3, 0]}
+   "shapes": [{"type": "cylinder", "at": [6.45, 4.15, 90], "radius": 0.55, "length": 0.15, "axis": "radial", "material": "polished"}],
+   "move": {"by": "snap", "shift": [0.28, 0]}
   }
  ],
  "flows": [
-  {"id": "power", "kind": "electric", "rate": "power", "path": [[0.6, 0.9, -28], [0.9, 1.6, -28], [2.4, 2.3, -28], [3.6, 2.6, -28]]},
+  {
+   "id": "power",
+   "kind": "electric",
+   "rate": "power",
+   "path": [
+    [7.7, 0.18, -126],
+    [7.2, 0.25, -130],
+    [6.6, 0.4, -130],
+    [5.9, 0.42, -128],
+    [1.2, 0.5, -128],
+    [0.4, 0.7, -128],
+    [0.1, 1.2, -128],
+    [0.1, 1.75, 52],
+    [0.6, 2.1, 90],
+    [1.6, 2.2, 90],
+    [5.0, 2.2, 90],
+    [6.6, 3.8, 90],
+    [6.98, 4.6, 90],
+    [7.3, 3.9, 90],
+    [5.2, 2.4, 85],
+    [3.6, 2.75, 80],
+    [2.2, 2.75, 0]
+   ]
+  },
   {
    "id": "steam",
    "kind": "hot",
    "rate": "boil",
-   "path": [[4.1, 21.0, 80], [4.25, 20, 80], [4.8, 14, 80], [5.05, 8, 80], [5.2, 4.4, 80], [6.2, 3.4, 88]]
+   "path": [[4.1, 21.0, 80], [4.25, 20, 80], [4.8, 14, 80], [5.05, 8, 80], [5.15, 5.2, 82], [5.6, 4.3, 88], [6.3, 4.15, 90]]
   }
  ],
  "labels": [
@@ -188,7 +283,7 @@
    "caption": "Pressing the switch lets electricity flow up from the base into the kettle.",
    "zone": ["switch", "base"],
    "flows": [{"flow": "power"}],
-   "lens": {"caption": "The plug in the base", "look": ["plug"]},
+   "lens": {"caption": "The plug in the base", "look": ["plug"], "hide": ["element"]},
    "hold": {"drive": 1, "heat": 0.15}
   },
   {
@@ -225,7 +320,14 @@
    "name": "Click",
    "caption": "Heated by the steam, the disc snaps outward and flips the switch off.",
    "zone": ["disc", "switch"],
-   "lens": {"caption": "The disc that clicks off"},
+   "lens": {
+    "eye": [13, 6.2, 46],
+    "at": [7.0, 4.45, 90],
+    "fov": 15,
+    "spot": [6.45, 4.4, 88],
+    "caption": "The disc tips the switch",
+    "show": [{"use": "disc"}, {"use": "rocker"}, {"use": "box"}, {"use": "boxBack"}, {"use": "pipe"}]
+   },
    "hold": {"heat": 1, "steam": 1}
   }
  ],
@@ -328,7 +430,7 @@
  "facts": [
   {
    "part": "disc",
-   "text": "The first kettle to switch itself off used a steam pipe and a bending strip, like this one.",
+   "text": "The first kettle to switch itself off used a steam pipe and a bending strip of two metals.",
    "bookPicture": {
     "height": 112,
     "turn": -20,

@@ -121,6 +121,8 @@
      "material": "metal-brushed",
      "layer": "core"
     },
+    {"type": "revolve", "name": "frontBearing", "profile": [[0.15, 2.5], [0.34, 2.5], [0.34, 3.0], [0.15, 3.0]], "whole": true, "material": "brass"},
+    {"type": "revolve", "name": "backBearing", "profile": [[0.15, 6.3], [0.34, 6.3], [0.34, 6.9], [0.15, 6.9]], "whole": true, "material": "brass"},
     {"type": "lathe", "name": "motorShaft", "profile": [[0.15, 1.2], [0.15, 6.6]], "segments": [32, 1], "material": "shaft-light", "spool": "fan"},
     {
      "type": "lathe",
