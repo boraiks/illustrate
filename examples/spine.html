@@ -2678,10 +2678,10 @@ function carriedBy(L0, L1, P){
 // works those places out: when they are first needed, or in a free moment after the page has opened
 const LATER = [];
 function idly(){ const f = LATER.shift(); if (!f) return; f(); setTimeout(idly, 12); }
-function morphs(g, rest, keys, find, name, after){
-  let goals = null; const v = {}, ready = () => { if (!goals) goals = find(); return goals; }; LATER.push(ready); if (LATER.length === 1) setTimeout(idly, 60);
-  const put = (at, k) => { const goals = ready(), q = g.attributes[at]; if (!q || !rest[k]) return; const a = q.array, A = rest[k], n = a.length; a.set(A); keys.forEach(m => { const w = v[m], B = w && goals[m] ? goals[m][k] : null; if (!B || B === A) return; for (let i=0;i<n;i++) a[i] += (B[i] - A[i])*w; }); q.needsUpdate = true; };
-  let stale = false; keys.forEach((n, i) => { v[n] = 0; SWELLS.push({by:n, name, now:() => v[n], set(x){ x = clamp(x, 0, 1); if (Math.abs(x - v[n]) >= 2e-3 || x !== v[n] && (x === 0 || x === 1)){ v[n] = x; stale = true; } if (!stale || i < keys.length - 1) return; stale = false; put('position', 'pos'); put('normal', 'nor'); if (after) after(v); }}); });      // (all its quantities are set one after another: it is worked out once, after the last)
+function morphs(g, rest, keys, find, name, after, wave){
+  let goals = null; const v = {}, ready = () => { if (!goals){ goals = find(); if (wave) wave.feet(rest); } return goals; }; LATER.push(ready); if (LATER.length === 1) setTimeout(idly, 60);
+  const put = (at, k) => { const goals = ready(), q = g.attributes[at]; if (!q || !rest[k]) return; const a = q.array, A = rest[k], n = a.length; a.set(A); keys.forEach(m => { const w = v[m], B = w && goals[m] ? goals[m][k] : null; if (!B || B === A) return; for (let i=0;i<n;i++) a[i] += (B[i] - A[i])*w; }); if (wave && k === 'pos'){ if (g.attributes.still){ g.attributes.still.array.set(a); g.attributes.still.needsUpdate = true; } wave.press(g, rest, keys.map(m => v[m] || 0).join()); } q.needsUpdate = true; };
+  let stale = false; const more = wave ? wave.goes : [], last = keys.length + more.length - 1; keys.concat(more).forEach((n, i) => { const k = i < keys.length ? n : ' wave' + i; v[k] = 0; SWELLS.push({by:n, name, now:() => v[k], set(x){ x = clamp(x, 0, 1); if (Math.abs(x - v[k]) >= 2e-3 || x !== v[k] && (x === 0 || x === 1)){ v[k] = x; stale = true; } if (!stale || i < last) return; stale = false; if (wave) wave.stand(); put('normal', 'nor'); put('position', 'pos'); if (after) after(v); }}); });      // (all its quantities are set one after another: it is worked out once, after the last)
 }
 // the flat ends of a body's limbs, ring in ring: the coat inside, the wall, the coat outside
 const RIM = 26;
@@ -2692,6 +2692,62 @@ function rimsOf(F, coats){
   return bands.map(B => new Float32Array(B));
 }
 const rimIndex = n => { const I = []; for (let r=0;r<n/(2*RIM + 2);r++) for (let i=0;i<RIM;i++){ const a = r*(2*RIM + 2) + 2*i; I.push(a, a+1, a+2, a+1, a+3, a+2); } return I; };
+/* A squeeze that runs along a line through a body (`wave`): as its quantity goes from 0 to 1 a tight ring goes from one end of the line to the
+   other; it is not there at either end. Where it is, the way through grows narrower, and the wall round it moves in by as much flesh as it
+   has. body.py, Wave, is the twin. `feet`: for the points of a piece, the nearest place of the line; `press` moves them */
+const WAVE_AT = 64, ringOfWave = x => { const y = Math.max(0, 1 - x*x); return y*y; };
+class Wave {
+  constructor(w, B){
+    const F0 = B.F[''], c = pathCurve({path:w.path}), N = WAVE_AT, C = this.C0 = Array.from({length:N + 1}, (_, i) => c.getPoint(i/N)), room = f => (q, i, L) => this.roomAt(f, q, L[Math.max(0, i - 1)], L[Math.min(L.length - 1, i + 1)]), flat = L => new Float32Array(L.flatMap(q => q.toArray()));
+    this.w = w; this.by = w.by; this.goes = [w.by].concat(w.strength || []); this.keys = B.by; const to = carriedBy(F0.limbs, Object.fromEntries(B.by.map(q => [q, B.F[q].limbs])), flat(C)); this.R0 = C.map(room(F0)); this.to = Object.fromEntries(B.by.map(q => { const L = C.map((_, i) => V3(to[q][3*i], to[q][3*i+1], to[q][3*i+2])); return [q, [L, L.map(room(B.F[q]))]]; }));
+    this.S = [0]; for (let i=1;i<=N;i++) this.S.push(this.S[i-1] + C[i].distanceTo(C[i-1])); this.long = this.S[N] || 1e-6; this.C = C.map(q => q.clone()); this.R = this.R0.map(q => q.slice()); this.most = Array.isArray(w.squeeze) ? w.squeeze : [w.squeeze, w.squeeze]; this.on = [0, 0, 0];
+    this.A = []; this.stand(true);
+  }
+  // across the line, and as near to the reader as it can be: [side, deep]
+  axes(a, b){ const t = b.clone().sub(a).normalize(), o = Math.abs(t.z) < 0.95 ? V3(0, 0, 1) : V3(1, 0, 0); o.addScaledVector(t, -o.dot(t)).normalize(); return [t.cross(o), o]; }
+  // how far the hollow reaches from a place of the line: to either side, to the front and to the back (into another way that opens there no further than twice the least)
+  roomAt(f, q, a, b){
+    const inn = f.hollows.length ? (x, y, z) => f.allHollows(x, y, z, true) : (x, y, z) => f.out(x, y, z), [u, o] = this.axes(a, b), least = Math.max(1e-6, -inn(q.x, q.y, q.z)); if (least <= 1e-6) return [least, least, least, least];
+    return [[u, 1], [u, -1], [o, 1], [o, -1]].map(([d, s]) => { let r = least; for (let i=0;i<24;i++){ const v = inn(q.x + d.x*s*r, q.y + d.y*s*r, q.z + d.z*s*r); if (v > -4e-3*least) break; r = Math.min(2*least, r - v); } return r; });
+  }
+  // the room at a share f of stretch k, in the way that (x, y, z) goes from the line
+  wide(k, f, x, y, z){ const [u, o] = this.A[k], P = this.R[k], Q = this.R[k+1], c = x*u.x + y*u.y + z*u.z, s = x*o.x + y*o.y + z*o.z, l = Math.sqrt(c*c + s*s) || 1e-6, i = c < 0 ? 1 : 0, j = s < 0 ? 3 : 2, a = c/l/(P[i] + (Q[i] - P[i])*f), b = s/l/(P[j] + (Q[j] - P[j])*f); return 1/(Math.sqrt(a*a + b*b) || 1e-6); }
+  // where the line and the squeeze are now
+  stand(first){
+    const V = first ? [0, 0, ...this.keys.map(() => 0)] : [this.by, this.w.strength || null, ...this.keys].map(q => q === null ? 1 : clamp(qInput(q), 0, 1)), key = V.join(); if (key === this.key) return; this.key = key; const [v, much, ...K] = V;
+    this.C.forEach((c, i) => { c.copy(this.C0[i]); for (let j=0;j<4;j++) this.R[i][j] = this.R0[i][j]; this.keys.forEach((q, k) => { const [L, R] = this.to[q]; c.x += (L[i].x - this.C0[i].x)*K[k]; c.y += (L[i].y - this.C0[i].y)*K[k]; c.z += (L[i].z - this.C0[i].z)*K[k]; for (let j=0;j<4;j++) this.R[i][j] += (R[i][j] - this.R0[i][j])*K[k]; }); });
+    for (let i=0;i<WAVE_AT;i++) this.A[i] = this.axes(this.C[i], this.C[i+1]);
+    const on = v > 0 && v < 1 ? much*smooth(clamp(v/0.1, 0, 1))*smooth(clamp((1 - v)/0.1, 0, 1)) : 0; this.on = [v*this.long, on*(this.most[0] + (this.most[1] - this.most[0])*v), on*(this.w.bulge || 0)];
+  }
+  tight(s){ const x = (s - this.on[0])/this.w.wide; return this.on[1]*ringOfWave(x) - this.on[2]*ringOfWave(x - 1.4); }
+  foot(x, y, z, C, from = 0, to = WAVE_AT){ let best = 1e18, at = from; for (let i=from;i<to;i++){ const a = C[i], b = C[i+1], vx = b.x - a.x, vy = b.y - a.y, vz = b.z - a.z, qx = x - a.x, qy = y - a.y, qz = z - a.z, f = clamp((qx*vx + qy*vy + qz*vz)/((vx*vx + vy*vy + vz*vz) || 1e-12), 0, 1), d = (qx - vx*f)**2 + (qy - vy*f)**2 + (qz - vz*f)**2; if (d < best){ best = d; at = i + f; } } return at; }
+  // what lies loose in the way may move along it as it swells: its nearest places are looked for where it is now
+  near(rest, P, own){ const key = own + ';' + String(this.key).split(',').slice(2); if (rest.at === key) return rest.now; rest.at = key; const C = this.C, n = P.length/3, A = rest.now = rest.now || new Float32Array(n), few = []; for (let k=0;k<=WAVE_AT;k+=4) few.push(C[k]);
+    for (let i=0;i<n;i++){ const x = P[3*i], y = P[3*i+1], z = P[3*i+2], k = 4*Math.floor(this.foot(x, y, z, few, 0, few.length - 1)); A[i] = this.foot(x, y, z, C, Math.max(0, k - 4), Math.min(WAVE_AT, k + 8)); } return A; }
+  feet(rest){ if (rest.feet || this.loose) return; const P = rest.pos, n = P.length/3, A = rest.feet = new Float32Array(n); for (let i=0;i<n;i++) A[i] = this.foot(P[3*i], P[3*i+1], P[3*i+2], this.C0); }
+  // how far out a point goes that was r from the line, at so far along it
+  out(r, s, R){ const q = this.tight(s); return r <= R ? r*(1 - q) : Math.sqrt(Math.max((0.15*r)**2, r*r - R*R*(1 - (1 - q)*(1 - q)))); }
+  press(g, rest, own){
+    if (this.on[1] < 1e-4 && this.on[2] < 1e-4) return; const P = g.attributes.position.array, N = rest.nor && g.attributes.normal ? g.attributes.normal.array : null, A = this.loose ? this.near(rest, P, own) : rest.feet, h = 0.05*this.w.wide, lo = this.on[0] - this.w.wide, hi = this.on[0] + 2.4*this.w.wide;
+    for (let i=0;i<A.length;i++){ const k = Math.min(WAVE_AT - 1, Math.floor(A[i])), f = A[i] - k, s = this.S[k] + (this.S[k+1] - this.S[k])*f; if (s < lo || s > hi) continue;
+      const a = this.C[k], b = this.C[k+1], cx = a.x + (b.x - a.x)*f, cy = a.y + (b.y - a.y)*f, cz = a.z + (b.z - a.z)*f, j = 3*i, x = P[j] - cx, y = P[j+1] - cy, z = P[j+2] - cz, r = Math.sqrt(x*x + y*y + z*z); if (r < 1e-6) continue; const R = this.wide(k, f, x, y, z), m = this.out(r, s, R)/r, U = rest.flat, off = U ? (m - 1)*(x*U[j] + y*U[j+1] + z*U[j+2]) : 0; P[j] = cx + x*m; P[j+1] = cy + y*m; P[j+2] = cz + z*m; if (off){ P[j] -= off*U[j]; P[j+1] -= off*U[j+1]; P[j+2] -= off*U[j+2]; }
+      if (N){ const l = this.S[k+1] - this.S[k] || 1, lean = (this.out(r, s + h, R) - this.out(r, s - h, R))/(2*h)*(N[j]*x + N[j+1]*y + N[j+2]*z)/r; N[j] -= (b.x - a.x)/l*lean; N[j+1] -= (b.y - a.y)/l*lean; N[j+2] -= (b.z - a.z)/l*lean; const q = Math.sqrt(N[j]**2 + N[j+1]**2 + N[j+2]**2) || 1; N[j] /= q; N[j+1] /= q; N[j+2] /= q; } }
+    if (N) g.attributes.normal.needsUpdate = true;
+  }
+  // the same for one place: p at rest, now where the swelling alone has brought it
+  place(p, now){ this.stand(); const at = this.loose ? this.foot(now.x, now.y, now.z, this.C) : this.foot(p.x, p.y, p.z, this.C0), k = Math.min(WAVE_AT - 1, Math.floor(at)), f = at - k, c = this.C[k].clone().lerp(this.C[k+1], f), d = now.clone().sub(c), r = d.length(); return r < 1e-6 ? now : c.addScaledVector(d, this.out(r, this.S[k] + (this.S[k+1] - this.S[k])*f, this.wide(k, f, d.x, d.y, d.z))/r); }
+}
+const waveOf = (sh, B, host) => typeof sh.wave === 'string' ? Object.assign(Object.create(bodyOf(sh.wave).wave), {loose:true, on:[0, 0, 0], key:null}) : sh.wave ? new Wave(sh.wave, B) : host ? host.wave : null;
+/* Fibres that are seen to run one way over the outside of a body: fine lines traced over it along its limbs, round them, or slantwise */
+function fibresOn(B, way){
+  const F = B.F[''], G = GRAIN_UNIT(), P = B.sides[0].attributes.position.array, I = B.sides[0].index.array, used = new Set(), out = [], cell = 0.19*G, key = p => Math.floor(p.x/cell) + ',' + Math.floor(p.y/cell) + ',' + Math.floor(p.z/cell), e = 0.01*F.size, n = V3(), t = V3(), step = 0.3*G, p = V3(), a = way === 'along' ? 0 : way === 'round' ? 90*D2R : 48*D2R;
+  const look = () => { const v = F.out(p.x, p.y, p.z); n.set(F.out(p.x + e, p.y, p.z) - v, F.out(p.x, p.y + e, p.z) - v, F.out(p.x, p.y, p.z + e) - v).normalize(); let top = 0; t.set(0, 0, 0); F.limbs.forEach(l => { if (l.below(p.x, p.y, p.z) > l.top) return; const d = l.at(p.x, p.y, p.z), w = 1/(d*d + 0.02*l.top*l.top)**1.5, q = l.C[l.k].t; const s = top && t.dot(q) < 0 ? -1 : 1; top = 1; t.addScaledVector(q, s*w); }); t.addScaledVector(n, -t.dot(n)); if (t.lengthSq() < 1e-12) return null; t.normalize(); if (a) t.applyAxisAngle(n, a); return v; };
+  const free = () => (!F.host || F.host.out(p.x, p.y, p.z) > 0) && F.allHollows(p.x, p.y, p.z, true) > 0 && (!F.limbs.some(l => l.flat.length) || F.kept(p.x, p.y, p.z) > 0);
+  const m = Math.min(6000, I.length); for (let i=0;i<m && out.length<900;i++){ const k = 3*I[Math.floor(hash1(i + 1)*I.length)]; p.set(P[k], P[k+1], P[k+2]); if (used.has(key(p)) || !free()) continue; const start = p.clone(), mine = new Set([key(p)]), long = (3 + 5*hash1(i*7 + 3))*G/step/2, L = [];
+    for (const sg of [1, -1]){ p.copy(start); const H = []; let was = null; for (let j=0;j<long;j++){ const v = look(); if (v === null) break; if (was && was.dot(t) < 0) t.negate(); was = was || V3(); was.copy(t); p.addScaledVector(n, -v); H.push(p.clone().addScaledVector(n, 0.012*G)); p.addScaledVector(t, sg*step); const c = key(p); if (used.has(c) || !free()) break; mine.add(c); } if (sg > 0) L.push(...H.reverse()); else L.push(...H.slice(1)); }
+    mine.forEach(c => used.add(c)); if (L.length > 3) out.push([L, [0.024*G, 0.014*G]]); }
+  const g = flatGeo(tubesOf(out, 3)), wide = g.attributes.uv; for (let i=0;i<wide.count;i++) wide.setX(i, 0.018*G); return g;
+}
 const BODIES = {}, BODY_OF = {}, HOLLOW_OF = {};
 DATA.parts.forEach(p => (p.shapes || []).forEach(sh => { if (sh.type === 'body'){ BODY_OF[sh.name] = sh; (sh.hollows || []).forEach(h => { HOLLOW_OF[h.name] = sh.name; }); } }));
 function bodyOf(name){
@@ -2699,6 +2755,7 @@ function bodyOf(name){
   const sh = BODY_OF[name], host = sh.over ? bodyOf(sh.over) : null, by = [...new Set([...(sh.by || []), ...(host ? host.by : [])])] /* its own first: three at most, and only those move its cut face (wallMap); those of the body it lies on move only the outside it shares with that */, F = {}, B = BODIES[name] = {sh, by, F};
   const field = q => new BodyField(sh, host ? host.F[q] || host.F[''] : null, q); F[''] = field(''); by.forEach(q => { F[q] = field(q); });
   const F0 = F[''], size = F0.size, box = F0.limbs.flatMap(l => l.C.map(q => [q.c, Math.max(q.r, q.d)])), lo = ['x', 'y', 'z'].map(c => Math.min(...box.map(([p, r]) => p[c] - r))), hi = ['x', 'y', 'z'].map(c => Math.max(...box.map(([p, r]) => p[c] + r))), thin = L => Math.min(...L.map(q => Math.min(...q.radius.flat()))), wideAll = Math.max(...hi.map((h, k) => h - lo[k])), fine = L => clamp(thin(L)/(sh.hollows && sh.hollows.length ? 1.9 : 1.5), sh._fine ? Math.min(EXTENT.R/38, Math.max(EXTENT.R/110, wideAll/120)) : EXTENT.R/38, EXTENT.R/26); B.lo = lo; B.hi = hi;
+  const wave = B.wave = waveOf(sh, B, host);
   const ends = F0.limbs.some(l => l.flat.length), nh = F0.hollows.length, S = [], each = f => Object.fromEntries(by.map(q => [q, f(F[q])]));
   { const s = sheet((x, y, z) => F0.out(x, y, z), nh || ends || host ? (x, y, z) => { let d = ends ? F0.kept(x, y, z) : 1e9; if (host && d > 0) d = Math.min(d, F0.host.out(x, y, z)); return d > 0 && nh ? Math.min(d, F0.allHollows(x, y, z, true)) : d; } : null, F0.limbs, fine(sh.limbs), size, false); const L = f => host ? [...f.limbs, ...f.host.limbs] : f.limbs; s.ways = [L(F0), each(L)]; S.push(s); }
   F0.hollows.forEach((h, i) => { const s = sheet((x, y, z) => F0.hollow(h, x, y, z), (x, y, z) => { let d = -F0.out(x, y, z); if (ends) d = Math.min(d, F0.kept(x, y, z)); if (d > 0) F0.hollows.forEach((o, k) => { if (k !== i && d > 0) d = Math.min(d, F0.hollow(o, x, y, z, true)); }); return d; }, h.limbs, h.ridges.length ? EXTENT.R/45 : fine(sh.hollows[i].limbs), size, true), L = f => { const o = f.hollows[i]; return [...o.limbs, ...o.beside, ...o.pillars]; }; s.ways = [L(F0), each(L)];
@@ -2711,8 +2768,8 @@ function bodyOf(name){
   let from = 0; const sets = S.map(s => { const o = from; from += s.pos.length/3; return o ? s.idx.map(k => k + o) : s.idx; }); if (rI.length) sets[0] = sets[0].concat(rI.map(k => k + from));
   B.pos = new T.BufferAttribute(rest.pos.slice(), 3); B.nor = new T.BufferAttribute(rest.nor.slice(), 3); B.uv = new T.BufferAttribute(join([...S.map(s => s.tint || new Float32Array(s.pos.length/3*2)), new Float32Array(rim.length/3*2)]), 2);
   const geo = idx => { const g = new T.BufferGeometry(); g.setAttribute('position', B.pos); g.setAttribute('normal', B.nor); g.setAttribute('uv', B.uv); g.setIndex(idx); return g; };
-  B.all = geo([].concat(...sets)); B.sides = (host ? sets.slice(0, -1) : sets).map(geo); B.tinted = S.map(s => !!s.tint); if (by.length) morphs(B.all, rest, by, goals, name, v => { by.forEach((q, i) => { if (B.map && i < 3) B.map.beat.value.setComponent(i, v[q]); }); [B.all, ...B.sides].forEach(g => { g.boundingSphere = null; }); });
-  B.coats = !rims ? [] : [[0, sh.lining], [2, sh.skin]].filter(([, c]) => c).map(([k, c]) => { const g = new T.BufferGeometry(), N = slopes(rims[k], rI); g.setAttribute('position', new T.BufferAttribute(rims[k].slice(), 3)); g.setAttribute('normal', new T.BufferAttribute(N, 3)); g.setAttribute('uv', new T.BufferAttribute(new Float32Array(rims[k].length/3*2), 2)); g.setIndex(rI); if (by.length) morphs(g, {pos:rims[k]}, by, () => { const R = rimAll(); return Object.fromEntries(by.map(q => [q, {pos:R[q][k]}])); }, name, () => { g.boundingSphere = null; }); return [g, c.material]; });
+  B.all = geo([].concat(...sets)); B.sides = (host ? sets.slice(0, -1) : sets).map(geo); B.tinted = S.map(s => !!s.tint); if (by.length || wave) morphs(B.all, rest, by, goals, name, v => { by.forEach((q, i) => { if (B.map && i < 3) B.map.beat.value.setComponent(i, v[q]); }); [B.all, ...B.sides].forEach(g => { g.boundingSphere = null; }); }, wave);
+  B.coats = !rims ? [] : [[0, sh.lining], [2, sh.skin]].filter(([, c]) => c).map(([k, c]) => { const g = new T.BufferGeometry(), N = slopes(rims[k], rI); g.setAttribute('position', new T.BufferAttribute(rims[k].slice(), 3)); g.setAttribute('normal', new T.BufferAttribute(N, 3)); g.setAttribute('uv', new T.BufferAttribute(new Float32Array(rims[k].length/3*2), 2)); g.setIndex(rI); if (by.length || wave) morphs(g, {pos:rims[k].slice()}, by, () => { const R = rimAll(); return Object.fromEntries(by.map(q => [q, {pos:R[q][k]}])); }, name, () => { g.boundingSphere = null; }, wave); return [g, c.material]; });
   return B;
 }
 /* the cut face: how far each place lies from the nearest hollow and from the outside, at rest and at each of the quantities, so that
@@ -2720,19 +2777,20 @@ function bodyOf(name){
 const DEEP = 2.0;
 function wallMap(B){
   if (B.map) return B.map;
-  const N = B.lo.map((l, k) => clamp(Math.round((B.hi[k] - l)/(0.55*GRAIN_UNIT())), 8, 52)), n = N[0]*N[1]*N[2], S = ['', ...B.by].slice(0, 4), far = DEEP*GRAIN_UNIT(), H = new Uint8Array(4*n), O = new Uint8Array(4*n), code = v => clamp(Math.round((v/far*0.5 + 0.5)*255), 0, 255); let i = 0;
-  for (let c=0;c<N[2];c++) for (let b=0;b<N[1];b++) for (let a=0;a<N[0];a++, i+=4){ const x = B.lo[0] + (B.hi[0] - B.lo[0])*(a + 0.5)/N[0], y = B.lo[1] + (B.hi[1] - B.lo[1])*(b + 0.5)/N[1], z = B.lo[2] + (B.hi[2] - B.lo[2])*(c + 0.5)/N[2], F0 = B.F[''], o = -F0.out(x, y, z), away = o < -0.7*far, h = away ? far : F0.allHollows(x, y, z, true), still = away || h < -0.9*far; for (let k=0;k<4;k++){ const F = !still && k && k < S.length ? B.F[S[k]] : null; H[i+k] = F ? code(F.allHollows(x, y, z, true)) : k ? H[i] : code(h); O[i+k] = F ? code(-F.out(x, y, z)) : k ? O[i] : code(o); } }
+  const N = B.lo.map((l, k) => clamp(Math.round((B.hi[k] - l)/(0.55*GRAIN_UNIT())), 8, 52)), n = N[0]*N[1]*N[2], S = ['', ...B.by].slice(0, 4), goes = Math.max(0, ...B.by.slice(0, 3).map(q => { const go = (L, M) => Math.max(0, ...L.map((l, i) => l.moves || M[i].moves ? Math.max(...l.C.map((p, k) => { const u = M[i].C[k] || p; return p.c.distanceTo(u.c) + Math.abs(p.r - u.r); })) : 0)), F = B.F[q], F0 = B.F['']; return Math.max(go(F0.limbs, F.limbs), ...F0.hollows.map((h, i) => go(h.limbs, F.hollows[i].limbs))); })), wide = goes > 0.8*DEEP*GRAIN_UNIT() /* a wall that goes far: its distances are kept as far out as it goes */, far = wide ? 1.4*goes : DEEP*GRAIN_UNIT(), H = new Uint8Array(4*n), O = new Uint8Array(4*n), code = v => clamp(Math.round((v/far*0.5 + 0.5)*255), 0, 255); let i = 0;
+  for (let c=0;c<N[2];c++) for (let b=0;b<N[1];b++) for (let a=0;a<N[0];a++, i+=4){ const x = B.lo[0] + (B.hi[0] - B.lo[0])*(a + 0.5)/N[0], y = B.lo[1] + (B.hi[1] - B.lo[1])*(b + 0.5)/N[1], z = B.lo[2] + (B.hi[2] - B.lo[2])*(c + 0.5)/N[2], F0 = B.F[''], o = -F0.out(x, y, z), away = o < -0.7*far, h = away && !wide ? far : F0.allHollows(x, y, z, true), still = away && !wide || !wide && h < -0.9*far; for (let k=0;k<4;k++){ const F = !still && k && k < S.length ? B.F[S[k]] : null; H[i+k] = F ? code(F.allHollows(x, y, z, true)) : k ? H[i] : code(h); O[i+k] = F ? code(-F.out(x, y, z)) : k ? O[i] : code(o); } }
   const tex = d => { const t = new T.Data3DTexture(d, ...N); t.format = T.RGBAFormat; t.minFilter = t.magFilter = T.LinearFilter; t.unpackAlignment = 1; t.needsUpdate = true; return {value:t}; };
-  return B.map = {hole:tex(H), rind:tex(O), beat:{value:new T.Vector3()}, lo:{value:V3(...B.lo)}, wide:{value:V3(...B.hi.map((h, k) => h - B.lo[k]))}};
+  return B.map = {far:2*far/GRAIN_UNIT(), hole:tex(H), rind:tex(O), beat:{value:new T.Vector3()}, lo:{value:V3(...B.lo)}, wide:{value:V3(...B.hi.map((h, k) => h - B.lo[k]))}};
 }
 const WALL_GRAIN = `
 #ifdef WALLED
-uniform highp sampler3D wHole; uniform highp sampler3D wRind; uniform vec3 wBeat; uniform vec3 wLo; uniform vec3 wWide; uniform vec4 wCoat; uniform vec3 wIn; uniform vec3 wOut;
+uniform highp sampler3D wHole; uniform highp sampler3D wRind; uniform vec3 wBeat; uniform vec3 wLo; uniform vec3 wWide; uniform vec4 wCoat; uniform vec3 wIn; uniform vec3 wOut; uniform vec3 wRidge;
 vec3 walled(vec3 own, vec3 L){
-  vec3 q = (L - wLo)/wWide; vec4 a = texture(wHole, q), b = texture(wRind, q); float far = ${(2*DEEP).toFixed(1)}*unit;
+  vec3 q = (L - wLo)/wWide; vec4 a = texture(wHole, q), b = texture(wRind, q); float far = wCoat.z*unit;
   float h = (a.r + dot(a.gba - vec3(a.r), wBeat) - 0.5)*far, o = (b.r + dot(b.gba - vec3(b.r), wBeat) - 0.5)*far, x = 0.62*L.x + 0.78*L.y + 0.4*L.z;
   vec3 c = grainOf(own, vec2(x, 0.5*(h - o)), -1.0); float f = max(fwidth(h), fwidth(o))*pxr;
   if (wCoat.x > 0.0 && h < wCoat.x + f){ c = mix(wIn, c, smoothstep(wCoat.x - f, wCoat.x, h)); c *= 1.0 - 0.6*pen(abs(h - wCoat.x), f, 1.0); }
+  if (wCoat.w > 0.0 && h < 0.0){ vec3 r = grainOf(wRidge, vec2(x, h), -1.0); c = mix(c, r, smoothstep(0.0, max(f, 0.04*unit), -h)); }      // a ridge that the cut goes through
   if (wCoat.y > 0.0 && o < wCoat.y + f){ c = mix(wOut, c, smoothstep(wCoat.y - f, wCoat.y, o)); c *= 1.0 - 0.5*pen(abs(o - wCoat.y), f, 1.0); }
   return c;
 }
@@ -2791,8 +2849,9 @@ function buildBody(part, sh, X){
   const {id, N, parent, C} = X, own = (g, m) => { const o = new T.Mesh(g, m); o.userData.part = id; o.userData.outer = !!C; o.userData.wall = true; o.userData.open = sh.clip; if (C && CUT_BOX[sh.clip]) o.userData.box = sh.clip; o.frustumCulled = false; parent.add(o); pickables.push(o); N.meshes.push(o); if (C) outerParts.add(id); return o; };
   const dress = (name, o) => { const m = M(id, name, Object.assign(C ? {clip:true, grain:FLAT_GRAIN[roleOf(name)]} : {}, o)); if (C){ m.clippingPlanes = C.planes; m.clipIntersection = true; C.mats.push(m); } return m; };
   if (sh.type === 'body'){
-    const B = bodyOf(sh.name), look = roleOf(sh.material) === 'muscle' ? {slant:[Math.round(TAU*B.F[''].size/(0.2*GRAIN_UNIT())), 1.4/GRAIN_UNIT()]} : {}; own(B.sides[0], dress(sh.material, Object.assign({side:T.FrontSide}, look))); B.coats.forEach(([g, name]) => own(g, dress(name, {side:T.DoubleSide})));
-    if (C){ const walls = B.F[''].hollows.length ? {walls:wallMap(B), coats:[sh.lining, sh.skin]} : {}, m = own(B.all, dress(sh.material, Object.assign({side:T.BackSide}, walls, sh.pattern ? {grain:INLAY_GRAIN[sh.pattern] || (sh.lining || sh.skin ? 'dots' : undefined)} : {}))); vaneSets.push({build(cf){ m.visible = cf > 0; }}); }      // (shut, it has no cut face: seen through, its far side would show)
+    const B = bodyOf(sh.name), look = roleOf(sh.material) === 'muscle' && !sh.fibres ? {slant:[Math.round(TAU*B.F[''].size/(0.2*GRAIN_UNIT())), 1.4/GRAIN_UNIT()]} : {}; own(B.sides[0], dress(sh.material, Object.assign({side:T.FrontSide}, look))); B.coats.forEach(([g, name]) => own(g, dress(name, {side:T.DoubleSide})));
+    if (sh.fibres){ const m = dress(sh.material, {side:T.FrontSide}), o = own(fibresOn(B, sh.fibres), m); m.uniforms.color.value.multiplyScalar(0.42); threaded(o, true); o.userData.noInk = o.userData.fine = true; goesWith(B, f => f.host ? [...f.limbs, ...f.host.limbs] : f.limbs, o.geometry, sh.name); }
+    if (C){ const F0h = B.F[''].hollows.length > 0 /* (its coats keep to it; what has none is the same all through) */, cutFace = more => dress(sh.material, Object.assign({side:T.BackSide}, more, walls, sh.fibres ? {grain:FIBRE_GRAIN[sh.fibres]} : sh.pattern ? {grain:INLAY_GRAIN[sh.pattern] || (sh.lining || sh.skin ? 'dots' : undefined)} : {})), walls = B.F[''].hollows.length ? {walls:wallMap(B), coats:[sh.lining, sh.skin], ridge:sh.opaque || B.wave ? (B.F[''].hollows.find(h => h.ridges.length) || {ridges:[]}).ridges[0] : null} : {}, m = own(B.all, cutFace({})); m.material.userData.bumpy = true; vaneSets.push({build(cf){ m.visible = cf > 0; }}); if (sh.opaque || B.wave) buildFace(B, sh.clip, own, B.wave && F0h ? Object.assign(cutFace({still:true}), {userData:Object.assign({}, m.material.userData)}) : m.material); }      // (shut, it has no cut face: seen through, its far side would show)
     return true;
   }
   if (sh.type === 'inlay'){ buildInlay(sh, X); return true; }
@@ -2807,8 +2866,14 @@ function buildBody(part, sh, X){
   }
   return false;
 }
+// where a place of a body at rest is now (for the end of a line that goes along with it); of: the body, or what lies in it
+const BORNE = {};
+function borneBy(name, p){
+  const B = bodyOf(HOLLOW_OF[name] || name), k = name + p.toArray().map(x => x.toFixed(3)), S = f => f.host ? [...f.limbs, ...f.host.limbs] : f.limbs, to = BORNE[k] || (BORNE[k] = carriedBy(S(B.F['']), Object.fromEntries(B.by.map(q => [q, S(B.F[q])])), new Float32Array(p.toArray()))), out = p.clone();
+  B.by.forEach(q => { const v = clamp(qInput(q), 0, 1); out.x += (to[q][0] - p.x)*v; out.y += (to[q][1] - p.y)*v; out.z += (to[q][2] - p.z)*v; }); return B.wave ? B.wave.place(p, out) : out;
+}
 // a piece on a body goes along with the limbs it is near
-function goesWith(B, limbs, g, name){ if (!B.by.length) return; const P = g.attributes.position.array.slice(), keys = B.by.filter(q => limbs(B.F[q]).some(l => l.moves)); if (keys.length) morphs(g, {pos:P}, keys, () => { const to = carriedBy(limbs(B.F['']), Object.fromEntries(keys.map(q => [q, limbs(B.F[q])])), P); return Object.fromEntries(keys.map(q => [q, {pos:to[q]}])); }, name); }
+function goesWith(B, limbs, g, name){ if (!B.by.length && !B.wave) return; const P = g.attributes.position.array.slice(), keys = B.by.filter(q => limbs(B.F[q]).some(l => l.moves)); if (keys.length || B.wave) morphs(g, {pos:P}, keys, () => { const to = carriedBy(limbs(B.F['']), Object.fromEntries(keys.map(q => [q, limbs(B.F[q])])), P); return Object.fromEntries(keys.map(q => [q, {pos:to[q]}])); }, name, null, B.wave); }
 // what runs over a body, or over the wall of one of its hollows, lies on it and goes along with it
 function carriedOn(name, g){
   const hole = HOLLOW_OF[name], B = bodyOf(hole || name), k = hole ? B.sh.hollows.findIndex(h => h.name === name) : -1, F0 = B.F[''], skin = hole ? (x, y, z) => -F0.hollow(F0.hollows[k], x, y, z) : (x, y, z) => F0.skin(x, y, z), q = g.attributes.position, a = q.array, e = 0.02*F0.size, cell = 0.08*F0.size, least = (B.sh._fine ? 0.006 : hole ? 0.01 : 0.045)*F0.size, known = new Map();
@@ -3009,7 +3074,7 @@ function tieFlesh(sh){
    Each tissue has a grain of its own on its cut face: muscle its fibres, bone its sponge, fat its lobes, a coat its layers.
    aw: how far a point lies along the wall and across it, in the subject's units; aT: from 0 at one side of the wall to 1 at the
    other, below 0 in a body that is no wall */
-const GRAINS = {fibre:1, lamella:2, strata:3, lumens:4, lobes:5, sponge:6, bundles:7, dots:8, strands:9};
+const GRAINS = {fibre:1, lamella:2, strata:3, lumens:4, lobes:5, sponge:6, bundles:7, dots:8, strands:9, slants:10, ends:11};
 const GRAIN_VS = 'attribute vec2 aw; attribute float aT; varying vec2 vW; varying float vT; void main(){ vW = aw; vT = aT; gl_Position = projectionMatrix*modelViewMatrix*vec4(position, 1.0); }';
 const GRAIN_FN = `uniform float unit;
 float h1(float n){ return fract(sin(n*12.9898)*43758.5453); }
@@ -3040,6 +3105,10 @@ vec3 grainOf(vec3 own, vec2 W, float T){
   vec3 v = cells(p/0.42); float f = fwidth(p.x/0.42)*pxr; pale = 0.65*(1.0 - smoothstep(0.05, 0.12, v.y)); dark = 0.5*pen(abs(v.y - 0.13), f*1.4, 1.0); vec3 u = cells(p/0.105 + 4.0); float f2 = fwidth(p.x/0.105)*pxr; dark += 0.3*pen(u.y, f2*1.4, 1.0)*step(0.14, v.y); ta = 0.2*v.z; tint = own*0.75;
   #elif GRAIN == 9      // fine tubes side by side, the whole length of the piece
   { float y = p.y/0.2, id = floor(y + 0.5), d = abs(fract(y + 0.5) - 0.5), f = fwidth(y)*pxr; dark = (0.42 + 0.34*h1(id))*pen(d, f, 1.0); float y2 = p.y/0.075 + 0.3*sin(p.x/1.7 + h1(floor(p.y/0.6))*6.0); dark += 0.22*pen(abs(fract(y2 + 0.5) - 0.5), fwidth(y2)*pxr, 0.8); ta = 0.22*h1(id + 4.0); tint = own*0.72; }
+  #elif GRAIN == 10     // fibres cut slantwise: short strokes across the layer
+  vec2 s = vec2(0.62*p.x + 0.78*p.y, 0.62*p.y - 0.78*p.x); dark = 0.66*runs(s, 0.2, 3.0, 0.12, 1.0) + 0.42*runs(s + 5.1, 0.1, 1.6, 0.2, 0.8); pale = 0.3*runs(s + 2.3, 0.4, 3.0, 0.2, 1.1);
+  #elif GRAIN == 11     // fibres that run toward the reader: their round ends, side by side
+  vec3 v = cells(p/0.17); float f = fwidth(p.x/0.17)*pxr, on = 1.0 - smoothstep(0.3, 0.7, f); dark = 0.62*(1.0 - smoothstep(0.17 + 0.1*v.z, 0.17 + 0.1*v.z + f, v.x))*on; pale = 0.55*(1.0 - smoothstep(0.04, 0.04 + f, v.y))*on; ta = 0.24*v.z; tint = own*0.78;
   #else
   vec3 v = cells(p/0.3); float f = fwidth(p.x/0.3)*pxr; dark = 0.4*(1.0 - smoothstep(0.1, 0.1 + f, v.x))*step(0.45, v.z)*(1.0 - smoothstep(0.2, 0.45, f));
   #endif
@@ -3058,10 +3127,16 @@ ${GRAIN_FN}void main(){
 const FILL_GRAIN = `
 #if defined(GRAIN) && NUM_CLIPPING_PLANES > 0
 uniform mat4 modelViewMatrix;
+#ifdef STILL
+varying vec3 vStill;
+#endif
 ${GRAIN_FN}${WALL_GRAIN}
 vec3 filledFace(vec3 own){
   float t = 0.0; for (int i=0; i<NUM_CLIPPING_PLANES; i++){ vec4 q = clippingPlanes[i]; float d = dot(vClipPosition, q.xyz); if (d <= q.w && abs(d) > 1e-6) t = max(t, min(1.0, q.w/d)); }
   vec3 L = (inverse(modelViewMatrix)*vec4(-vClipPosition*t, 1.0)).xyz;
+  #ifdef STILL
+  L = vStill;
+  #endif
   #ifdef WALLED
   return walled(own, L);
   #endif
@@ -3145,12 +3220,15 @@ function cordsGeo(curve, sh){
 /* ---------------- vessels ----------------
    lines: [[r, s, phi, half its width], ...], worked out by the build. The wide ones carry an ink line, the twigs are colour alone */
 function vesselGeo(lines, only){
-  const pos = [], idx = [];
+  const pos = [], idx = [], thick = [];
   lines.forEach((L, at) => { if (only && !only[at]) return; const P = L.map(p => eLocal(p[0], p[1], p[2]*D2R)), W = L.map(p => p[3]), n = P.length - 1; if (n < 1) return; const curve = new T.CatmullRomCurve3(P, false, 'centripetal'), k = n*3, m = Math.max(...W) > 0.09*GRAIN_UNIT() ? 9 : 6; let N = null; const row0 = pos.length/3;
-    for (let i=0;i<=k;i++){ const c = curve.getPoint(i/k), t = curve.getTangent(i/k), r = limbAt(W, n*i/k)*(i === k ? 0.15 : 1); if (!N) N = Math.abs(t.z) > 0.8 ? V3(1, 0, 0) : V3(0, 0, 1); N.addScaledVector(t, -N.dot(t)).normalize(); const B = t.clone().cross(N); for (let j=0;j<m;j++){ const a = j/m*TAU, x = Math.cos(a)*r, y = Math.sin(a)*r; pos.push(c.x + N.x*x + B.x*y, c.y + N.y*x + B.y*y, c.z + N.z*x + B.z*y); } }
+    for (let i=0;i<=k;i++){ const c = curve.getPoint(i/k), t = curve.getTangent(i/k), r = limbAt(W, n*i/k)*(i === k ? 0.15 : 1); if (!N) N = Math.abs(t.z) > 0.8 ? V3(1, 0, 0) : V3(0, 0, 1); N.addScaledVector(t, -N.dot(t)).normalize(); const B = t.clone().cross(N); for (let j=0;j<m;j++){ const a = j/m*TAU, x = Math.cos(a)*r, y = Math.sin(a)*r; pos.push(c.x + N.x*x + B.x*y, c.y + N.y*x + B.y*y, c.z + N.z*x + B.z*y); thick.push(r, 0); } }
     for (let i=0;i<k;i++) for (let j=0;j<m;j++){ const a = row0 + i*m + j, b = row0 + i*m + (j+1) % m, c = a + m, d = b + m; idx.push(a, b, c, b, d, c); } });
-  const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); return g;
+  const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(thick, 2)); g.setIndex(idx); g.computeVertexNormals(); return g;
 }
+// so fine a line is drawn no thinner than the canvas can show, or it would break into dots that jump as the drawing turns; and its cut face
+// (that of a thread is too small to be seen) begins inside its rim, where its far side does not peep out. uv.x: half its thickness
+function threaded(m, thin){ const q = m.material; if (!q.defines || !q.uniforms || !q.uniforms.pxr) return; q.defines.THREAD = ''; q.uniforms.canvas = RES; if ('FILLED' in q.defines) q.defines.RIM = thin ? '2.0' : '0.5'; }
 /* ---------------- folds and threads round a ring ---------------- */
 // one fold at angle 0: its outline in the plane through the axis, thick in the middle and running out to a soft edge
 function foldGeo(sh, to){
@@ -3185,7 +3263,7 @@ function buildTissue(part, sh, X){
   }
   if (sh.type === 'vessels' || sh.type === 'units'){
     const bold = 0.24*GRAIN_UNIT(), wide = sh.lines.map(L => Math.max(...L.map(p => p[3])) >= bold);
-    [wide, wide.map(w => !w)].forEach((only, thin) => { if (!only.some(Boolean)) return; const m = put(vesselGeo(sh.lines, only), sh.material); m.userData.wall = true; if (thin) fine(m); if (sh._face || sh.type === 'units'){ onFace(m); goesWith(bodyOf(sh.on), F => F.limbs, m.geometry, sh.name); } else if (BODY_OF[sh.on] || HOLLOW_OF[sh.on]){ m.userData.open = sh.clip; if (CUT_BOX[sh.clip]) m.userData.box = sh.clip; carriedOn(sh.on, m.geometry); } if (!sh.swells) return;      // on a wall that swells they go along with it
+    [wide, wide.map(w => !w)].forEach((only, thin) => { if (!only.some(Boolean)) return; const m = put(vesselGeo(sh.lines, only), sh.material); m.userData.wall = true; threaded(m, thin); if (thin) fine(m); if (sh._face || sh.type === 'units'){ onFace(m); const B = bodyOf(sh.on); if (B.F[''].hollows.length) goesWithWall(B, m.geometry, sh.name); else goesWith(B, F => F.limbs, m.geometry, sh.name); } else if (BODY_OF[sh.on] || HOLLOW_OF[sh.on]){ m.userData.open = sh.clip; if (CUT_BOX[sh.clip]) m.userData.box = sh.clip; carriedOn(sh.on, m.geometry); } if (!sh.swells) return;      // on a wall that swells they go along with it
       m.frustumCulled = false; lerped(m.geometry, vesselGeo(sh.swells.lines, only), sh); });
     return true;
   }
@@ -3205,7 +3283,7 @@ const GRAIN_OF = {muscle:'fibre', tendon:'lamella', 'tissue-white':'lamella', 't
 /* ================= inside the wall of a body, and limbs tied to moving parts =================
    An inlay is a second tissue in the wall of a body (scripts/inner.py checks and measures the same): it shows on the cut face,
    as a flat piece whose border is worked out where the plane of the cut meets it, and its grain runs along its own limbs. */
-const INLAY_GRAIN = {fibres:'fibre', lines:'strands', lobes:'lobes', sponge:'sponge', cords:'bundles', dots:'dots'};
+const INLAY_GRAIN = {fibres:'fibre', lines:'strands', lobes:'lobes', sponge:'sponge', cords:'bundles', dots:'dots'}, FIBRE_GRAIN = {along:'fibre', round:'ends', slant:'slants'};
 // the flat sides that a cut leaves when it stands open by cf: [a point, two ways along it, the way out of what stays, the room along both]
 function cutFaces(layer, cf){
   const out = [], b = CUT_BOX[layer];
@@ -3215,27 +3293,48 @@ function cutFaces(layer, cf){
 }
 // how far a point lies outside an inlay: its own limbs, or the body so much smaller; not in a hollow (body.Solid.inlay is the twin)
 function inlayAt(F, h, x, y, z){ if (F.ownEnds && F.kept(x, y, z) < 0) return 1; let d = h.limbs.length ? 1e9 : -1e9; for (const l of h.limbs) d = Math.min(d, l.at(x, y, z)); d = Math.max(d, F.out(x, y, z) + (h.inset || 0)); for (const q of F.hollows){ if (d > 0) break; d = Math.max(d, -F.hollow(q, x, y, z, true)); } return d; }
+// the same for all that the cut leaves of the body, ridges and what it lies on included
+function wholeAt(F, x, y, z){ let d = F.out(x, y, z); if (F.limbs.some(l => l.flat.length)) d = Math.max(d, -F.kept(x, y, z)); if (F.host && d < 0) d = Math.max(d, -F.host.out(x, y, z)); for (const q of F.hollows){ if (d > 0) break; d = Math.max(d, -F.hollow(q, x, y, z)); } return d; }
 // the piece of the faces that lies inside: a net of small squares, cut exactly where its border runs
 function inlayGeo(B, h, layer, cf, fine, along){
-  const F = B.F[''], L = h.limbs.length ? h.limbs : F.limbs, lift = 0.0014*EXTENT.R*(1 + F.inlays.indexOf(h)), pos = [], aw = [], idx = [], p = V3();
+  const F = B.F[''], L = h.limbs.length ? h.limbs : F.limbs, lift = h.whole ? (typeof B.sh.wave === 'string' ? -0.0016 : -0.0006)*EXTENT.R /* (what lies in a gut goes under its wall) */ : 0.0014*EXTENT.R*(1 + F.inlays.indexOf(h)), pos = [], aw = [], idx = [], p = V3();
   cutFaces(layer, cf).forEach(f => {
     const C = L.flatMap(l => l.C.map(q => { const d = q.c.clone().sub(f.o); return [d.dot(f.u), d.dot(f.v), Math.max(q.r, q.d)]; })), lo = [0, 1].map(k => Math.max(f.room[k][0] ?? -1e9, Math.min(...C.map(q => q[k] - q[2])))), hi = [0, 1].map(k => Math.min(f.room[k][1] ?? 1e9, Math.max(...C.map(q => q[k] + q[2])))); if (hi[0] <= lo[0] || hi[1] <= lo[1]) return;
-    const s = Math.max(hi[0] - lo[0], hi[1] - lo[1])/fine, nx = Math.ceil((hi[0] - lo[0])/s), ny = Math.ceil((hi[1] - lo[1])/s), sx = (hi[0] - lo[0])/nx, sy = (hi[1] - lo[1])/ny, V = new Float32Array((nx + 1)*(ny + 1)), at = (a, b) => p.copy(f.o).addScaledVector(f.u, a).addScaledVector(f.v, b), val = (a, b) => { at(a, b); return inlayAt(F, h, p.x, p.y, p.z); };
+    const s = Math.max(hi[0] - lo[0], hi[1] - lo[1])/fine, nx = Math.ceil((hi[0] - lo[0])/s), ny = Math.ceil((hi[1] - lo[1])/s), sx = (hi[0] - lo[0])/nx, sy = (hi[1] - lo[1])/ny, V = new Float32Array((nx + 1)*(ny + 1)), at = (a, b) => p.copy(f.o).addScaledVector(f.u, a).addScaledVector(f.v, b), val = (a, b) => { at(a, b); return h.whole ? wholeAt(F, p.x, p.y, p.z) : inlayAt(F, h, p.x, p.y, p.z); };
     for (let j=0;j<=ny;j++) for (let i=0;i<=nx;i++) V[i + j*(nx + 1)] = val(lo[0] + i*sx, lo[1] + j*sy);
     const known = new Map(), put = (key, a, b) => { let k = known.get(key); if (k !== undefined) return k; k = pos.length/3; known.set(key, k); at(a, b);
-      let w = [a, b]; if (h.limbs.length && along){ let best = 1e9, l = null; for (const q of h.limbs){ const d = q.at(p.x, p.y, p.z); if (d < best){ best = d; l = q; } } const t = l.f, A = l.C[l.k], Z = l.C[l.k + 1] || A, c = A.c.clone().lerp(Z.c, t), r = A.r + (Z.r - A.r)*t, dir = Z.c.clone().sub(A.c), side = V3().crossVectors(f.n, dir).normalize(); if (!l.long){ l.long = [0]; for (let i=1;i<l.C.length;i++) l.long.push(l.long[i-1] + l.C[i].c.distanceTo(l.C[i-1].c)); } w = [l.long[l.k] + dir.length()*t + 7.3*h.limbs.indexOf(l), p.clone().sub(c).dot(side)/Math.max(r, 1e-4)*l.top]; }
+      let w = [a, b]; if (along && (h.limbs.length || h.follow)){ let best = 1e9, l = null; for (const q of L){ const d = q.at(p.x, p.y, p.z); if (d < best){ best = d; l = q; } } const t = l.f, A = l.C[l.k], Z = l.C[l.k + 1] || A, c = A.c.clone().lerp(Z.c, t), r = A.r + (Z.r - A.r)*t, dir = Z.c.clone().sub(A.c), side = V3().crossVectors(f.n, dir).normalize(); if (!l.long){ l.long = [0]; for (let i=1;i<l.C.length;i++) l.long.push(l.long[i-1] + l.C[i].c.distanceTo(l.C[i-1].c)); } w = [l.long[l.k] + dir.length()*t + 7.3*L.indexOf(l), h.follow ? F.out(p.x, p.y, p.z) : p.clone().sub(c).dot(side)/Math.max(r, 1e-4)*l.top]; }
       pos.push(p.x + f.n.x*lift, p.y + f.n.y*lift, p.z + f.n.z*lift); aw.push(w[0], w[1]); return k; };
     const way = V3().crossVectors(f.u, f.v).dot(f.n) > 0, ed = (i, j, i2, j2) => { const a = V[i + j*(nx + 1)], b = V[i2 + j2*(nx + 1)], t = a/(a - b); return put('e' + (i + j*(nx + 1)) + ',' + (i2 + j2*(nx + 1)), lo[0] + (i + (i2 - i)*t)*sx, lo[1] + (j + (j2 - j)*t)*sy); }, no = (i, j) => put(i + j*(nx + 1), lo[0] + i*sx, lo[1] + j*sy);
     for (let j=0;j<ny;j++) for (let i=0;i<nx;i++){ const Q = [[i, j], [i+1, j], [i+1, j+1], [i, j+1]], on = Q.map(q => V[q[0] + q[1]*(nx + 1)] < 0); if (!on.some(Boolean)) continue; const P = [];
       Q.forEach((q, k) => { const r = Q[(k + 1) % 4], b = on[(k + 1) % 4]; if (on[k]) P.push(no(...q)); if (on[k] !== b){ const [c, d] = q[0] + q[1]*(nx + 1) < r[0] + r[1]*(nx + 1) ? [q, r] : [r, q]; P.push(ed(c[0], c[1], d[0], d[1])); } });
       for (let k=1;k<P.length-1;k++) if (way) idx.push(P[0], P[k], P[k+1]); else idx.push(P[0], P[k+1], P[k]); } });
+  if (h.whole) for (let i=0;i<idx.length;i+=3){ const k = idx[i+1]; idx[i+1] = idx[i+2]; idx[i+2] = k; }      // (drawn like the far side of the body, which the cut face is)
   const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('aw', new T.Float32BufferAttribute(aw, 2)); g.setAttribute('aT', new T.Float32BufferAttribute(new Float32Array(pos.length/3).fill(-1), 1)); g.setIndex(idx); g.computeVertexNormals(); return g;
 }
 function buildInlay(sh, X){
-  const {id, N, parent} = X, B = bodyOf(sh.of), k = B.sh.inlays.findIndex(h => h.name === sh.name), h = B.F[''].inlays[k], role = roleOf(sh.material), along = /^(fibre|strands|bundles|lamella)$/, own = B.sh.inlays[k].pattern, grain = own ? INLAY_GRAIN[own] : FLAT_GRAIN[role];
-  const o = new T.Mesh(inlayGeo(B, h, sh.clip, 1, 150, along.test(grain)), capOf(id, {c:(ROLES[role] || {}).cap || (ROLES[role] || {}).c || LOOK.cut.color, grain})), full = o.geometry; o.userData.part = id; o.userData.outer = true; o.frustumCulled = false; parent.add(o); pickables.push(o); N.meshes.push(o); if (o.geometry.index.count === 0) o.userData.gone = true;
-  goesWith(B, F => F.limbs, full, sh.name); let was = 1, part = null;
+  const {id, N, parent} = X, B = bodyOf(sh.of), k = B.sh.inlays.findIndex(h => h.name === sh.name), h = B.F[''].inlays[k], role = roleOf(sh.material), along = /^(fibre|strands|bundles|lamella|slants)$/, own = B.sh.inlays[k].pattern, way = B.sh.inlays[k].fibres, grain = way ? FIBRE_GRAIN[way] : own ? INLAY_GRAIN[own] : FLAT_GRAIN[role];
+  if (way && !h.limbs.length) h.follow = true;
+  const o = new T.Mesh(inlayGeo(B, h, sh.clip, 1, 150, along.test(grain)), capOf(id, {c:(ROLES[role] || {}).cap || (ROLES[role] || {}).c || LOOK.cut.color, grain})), full = o.geometry; o.userData.part = id; o.userData.outer = true; o.userData.lifted = true; o.frustumCulled = false; parent.add(o); pickables.push(o); N.meshes.push(o); if (o.geometry.index.count === 0) o.userData.gone = true;
+  if (B.F[''].hollows.length) goesWithWall(B, full, sh.name, true); else goesWith(B, F => F.limbs, full, sh.name); let was = 1, part = null;
   vaneSets.push({build(cf){ if (Math.abs(cf - was) < 1e-3) return; was = cf; if (part){ part.dispose(); part = null; } o.visible = cf > 0.02; o.geometry = cf > 0.985 || !o.visible ? full : (part = inlayGeo(B, h, sh.clip, cf, 60, along.test(grain))); }});
+}
+// the cut face of an `opaque` body, and of all that a squeeze runs along, where it really is, so that nothing behind it shows through: as far as the cut stands open. Each of its
+// places goes along with the side of the wall that it is near: the outside, or a hollow
+function buildFace(B, layer, own, mat){
+  const F0 = B.F[''], g = inlayGeo(B, {limbs:[], whole:true}, layer, 1, 230, false), P = g.attributes.position.array.slice(); if (B.wave) g.setAttribute('still', new T.Float32BufferAttribute(P, 3)); const o = own(g, mat); o.userData.face = o.userData.lifted = true; if (!P.length) o.userData.gone = true;
+  vaneSets.push({build(cf){ o.visible = cf > 0.985; }});
+  goesWithWall(B, g, B.sh.name, true);
+}
+// a piece on the cut face (face: a flat one that lies in it) goes along with the side of the wall that each of its places is near
+function goesWithWall(B, g, name, face){
+  const F0 = B.F[''], P = g.attributes.position.array.slice(); if (!B.by.length && !B.wave) return;
+  const N = face && g.attributes.normal; morphs(g, {pos:P, flat:N && N.array.slice() /* (neither a squeeze nor a swelling takes it out of the plane of the cut) */}, B.by, () => {
+    const L = f => f.host ? [...f.limbs, ...f.host.limbs] : f.limbs, each = f => Object.fromEntries(B.by.map(q => [q, f(B.F[q])])), hole = i => f => [...f.hollows[i].limbs, ...f.hollows[i].beside, ...f.hollows[i].pillars], e = (2e-3*F0.size)**2;
+    const S = [[(x, y, z) => F0.out(x, y, z), L], ...F0.hollows.map((h, i) => [(x, y, z) => F0.hollow(h, x, y, z), hole(i)]), ...(F0.host ? [[(x, y, z) => F0.host.out(x, y, z), f => f.host.limbs]] : [])].map(([f, w]) => { const Z = P.slice(), h = 1e-3*F0.size; for (let i=0;i<Z.length;i+=3) for (let k=0;k<2;k++){ const x = Z[i], y = Z[i+1], z = Z[i+2], v = f(x, y, z), a = f(x + h, y, z) - v, b = f(x, y + h, z) - v, c = f(x, y, z + h) - v, l = v/(Math.hypot(a, b, c) || 1); if (Number.isFinite(l)){ Z[i] -= a*l; Z[i+1] -= b*l; Z[i+2] -= c*l; } }
+      const to = carriedBy(w(F0), each(w), Z); B.by.forEach(q => { for (let i=0;i<Z.length;i++) to[q][i] += P[i] - Z[i]; }); return [f, to]; });      // (as the nearest place of that side goes: what lies deep in the wall is not carried past its other side)
+    const out = Object.fromEntries(B.by.map(q => [q, {pos:new Float32Array(P.length)}])); for (let i=0;i<P.length;i+=3){ const W = S.map(([f]) => 1/(f(P[i], P[i+1], P[i+2])**2 + e)), all = W.reduce((a, b) => a + b, 0); B.by.forEach(q => { const O = out[q].pos; for (let c=0;c<3;c++) O[i+c] = S.reduce((a, [, to], k) => a + to[q][i+c]*W[k], 0)/all; if (N){ const n = N.array, off = (O[i] - P[i])*n[i] + (O[i+1] - P[i+1])*n[i+1] + (O[i+2] - P[i+2])*n[i+2]; for (let c=0;c<3;c++) O[i+c] -= off*n[i+c]; } }); } return out;
+  }, name, () => { g.boundingSphere = null; }, B.wave);
 }
 // what lies on the face of a cut is there when that cut stands open
 function onFace(m){ vaneSets.push({build(cf){ m.visible = cf > 0.97; }}); }
@@ -3661,6 +3760,8 @@ const NSTEP = STEPS.length;
 const COL = {paper:'#ffffff', ink:LOOK.ink.line, inkQ:LOOK.ink.quiet, cut:LOOK.cut.color};
 
 /* ---------------- renderer, camera ---------------- */
+// a surface that lies in the very plane of a cut would come and go point by point as the drawing turns: what lies there stays, by a hair
+T.ShaderChunk.clipping_planes_fragment = T.ShaderChunk.clipping_planes_fragment.replace(/> plane\.w \)/g, '> plane.w + ' + (3e-4*EXTENT.R).toFixed(7) + ' )');
 const canvas = $('gl');
 // the window, and the scale at which the whole page fits it (not innerWidth: some phones shrink that while the reader enlarges the page)
 const winW = () => document.documentElement.clientWidth, winH = () => document.documentElement.clientHeight;
@@ -3672,6 +3773,8 @@ try { renderer = new T.WebGLRenderer({canvas, antialias:!SUPER, alpha:true, prem
 catch (e) { fail('This browser could not start WebGL, which the drawing needs. Try another browser or turn on hardware acceleration.'); }
 renderer.setClearColor(0x000000, 0);
 renderer.outputColorSpace = T.SRGBColorSpace;
+// a shader that this computer cannot use leaves its pieces out; said in the page's own markup, where the build looks (scripts/look.py, stops)
+renderer.debug.onShaderError = (gl, prog, vs, fs) => { const said = [vs, fs].map(s => gl.getShaderInfoLog(s) || '').join(' ').trim() || gl.getProgramInfoLog(prog) || ''; if (gl.isContextLost()) return; document.documentElement.dataset.shader = said.slice(0, 300); console.error('A shader does not compile:', said); };
 renderer.localClippingEnabled = true;   // surface equipment is cut by clip planes
 // how the side pictures are drawn: "book" (pen and wash on bare paper, as in the books) unless the subject asks for "scene" (the older
 // little lit settings); ?side=scene and ?side=book in the address override it, to compare the two
@@ -3767,12 +3870,24 @@ const METAL_VS = `
 #include <common>
 #include <clipping_planes_pars_vertex>
 varying vec3 vN; varying vec3 vV; varying vec3 vL; varying vec3 vLN; varying vec2 vUv; varying vec3 vRN;
+#ifdef STILL
+attribute vec3 still; varying vec3 vStill;      // a face that a squeeze has moved: where each place of it was, for its grain and its coats
+#endif
+#ifdef THREAD
+uniform vec2 canvas; uniform float pxr;      // a fine line: at least so wide that the canvas shows it whole (uv.x: half its width)
+#endif
 void main(){
   vec4 p = vec4(position, 1.0); vec3 n = normal;
+  #ifdef THREAD
+  p.xyz += n*max(0.0, 0.62*2.0*length((modelViewMatrix*p).xyz)/(projectionMatrix[1][1]*canvas.y*pxr) - uv.x);
+  #endif
   #ifdef USE_INSTANCING
   p = instanceMatrix * p; n = mat3(instanceMatrix) * n;
   #endif
   vL = p.xyz; vLN = n; vUv = uv;
+  #ifdef STILL
+  vStill = still;
+  #endif
   vec4 mvPosition = modelViewMatrix * p;
   vN = normalMatrix * n; vV = -mvPosition.xyz;
   vRN = normalMatrix * normalize(vec3(p.x, 0.0, p.z) + vec3(1e-5, 0.0, 0.0));
@@ -3798,6 +3913,18 @@ float winD(vec3 p){ float best = 1e6, ph = atan(p.x, p.z);
       d = min(d, dot(b, b)); bvec3 c = bvec3(q.y >= A.y, q.y < B.y, e.x*v.y > e.y*v.x); if (all(c) || all(not(c))) sg = -sg; }
     best = min(best, sg*sqrt(d)*winO.x); }
   return best; }
+`;
+const THROUGH_CUT = `
+// does the line of sight run through what the cut takes away, before it comes here? Only then is a back side the filled face of a cut;
+// else it is no more than the rim of a round piece, and has the colour of its surface
+bool throughCut(){
+  #if NUM_CLIPPING_PLANES > 0
+  float lo = 0.0, hi = 1.0; for (int i=0; i<NUM_CLIPPING_PLANES; i++){ vec4 q = clippingPlanes[i]; float d = dot(vClipPosition, q.xyz); if (d > 1e-6) lo = max(lo, q.w/d); else if (d < -1e-6) hi = min(hi, q.w/d); else if (q.w >= 0.0) return false; }
+  return hi > lo + 1e-5;
+  #else
+  return true;
+  #endif
+}
 `;
 const METAL_FS = `
 #include <common>
@@ -3857,7 +3984,7 @@ uniform vec3 winCol;
 ${WIN_GLSL}
 #endif
 float hair(float d, float fw){ return 1.0 - smoothstep(0.35, 1.0, d/max(fw, 1e-5)); }
-${FILL_GRAIN}void main(){
+${FILL_GRAIN}${THROUGH_CUT}void main(){
   #include <clipping_planes_fragment>
   #ifdef HOLED
   if (inHole(vL)) discard;
@@ -3875,11 +4002,15 @@ ${FILL_GRAIN}void main(){
   bool front = gl_FrontFacing;
   #endif
   #ifdef FILLED
+  bool filled = !front && throughCut();
+  #ifdef RIM
+  filled = filled && abs(dot(normalize(vN), normalize(vV))) > RIM;
+  #endif
   vec3 face = cutCol;
   #if defined(GRAIN) && NUM_CLIPPING_PLANES > 0
-  if (!front) face = mix(cutCol, filledFace(cutCol), 1.0 - quiet);
+  if (filled) face = mix(cutCol, filledFace(cutCol), 1.0 - quiet);
   #endif
-  if (!front){ gl_FragColor = vec4(mix(face, paper, ${WHITE ? 'max(quiet, 0.45*white)' : 'quiet'}), opacity);
+  if (filled){ gl_FragColor = vec4(mix(face, paper, ${WHITE ? 'max(quiet, 0.45*white)' : 'quiet'}), opacity);
   #include <colorspace_fragment>
     return; }
   #endif
@@ -4030,8 +4161,8 @@ function metal(id, sp, o){
   if (WHITE) u.white = {value:0};
   if (o.tint){ defines.TINTED = ''; u.color2 = {value:new T.Color((ROLES[roleOf(o.tint)] || {}).c || '#ffffff')}; }
   if ((o.clip || o.cuts) && !o.blade && !o.open){ defines.FILLED = ''; u.cutCol = {value:new T.Color(sp.cap || cutTone(sp))}; if (o.grain){ defines.GRAIN = GRAINS[o.grain]; u.unit = {value:GRAIN_UNIT()}; }
-    if (o.side === T.BackSide) defines.BACKED = '';
-    if (o.walls){ const W = o.walls, [a, b] = o.coats, own = {wHole:W.hole, wRind:W.rind, wBeat:W.beat, wLo:W.lo, wWide:W.wide}; defines.WALLED = ''; Object.assign(u, own, {wCoat:{value:new T.Vector4(a ? a.thickness : 0, b ? b.thickness : 0, 0, 0)}, wIn:{value:capOfRole(a ? a.material : 'membrane')}, wOut:{value:capOfRole(b ? b.material : 'membrane')}}); shared = own; } }
+    if (o.side === T.BackSide) defines.BACKED = ''; if (o.still) defines.STILL = '';
+    if (o.walls){ const W = o.walls, [a, b] = o.coats, own = {wHole:W.hole, wRind:W.rind, wBeat:W.beat, wLo:W.lo, wWide:W.wide}; defines.WALLED = ''; Object.assign(u, own, {wCoat:{value:new T.Vector4(a ? a.thickness : 0, b ? b.thickness : 0, W.far, o.ridge ? 1 : 0)}, wRidge:{value:capOfRole(o.ridge ? o.ridge.material : 'membrane')}, wIn:{value:capOfRole(a ? a.material : 'membrane')}, wOut:{value:capOfRole(b ? b.material : 'membrane')}}); shared = own; } }
   const m = new T.ShaderMaterial({uniforms:u, vertexShader:METAL_VS, fragmentShader:METAL_FS, defines,
     polygonOffset:true, polygonOffsetFactor:1, polygonOffsetUnits:1, side:o.side || ((o.clip || o.cuts || o.open) && !o.blade ? T.DoubleSide : T.FrontSide), clipping:!!o.clip});
   if (shared) m.userData.shared = shared; if (u.cutCol && !sp.cap) m.userData.toned = true;
@@ -5108,6 +5239,12 @@ DATA.parts.forEach(part => { P(part.id); (part.shapes || []).forEach(sh => build
 DATA.parts.forEach(part => (part.shapes || []).forEach(sh => { if (sh.tied) tieLimb(sh, NAMED[sh.name].meshes); }));
 engine.traverse(o => { const ms = Array.isArray(o.material) ? o.material : [o.material];
   if (o.isMesh && ms.some(m => m && m.userData && m.userData.glass)){ o.userData.noInk = true; o.renderOrder = 2; const p = parts[o.userData.part]; if (p){ p.capMat.color.set('#c6e4f6'); } } });
+/* Surfaces that lie in one place would show now the one, now the other as the drawing turns. So each piece stands a hair nearer than the one
+   before it, always the same way: far too little to be seen, more than what the numbers of the depth are out by. The pen's pass (SS) does the same */
+const STAND = [16, 16];      // one step, in the smallest steps of the depth, and how many steps
+{ let k = 0; engine.traverse(o => { if (o.isMesh) o.userData.stand = o.userData.lifted ? 0 : -STAND[0]*(k++ % STAND[1]); }); }      // (lifted: a flat piece on the face of a cut, which has a height of its own there)
+function standOff(o, m){ if (m && m.polygonOffset && o.userData.stand !== undefined) m.polygonOffsetUnits = 1 + o.userData.stand; }
+engine.traverse(o => { if (!o.isMesh || Object.prototype.hasOwnProperty.call(o, 'onBeforeRender')) return; o.onBeforeRender = (r, s, c, g, m) => standOff(o, m); });
 // two parts that touch and are cut in nearly one colour: the smaller, which lies in the other, is cut a step deeper
 (function(){
   const box = new T.Box3(), L = [], far = (a, b) => Math.hypot(a.r - b.r, a.g - b.g, a.b - b.b);
@@ -5642,12 +5779,12 @@ function placeNames(world, others){
   const fixed = others.filter(P => P), hit = (P, r) => { for (let i=0;i<P.length-1;i++) if (ROUTE.hits(P[i], P[i+1], r, LINE.margin)) return true; return false; };
   NAMES.forEach((N, i) => { N.paths = null; if (!nameClear(N) || fixed.some(P => hit(P, N.r))) return;
     const rects = world.rects.concat(NAMES.filter(o => o !== N).map(o => o.r)), W2 = {rects, circle:world.circle}, own = N.r, all = N.to.map(g => g.map((a, k) => { const e = endPoint(a, [N.id], k*2); return {p:e.p, k:e.k, e}; }).filter(x => x.e.on)), at = P => all.flat().find(x => Math.hypot(x.p[0] - P[P.length-1][0], x.p[1] - P[P.length-1][1]) < 1.5);
-    const B0 = built && built.names && built.names[i], B = B0 && (MECH || RIDERS) ? B0.map(P => atPlan(P, all.flat().map(x => x.e))) : B0; let got = null;
+    const B0 = built && built.names && built.names[i], B = B0 && (MECH || RIDERS || BORNES) ? B0.map(P => atPlan(P, all.flat().map(x => x.e))) : B0; let got = null;
     if (built && built.names && !B) return;   // the build left it out here: rows of blades stand before its part, or there is no way
     // the build has looked, more strictly than the page does, whether the points can be seen in this very view: no rays here
     if (B && B.every((P, k) => at(P) && ROUTE.legal(RIDERS && !MECH ? B0[k] : P, {own}, W2) && fixed.every(F => ROUTE.lineGap(P, F) >= LINE.apart - (RIDERS && !MECH ? 1.5 : 0.5)))) got = B;
     for (let n=0;!got && n<12;n++){ const targets = all.map(g => g.filter(x => x.e.known() !== false)); if (targets.some(g => !g.length)) break; const r = ROUTE.name({starts:nameStarts(own), targets, own}, W2, fixed); if (!r) break; if (r.paths.every(P => { const x = at(P); return x && x.e.seen(); })) got = r.paths; }
-    if (got){ N.paths = got; N.rides = got.map(P => rideOf(P, all.flat().map(x => x.e))); fixed.push(...got); } });
+    if (got){ N.paths = got; N.rides = got.map(P => rideOf(P, all.flat().map(x => x.e))); if (SWELLING) N.ats = got.map(P => endOf(P, all.flat().map(x => x.e))); fixed.push(...got); } });
   NAMES.forEach(N => N.lines.forEach((l, k) => { const P = N.paths && N.paths[k]; l.setAttribute('d', P ? pathOf(P) : ''); }));
 }
 function showNames(){ NAMES.forEach(N => { const on = !!N.paths && nameClear(N); if (on === N.shown) return; N.shown = on; N.el.classList.toggle('gone', !on); N.el.tabIndex = on ? 0 : -1; N.lines.forEach(l => { l.style.display = on ? '' : 'none'; }); }); }
@@ -5737,7 +5874,7 @@ function richText(t){ return esc(t).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>'); }
 function stageRect(el){ const sr = stage.getBoundingClientRect(), r = el.getBoundingClientRect();
   return {x:(r.left-sr.left)/scale, y:(r.top-sr.top)/scale, w:r.width/scale, h:r.height/scale}; }
 const ray = new T.Raycaster();
-function blocks(obj){ if (obj.userData.outer && !shellPick) return false; if (obj.userData.air) return false; return true; }
+function blocks(obj){ if (obj.userData.outer && !shellPick && !obj.userData.face) return false; if (obj.userData.air) return false; return true; }
 // Can the reader see this point of part id? Turned walls are followed through their section (a ray through all their
 // triangles costs a hundred times as much), everything else by a ray. Rows of blades are left out: they turn, and what
 // shows between them now would be hidden a moment later.
@@ -5774,6 +5911,28 @@ function anchorVisible(id, wpt){
   }
   return mine <= other || other > dist - 0.5;
 }
+// The parts that are nothing but bodies that swell: a point that lies on one at rest may lie beside it later. Asked by a ray: is it this part that
+// the page shows at that very place?
+const SWOLLEN = (() => { const of = {}, on = {}; DATA.parts.forEach(p => (p.shapes || []).forEach(s => { if (s.type === 'body') of[s.name] = s; })); const goes = s => !!s && ((s.by || []).length > 0 || !!s.wave || s.over && ((of[s.over] || {}).by || []).length > 0);
+  DATA.parts.forEach(p => { const S = (p.shapes || []).filter(s => !s.auto); if (S.length && S.every(s => ['body', 'hollow', 'inlay', 'units'].includes(s.type)) && S.some(s => goes(s.type === 'body' ? s : of[s.of || s.on]))) on[p.id] = true; }); return on; })(), SWELLING = Object.keys(SWOLLEN).length > 0;
+let lax = false;
+function showsPart(id, wpt){
+  const dir = wpt.clone().sub(camera.position); ray.set(camera.position, dir.normalize()); ray.near = 0; ray.far = Infinity;
+  for (const h of ray.intersectObjects(pickables, false)){ const m = Array.isArray(h.object.material) ? h.object.material[0] : h.object.material; if (!h.object.visible || h.object.userData.air || h.object.userData.fine || m && m.userData && m.userData.clear || cutAway(h)) continue; return h.object.userData.part === id; }
+  return false;
+}
+// the ends of the lines that have come to lie beside their part: [the label's name]
+function strayEnds(){
+  if (!SWELLING) return []; camera.updateMatrixWorld(); engine.updateMatrixWorld(true);
+  const off = (id, P, a) => { if (!P || !SWOLLEN[id] || !a || a[3]) return false; const q = pointOf(a); return !showsPart(id, eWorld(q[0], q[1], q[2]*D2R)); };
+  return LABELS.filter(L => off(L.id, L.path, L.at)).map(L => L.name).concat(NAMES.filter(N => N.shown && (N.paths || []).some((P, k) => off(N.id, P, N.ats && N.ats[k]))).map(N => N.name));
+}
+// the control has been moved and all that follows it has come to rest: a line that now ends beside its part is laid anew
+let leverWas = null;
+function layAfterLever(){
+  if (!SWELLING || !linesReady || SWEEP || eng.leverAnim) return; if (leverWas === null){ leverWas = eng.lever; return; } if (Math.abs(eng.lever - leverWas) < 0.02 || QORDER.some(k => QDEF[k].type === 'lag' && Math.abs(Q[k] - qTarget(QDEF[k])) > 0.02)) return;
+  leverWas = eng.lever; if (strayEnds().length) bump();
+}
 let linesA = 1, linesReady = false, linesKey = '';
 // the page rectangle a text really covers (its longest line, not its column)
 function textRect(el, whole){
@@ -5799,14 +5958,18 @@ function cutAway(h){ const m = Array.isArray(h.object.material) ? h.object.mater
 // where a point on a moving part is now, and where it is at the crank angle this view was planned for
 // (a point's fourth member names the body it is fixed to: one that the crank moves, or "move part", a part between two positions)
 const RIDERS = Object.values(DATA.routes || {}).some(R => R.at), moverOf = a => typeof a[3] === 'string' && a[3].startsWith('move ') ? MOVERS[a[3].slice(5)] : null;
-const mechPoint = (a, th) => { const q = pointOf(a), p = eLocal(q[0], q[1], q[2]*D2R), M0 = moverOf(a); return (M0 ? p.applyMatrix4(moverPose(M0.mv, th ? th[a[3].slice(5)] ?? 0 : Math.max(0, M0.v))) : MECH.carry(a[3], p, th)).applyMatrix4(engine.matrixWorld); };
-const planned = a => moverOf(a) ? ((DATA.routes && DATA.routes[stateKey()]) || {}).at : MECH.ref(opening || overview || stepIdx < 0 ? null : STEPS[stepIdx]);
+// ("on body": it goes along with a body that swells. Only what has no place that stays on it whatever the body does)
+const borneOf = a => typeof a[3] === 'string' && a[3].startsWith('on ') ? a[3].slice(3) : null, BORNES = [].concat(...DATA.labels.map(l => (l.anchors || []).concat(l.more || [])), ...(DATA.names || []).map(n => [].concat(...n.to))).some(borneOf);
+const mechPoint = (a, th) => { const q = pointOf(a), p = eLocal(q[0], q[1], q[2]*D2R), M0 = moverOf(a); if (borneOf(a)) return (th ? p : borneBy(borneOf(a), p)).applyMatrix4(engine.matrixWorld); return (M0 ? p.applyMatrix4(moverPose(M0.mv, th ? th[a[3].slice(5)] ?? 0 : Math.max(0, M0.v))) : MECH.carry(a[3], p, th)).applyMatrix4(engine.matrixWorld); };
+const planned = a => borneOf(a) ? {} : moverOf(a) ? ((DATA.routes && DATA.routes[stateKey()]) || {}).at : MECH.ref(opening || overview || stepIdx < 0 ? null : STEPS[stepIdx]);
 const atPlan = (P, ends) => { if (!P) return P; const e = P[P.length-1], E = ends.find(x => x.p0 && Math.hypot(x.p0[0] - e[0], x.p0[1] - e[1]) < 1.5); return E ? P.slice(0, -1).concat([E.p]) : P; };
 const rideOf = (P, ends) => { if (!P) return null; const e = P[P.length-1], E = ends.find(x => x.p0 && Math.hypot(x.p[0] - e[0], x.p[1] - e[1]) < 1.5); return E ? E.a : null; };
+// the point that a line ends at
+const endOf = (P, ends) => { if (!P) return null; const e = P[P.length-1], E = ends.find(x => Math.hypot(x.p[0] - e[0], x.p[1] - e[1]) < 1.5); return E ? E.a : null; };
 // the line of a moving part's label goes with it: only its far end moves. Where parts follow different things (MANY), no plan knows
 // every place they can stand in together: a line that would run into something fades there
 const MANY = !!DATA.motion && !!DATA.motion.quantities && !!DATA.motion.quantities.play && new Set(Object.values(MOVERS).map(M0 => M0.mv.by)).size > 1;
-function rideLines(dt){ if (!(MECH || RIDERS) || !linesReady) return; const go = (P, a, l) => { if (l.dataset.stop) return; P[P.length-1] = projW(mechPoint(a)); l.setAttribute('d', pathOf(P)); };
+function rideLines(dt){ if (!(MECH || RIDERS || BORNES) || !linesReady) return; const go = (P, a, l) => { if (l.dataset.stop) return; P[P.length-1] = projW(mechPoint(a)); l.setAttribute('d', pathOf(P)); };
   LABELS.forEach(L => { if (L.ride && L.path) go(L.path, L.ride, L.line); }); NAMES.forEach(N => { if (N.paths) N.paths.forEach((P, k) => { if (N.rides && N.rides[k]) go(P, N.rides[k], N.lines[k]); }); });
   if (!RIDERS) return; BOXES.forEach(B => { if (B.ride && B.path) go(B.path, B.ride, B.line); }); if (LENS && LENS.ride && LENS.path()) LENS.rideTo(projW(mechPoint(LENS.ride)));
   // where a line would run into something, or its point is out of sight, it fades and comes back; nothing is led another way
@@ -5828,7 +5991,7 @@ function wayClear(P){
 // new lines are laid when the parts between two positions have come to rest (at most 1.5 s later); once laid they go with them
 function atRest(dt){ if (!RIDERS || !viewAnim && !cutAnim.to && (SWEEP || Object.values(MOVERS).every(M0 => M0.calm))){ restT = 0; return true; } restT += dt; return restT > 1.5; }
 const carried = () => RIDERS && Object.values(MOVERS).some(M0 => apart(M0.mv, M0.v, M0.placed) > 0.02);
-function endPoint(a, ids, k){ const q = pointOf(a), wp = a[3] ? mechPoint(a) : eWorld(q[0], q[1], q[2]*D2R), s = projW(wp); let v; return {p:s, k, a, p0:a[3] ? projW(mechPoint(a, planned(a))) : null, on:s[0] > 4 && s[0] < W - 4 && s[1] > 4 && s[1] < H - 4, known:() => v, seen(){ if (v === undefined) v = this.on && ids.some(id => anchorVisible(id, wp)); return v; }}; }
+function endPoint(a, ids, k){ let beside = false; const q = pointOf(a), wp = a[3] ? mechPoint(a) : eWorld(q[0], q[1], q[2]*D2R), s = projW(wp); let v; return {p:s, k, a, p0:a[3] ? projW(mechPoint(a, planned(a))) : null, on:s[0] > 4 && s[0] < W - 4 && s[1] > 4 && s[1] < H - 4, known:() => v || (lax && beside ? true : v), seen(){ if (v === undefined){ v = this.on && ids.some(id => anchorVisible(id, wp)); if (v && SWELLING && !a[3] && ids.some(id => SWOLLEN[id]) && !ids.some(id => SWOLLEN[id] ? showsPart(id, wp) : id && !SWOLLEN[id])){ v = false; beside = true; } } return this.known(); }}; }
 const farther = (e, p) => ({p:e.p, k:e.k + LINE.cost.moreFar*Math.hypot(e.p[0] - p[0], e.p[1] - p[1]), e});
 function endSet(id, anchors, more){
   const own = anchors.map((a, i) => endPoint(a, [id], i*LINE.cost.otherAnchor)), rest = more.map(a => endPoint(a, [id], LINE.cost.morePoint));
@@ -5848,7 +6011,7 @@ function stateKey(){
 // the build's own routes for this state, when the page (its real text sizes, what can really be seen) agrees with them
 function builtRoutes(jobs, world){
   const plan = DATA.routes && DATA.routes[stateKey()]; if (!plan) return null; let R = plan;      // margins are judged on the plan; with a crank the build has followed its lines through the whole turn
-  if (MECH || RIDERS) R = Object.assign({}, R, {labels:R.labels.map((P, i) => jobs.labels[i] ? atPlan(P, jobs.labels[i].set.own.concat(jobs.labels[i].set.rest)) : P)});
+  if (MECH || RIDERS || BORNES) R = Object.assign({}, R, {labels:R.labels.map((P, i) => jobs.labels[i] ? atPlan(P, jobs.labels[i].set.own.concat(jobs.labels[i].set.rest)) : P)});
   if (RIDERS){ if (jobs.lens) R.lens = atPlan(R.lens, jobs.lens.set.own.concat(jobs.lens.set.rest)); R.boxes = R.boxes.map((P, i) => jobs.boxes[i] ? atPlan(P, jobs.boxes[i].set.own.concat(jobs.boxes[i].set.rest)) : P);
     // come to rest where a line of this plan is not right: the page looks for its own
     const S = plan.spans, out = (P, J, sp) => { const a = P && sp && rideOf(P, J.set.own.concat(J.set.rest)), M0 = a && moverOf(a); return M0 && (M0.v < sp[0] - 0.03 || M0.v > sp[1] + 0.03) && Math.abs(M0.v - clamp(qInput(M0.mv.by), 0, 1)) < 0.01; };
@@ -5867,7 +6030,10 @@ function lineJobs(world){
 }
 // routes as if every point could be seen, then asks about the points it chose, and tries again without those that cannot:
 // a few rays instead of a hundred. A part none of whose first points can be seen is taken to be hidden
-function pageRoutes(jobs, world){
+function pageRoutes(jobs, world){      // (a label whose every point lies beside its part now keeps the best of them)
+  const R = wayRoutes(jobs, world); if (!SWELLING || R.labels.every(P => P)) return R; lax = true; try { return wayRoutes(jobs, world); } finally { lax = false; }
+}
+function wayRoutes(jobs, world){
   const all = jobs.labels.concat(jobs.lens ? [jobs.lens] : [], jobs.boxes); let R = null;
   for (const deep of [false, true]){
     for (let n=0;n<40;n++){
@@ -5887,7 +6053,7 @@ function placeLines(){
   const t0 = performance.now();
   camera.updateMatrixWorld(); engine.updateMatrixWorld(true);
   const world = lineWorld(), jobs = lineJobs(world), got = builtRoutes(jobs, world), R = got || pageRoutes(jobs, world); linesFrom = got ? 'build' : 'page';
-  LABELS.forEach((L, i) => { L.path = R.labels[i]; L.ride = rideOf(L.path, jobs.labels[i].set.own.concat(jobs.labels[i].set.rest)); L.vis = !!L.path; L.seen = L.vis || (jobs.labels[i].ends || []).length > 0; L.line.setAttribute('d', L.path ? pathOf(L.path) : ''); L.line.style.display = L.vis ? '' : 'none'; L.el.classList.toggle('hid', !L.vis); });
+  LABELS.forEach((L, i) => { L.path = R.labels[i]; L.ride = rideOf(L.path, jobs.labels[i].set.own.concat(jobs.labels[i].set.rest)); L.at = SWELLING ? endOf(L.path, jobs.labels[i].set.own.concat(jobs.labels[i].set.rest)) : null; L.vis = !!L.path; L.seen = L.vis || (jobs.labels[i].ends || []).length > 0; L.line.setAttribute('d', L.path ? pathOf(L.path) : ''); L.line.style.display = L.vis ? '' : 'none'; L.el.classList.toggle('hid', !L.vis); });
   if (LENS) LENS.route(R.lens);
   if (RIDERS){ const S = got && DATA.routes[stateKey()].spans || {}; LABELS.forEach((L, i) => { L.span = S.labels ? S.labels[i] : null; }); if (LENS){ LENS.ride = jobs.lens ? rideOf(R.lens, jobs.lens.set.own.concat(jobs.lens.set.rest)) : null; LENS.span = S.lens || null; } NAMES.forEach((N, i) => { N.spans = S.names ? S.names[i] : null; }); Object.values(MOVERS).forEach(M0 => { M0.placed = M0.v; });
     WAY = world; }
@@ -6659,14 +6825,14 @@ const SS = (function(){
   const NVS = `
 #include <common>
 #include <clipping_planes_pars_vertex>
-uniform float oid; varying vec3 vN; varying float vId; varying vec3 vP;
+uniform float oid; varying vec3 vN; flat varying float vId; varying vec3 vP; varying vec3 vSee;
 void main(){
   vec4 p = vec4(position, 1.0); vec3 n = normal; float id = oid; vP = position;
   #ifdef USE_INSTANCING
   p = instanceMatrix * p; n = mat3(instanceMatrix) * n; id += float(gl_InstanceID)*0.3819;
   #endif
   vec4 mvPosition = modelViewMatrix * p;
-  vN = normalize(normalMatrix * n); vId = id;
+  vN = normalize(normalMatrix * n); vId = id; vSee = -mvPosition.xyz;
   gl_Position = projectionMatrix * mvPosition;
   #include <clipping_planes_vertex>
 }`;
@@ -6675,7 +6841,7 @@ void main(){
   const NFS = `
 uniform float stand;
 #include <clipping_planes_pars_fragment>
-varying vec3 vN; varying float vId; varying vec3 vP;
+varying vec3 vN; flat varying float vId; /* flat: worked out anew at every point, one number would come out as two, and draw lines over plain faces */ varying vec3 vP; varying vec3 vSee;
 #ifdef BORE
 uniform vec4 bore[BORE];
 #endif
@@ -6686,8 +6852,7 @@ ${WIN_GLSL}
 uniform vec4 voidA[VOIDS]; uniform vec4 voidB[VOIDS];${VOID_GLSL}
 #endif
 #ifdef HOLED${HOLED_GLSL}
-#endif
-void main(){
+#endif${THROUGH_CUT}void main(){
   #include <clipping_planes_fragment>
   #ifdef BACKED
   bool front = !gl_FrontFacing;
@@ -6708,12 +6873,22 @@ void main(){
   if (winO.x > 0.002){ float wq = winQ(vP, 2.0*winO.z); if (wq < 0.0) discard; float wd = wq > 0.5 ? 1e6 : winD(vP); if (wd < 0.0) discard; if (wd < winO.z) id += 0.23; }      // an ink line where the pale edge meets the paint
   #endif
   #ifdef FILLED
-  if (!front){ n = vec3(0.0, 0.0, 1.0); id += 0.37; }
+  bool filled = !front && throughCut();
+  #ifdef RIM
+  filled = filled && abs(dot(normalize(vN), normalize(vSee))) > RIM;
+  #endif
+  if (filled){
+  #ifdef BUMPY
+  n = vec3(0.04, 0.0, 1.0);
+  #else
+  n = vec3(0.0, 0.0, 1.0);
+  #endif
+  id += 0.37; }
   #endif
   #ifdef CUT_FACE
   float cutFace = 0.5;
   #elif defined(FILLED)
-  float cutFace = front ? 0.0 : 0.5;
+  float cutFace = filled ? 0.5 : 0.0;
   #else
   float cutFace = 0.0;
   #endif
@@ -6724,6 +6899,7 @@ uniform sampler2D tN; uniform sampler2D tD; uniform vec2 px; uniform float near;
 uniform vec3 inkC; uniform vec4 P; uniform float stepOn;${ifWhite(` uniform float sheet;   // how far the parts outside the step have turned white`)}
 float lin(float d){ return near*far/(far - d*(far - near)); }
 vec3 normalOf(vec4 t){ vec2 q = t.xy*2.0 - 1.0; return vec3(q, sqrt(max(0.0, 1.0 - dot(q, q)))); }
+float other(vec2 at, float id){ return step(0.002, abs(texture2D(tN, at).a - id)); }
 float standOf(vec4 t){ return (t.b - 0.5*step(0.496, t.b))/0.245 - 1.0; }
 void main(){
   vec2 vUv = gl_FragCoord.xy*px;
@@ -6747,10 +6923,13 @@ ${ifWhite(`  // white against white paper: the outer edge gets a whole pen line,
       float da = texture2D(tD, vUv + dd).r, db = texture2D(tD, vUv - dd).r;
       if (da > 0.99999 || db > 0.99999) continue;
       float za = lin(da), zb = lin(db);
-      ovl = max(ovl, smoothstep(0.12, 0.45, abs(za + zb - 2.0*zC)));
       vec4 na = texture2D(tN, vUv + dd), nb = texture2D(tN, vUv - dd);
+      // (the cut face of a blended body is flat, whatever lies behind it: its depth is that of the far side, and says nothing. r: BUMPY, above)
+      if (nC.b > 0.496 && na.b > 0.496 && nb.b > 0.496 && min(nC.r, min(na.r, nb.r)) > 0.51 && abs(na.a - nC.a) + abs(nb.a - nC.a) < 0.003) continue;
+      ovl = max(ovl, smoothstep(0.12, 0.45, abs(za + zb - 2.0*zC)));
       cre = max(cre, smoothstep(0.18, 0.5, 1.0 - dot(normalOf(na), normalOf(nb))));
-      idE = max(idE, step(0.002, abs(na.a - nC.a)) + step(0.002, abs(nb.a - nC.a)) > 0.0 ? 1.0 : 0.0);
+      idE = max(idE, 0.5*other(vUv + dd*0.7, nC.a) + 0.5*other(vUv + dd*1.3, nC.a));
+      idE = max(idE, 0.5*other(vUv - dd*0.7, nC.a) + 0.5*other(vUv - dd*1.3, nC.a));      // (in two steps: a line then moves softly from one point of the canvas to the next)
     }
   }
   float ink = max(min(1.0, sil), max(ovl, max(cre*P.w, idE*0.8)));
@@ -6786,9 +6965,9 @@ ${ifWhite(`  // white against white paper: the outer edge gets a whole pen line,
   function nmat(o){
     if (!o.userData.nmat){
       const m0 = Array.isArray(o.material) ? o.material[0] : o.material, clip = !!(m0 && m0.clippingPlanes && m0.clippingPlanes.length);
-      const m = new T.ShaderMaterial({uniforms:{oid:{value:(++oid*0.1372549) % 1}, stand:{value:0}}, vertexShader:NVS, fragmentShader:NFS, clipping:clip, side:m0 ? m0.side : T.FrontSide});
+      const m = new T.ShaderMaterial({uniforms:{oid:{value:(++oid*0.1372549) % 1}, stand:{value:0}}, vertexShader:NVS, fragmentShader:NFS, clipping:clip, side:m0 ? m0.side : T.FrontSide, polygonOffset:!!(m0 && m0.polygonOffset), polygonOffsetFactor:0, polygonOffsetUnits:1});      // (never by the slope: the lines are read from this depth)
       if (clip){ m.clippingPlanes = m0.clippingPlanes; m.clipIntersection = m0.clipIntersection; }
-      if (m0 && m0.userData.bores){ m.defines = {BORE:m0.userData.bores.length}; m.uniforms.bore = m0.uniforms.bore; } if (m0 && m0.userData.filled) m.defines = Object.assign({FILLED:''}, m.defines); if (m0 && m0.defines && 'BACKED' in m0.defines) m.defines.BACKED = '';
+      if (m0 && m0.userData.bores){ m.defines = {BORE:m0.userData.bores.length}; m.uniforms.bore = m0.uniforms.bore; } if (m0 && m0.userData.filled) m.defines = Object.assign({FILLED:''}, m.defines); if (m0 && m0.defines && 'BACKED' in m0.defines) m.defines.BACKED = ''; if (m0 && m0.userData.bumpy) m.defines.BUMPY = ''; if (m0 && m0.defines && m0.defines.RIM) m.defines.RIM = m0.defines.RIM;
       if (m0 && m0.userData.holed){ m.defines = Object.assign({HOLED:m0.userData.holed.length}, m.defines); Object.assign(m.uniforms, holeUniforms(m0.userData.holed)); }
       if (m0 && m0.userData.windows){ m.defines = {WIN_N:m0.defines.WIN_N, WIN_C:m0.defines.WIN_C}; ['winP', 'winI', 'winB', 'winO', 'winT', 'winM'].forEach(k => { m.uniforms[k] = m0.uniforms[k]; }); }
       if (m0 && m0.userData.voids){ m.defines = {VOIDS:m0.userData.voids.A.length}; m.uniforms.voidA = {value:m0.userData.voids.A}; m.uniforms.voidB = {value:m0.userData.voids.B}; m.side = T.DoubleSide; }
@@ -6937,8 +7116,9 @@ const LENS = STEPS.every(S => S.lens) ? (function(){
   const LAID = {}, laid = layer => LAID[layer] || (LAID[layer] = (([a, b]) => [new T.Plane().set(new T.Vector3(-Math.cos(a), 0, Math.sin(a)), 0).applyMatrix4(engine.matrixWorld), new T.Plane().set(new T.Vector3(Math.cos(b), 0, -Math.sin(b)), 0).applyMatrix4(engine.matrixWorld)])(LAYER_BASE[layer]));      // a body is opened along its own cut
   function wallMat(m, cut, layer){ const k = m.uuid + !!cut; if (!wallMats.has(k)){ const c = m.clone(); c.uniforms.pxr = PXR; c.uniforms.opacity = {value:1}; c.uniforms.quiet = {value:0}; if (WHITE) c.uniforms.white = {value:0}; c.clipping = !!cut; c.clippingPlanes = !cut ? [] : layer ? laid(layer) : WEDGE; c.clipIntersection = !!cut; c.userData = Object.assign({}, m.userData); c.color = c.uniforms.color.value; Object.assign(c.uniforms, m.userData.shared || {}); wallMats.set(k, c); } return wallMats.get(k); }
   // a solid cut by a box of space is cut by the whole of it in the close-up
-  const boxMats = new Map(), boxMat = (m, b) => { if (!boxMats.has(m)){ const c = m.clone(); c.uniforms.pxr = PXR; c.uniforms.opacity = {value:1}; c.uniforms.quiet = {value:0}; if (WHITE) c.uniforms.white = {value:0}; c.clippingPlanes = boxPlanes(CUT_BOX[b], 1).map(p => p.applyMatrix4(engine.matrixWorld)); c.clipIntersection = true; c.userData = Object.assign({}, m.userData); c.color = c.uniforms.color.value; boxMats.set(m, c); } return boxMats.get(m); };
-  function copyOf(src, vi, cut){ const m = new T.Mesh(src.geometry, src.userData.box ? boxMat(src.material, src.userData.box) : src.userData.wall ? wallMat(src.material, cut, src.userData.open) : openMat(src.material)); m.position.copy(src.position); m.quaternion.copy(src.quaternion); m.scale.copy(src.scale); m.userData.part = src.userData.part; if (src.userData.fine) m.userData.noInk = true; return own(m, src.parent, vi); }
+  const boxMats = new Map(), boxMat = (m, b) => { if (!boxMats.has(m)){ const c = m.clone(); c.uniforms.pxr = PXR; c.uniforms.opacity = {value:1}; c.uniforms.quiet = {value:0}; if (WHITE) c.uniforms.white = {value:0}; c.clippingPlanes = boxPlanes(CUT_BOX[b], 1).map(p => p.applyMatrix4(engine.matrixWorld)); c.clipIntersection = true; c.userData = Object.assign({}, m.userData); c.color = c.uniforms.color.value; Object.assign(c.uniforms, m.userData.shared || {}); boxMats.set(m, c); } return boxMats.get(m); };
+  function copyOf(src, vi, cut){ const m = asIs(src, vi, cut); m.userData.stand = src.userData.stand; m.onBeforeRender = (r, s, c, g, q) => standOff(m, q); return m; }
+  function asIs(src, vi, cut){ const m = new T.Mesh(src.geometry, src.userData.box ? boxMat(src.material, src.userData.box) : src.userData.wall ? wallMat(src.material, cut, src.userData.open) : openMat(src.material)); m.position.copy(src.position); m.quaternion.copy(src.quaternion); m.scale.copy(src.scale); m.userData.part = src.userData.part; if (src.userData.fine) m.userData.noInk = true; return own(m, src.parent, vi); }
   const capM = capMaterial(), lensCaps = {}, lensCap = look => lensCaps[capKey(look)] || (lensCaps[capKey(look)] = lookedCap(look));
   // the half section, brought to the pipe that grows out of this wall (as the big drawing's cut is)
   function wedgeFor(ports){ let w = HALF.slice(); ports.forEach(o => { const p = o.phi; if (p > w[0] + 1 && p < w[1] - 1){ if (p - w[0] < w[1] - p) w = [p, w[1]]; else w = [w[0], p]; } }); return w; }
@@ -7150,6 +7330,7 @@ function tick(now){
   if (!still){ linesA = RM ? 0 : Math.max(0, linesA - dt/0.09); if (linesA === 0) linesReady = false; }
   else if (linesReady || atRest(dt)){ if (!linesReady){ linesA = 0; placeLines(); } linesA = RM ? 1 : Math.min(1, linesA + dt/0.3); }
   if (linesReady && LENS && LENS.key() !== linesKey && (still || !RIDERS)){ if (carried() && linesA > 0) bump(); else placeLines(); }   // the magnifier shows something else: its hairline goes there
+  layAfterLever();
   leadersEl.style.opacity = linesA.toFixed(3);
   drawArrows();
   renderFrame();
@@ -7277,6 +7458,10 @@ function checkAll(noLines){
     settle(0); az = CAM.az; el = CAM.el; pan = 0; setStepCut(-1, true); if (LENS) LENS.jump(-1); applyCut(c); drawArrows();
     checkNow(16).forEach(m => { const key = 'cut '+c+', off: '+m; if (!out.includes(key)) out.push(key); });
   });
+  // and the opening page with every body that swells at either end of its way
+  const by = [...new Set(SWELLS.map(w => w.by).filter(q => QDEF[q]))]; if (SWELLING && by.length){ opening = true; overview = true; cutS = 1; applyCut(1); settle(START_L); setStepUI(0); setStepCut(-1, true); applyCut(1); if (LENS) LENS.jump(0); az = CAM.az; el = CAM.el; pan = 0;
+    let first = null;      // (a point that shows something else at rest already was chosen so)
+    [['nothing swollen', {}], ...by.map(q => [q + ' at its end', {[q]:1}]), ['all that swells at its end', Object.fromEntries(by.map(q => [q, 1]))]].forEach(([n, h]) => { HOLD = Object.assign(Object.fromEntries(by.map(q => [q, 0])), h); settleQuantities(); engine.updateMatrixWorld(true); drawArrows(); const bad = checkNow(16), stray = strayEnds(); first = first || stray; bad.concat(stray.filter(q => !first.includes(q)).map(q => 'the line of ' + q + ' ends beside its part')).forEach(m => { const key = 'opening page, ' + n + ': ' + m; if (!out.includes(key)) out.push(key); }); }); HOLD = null; settleQuantities(); }
   restore(saved);
   if (!noLines) sweepLines().problems.forEach(p => out.push(p));
   return {viewport: innerWidth+'x'+innerHeight, blocks: blockRects().length, problems: out};
@@ -7356,7 +7541,7 @@ requestAnimationFrame(frame);
 /* ---------------- the page checks itself ----------------
    Only with #check after the address (for the person who built the page): the full 16 px check over every step, cut
    and control setting, shown in a banner. A reader never sees a check, and none runs for one. */
-const CHECKING = /(^#|[#&,])check\b/.test(location.hash), ASKED = +(/[#&,]step=(\d+)/.exec(location.hash) || [])[1] || 0, SHUT = /[#&,]shut\b/.test(location.hash);     // #step=3: the page opens on that step, #shut: with the cutaway closed (for a picture of it)
+const CHECKING = /(^#|[#&,])check\b/.test(location.hash), ASKED = +(/[#&,]step=(\d+)/.exec(location.hash) || [])[1] || 0, SHUT = /[#&,]shut\b/.test(location.hash), LEVER = (m => m && !STILL && !POS ? clamp(+m[1], 0, 1) : null)(/[#&,]lever=([\d.]+)/.exec(location.hash));     // #step=3: the page opens on that step, #shut: with the cutaway closed, #lever=0.2: with the control there (for a picture of it)
 const SELF = {seen:new Set(), problems:[], ready:false, shown:false};
 // a page that is opened for a picture (#at) says when it stands still and has really drawn: in its own markup, and to the page that frames it
 let told = AT === null;
@@ -7385,13 +7570,14 @@ function selfCheck(now){
   // the side pictures first: they need the page to be free, and the sweep that follows keeps it busy for seconds
   const t1 = performance.now(), go = () => {
     const blank = document.hidden ? [] : PICQ.filter(q => !q.shown); if (blank.length && performance.now() - t1 < 15000){ setTimeout(go, 100); return; }
-    const show = () => { if (SHUT){ cutS = 0; $('cut').value = 0; applyCut(0); linesA = 0; linesReady = false; bump(); } if (ASKED) goStep(clamp(ASKED, 1, NSTEP) - 1); SELF.shown = true; }; if (!CHECKING){ show(); return; }      // (the check first: it looks at every step itself)
+    const show = () => { if (SHUT){ cutS = 0; $('cut').value = 0; applyCut(0); linesA = 0; linesReady = false; bump(); } if (LEVER !== null){ settle(LEVER); bump(); } if (ASKED) goStep(clamp(ASKED, 1, NSTEP) - 1); SELF.shown = true; }; if (!CHECKING){ show(); return; }      // (the check first: it looks at every step itself)
     const r = checkAll(), a = agree().bad.concat(blank.map(q => 'side picture (' + q.name + ') is still blank')); showBanner(r.problems.concat(a), !r.problems.length && !a.length); show(); };
-  if (CHECKING || ASKED || SHUT) go(); else SELF.shown = true;
+  if (CHECKING || ASKED || SHUT || LEVER !== null) go(); else SELF.shown = true;
 }, 900));
 
 window.__illustrate = {
   goStep, checkAll, checkNow, lensInk:() => { checkNow(16); return lastInk; }, advance, agree, model, readPage, settle,
+  hold:q => { HOLD = q; settleQuantities(); bump(); }, strayEnds, swollen:() => Object.keys(SWOLLEN),
   setLever:(l)=>{ eng.leverAnim = null; setLever(l, true); if (eng.lever < IDLE_L && eng.lever >= OFF_L) setLever(IDLE_L, true); },
   fps:()=>new Promise(r=>{ const f0 = frames, t0 = performance.now(); setTimeout(()=>r(+((frames-f0)/((performance.now()-t0)/1000)).toFixed(1)), 2000); }),
   view:()=>[+(az/D2R).toFixed(1), +(el/D2R).toFixed(1)], pick:(x,y)=>pick(x,y),
