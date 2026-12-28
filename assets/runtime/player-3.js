@@ -330,7 +330,7 @@ const LENS = STEPS.every(S => S.lens) ? (function(){
   VIEWS.forEach((v, vi) => (v.show || []).forEach(item => show(item, vi)));
 
   // marks drawn over the close-up: cold air blue, hot gas orange, turning red
-  const SMOKE = ['#b9b5bf', '#5f5a66'], POWDER = ['#c9a27c', '#7a4a24'], COLD = ['#9cc3ec', '#2f6fbf'], HOT = ['#f0a35a', '#d2581f'], LIQ = ['#8fd3dd', '#1f8a9a'], TURN = '#b3261e', MARKED = {steam:['#c3cbd9', '#74819a'], 'blood-red':['#ee9a90', '#b92722'], 'blood-blue':['#9db3e4', '#3657a5'], light:['#f3cf6a', '#c98a00']};
+  const SMOKE = ['#b9b5bf', '#5f5a66'], POWDER = ['#c9a27c', '#7a4a24'], COLD = ['#9cc3ec', '#2f6fbf'], HOT = ['#f0a35a', '#d2581f'], LIQ = ['#8fd3dd', '#1f8a9a'], TURN = '#b3261e', MARKED = {steam:['#c3cbd9', '#74819a'], 'blood-red':['#ee9a90', '#b92722'], 'blood-blue':['#9db3e4', '#3657a5'], light:['#f3cf6a', '#c98a00'], petrol:['#f2de8e', '#b8921a']};
   const lp = (vi, a) => { const p = W3(a).project(cams[vi]); return [(p.x*0.5 + 0.5)*box.w, (-p.y*0.5 + 0.5)*box.h]; };
   function flowPath(vi, pts, o){
     pts = pts.map(pointOf);
@@ -424,7 +424,7 @@ const LENS = STEPS.every(S => S.lens) ? (function(){
   return {
     el:lensEl, box, captionOf:capOf,
     circle:[L.cx, L.cy, r], key:() => viewOf(cur) + '|' + cap.textContent, path:() => path,
-    target:() => ({only:VIEWS[viewOf(cur)].line === 'spot', away:VIEWS[viewOf(cur)].away, spot:VIEWS[viewOf(cur)].spot, zone:VIEWS[viewOf(cur)].zone || STEPS[viewOf(cur)].zone, points:VIEWS[viewOf(cur)].points || []}), captionRect:() => textRect(cap),
+    target:() => ({only:VIEWS[viewOf(cur)].line === 'spot', named:!!VIEWS[viewOf(cur)].named, away:VIEWS[viewOf(cur)].away, spot:VIEWS[viewOf(cur)].spot, zone:VIEWS[viewOf(cur)].zone || STEPS[viewOf(cur)].zone, points:VIEWS[viewOf(cur)].points || []}), captionRect:() => textRect(cap),
     route(P){ path = P; line.setAttribute('d', P ? pathOf(P) : ''); line.style.display = P ? '' : 'none'; },
     line, ride:null, span:null, fader:{}, rideTo(p){ if (line.dataset.stop) return; path[path.length-1] = p; line.setAttribute('d', pathOf(path)); }, fadeLine(v){ line.style.strokeOpacity = v; },
     step:() => cur, caption:() => cap.textContent, busy:() => phase === 'out' || fade < 1,
@@ -449,7 +449,7 @@ const LENS = STEPS.every(S => S.lens) ? (function(){
       if (!heroR){ heroR = []; scene.traverse(o => { if ((o.isMesh || o.isLine || o.isLineSegments || o.isPoints) && !o.userData.lens) heroR.push(o); });
         allMats = []; Object.values(parts).forEach(p => p.mats.forEach(m => allMats.push(m))); }
       const vis = heroR.map(o => o.visible); heroR.forEach(o => { o.visible = false; });
-      const ks = kids[vi]; ks.forEach(o => { o.visible = o.userData.follow ? o.userData.follow.visible : true; });
+      const ks = kids[vi]; ks.forEach(o => { const s = o.userData.follow; o.visible = s ? s.visible && s.layers.mask !== 0 : true; });
       flameGroups.forEach((g, G) => { g.scale.copy(G.group.scale); });
       const q = allMats.map(m => [m.uniforms.quiet.value, m.uniforms.ink.value.w, m.uniforms.opacity.value, m.depthWrite, m.uniforms.white ? m.uniforms.white.value : 0]);
       allMats.forEach(m => { m.uniforms.quiet.value = 0; m.uniforms.ink.value.w = LENS_INK; m.uniforms.opacity.value = 1; m.depthWrite = true; if (m.uniforms.white) m.uniforms.white.value = 0; });   // a light ink at the enlarged scale

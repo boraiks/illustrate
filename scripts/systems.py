@@ -14,7 +14,7 @@ import route as RO
 
 COLOURS = ("blue", "red", "yellow", "green")    # in the order they are given out: the first three differ for colour-blind readers too
 SPEC = RO.LAYOUT["legend"]
-NEAR = {"cold": "blue", "gas": "blue", "liquid": "blue", "hot": "red", "blood-red": "red", "blood-blue": "blue", "light": "yellow", "electric": "yellow", "oil": "yellow"}   # what a flow would melt into
+NEAR = {"cold": "blue", "gas": "blue", "liquid": "blue", "hot": "red", "blood-red": "red", "blood-blue": "blue", "light": "yellow", "electric": "yellow", "oil": "yellow", "petrol": "yellow"}   # what a flow would melt into
 CLEAR = tuple(sorted(OL.CLEAR))
 
 

@@ -54,7 +54,7 @@ def sheet(page, views, w=W, h=H, k=K, across=2, more=""):
             "iframe{border:0;width:%dpx;height:%dpx;transform:scale(%g);transform-origin:0 0;background:#fff}#said{display:none}</style>%s<pre id=said></pre><script>"
             "const F = [...document.querySelectorAll('iframe')], S = F.map(() => null); let at = -1;"
             "const next = () => { at++; if (F[at]){ const i = at; F[i].src = F[i].dataset.src; setTimeout(() => { if (at === i) next(); }, 25000); } };"
-            "addEventListener('message', e => { const i = F.findIndex(f => f.contentWindow === e.source); if (i < 0 || !e.data || e.data.illustrate !== 'drawn') return; S[i] = e.data.said || ''; document.getElementById('said').textContent = JSON.stringify(S); if (i === at) next(); });"
+            "addEventListener('message', e => { const i = F.findIndex(f => f.contentWindow === e.source); if (i < 0 || !e.data || e.data.illustrate !== 'drawn' && e.data.illustrate !== 'failed') return; S[i] = e.data.illustrate === 'failed' ? {failed:e.data.said} : e.data.said || ''; document.getElementById('said').textContent = JSON.stringify(S); if (i === at) next(); });"
             "document.getElementById('said').textContent = JSON.stringify(S); next();</script>" % (" ".join(["1fr"] * across), w, h, k, cells) + more, (int(across * w * k), int(rows * (h * k + head))))
 
 
@@ -170,6 +170,25 @@ def moments(exe, page, text, data, steps, ask, out):
 
 def command(exe, home, more, url):
     return [exe, "--headless=new", "--user-data-dir=" + str(home), "--hide-scrollbars", "--allow-file-access-from-files", "--enable-unsafe-swiftshader", "--no-first-run", "--virtual-time-budget=240000"] + more + [url]
+
+
+def stops(page):
+    """opens a page once, without a picture, and gives the words with which it stopped; "" when it did not, None when nobody can say (no
+    browser here, or no answer within a minute). A few seconds: long enough for its first moments, where a runtime error shows"""
+    exe = browser()
+    if not exe:
+        return None
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as t:
+        ask = [a if not a.startswith("--virtual-time-budget") else "--virtual-time-budget=2500" for a in command(exe, pathlib.Path(t) / "home", ["--window-size=%d,%d" % (W, H), "--dump-dom"], pathlib.Path(page).resolve().as_uri())]
+        try:
+            got = subprocess.run(ask, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=60).stdout.decode("utf-8", "replace")
+        except (subprocess.TimeoutExpired, OSError):
+            return None
+    top = re.search(r"<html\b[^>]*>", got)
+    if not top or 'id="stage"' not in got:
+        return None
+    m = re.search(r'\bdata-failed="([^"]*)"', top.group(0))
+    return html.unescape(m.group(1)) if m else ""
 
 
 def take(exe, page, views, out, **how):
@@ -291,6 +310,10 @@ def main(argv):
         views, how = [("shut", "#shut,at"), ("opening page, checked", "#check,at")] + [("step %d" % (i + 1), "#step=%d,at" % (i + 1)) for i in range(steps)], {}
         print("Drawing %d views of the page; this takes one to three minutes." % len(views), flush=True)
     said = take(exe, page, views, out, **how)
+    dead = next((s["failed"] for s in said or [] if isinstance(s, dict) and "failed" in s), None)
+    if dead is not None:
+        print("ERROR: the page does not run: %s. The picture %s shows what a reader would see." % (dead.rstrip("."), out))
+        return 1
     if said is not None and None in said:
         print("Not every view had drawn (%s): once more." % ", ".join(n for (n, _), s in zip(views, said) if s is None), flush=True)
         said = take(exe, page, views, out, **how) or said

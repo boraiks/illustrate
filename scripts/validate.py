@@ -57,13 +57,13 @@ ROLES = ["paint", "paint-cowl", "paint-inner", "acoustic-panel", "casing", "fram
          "plastic-red", "plastic-blue", "plastic-white", "plastic-grey", "plastic-black", "plastic-yellow", "plastic-green",
          "metal-brushed", "brass", "ceramic", "wood", "plastic-clear", "forged", "hull-dark", "hull-plate", "hull-light", "room-ochre", "room-green", "room-blue", "bread", "toast", "oil",
          "muscle", "tendon", "bone", "cartilage", "fat", "skin", "membrane", "tissue", "tissue-dark", "tissue-white", "pulp", "gland", "nerve", "artery", "vein", "lining-blue", "lining-red", "cords", "leaflet", "iris", "jelly", "clear-tissue",
-         "rock", "rock-dark", "soil", "lava", "water", "black", "graphite", "leather", "chrome", "circuit-board", "steel"]
+         "rock", "rock-dark", "soil", "lava", "water", "petrol", "black", "graphite", "leather", "chrome", "circuit-board", "steel"]
 SHAPE_TYPES = ["revolve", "lathe", "blades", "array", "tube", "coil", "ring", "box", "cylinder", "cone", "sphere", "plate", "loft", "flame", "spray",
                "contents", "knife", "toothed", "knob", "spout", "handle", "housing", "stand", "port", "guard", "cam", "roller", "gear", "chain", "charge", "spark", "pool",
                "coats", "vessels", "folds", "threads", "body", "valve", "hollow", "solid", "units", "inlay"]
 QTYPES = ["table", "lag", "sum", "pow", "abs", "pos", "mul", "latch", "state", "clock", "cycle", "port"]
 MOVE_SHAPES = {"box", "cylinder", "cone", "sphere", "knob", "spout", "handle", "plate", "tube", "ring", "lathe", "array", "knife", "toothed", "solid"}
-FLOW_KINDS = ["cold", "gas", "hot", "liquid", "electric", "oil", "smoke", "powder", "steam", "blood-red", "blood-blue", "light"]
+FLOW_KINDS = ["cold", "gas", "hot", "liquid", "electric", "oil", "petrol", "smoke", "powder", "steam", "blood-red", "blood-blue", "light"]
 DRAFT = [False]        # build.py --draft: a quick framing, for looking at the shapes
 ALWAYS = "always"        # the quantity that is 1 all the time: what flows by itself, on a page without a control
 MARKS = ["in", "squeeze", "heat", "turn", "out"]
@@ -221,6 +221,42 @@ STRUCT = {
     "facts/*": {"picture": dict, "bookPicture": dict, "source": dict}, "facts/*/bookPicture": {"items": list, "notes": list, "patch": dict}, "facts/*/bookPicture/items/*": {}, "facts/*/bookPicture/notes/*": {}, "facts/*/picture": {"items": list, "place": dict}, "facts/*/picture/items/*": {},
     "lens": {"opening": dict, "off": dict},
 }
+
+
+def shape_names_of(C):
+    return {x.get("name") for p in C.parts.values() if isinstance(p, dict) for x in (p.get("shapes") or []) if isinstance(x, dict) and x.get("name")}
+
+
+def says_nothing(R, d):
+    """keys that are right in themselves and do nothing where they stand: the author is told, for the page shows no trace of them"""
+    named = set()
+
+    def walk(v):
+        if isinstance(v, dict):
+            for x in v.values():
+                walk(x)
+        elif isinstance(v, list):
+            for x in v:
+                walk(x)
+        elif isinstance(v, str):
+            named.add(v)
+    walk(d.get("parts"))
+    named |= {k for s in d.get("steps") or [] if isinstance(s, dict) and isinstance(s.get("cut"), dict) for k in s["cut"]}
+    cut = d.get("cut") if isinstance(d.get("cut"), dict) else {}
+    for kind in ("layers", "boxes"):
+        for k in cut.get(kind) or {}:
+            if k not in named:
+                R.warn("cut/%s/%s" % (kind, k), "nothing is cut by '%s': no shape names it" % k, "Name it where it should cut (%s), or take it out." % ("\"cut\": \"%s\" on a solid" % k if kind == "boxes" else "\"layer\" of a turned shape, \"clip\" of a small one"))
+    if "space" in d:
+        if "face" in d:
+            R.warn("face", "face turns a machine that lies along its axis, and this file is placed by x, y and z", "Write \"seen\" to say from where the reader looks.")
+        g = (d.get("motion") or {}).get("glow") if isinstance(d.get("motion"), dict) else None
+        if isinstance(g, dict) and {"s", "r"} & set(g):
+            R.warn("motion/glow", "`s` and `r` say where metal glows along an axis, and in a file placed by x, y and z every hot-wire glows wherever it is", "Leave them out.")
+    for i, p in enumerate(d.get("parts") or []):
+        for j, sh in enumerate(p.get("shapes") or [] if isinstance(p, dict) else []):
+            if isinstance(sh, dict) and sh.get("type") == "contents" and sh.get("reverse") and "circulate" not in (sh.get("motion") if isinstance(sh.get("motion"), list) else [sh.get("motion")]):
+                R.warn("parts/%d/shapes/%d/reverse" % (i, j), "reverse turns round a liquid that circulates, and this one does not", "Add \"circulate\" to its motion, or leave reverse out.")
 
 
 def structure(R, d):
@@ -413,7 +449,7 @@ SHAPE_KEYS["hollow"] = ({"type", "name", "of", "material", "clip"}, {"type", "na
 for k_ in SHAPE_KEYS:
     if k_ not in ("flame", "spray", "charge", "spark", "pool", "hollow", "inlay", *TI.NEW, *BD.NEW):
         SHAPE_KEYS[k_] = (SHAPE_KEYS[k_][0] | {"loose"}, SHAPE_KEYS[k_][1])
-LIQUID_LOOKS = ["water", "milk", "juice", "smoothie", "soup", "oil", "coffee", "blood", "blood-blue", "lava", "none"]
+LIQUID_LOOKS = ["water", "milk", "juice", "smoothie", "soup", "oil", "petrol", "coffee", "blood", "blood-blue", "lava", "none"]
 MOTIONS = ["still", "vortex", "circulate", "boil", "drain"]
 PIECE_KINDS = ["ice", "fruit", "berries", "beans", "grains", "nuts"]
 
@@ -3279,6 +3315,31 @@ def line_states(d):
     return out
 
 
+def aimed(R, d, s, i, sight, base, cuts0):
+    """the line of a close-up ends where the author says: at a point, or on a part or a shape, where the reader sees it. False when it
+    cannot: then the build picks the place"""
+    L, aim, F = s["lens"], s["lens"]["_aim"], OL.Frame(d)
+    if not isinstance(aim, str):
+        L.update(spot=[round(v, 3) for v in F.point(aim)[:3]], line="spot")
+        return True
+    part = next((p for p in d["parts"] if p["id"] == aim), None)
+    p = part or next(p for p in d["parts"] if any(FR.plain_name(sh.get("name")) == aim or sh.get("name") == aim for sh in p["shapes"]))
+    only = dict(d, parts=[dict(q, shapes=[sh for sh in q["shapes"] if part or sh.get("name") == aim or FR.plain_name(sh.get("name")) == aim]) if q is p else q for q in d["parts"]])
+    eye = sight if part else NM.Eye(sight, d).at(aim)
+    cam, cuts = OL.Camera(base.center, base.dist, *(s.get("camera") or [0, 0]), s.get("pan", 0), base.off), dict(cuts0, **(s.get("cut") or {}))
+    pts = more_points(only, p["id"], base, eye, cuts0) or more_points(only, p["id"], cam, eye, cuts)
+    still = [q for q in pts if len(q) < 4] if d.get("_mech") else pts
+    if not still:
+        said = "steps/%d/lens/spot: " % i
+        if not any(w.startswith(said) for w in R.warnings):
+            R.warn("steps/%d/lens/spot" % i, "the line of step %d's close-up cannot end on '%s': %s" % (i + 1, aim, "it goes round with the crank, and this line stands still" if pts else "the reader does not see it on the page"),
+                   "Name a part or a shape that stands%s, or leave `spot` out: the build then picks a place." % ("" if pts else " open to the reader"))
+        return False
+    good = [q for q in still if eye.sees(OL.spot(F, q), p["id"], cam, cuts)] or still
+    L.update(points=good, spot=good[0], zone=[p["id"]], named=True)
+    return True
+
+
 def route_lines(R, d, ext, center, dist, off, slots, scene=None, free=()):
     """Route every leader line, the magnifier's hairline and the side boxes' lines in every plain view, with the page's own
     router (scripts/route.py), and refuse a page on which one cannot reach its part without touching a text or another line.
@@ -3341,6 +3402,8 @@ def route_lines(R, d, ext, center, dist, off, slots, scene=None, free=()):
                     s["lens"]["zone"] = z_
             s["lens"]["points"] = [q for z in s["lens"].get("zone") or s.get("zone") or [] for q in BL.inner(d, z, more[z])]
             BL.spot(d, s)
+            if s["lens"].get("_aim") is not None and aimed(R, d, s, steps.index(s), sight, base, cuts0):
+                continue
             if s["lens"].get("spot") and s["lens"]["points"]:
                 q0 = base.project([OL.spot(F, s["lens"]["spot"])])[0]
                 if any(abs(q[0] - q0[0]) < 14 and abs(q[1] - q0[1]) < 14 for q in drawn if q):
@@ -3417,11 +3480,11 @@ def route_lines(R, d, ext, center, dist, off, slots, scene=None, free=()):
             e = [dict({"p": cam.project([OL.spot(F, L["spot"])])[0], "k": 0}, **({"a": L["spot"]} if len(L["spot"]) > 3 else {}))]
             if L.get("line") == "spot":
                 zone = []
-            for l in labels:
+            for l in [] if L.get("named") else labels:
                 if l["part"] in zone:
                     e += ends(l["part"], l.get("anchors"), k_["otherAnchor"])
             for z in zone:
-                e += points(z, BL.inner(d, z, more[z]), e[0]["p"])        # (the same points as the page has)
+                e += points(z, L["points"] if L.get("named") else BL.inner(d, z, more[z]), e[0]["p"])        # (the same points as the page has)
             if d.get("_mech"):      # the magnifier's line stands still: it never leads to a part that moves away
                 e = [x for x in e if len(x.get("a") or ()) < 4]
             if taken_away(sight, OL.spot(F, L["spot"]), L.get("zone") or steps[li].get("zone") or [], cuts, dict(cuts0, **(steps[li].get("cut") or {}))):
@@ -3997,6 +4060,8 @@ def resolve(R, d, ext):
                 h = m.home(pid, OL.loc(*OL.Frame(d).point(view["spot"])))
                 view["spot"] = [round(math.hypot(h[0], h[2]), 3), round(h[1], 3), round(math.degrees(math.atan2(h[0], h[2])), 1), "move " + pid]
             who = view.pop("_who", None)
+            if "spot" in L:
+                view["_aim"] = L["spot"]
             along = LN.track(d, view, who) if who else None
             if along:
                 view["track"] = along
@@ -4040,6 +4105,7 @@ def validate(d):
         R, out = _validate(d)
         if R.held:
             R.errors, out = R.held + [e for e in R.errors if e not in R.held], None
+        MV.said_of(R)
         return R, out
     except Exception as e:   # never a traceback for the author; the fuzzer counts these separately
         R = Report()
@@ -4181,8 +4247,10 @@ def _validate(d):
     LA.use(d)
     draft = SR.still(R, d)
     d = copy.deepcopy(d)       # housings and stands become plain shapes; the author's data stays as it is
+    MV.alone(R, d)
+    says_nothing(R, d)
     MS.look(d)
-    if not FR.expand(R, d, check_keys):
+    if R.errors or not FR.expand(R, d, check_keys):
         return R, None
     HELD[:] = R.held = R.errors
     R.errors = []         # what is wrong with the places of labels, marks and moves does not keep the rest from being looked at
@@ -4415,7 +4483,7 @@ def _validate(d):
     # parts and shapes
     parts = d.get("parts") or []
     ext = []
-    if not isinstance(parts, list) or not (1 <= len(parts) <= (32 if "space" in d else 16)):
+    if not isinstance(parts, list) or not (1 <= len(parts) - len(getattr(R, "home", ())) <= (32 if "space" in d else 16)):
         R.err("parts", "should list 1 to %d parts" % (32 if "space" in d else 16), "Group the shapes into the parts a reader would name.")
         parts = parts if isinstance(parts, list) else []
     for i, p in enumerate(parts):
@@ -4755,8 +4823,13 @@ def _validate(d):
                         check_text(R, sp + "/lens/caption", L["caption"], LIMITS["lensCaption"], name="lens caption")
             continue
         if isinstance(L, dict) and "look" in L:
-            if check_keys(R, sp + "/lens", L, {"look", "hide", "recipe", "from", "section", "zoom", "caption", "marks"}, {"look"}):
-                shape_names = {x.get("name") for pp_ in C.parts.values() if isinstance(pp_, dict) for x in (pp_.get("shapes") or []) if isinstance(x, dict) and x.get("name")}
+            if check_keys(R, sp + "/lens", L, {"look", "hide", "recipe", "from", "section", "zoom", "caption", "marks", "spot"}, {"look"}):
+                if isinstance(L.get("spot"), str):
+                    if L["spot"] not in C.parts and L["spot"] not in shape_names_of(C):
+                        R.err(sp + "/lens/spot", "no part or shape is called '%s'" % L["spot"], "Name the part or the shape on which the close-up's line should end, or give the point itself.")
+                elif "spot" in L:
+                    point3(R, C, sp + "/lens/spot", L["spot"])
+                shape_names = shape_names_of(C)
                 if not (isinstance(L["look"], list) and L["look"] and all(isinstance(x, str) and (x in C.parts or x in shape_names) for x in L["look"])):
                     R.err(sp + "/lens/look", "look lists the parts (or named shapes) the close-up is about", "Name parts from parts, or a shape by its name (give a small shape a name, like \"plug\", to look at it alone).")
                 if not isinstance(L.get("recipe", "section"), str) or L.get("recipe", "section") not in RECIPES:
@@ -4800,8 +4873,8 @@ def _validate(d):
                         R.err(mp + "/spool", "unknown spool", "Name the spool this arrow turns with.")
                 else:
                     check_keys(R, mp, m, {"type", "kind", "points", "dots", "pack", "arrow", "rate", "delay", "grade"}, {"type", "kind", "points", "rate"})
-                    if m.get("kind") not in ("cold", "hot", "liquid", "move", "smoke", "powder", "steam", "blood-red", "blood-blue", "light"):
-                        R.err(mp + "/kind", "a lens flow is cold, hot, liquid, steam, light, blood-red, blood-blue, smoke, powder or move", "Pick cold (blue), hot (orange), liquid (teal), steam (pale grey), light (yellow), blood-red, blood-blue, smoke (grey), powder (brown) or move (red, a part changing position).")
+                    if m.get("kind") not in ("cold", "hot", "liquid", "petrol", "move", "smoke", "powder", "steam", "blood-red", "blood-blue", "light"):
+                        R.err(mp + "/kind", "a lens flow is cold, hot, liquid, petrol, steam, light, blood-red, blood-blue, smoke, powder or move", "Pick cold (blue), hot (orange), liquid (teal), petrol (pale yellow), steam (pale grey), light (yellow), blood-red, blood-blue, smoke (grey), powder (brown) or move (red, a part changing position).")
                     if m.get("rate") not in C.quantities:
                         R.err(mp + "/rate", "unknown quantity %r" % m.get("rate"), "Name the quantity that drives it.")
                     if not isinstance(m.get("points"), list) or len(m["points"]) < 2:
@@ -4971,6 +5044,7 @@ def _validate(d):
         MX.lay(out)
     if "systems" in out:
         SY.colour(out)
+    drives = DR.trains(d, out) if "axes" in d else []
     mech = MX.attach(out) if "axes" in d else None
     timed = ST.expand(out, mech) if mech else None
     if timed:
@@ -5037,6 +5111,12 @@ def _validate(d):
             DR.touching(R, out, SO.nodes_of(out, max(ext_t[1] - ext_t[0], 2 * ext_t[2]) / 60), SO.TOUCH * max(ext_t[1] - ext_t[0], 2 * ext_t[2]))
         if not R.errors and not draft:
             gearing.pierced(R, out, SO.nodes_of(out, max(ext_t[1] - ext_t[0], 2 * ext_t[2]) / 60), max(ext_t[1] - ext_t[0], 2 * ext_t[2]), SO.label)
+    if not R.errors and any(sh["type"] == "tube" or sh.get("form") == "tube" for p in out["parts"] for sh in p["shapes"]):
+        size = max(ext_t[1] - ext_t[0], 2 * ext_t[2])
+        DR.leads(R, out, SO.nodes_of(out, size / 60), size, SO.TOUCH * size)
+    if not R.errors and BD.KNOWN and SO.cuts_of(out):
+        size = max(ext_t[1] - ext_t[0], 2 * ext_t[2])
+        BD.shows_through(R, out, SO.nodes_of(out, size / 60), size, SO.cuts_of(out))
     SO.flicker(R, out, ext_t)
     MV.attach(out, OL.Frame(out), max(ext_t[1] - ext_t[0], 2 * ext_t[2]))
     resolve(R, out, ext_t)
@@ -5093,6 +5173,7 @@ def _validate(d):
         open_side(R, out, sight, OL.Camera(center, dist, off=off))
     if not R.errors:
         LK.seen(sys.modules[__name__], R, out, center, dist, off, sight)
+        DR.shown(R, out, sight, OL.Camera(center, dist, off=off), drives + (DR.pairs(sight.nodes) if out.get("_free") else []))
         out.pop("likeness", None)
     if not R.errors:
         NM.place(sys.modules[__name__], R, out, center, dist, off, scene, states, sight)      # last: nothing moves for them
@@ -5101,6 +5182,8 @@ def _validate(d):
     check_words(R, d)
     if R.errors:
         return R, None
+    for s in out["steps"]:
+        s["lens"].pop("_aim", None)
     out.pop("_lens_words", None); out.pop("_lens_metrics", None); out.pop("_touch", None)
     out["view"] = {"center": round(center, 4), "distance": dist}
     if OL.ORIENT["both"] or OL.ORIENT["narrow"]:

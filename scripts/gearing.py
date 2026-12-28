@@ -1337,7 +1337,7 @@ def pierced(R, d, S_, size_, label):
                 q = [MV.at(D, p) for p in pts]
                 box = [[f(p[k] for p in q) for k in range(3)] for f in (min, max)]
                 for o in nodes:
-                    if o.pid == pid or (pid, o.pid) in said or (o.pid, pid) in said or o.sh.get("ends") or o.sh.get("tied") or o.sh.get("riders") or o.sh.get("loose") or o.sh.get("material") in ("glass", "water") or o.pid in rows and any("turns" in e or e.get("on") for e in rows[o.pid]):
+                    if o.pid == pid or (pid, o.pid) in said or (o.pid, pid) in said or o.sh.get("ends") or o.sh.get("tied") or o.sh.get("riders") or o.sh.get("loose") or o.sh.get("material") in ("glass", "water", "petrol") or o.pid in rows and any("turns" in e or e.get("on") for e in rows[o.pid]):
                         continue
                     if o.pid in rows:
                         if follows.get(o.pid) != follows.get(pid):

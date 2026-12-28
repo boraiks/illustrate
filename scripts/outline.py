@@ -17,7 +17,7 @@ import moves as MV
 import soft as SF
 import tissue as TI
 
-CLEAR = {"glass", "plastic-clear", "clear-tissue", "jelly", "water"}       # roles that are truly see-through: they hide nothing
+CLEAR = {"glass", "plastic-clear", "clear-tissue", "jelly", "water", "petrol"}       # roles that are truly see-through: they hide nothing
 W, H = 1280, 800
 FOV = 16.0
 OX, OY = -62.0, 70.0

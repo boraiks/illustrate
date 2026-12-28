@@ -19,7 +19,7 @@
     {"type": "plate", "plane": "cross", "name": "floor", "s": 0.2, "thickness": 0.4, "material": "plastic-black", "outline": [["arc", -3.5, 1.5, 1, 270, 360], ["arc", 3.5, 1.5, 1, 0, 90], ["arc", 3.5, -1.5, 1, 90, 180], ["arc", -3.5, -1.5, 1, 180, 270]]},
     {"type": "plate", "plane": "cross", "name": "wall", "s": 5.9, "thickness": 11, "material": "plastic-red", "clip": "case", "outline": [["arc", -3.5, 1.5, 1, 270, 360], ["arc", 3.5, 1.5, 1, 0, 90], ["arc", 3.5, -1.5, 1, 90, 180], ["arc", -3.5, -1.5, 1, 180, 270]], "holes": [[["arc", -3.5, 1.5, 0.7, 270, 360], ["arc", 3.5, 1.5, 0.7, 0, 90], ["arc", 3.5, -1.5, 0.7, 90, 180], ["arc", -3.5, -1.5, 0.7, 180, 270]]]},
     {"type": "tube", "name": "wireIn", "path": [[4.215, 1.0, -112.31], [2.417, 3.6, -114.44], [1.15, 4.4, -90]], "radius": 0.07, "material": "plastic-yellow"},
-    {"type": "tube", "name": "wireOut", "path": [[1.15, 6.8, 100], [2.608, 7.2, 122.47], [3.3, 7.2, 133]], "radius": 0.07, "material": "plastic-yellow"},
+    {"type": "tube", "name": "wireOut", "path": [[1.15, 6.8, 100], [2.608, 7.2, 122.47], [3.3, 7.2, 133], [4.2, 7.2, 142]], "radius": 0.07, "material": "plastic-yellow"},
     {"type": "plate", "plane": "cross", "name": "lid", "s": 11.6, "thickness": 0.4, "material": "plastic-red", "outline": [["arc", -3.5, 1.5, 1, 270, 360], ["arc", 3.5, 1.5, 1, 0, 90], ["arc", 3.5, -1.5, 1, 90, 180], ["arc", -3.5, -1.5, 1, 180, 270]]}]},
   {"id": "coil", "name": "Coil", "shapes": [
     {"type": "cylinder", "name": "winding", "at": [0, 5.6, 0], "radius": 1.15, "length": 3.2, "axis": "axial", "material": "copper"},
@@ -37,7 +37,7 @@
     {"type": "tube", "name": "postLow0", "path": [[2.631, 1.6, -98.75], [3.471, 1.6, -131.5]], "radius": 0.22, "material": "rubber"},
     {"type": "tube", "name": "postLow1", "path": [[2.631, 1.6, 98.75], [3.471, 1.6, 131.5]], "radius": 0.22, "material": "rubber"}]}],
 "flows": [
-  {"id": "current", "kind": "electric", "rate": "power", "path": [[4.215, 1.0, -112.31], [2.417, 3.6, -114.44], [1.389, 4.4, -59.74], [1.389, 5.2, 59.74], [1.389, 6.0, -59.74], [1.389, 6.8, 59.74], [2.608, 7.2, 122.47]]}],
+  {"id": "current", "kind": "electric", "rate": "power", "path": [[4.215, 1.0, -112.31], [2.417, 3.6, -114.44], [1.389, 4.4, -59.74], [1.389, 5.2, 59.74], [1.389, 6.0, -59.74], [1.389, 6.8, 59.74], [2.608, 7.2, 122.47], [3.3, 7.2, 133], [4.2, 7.2, 142]]}],
 "labels": [
   {"part": "coil", "text": "[What it does, with a verb.]"},
   {"part": "rod", "text": "[What it does, with a verb.]"},

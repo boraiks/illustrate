@@ -959,6 +959,8 @@ def points(R, d, S, check_keys):
                 s["sweep"] = {"of": "play", "from": v[0], "to": v[1]}
             else:
                 R.err("steps/%d/play" % i, "play is the stretch of the clock this step shows, [from, to] between 0 and 1, or the moment it rests at", "For example \"play\": [0.25, 0.45].")
+        if isinstance(s.get("lens"), dict) and "eye" not in s["lens"] and isinstance(s["lens"].get("spot"), list):
+            s["lens"]["spot"] = one("steps/%d/lens/spot" % i, s["lens"]["spot"])
         n0 = len(R.errors)
         for j, m in enumerate(s.get("marks") or [] if isinstance(s.get("marks"), list) else []):
             if isinstance(m, dict) and m.get("type") == "push":

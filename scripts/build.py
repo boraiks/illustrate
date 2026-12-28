@@ -4,7 +4,9 @@
     py scripts/build.py subject.json --draft              (sooner: the first framing that fits, not the best one)
     py scripts/build.py --examples                        (the pages of examples/, beside their subject files; -o for another folder)
 
-The subject is checked first (scripts/validate.py); nothing is written when a check fails. The page holds the fixed
+The subject is checked first (scripts/validate.py); nothing is written when a check fails. Where a Chrome or an Edge is installed
+the finished page is then opened once, unseen, for two to five seconds: one that stops with an error is taken away again, and the
+build fails with its words (--unopened leaves this out). The page holds the fixed
 runtime, three.js r170 (MIT), the Cabin font (SIL OFL 1.1) and the subject data, and needs no network.
 """
 import base64
@@ -21,6 +23,7 @@ RUNTIME = ROOT / "assets" / "runtime"
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(HERE))
 import language  # noqa: E402
+import look  # noqa: E402
 import measures  # noqa: E402
 import quotes  # noqa: E402
 import validate  # noqa: E402
@@ -54,6 +57,9 @@ def font_css(data):
             "   (assets/fonts/OFL.txt). Latin subset, weight axis 400-700, embedded as WOFF. */\n"
             "@font-face{font-family:\"Illustrate Cabin\";font-style:normal;font-weight:400 700;font-display:block;"
             "src:url(data:font/woff;base64," + b64 + ") format(\"woff\");}")
+
+
+OPEN = [True]
 
 
 def rests_on(q):
@@ -114,6 +120,13 @@ def build(src_path, out_path):
     n = sum(1 for _ in quotes.sources(data))
     if n:
         validate.SR.say("NOTE sources: %d; whether each quote stands on its page is not checked here: py scripts/quotes.py %s" % (n, src_path))
+    stopped = look.stops(out) if OPEN[0] else None
+    if stopped:
+        out.unlink()
+        validate.SR.say("ERROR (page): the page passes every check and still does not run: %s Take back your last change to find what it cannot bear; the page was not kept." % stopped)
+        return 1
+    if stopped is None:
+        validate.SR.say("NOTE the page was not opened here, so whether it runs is not known: open it, or run scripts/look.py")
     validate.SR.say("OK: built %s (%d bytes, %d labels placed) in %.2f s" % (out, len(page.encode("utf-8")), len(resolved["labels"]), time.time() - t0))
     if data.get("space"):
         validate.SR.say("NEXT: py scripts/look.py %s, then look at the picture and read what the page's own check says of it: lines that cross once parts have moved show only there" % out_path)
@@ -150,7 +163,8 @@ def assemble(data, tokens=False):
 
 
 def main(argv):
-    args = [a for a in argv[1:] if a != "--draft"]
+    args = [a for a in argv[1:] if a not in ("--draft", "--unopened")]
+    OPEN[0] = "--unopened" not in argv
     validate.DRAFT[0] = "--draft" in argv
     if not args or args[0] in ("-h", "--help"):
         print(__doc__)

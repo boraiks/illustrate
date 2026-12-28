@@ -10,7 +10,7 @@ const LOOK = {
   tone:{lift:0.10, gamma:0.8, inner:0.7},
   flame:{o:'#e2702a', i:'#ffd08a'},
   flow:{across:2, per:4, len:1.3, rest:0.05, on:0.72, open:0.6, base:0.28,
-        col:{cold:'#3f7fc6', hot:'#d8742c', gas:'#3f7fc6', liquid:'#2b8fa3', electric:'#d9a514', oil:'#8a5a1c', smoke:'#5f5a66', powder:'#7a4a24', steam:'#8794ab', 'blood-red':'#c62f2a', 'blood-blue':'#3f63b5', light:'#dd9f08'}, w:{cold:1.1, light:1.3}},
+        col:{cold:'#3f7fc6', hot:'#d8742c', gas:'#3f7fc6', liquid:'#2b8fa3', electric:'#d9a514', oil:'#8a5a1c', petrol:'#c9a52a', smoke:'#5f5a66', powder:'#7a4a24', steam:'#8794ab', 'blood-red':'#c62f2a', 'blood-blue':'#3f63b5', light:'#dd9f08'}, w:{cold:1.1, light:1.3, petrol:1.3}},
   turn:{w:1.5, hl:7, hw:7, push:[1.8, 9, 9], col:'#b3261e'},
   // (screen: cutEdge, how much of a whole pen line a cut face gets against the paper; in a step, lit: how far the outline of its own parts reaches, rest: how much ink the lines of the others keep, restWhite: where they turn white)
   // one colour for one system: the tints of the painted metals below (paint-blue and so on), no louder than one painted part
@@ -148,7 +148,8 @@ const ROLES = {
   'rock-dark':{c:'#857d7c', val:0.9, off:0.08, env:0.05, gloss:0.2, spec:0.06, cap:'#a39a94'},
   'soil':{c:'#a37b58', val:0.92, off:0.1, env:0.03, gloss:0.15, spec:0.04, cap:'#bf976f'},
   'lava':{c:'#ff8a34', val:0.7, off:0.42, env:0.05, gloss:0.5, spec:0.3, cap:'#ff9d3f'},
-  'water':{c:'#9fd2f5', val:1.0, off:0.08, env:0.6, gloss:0.9, spec:0.8, glass:true, body:0.42, cap:'#8cc6ee'}
+  'water':{c:'#9fd2f5', val:1.0, off:0.08, env:0.6, gloss:0.9, spec:0.8, glass:true, body:0.42, cap:'#8cc6ee'},
+  'petrol':{c:'#f7e08c', val:1.0, off:0.08, env:0.6, gloss:0.9, spec:0.8, glass:true, body:0.5, cap:'#f0d777'}
 };
 
 /* ================= the subject's frame: its axis, size and view ================= */
@@ -952,7 +953,7 @@ function clearMat(id, o){
 }
 // what liquids look like: tint, how much the body hides what is behind it, and the colour of its specks
 const LIQUIDS = {water:{c:'#9fd2f5', body:0.32, speck:'#ffffff'}, milk:{c:'#f7f2e8', body:0.9, speck:'#ffffff'}, juice:{c:'#ffb340', body:0.78, speck:'#ffe08a'},
-  smoothie:{c:'#ee6f86', body:0.84, speck:'#ffd0da'}, soup:{c:'#e0913f', body:0.88, speck:'#ffd28a'}, oil:{c:'#f4cf55', body:0.6, speck:'#fff2b0'},
+  smoothie:{c:'#ee6f86', body:0.84, speck:'#ffd0da'}, soup:{c:'#e0913f', body:0.88, speck:'#ffd28a'}, oil:{c:'#f4cf55', body:0.6, speck:'#fff2b0'}, petrol:{c:'#f7e08c', body:0.36, speck:'#fffbe6'},
   coffee:{c:'#8a5632', body:0.9, speck:'#d9a777'}, blood:{c:'#cf3a30', body:0.85, speck:'#f29a8e'}, 'blood-blue':{c:'#4f76c6', body:0.85, speck:'#a9c0ee'}, lava:{c:'#ff7f22', body:0.9, speck:'#ffdc62'}, none:null};
 const PIECES = {ice:{c:['#e8f6ff', '#cfeaff'], clear:true}, fruit:{c:['#ff8a3d', '#ffd23f', '#e2453c', '#7cc35b']}, berries:{c:['#7a3cc7', '#c2304a', '#4a2c8f']},
   beans:{c:['#6b3f22', '#8a5530']}, grains:{c:['#f1dfb2', '#e3c98d']}, nuts:{c:['#c58b4f', '#a86f3a']}};
@@ -1614,9 +1615,11 @@ function goneRound(id, ax){ const M0 = MOVERS[id], v = Math.max(0, M0.v); return
 const FADES = DATA.parts.filter(p => p.fade).map(p => ({id:p.id, T:p.fade, was:1, list:null})), fadedOut = id => FADES.some(F => F.id === id && F.was < 0.5);
 function fadeParts(){ FADES.forEach(F => {
   const a = clamp(interp(F.T, Q.play || 0), 0, 1); if (Math.abs(a - F.was) < 0.004) return; F.was = a;
-  if (!F.list){ F.list = []; engine.traverse(o => { if (o.isMesh && o.userData.part === F.id && !o.userData.outer && !o.userData.gone) F.list.push(o); }); }
+  if (!F.list){ F.list = []; engine.traverse(o => { if (o.isMesh && o.userData.part === F.id && !o.userData.gone) F.list.push(o); }); }
   const off = a < 0.5; if (F.off !== off){ F.off = off; NAMES.forEach(N => { if (N.id === F.id) [N.el].concat(N.lines).forEach(q => { q.style.visibility = off ? 'hidden' : ''; }); }); LABELS.forEach(L => { if (L.id === F.id) L.el.style.opacity = off ? '0.35' : ''; }); }
-  F.list.forEach(o => { o.visible = a > 0.02; (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => { if (m.userData.clear) return; m.opacity = a; m.transparent = true; m.depthWrite = a > 0.4; }); }); }); }
+  F.list.forEach(o => { if (o.userData.outer){      // a piece that is cut open: the cutaway has the say over its opacity (applyCut), so it keeps its share of that
+      if (a > 0.02) o.layers.enable(0); else o.layers.disable(0); (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => { if (m.userData.clear) return; m.opacity = shellOp*a*((m.userData.look || {}).see || 1); m.transparent = true; m.depthWrite = shellOp > 0.985 && a > 0.4; }); return; }
+    o.visible = a > 0.02; (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => { if (m.userData.clear) return; m.opacity = a; m.transparent = true; m.depthWrite = a > 0.4; }); }); }); }
 // how far one motion of a part has gone when what it follows stands at v; and how far apart a part is at two such values
 function partWay(e, v){ return e.when ? interp(e.when, v) : v; }
 function apart(mv, a, b){ return mv.each ? Math.max(0, ...mv.each.map(e => e.turns || e.on ? 0 : Math.abs(partWay(e, a) - partWay(e, b)))) : Math.abs(a - b); }
@@ -1677,7 +1680,7 @@ function applyCut(s){
   });
   Object.values(clipLayers).forEach(C => C.mats.forEach(m => { m.opacity = op; m.transparent = true; m.depthWrite = op > 0.985; }));
   outerParts.forEach(id => eachCap(P(id), (m, c, see) => { m.opacity = op*see; m.depthWrite = op > 0.985 && see === 1; }));
-  rimMat.uniforms.amount.value = 0.85*(1 - smooth((op-0.3)/0.6));
+  rimMat.uniforms.amount.value = 0.85*(1 - smooth((op-0.3)/0.6)); FADES.forEach(F => { if (F.list) F.was = NaN; });
 }
 
 /* ---------------- camera ---------------- */

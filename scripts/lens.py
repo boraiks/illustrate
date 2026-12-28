@@ -24,7 +24,7 @@ import solids as SO
 
 HALF = (-100.0, 80.0)           # the lens's half section removes this wedge round the axis (LOOK.lens.half)
 CLEAR = OL.CLEAR
-LIQ_BODY = {"water": 0.32, "milk": 0.9, "juice": 0.78, "smoothie": 0.84, "soup": 0.88, "oil": 0.6, "coffee": 0.9, "blood": 0.85, "blood-blue": 0.85, "lava": 0.9, "none": 0.0}
+LIQ_BODY = {"water": 0.32, "milk": 0.9, "juice": 0.78, "smoothie": 0.84, "soup": 0.88, "oil": 0.6, "petrol": 0.36, "coffee": 0.9, "blood": 0.85, "blood-blue": 0.85, "lava": 0.9, "none": 0.0}
 LENS_LIQUID = 0.45              # in the lens a liquid is drawn this much clearer, so what is in it shows
 FOV = 30.0
 GRID = 32
@@ -681,6 +681,8 @@ def _glass(d, target, hints, L, order=(), least=1.0, piece=None):
 def solve(d, target_ids, hints=None, prev=None, ext=None):
     """the best readable close-up of the parts target_ids; returns (lens view, metrics, reasons it is not readable)"""
     hints = hints or {}
+    if isinstance(hints.get("section"), bool) and not hints.get("recipe"):       # (the same said another way)
+        hints = dict(hints, recipe="section" if hints["section"] else "whole")
     order = list(target_ids) if isinstance(target_ids, (list, tuple)) else sorted(target_ids)
     target_ids = set(order)
     hide = set(hints.get("hide") or [])
@@ -1174,7 +1176,7 @@ def auto_marks(d, view, target_ids, step):
                 if len(best_run) >= 3 and len(pts) >= 2 and pts[-1] != best_run[-1]:
                     pts.append(best_run[-1])
                 if len(pts) >= 2:
-                    marks.append({"type": "flow", "kind": f["kind"] if f.get("kind") in ("liquid", "smoke", "powder", "steam", "blood-red", "blood-blue", "light") else ("hot" if f.get("kind") in ("hot", "electric") else "cold"),
+                    marks.append({"type": "flow", "kind": f["kind"] if f.get("kind") in ("liquid", "petrol", "smoke", "powder", "steam", "blood-red", "blood-blue", "light") else ("hot" if f.get("kind") in ("hot", "electric") else "cold"),
                                   "points": pts, "dots": 4, "arrow": True, "rate": f["rate"]})
                     break
                 continue
@@ -1196,7 +1198,7 @@ def auto_marks(d, view, target_ids, step):
                 pts.append([round(ri + 0.5 * (OL.interp(f["outer"], s) - ri), 3), round(s, 3), round(phf, 1)])
             if f.get("back"):
                 pts.reverse()
-            kind = "hot" if f.get("kind") == "hot" or f.get("heat") else (f["kind"] if f.get("kind") in ("liquid", "steam", "blood-red", "blood-blue", "light") else "cold")
+            kind = "hot" if f.get("kind") == "hot" or f.get("heat") else (f["kind"] if f.get("kind") in ("liquid", "petrol", "steam", "blood-red", "blood-blue", "light") else "cold")
             marks.append({"type": "flow", "kind": kind, "points": pts, "dots": 4, "arrow": True, "rate": f["rate"]})
             break
     return marks[:3]
@@ -1651,7 +1653,7 @@ STOP = {"the", "a", "an", "its", "his", "her", "their", "our", "this", "these", 
 PREP = {"in", "on", "under", "inside", "of", "at", "from", "through", "behind", "beside", "round", "around", "into", "below",
         "above", "with", "that", "which", "who", "by", "to", "for", "near", "over", "between", "across", "along", "onto", "off", "out", "where", "while"}
 FLOW_WORDS = {"cold": {"air", "stream", "flow", "breeze", "draught", "wind", "cold", "cool"}, "hot": {"gas", "heat", "exhaust", "stream", "flow", "air", "steam", "hot", "warm"},
-              "electric": {"electricity", "power", "current", "spark"}, "liquid": {"water", "liquid", "stream", "flow", "jet"}, "powder": {"powder", "ground", "coffee", "flour", "dust", "grain", "stream", "flow"},
+              "electric": {"electricity", "power", "current", "spark"}, "liquid": {"water", "liquid", "stream", "flow", "jet"}, "petrol": {"petrol", "gasoline", "fuel", "spray", "liquid", "stream", "flow", "jet"}, "powder": {"powder", "ground", "coffee", "flour", "dust", "grain", "stream", "flow"},
               "steam": {"steam", "vapour", "stream", "flow"}, "blood-red": {"blood", "stream", "flow"}, "blood-blue": {"blood", "stream", "flow"}, "light": {"light", "ray", "rays", "beam", "beams"}}
 TYPE_WORDS = {"toothed": {"tooth", "teeth", "toothed", "gear", "cog", "ring"}, "knife": {"blade", "knife", "cutter"}, "blades": {"blade", "vane", "fan", "rotor"},
               "coil": {"coil", "wire", "element", "winding"}, "knob": {"knob", "dial"}, "spout": {"spout", "lip"}, "handle": {"handle", "grip"},

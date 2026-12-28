@@ -364,7 +364,7 @@ function endSet(id, anchors, more){
   return {own, rest, list:deep => own.map(e => ({p:e.p, k:e.k, e})).concat(deep ? rest.map(e => own.length ? farther(e, own[0].p) : {p:e.p, k:e.k, e}) : [])};
 }
 function lensSet(sets){      // (never a point of a part that moves away: this line stands still)
-  const t = LENS.target(), spot = endPoint(t.spot, t.zone, 0), near = LABELS.map((L, i) => !t.only && t.zone.includes(L.id) ? sets[i].own.filter(e => !e.a[3] || moverOf(e.a)) : []).flat(), rest = (t.only ? [] : t.points).filter(a => !a[3] || moverOf(a)).map(a => endPoint(a, t.zone, LINE.cost.morePoint)); spot.always = true;
+  const t = LENS.target(), spot = endPoint(t.spot, t.zone, 0), near = LABELS.map((L, i) => !t.only && !t.named && t.zone.includes(L.id) ? sets[i].own.filter(e => !e.a[3] || moverOf(e.a)) : []).flat(), rest = (t.only ? [] : t.points).filter(a => !a[3] || moverOf(a)).map(a => endPoint(a, t.zone, LINE.cost.morePoint)); spot.always = true;
   const away = t.away && (opening || overview || stepIdx < 0);      // the step's own cut leaves it standing, the plain cut does not
   return {own:away ? near : [spot].concat(near), rest, list:deep => (away ? [] : [{p:spot.p, k:spot.known() === false ? LINE.cost.hiddenAnchor : 0, e:spot}]).concat(near.map(e => ({p:e.p, k:e.k + LINE.cost.otherAnchor, e})), deep ? rest.map(e => farther(e, spot.p)) : [])};
 }

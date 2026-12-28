@@ -1037,7 +1037,7 @@ def tissue_tests():
             (lambda s, d: s["lining-folds"].update(outline=[[1, 1], [2, 2], [1, 3]]), "either an outline", "folds run along a wall or have an outline"),
             (lambda s, d: s["coats"]["coats"][1].update(part="nobody"), "unknown part", "a coat goes to a part that is there"),
             (lambda s, d: s["coats"]["swells"].update(thicker=9), "swells to a second outline", "a squeezing wall grows at most three times as thick"),
-            (lambda s, d: d["parts"][0]["shapes"].append(dict(strap, bore=0.1)), "is not hollow", "a flat limb has no hollow"),
+            (lambda s, d: d["parts"][0]["shapes"].append(dict(strap, bore=0.1)), "leaves no wall", "the hollow of a flat limb is less deep than the limb"),
             (lambda s, d: d["parts"][0]["shapes"].append(dict(strap, radius=0.4)), "is for a limb", "what belongs to limbs is refused on a plain tube"),
             (lambda s, d: d["parts"][0]["shapes"].append(dict(strap, sheath={"thickness": 0.1, "material": "tendon"})), "a sheath lies round a round limb", "a sheath goes round a round limb"),
             (lambda s, d: d["parts"][0]["shapes"].append({"type": "threads", "count": 900, "from": [[1, 5]], "to": [[2, 5]], "width": 0.02, "material": "tendon"}), "3 to 700", "threads are many, not endless"),
@@ -1815,6 +1815,170 @@ def place_tests():
     return failed
 
 
+def seen_tests():
+    """what is drawn is also seen, and goes somewhere: hidden drives, loose leads, limbs that swell unseen, keys that do nothing, things
+    behind a cut face; and the small additions beside them: a shape with its own move, the spot of a close-up, petrol, oval tubes"""
+    import tempfile
+    import body as BD
+    import build
+    import look
+    import outline as OL
+    import start
+    failed = 0
+
+    def say(ok, text, why=""):
+        nonlocal failed
+        failed += not ok
+        print(("PASS" if ok else "FAIL") + "  seen: " + text + ("" if ok else ": %s" % (why,)))
+    load = lambda p: json.loads((ROOT / p).read_text(encoding="utf-8"))
+    said = lambda R, words: [w for w in R.warnings if words in w]
+
+    # a drive that no view shows, and a lead that ends at the wall of a closed cover
+    d = load("tests/fixtures/petrol-engine-hidden-chain.json")
+    R, out = validate.validate(copy.deepcopy(d))
+    w = said(R, "hardly sees")
+    say(out and len(R.warnings) == 2 and len(w) == 1 and w[0].startswith("links/timing: a reader hardly sees this chain") and "'exhaustSprocket'" in w[0] and "no close-up" in w[0], "a chain behind the cylinder, with no close-up of it, is warned about, and the page is built", R.errors + R.warnings)
+    w = said(R, "'plugLead' leaves 'plugTop'")
+    say(len(w) == 1 and w[0].startswith("parts/12/shapes/3/path/3: ") and "at the wall 'coverBack' inside the closed case" in w[0], "so is a plug's lead that ends at the inside of the cover, by its end", R.warnings)
+    lead = next(s for p in d["parts"] for s in p["shapes"] if s.get("name") == "plugLead")
+    lead["path"] += [[4.5, 21.2, -176], [7.0, 22.0, -176]]
+    good = load("examples/petrol-engine.json")
+    pieces = ["links", "crankSprocket", "inletSprocket", "exhaustSprocket"]
+    d["steps"][3]["lens"] = {k: v for k, v in good["steps"][4]["lens"].items()}
+    d["steps"][3]["lens"]["show"] = [{"use": k} for k in pieces + ["inletCam", "inletShaft", "exhaustCam", "exhaustShaft", "cylinderWall", "headBlock", "caseBack"]]
+    d["steps"][3]["zone"] = ["exhaust-valve", "piston", "chain"]
+    R, out = validate.validate(d)
+    say(not said(R, "hardly sees"), "with a close-up of the whole drive it is taken", R.warnings)
+    w = said(R, "plugLead")
+    say(len(w) == 1 and "ends in mid-air. " in w[0], "a plug's lead that comes out of the cover and ends in the air is still loose", R.warnings)
+    say(not said(validate.validate(load("examples/hair-dryer.json"))[0], "its other end"), "a power cord that leaves its machine is not")
+
+    # one shape that moves in a part that stands, on the same engine
+    R, out = validate.validate(copy.deepcopy(good))
+    flap = next((p for p in (out or {}).get("parts") or [] if p["id"] == "intake-throttle-flap"), {})
+    say(out and not R.warnings and [s["name"] for s in flap.get("shapes") or []] == ["throttle-flap", "flap-pin"] and flap["move"]["by"] == "drive" and flap["id"] in out["steps"][0]["zone"] and flap["name"] == "Carburettor",
+        "two shapes with one `move` become one part that moves, in their part's steps and by its name", R.errors + R.warnings)
+    fuel = [s["material"] for p in out["parts"] for s in p["shapes"] if s.get("name") in ("bowlFuel", "tankFuel")]
+    say(fuel == ["petrol", "petrol"] and any(f["kind"] == "petrol" for f in out["flows"]), "its fuel is petrol, still and flowing", fuel)
+    bad = copy.deepcopy(good)
+    intake = next(i for i, p in enumerate(bad["parts"]) if p["id"] == "intake")
+    k = next(j for j, s in enumerate(bad["parts"][intake]["shapes"]) if s["name"] == "throttle-flap")
+    for j in (k, k + 1):
+        bad["parts"][intake]["shapes"][j]["move"]["by"] = "nothing"
+    R = validate.validate(bad)[0]
+    say(any(e.startswith("parts/%d/shapes/%d/move/by: " % (intake, k)) for e in R.errors), "what is wrong with such a move is said of the shape", R.errors)
+    bad = copy.deepcopy(good)
+    bad["parts"][intake]["shapes"][-1]["material"] = "no-such"
+    R = validate.validate(bad)[0]
+    say(any(e.startswith("parts/%d/shapes/%d/material: " % (intake, len(bad["parts"][intake]["shapes"]) - 1)) for e in R.errors), "and the shapes after it keep their numbers", R.errors)
+    bad = copy.deepcopy(good)
+    bad["parts"][intake]["shapes"] = [dict(s, move={"by": "drive", "turn": 5}) for s in bad["parts"][intake]["shapes"]]
+    R = validate.validate(bad)[0]
+    say(any("nothing of the part stays" in e for e in R.errors), "a part of which every shape moves is told to move itself", R.errors[:2])
+
+    # the spot of a close-up
+    k = load("examples/kettle.json")
+    i = next(i for i, s in enumerate(k["steps"]) if isinstance(s.get("lens"), dict) and "eye" not in s["lens"] and "same" not in s["lens"])
+    pid = k["steps"][i]["zone"][0]
+    k["steps"][i]["lens"]["spot"] = pid
+    R, out = validate.validate(copy.deepcopy(k))
+    L = out["steps"][i]["lens"] if out else {}
+    say(out and L.get("named") and L["zone"] == [pid] and L["points"] and "_aim" not in L, "a close-up's line ends on the part it names", R.errors + R.warnings)
+    k["steps"][i]["lens"]["spot"] = [3.0, 9.0, 0]
+    R, out = validate.validate(copy.deepcopy(k))
+    say(out and out["steps"][i]["lens"]["spot"][:2] == [3.0, 9.0] and out["steps"][i]["lens"]["line"] == "spot", "or at the point it gives", R.errors)
+    k["steps"][i]["lens"]["spot"] = "nobody"
+    R = validate.validate(k)[0]
+    say(any("no part or shape is called 'nobody'" in e for e in R.errors), "a name that nothing has is refused", R.errors)
+
+    # bodies: a limb that swells unseen, an oval tube, quantities of a body and of the one it lies on
+    def grown(shapes, more=None):
+        R = validate.Report()
+        d = {"parts": [{"id": "p", "name": "P", "shapes": shapes}], "cut": {"layers": {"front": [-60, 60]}}, "motion": {"quantities": {}}}
+        BD.expand(R, d, validate.check_keys)
+        return R, d
+    slab = {"type": "body", "name": "slab", "material": "fat", "limbs": [{"path": [[0, 0, 0], [0, 8, 0]], "radius": 4, "ends": ["cut", "cut"]}]}
+    lump = lambda r: dict(slab, limbs=slab["limbs"] + [{"name": "lump", "path": [[r, 4, 90], [r, 5, 90]], "radius": 0.5, "swells": {"by": "q", "radius": 1.6}}])
+    R, _ = grown([copy.deepcopy(lump(0))])
+    say(len(said(R, "the limb 'lump' of 'slab' swells, and nothing is seen of it")) == 1, "a limb that swells in the middle of a slab is warned about", R.errors + R.warnings)
+    R, _ = grown([copy.deepcopy(lump(3.7))])
+    say(not R.errors and not R.warnings, "one near its surface is not", R.errors + R.warnings)
+    R, d = grown([{"type": "tube", "name": "sac", "path": [[0, 0, 0], [0, 4, 0]], "radius": [[2, 1], [2, 1]], "bore": [[1.6, 0.7], [1.6, 0.7]], "material": "membrane"}])
+    sac = d["parts"][0]["shapes"][0]
+    say(not R.errors and sac["type"] == "body" and sac["limbs"][0]["radius"] == [[2, 1], [2, 1]] and sac["hollows"][0]["limbs"][0]["radius"][0] == [1.6, 0.7], "a hollow tube may be oval", (R.errors, sac))
+    R, _ = grown([{"type": "tube", "name": "sac", "path": [[0, 0, 0], [0, 4, 0]], "radius": [[2, 1], [2, 1]], "bore": 1, "material": "membrane"}])
+    say(any("leaves no wall" in e for e in R.errors), "but it keeps a wall both ways", R.errors)
+    R, _ = grown([{"type": "body", "name": "ball", "material": "fat", "limbs": [{"path": [[0, 0, 0], [0, 2, 0]], "radius": 2, "roll": 30}]}])
+    say(len(said(R, "/roll: ")) == 1, "roll on a round limb is said to do nothing", R.warnings)
+
+    # behind a cut face
+    d = start.load("solid-organ")
+    d["parts"][-1]["shapes"].append({"type": "tube", "name": "deep-pipe", "path": [[-4, 3, -0.9], [0, 4, -0.9], [4, 2, -0.9]], "radius": [0.25, 0.25, 0.25], "material": "vein"})
+    R = validate.validate(copy.deepcopy(d))[0]
+    say(len(said(R, "'deep-pipe' of part '%s' lies behind the cut face of" % d["parts"][-1]["id"])) == 1, "a vessel in the solid behind the cut face is warned about", R.errors + R.warnings)
+    d["parts"][-1]["shapes"][-1]["path"] = [[-4, 3, 0], [0, 4, 0], [4, 2, 0]]
+    R = validate.validate(d)[0]
+    say(not said(R, "behind the cut face"), "one that lies along the face is not", R.warnings)
+
+    # keys that do nothing
+    def silent(**d):
+        R = validate.Report()
+        validate.says_nothing(R, d)
+        return R.warnings
+    part = lambda **s: [{"id": "a", "shapes": [s]}]
+    for d, words in (({"cut": {"boxes": {"front": {"front": 0}}}, "parts": part(type="solid")}, "cut/boxes/front: nothing is cut"), ({"cut": {"layers": {"case": [0, 9]}}, "parts": part(type="revolve", layer="case")}, None),
+                     ({"cut": {"layers": {"case": [0, 9]}}, "parts": part(type="revolve"), "steps": [{"cut": {"case": [0, 20]}}]}, None),
+                     ({"space": "xyz", "face": "end", "parts": []}, "face: "), ({"space": "xyz", "motion": {"glow": {"by": "q", "s": [0, 1, 2, 3]}}, "parts": []}, "motion/glow: "),
+                     ({"parts": part(type="contents", motion="boil", reverse=True)}, "/reverse: "), ({"parts": part(type="contents", motion=["boil", "circulate"], reverse=True)}, None)):
+        got = silent(**d)
+        say(len(got) == bool(words) and (not words or words in got[0]), "%s" % (words + " is told" if words else "a cut or a motion that is used is not"), got)
+
+    # petrol is known everywhere, and `section` steers a close-up
+    js = (ROOT / "assets" / "runtime" / "player-1.js").read_text(encoding="utf-8")
+    say("petrol" in validate.ROLES and "petrol" in validate.FLOW_KINDS and "petrol" in validate.LIQUID_LOOKS and "petrol" in OL.CLEAR and js.count("petrol:") >= 3 and "'petrol':{" in js, "petrol is a material, a liquid and a flow, here and on the page")
+
+    # a page that stops with an error is noticed, and more than three quantities stop none
+    exe = look.browser()
+    if exe:
+        with tempfile.TemporaryDirectory() as t:
+            f = pathlib.Path(t) / "page.html"
+            R, out = validate.validate(four(start.load("solid-organ")))
+            page = build.assemble(out) if out else ""
+            f.write_text(page, encoding="utf-8")
+            got = look.stops(f) if out else R.errors
+            say(got in ("", None) and got != R.errors, "a cut body with a quantity of its own over one with three gives a page that runs", got)
+            f.write_text(page.replace("\n} catch (e) { window.__illustrateFail(e); }", "\nthrow new Error('on purpose');\n} catch (e) { window.__illustrateFail(e); }", 1), encoding="utf-8")
+            got = look.stops(f)
+            say(got is None or "on purpose" in got, "a page that throws is noticed, with its words", got)
+    return failed
+
+
+def four(d):
+    """the starter of an organ with a body over another: three quantities in the one, a fourth in the other"""
+    b = next(s for p in d["parts"] for s in p["shapes"] if s["type"] == "body")
+    duct = next(s for p in d["parts"] for s in p["shapes"] if s["type"] == "body" and s is not b)
+    Q = d.setdefault("motion", {}).setdefault("quantities", {})
+    d["motion"].setdefault("play", {"seconds": 6})
+    for i, q in enumerate(("one", "two", "three", "four")):
+        Q[q] = {"type": "table", "of": "play", "points": [[0, 0.3], [0.4 + 0.1 * i, 0.8], [1, 0.3]]}
+    big = b["limbs"][0]
+    wide = lambda r, k: [[round(x * k, 3) for x in v] if isinstance(v, list) else round(v * k, 3) for v in r]
+    h = b["hollows"][0]["limbs"]
+    big["swells"] = {"by": "one", "radius": wide(big["radius"], 1.02)}
+    for q, l in zip(("two", "three"), h * 2):
+        if "swells" not in l:
+            r = l["radius"] if isinstance(l["radius"], list) else [l["radius"]] * len(l["path"])
+            l["swells"] = {"by": q, "radius": wide(r, 0.95)}
+    if len(h) < 2:
+        r = b["limbs"][0]["radius"]
+        b["limbs"].append({"path": copy.deepcopy(big["path"]), "radius": copy.deepcopy(r), "swells": {"by": "three", "radius": wide(r, 1.01)}})
+    l = duct["hollows"][0]["limbs"][0]
+    r = l["radius"] if isinstance(l["radius"], list) else [l["radius"]] * len(l["path"])
+    l["swells"] = {"by": "four", "radius": wide(r, 0.9)}
+    duct["over"] = b["name"]
+    return d
+
+
 def main():
     from concurrent.futures import ProcessPoolExecutor
     failed, seen, t0 = 0, {}, time.time()
@@ -1825,7 +1989,7 @@ def main():
         n = sum(x.startswith("=") for x in names) + 40
         lines, bare = [ex.submit(one, x) for x in names[:n]], [ex.submit(build_one, (x, {"names": None})) for x in NAMED]
         ready = dict([(x[1:] + "{}", r.result()[3]) for x, r in zip(names, lines) if x.startswith("=")] + [r.result() for r in bare])
-        longer = [ex.submit(aside, (t, ready)) for t in ("language_tests", "outside_tests", "trunk_tests", "word_tests", "link_tests", "rod_tests", "face_tests", "height_tests", "starter_tests", "quote_tests", "firm_tests", "name_tests", "lens_gate_tests", "window_tests", "line_tests", "through_tests", "runtime_checks", "mech_tests", "driver_tests", "turning_tests", "change_tests", "follow_tests", "steam_tests", "closeup_tests", "surround_tests", "hidden_tests", "system_tests", "still_tests", "tissue_tests", "body_tests", "free_tests", "flesh_tests", "forms_tests", "face_and_draft_tests", "position_tests", "level_tests", "cut_tests", "arrow_tests", "cause_tests", "measure_tests", "place_tests", "chain_tests", "rolling_tests", "source_tests")]
+        longer = [ex.submit(aside, (t, ready)) for t in ("language_tests", "outside_tests", "trunk_tests", "word_tests", "link_tests", "rod_tests", "face_tests", "height_tests", "starter_tests", "quote_tests", "firm_tests", "name_tests", "lens_gate_tests", "window_tests", "line_tests", "through_tests", "runtime_checks", "mech_tests", "driver_tests", "turning_tests", "change_tests", "follow_tests", "steam_tests", "closeup_tests", "surround_tests", "hidden_tests", "system_tests", "still_tests", "tissue_tests", "body_tests", "free_tests", "flesh_tests", "forms_tests", "face_and_draft_tests", "position_tests", "level_tests", "cut_tests", "arrow_tests", "cause_tests", "measure_tests", "place_tests", "chain_tests", "rolling_tests", "source_tests", "seen_tests")]
         lines += [ex.submit(one, x) for x in names[n:]]
         for line, bad, sets, _ in (r.result() for r in lines):
             print(line, flush=True)

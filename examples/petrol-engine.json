@@ -3166,6 +3166,52 @@
      ]
     },
     {
+     "type": "cylinder",
+     "name": "throttle-flap",
+     "at": [
+      4.45,
+      18.98,
+      94.0
+     ],
+     "axis": "radial",
+     "radius": 0.58,
+     "length": 0.09,
+     "sides": 32,
+     "material": "brass",
+     "move": {
+      "by": "drive",
+      "turn": 78,
+      "pivot": [
+       4.45,
+       18.98,
+       94.0
+      ]
+     }
+    },
+    {
+     "type": "cylinder",
+     "name": "flap-pin",
+     "at": [
+      4.45,
+      18.98,
+      94.0
+     ],
+     "axis": "round",
+     "radius": 0.09,
+     "length": 1.4,
+     "sides": 14,
+     "material": "shaft-dark",
+     "move": {
+      "by": "drive",
+      "turn": 78,
+      "pivot": [
+       4.45,
+       18.98,
+       94.0
+      ]
+     }
+    },
+    {
      "type": "revolve",
      "name": "floatBowl",
      "whole": true,
@@ -3222,7 +3268,7 @@
      "whole": true,
      "clip": "block",
      "about": "bowl",
-     "material": "water",
+     "material": "petrol",
      "segments": 48,
      "profile": [
       [
@@ -3412,7 +3458,7 @@
      "about": "middle",
      "s": 0.55,
      "thickness": 1.1,
-     "material": "water",
+     "material": "petrol",
      "outline": [
       [
        4.1,
@@ -3759,7 +3805,7 @@
   },
   {
    "id": "fuel",
-   "kind": "liquid",
+   "kind": "petrol",
    "rate": "inflow",
    "speed": 1,
    "count": 34,
@@ -4074,6 +4120,12 @@
      },
      {
       "use": "headBlock"
+     },
+     {
+      "use": "throttle-flap"
+     },
+     {
+      "use": "flap-pin"
      }
     ],
     "marks": [
@@ -4113,7 +4165,7 @@
      },
      {
       "type": "flow",
-      "kind": "liquid",
+      "kind": "petrol",
       "rate": "inflow",
       "dots": 3,
       "arrow": true,
@@ -5180,7 +5232,7 @@
   }
  },
  "simplified": [
-  "The air filter, the throttle flap and the coil's wiring are left out.",
+  "The air filter and the coil's wiring are left out.",
   "The gas and the fuel are coloured so that you can see them.",
   "The engine turns far slower than in life, so that you can follow it."
  ]

@@ -256,12 +256,15 @@
 // shown instead of a blank page when the drawing cannot start
 window.__illustrateFail = function(e){
   try { console.error(e); } catch (x) {}
+  if (window.__illustrateFailed) return;      // (the first one is the cause)
   var s = document.getElementById('stage'); if (!s) return;
   var msg = (e && e.illustrate) ? e.message : 'The drawing stopped (' + (e && e.message ? e.message : e) + '). Build the page again with scripts/build.py; if the build passes, this is a bug in the runtime.';
   if (window.innerWidth < 700) s.style.transform = 'none';
   s.innerHTML = '<div id="failed"><b>{{failed}}</b></div>';
   s.firstChild.appendChild(document.createTextNode(msg));
   window.__illustrateFailed = msg;
+  document.documentElement.setAttribute('data-failed', msg);      // (for scripts/look.py, which build.py asks too)
+  if (window.parent !== window) window.parent.postMessage({illustrate:'failed', said:msg}, '*');
 };
 // anything that goes wrong later (a click, a timer) shows the same card
 window.addEventListener('error', function(ev){ if (!window.__illustrateFailed && ev && ev.error) window.__illustrateFail(ev.error); });

@@ -5,7 +5,9 @@ on a crank's parts do (mech.py). Everything stands at rest until a view is set. 
 the machine (a switch that tips, a vent that lifts) is left out: the tip of a line covers as much, and its line had better
 stand still. Python standard library only."""
 import contextlib
+import copy
 import math
+import re
 
 STILL = (((1.0, 0.0, 0.0), (0.0, 1.0, 0.0), (0.0, 0.0, 1.0)), (0.0, 0.0, 0.0))
 
@@ -291,3 +293,85 @@ def whole(m, plan, n=10):
             seen.add(m.by[k])
             out += [dict(plan, **{q: i / n for q in m.like(k)}) for i in range(n + 1)]
     return out
+
+
+# ---------------- one shape that moves in a part that stands ----------------
+def alone(R, d):
+    """a shape with a `move` of its own (a flap in a throat) becomes a part that moves, `part-shape`, with its part's name and in all of
+    its part's steps; shapes of one part with the same `move` go together. In a drawing with `systems` it is plain metal, and so stands
+    out from its part, unless a system lists it. With `space` it rides on its part. What is said of the new part later is said of the
+    shape: the ways are kept in R.home"""
+    P = d.get("parts")
+    if not isinstance(P, list) or not any(isinstance(sh, dict) and "move" in sh for p in P if isinstance(p, dict) for sh in (p.get("shapes") if isinstance(p.get("shapes"), list) else [])):
+        return
+    free, ids, more, R.home = "space" in d, {p.get("id") for p in P if isinstance(p, dict)}, [], []
+    for i, p in enumerate(list(P)):
+        S = p.get("shapes") if isinstance(p, dict) and isinstance(p.get("id"), str) and isinstance(p.get("shapes"), list) else []
+        if not any(isinstance(sh, dict) and "move" in sh for sh in S):
+            continue
+        j0 = next(j for j, sh in enumerate(S) if isinstance(sh, dict) and "move" in sh)
+        path = "parts/%d/shapes/%d/move" % (i, j0)
+        if all(isinstance(sh, dict) and "move" in sh for sh in S):
+            R.err(path, "every shape of '%s' has a `move` of its own, so nothing of the part stays" % p["id"], "Write `move` once, on the part.")
+            return
+        if "move" in p and not free:
+            R.err(path, "'%s' moves as a whole, and a shape in it has a `move` too" % p["id"], "Let one of them move: a shape in a part that moves needs a file placed by x, y and z.")
+            return
+        rows, stay = [], []
+        for j, sh in enumerate(S):
+            if not (isinstance(sh, dict) and "move" in sh):
+                stay.append(sh)
+                continue
+            mv = sh.pop("move")
+            row = next((r for r in rows if r[0] == mv), None)
+            if row is None:
+                rows.append((mv, [], []))
+                row = rows[-1]
+            row[1].append(sh)
+            row[2].append(j)
+        S[:] = stay
+        for mv, shapes, was in rows:
+            n = re.sub(r"[^a-z0-9]+", "-", str(shapes[0].get("name") or "piece").lower()).strip("-") or "piece"
+            new = k = "%s-%s" % (p["id"], n)
+            while new in ids:
+                new += "-2"
+            ids.add(new)
+            q = {"id": new, "name": p.get("name"), "shapes": shapes, "move": mv}
+            q.update({m: copy.deepcopy(p[m]) for m in ("detail", "fade", "shift") if m in p})
+            if free:
+                q["rides"] = p["id"]
+            R.home.append((len(P), i, was))
+            P.append(q)
+            more.append((p["id"], new, {sh.get("name") for sh in shapes}))
+    lists = [s for s in d.get("steps") or [] if isinstance(s, dict)]
+    for old, new, names in more:
+        for L in [s.get("zone") for s in lists] + [s["lens"].get(k) for s in lists if isinstance(s.get("lens"), dict) for k in ("look", "hide")]:
+            if isinstance(L, list) and old in L and new not in L:
+                L.append(new)
+        for s in lists:
+            if isinstance(s.get("lens"), dict) and isinstance(s["lens"].get("show"), list) and any(isinstance(x, dict) and x.get("use") == old for x in s["lens"]["show"]):
+                s["lens"]["show"].append({"use": new})
+        for n in d.get("names") or [] if isinstance(d.get("names"), list) else []:
+            if isinstance(n, dict) and n.get("part") == old and n.get("shape") in names - {None}:
+                n["part"] = new
+
+
+def said_of(R):
+    """the messages about such a part name the shape as the author wrote it"""
+    home = getattr(R, "home", None) or []
+    n = {}          # how the shapes that stay are counted now, and where they stood
+    for _, i, was in home:
+        n.setdefault(i, set()).update(was)
+    for L in (R.errors, R.warnings, R.held):
+        for k, t in enumerate(L):
+            m = re.match(r"parts/(\d+)(?:/shapes/(\d+))?", t)
+            if not m:
+                continue
+            i, j = int(m.group(1)), m.group(2)
+            row = next((h for h in home if h[0] == i), None)
+            if row:
+                rest = t[m.end():]
+                L[k] = "parts/%d/shapes/%d" % (row[1], row[2][min(int(j or 0), len(row[2]) - 1)]) + rest
+            elif i in n and j is not None:
+                stayed = [x for x in range(int(j) + len(n[i]) + 1) if x not in n[i]]
+                L[k] = "parts/%d/shapes/%d" % (i, stayed[int(j)]) + t[m.end():]

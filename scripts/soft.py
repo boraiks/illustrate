@@ -178,7 +178,7 @@ def check_limb(R, path, sh):
             R.err(path + "/radius", "a flat limb has [across, deep] for each point, half its width and half its depth", "For example [[4.5, 0.4], [4.8, 1], [3, 0.9]]: deep is the way out from the axis.")
             return False
         if "bore" in sh:
-            R.err(path + "/bore", "a limb with an oval section is not hollow", "Give a hollow limb round radii, or leave `bore` out.")
+            R.err(path + "/bore", "a limb that is tied and hollow has a round section" if "tied" in sh else "an oval tube that is hollow has a `bore` of numbers above 0", "Give it round radii, or leave `bore` out." if "tied" in sh else "One for each point, a number or [across, deep], or one number for all.")
             return False
         sh["radius"], sh["deeps"] = [x[0] for x in two], [float(x[1]) for x in two]
     for k in ("bundles", "tendon", "ends", "roll", "hugs"):

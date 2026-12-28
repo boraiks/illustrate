@@ -348,6 +348,8 @@ def limb_ok(R, path, q, quantities, many=None):
     if "roll" in q and not is_num(q["roll"]):
         R.err(path + "/roll", "roll is an angle in degrees", "It turns a flat limb about its own line.")
         return False
+    if q.get("roll") and not flat:
+        R.warn(path + "/roll", "roll turns a limb that is as deep as it is wide, and nothing is seen of it", "Give the limb two radii, [across, deep], or leave roll out.")
     w = q.get("swells")
     if w is not None:
         if not isinstance(w, dict) or set(w) - {"by", "radius", "path"} or "by" not in w or not ("radius" in w or "path" in w):
@@ -367,9 +369,16 @@ def limb_ok(R, path, q, quantities, many=None):
     return True
 
 
+def oval(sh):
+    """a hollow tube of an oval section, which only a body can draw: [across, deep] in its radius list, or in that of its bore"""
+    pair = lambda v: isinstance(v, list) and any(isinstance(x, list) for x in v)
+    good = lambda v: isinstance(v, list) and all(is_num(x) and x > 0 or isinstance(x, list) and len(x) == 2 and all(is_num(y) and y > 0 for y in x) for x in v)
+    return "bore" in sh and "tied" not in sh and (pair(sh.get("radius")) or pair(sh["bore"])) and good(sh.get("radius")) and (good(sh["bore"]) or is_num(sh["bore"]))
+
+
 def from_limb(sh):
-    """a limb that swells, or that has folds inside, as the body it is"""
-    if sh.get("type") != "tube" or not isinstance(sh.get("radius"), list) or not isinstance(sh.get("path"), list) or any(isinstance(x, list) for x in sh["radius"]):
+    """a limb that swells, that has folds inside, or that is hollow and oval, as the body it is"""
+    if sh.get("type") != "tube" or not isinstance(sh.get("radius"), list) or not isinstance(sh.get("path"), list) or any(isinstance(x, list) for x in sh["radius"]) and not oval(sh):
         return None
     w, bore = sh.get("swells") or {}, sh["bore"] if isinstance(sh.get("bore"), list) else [sh["bore"]] * len(sh["path"]) if "bore" in sh else None
     if not isinstance(w, dict) or not all(isinstance(q, list) and len(q) == 3 and all(is_num(v) for v in q) for q in sh["path"]):
@@ -381,13 +390,15 @@ def from_limb(sh):
         P, n = sh["path"], len(sh["path"])
         xyz = lambda q: (q[0] * math.sin(math.radians(q[2])), q[1], q[0] * math.cos(math.radians(q[2])))
         out = []
-        for a, b, r in ((P[0], P[1], bore[0]), (P[n - 1], P[n - 2], bore[-1])):
+        thin = lambda x: min(x) if isinstance(x, list) else x
+        for a, b, r in ((P[0], P[1], thin(bore[0])), (P[n - 1], P[n - 2], thin(bore[-1]))):
             a, b = xyz(a), xyz(b)
             L = math.dist(a, b) or 1
             q = tuple(a[k] + (a[k] - b[k]) * r / L for k in range(3))
             out.append([round(math.hypot(q[0], q[2]), 3), round(q[1], 3), round(math.degrees(math.atan2(q[0], q[2])), 2)])
         inner = {"path": out[:1] + P[1:-1] + out[1:], "radius": bore}
     for q, k in ((limb, "radius"), (inner, "bore")):
+        q.update({x: sh[x] for x in ("roll", "_level") if x in sh and oval(sh)})
         if w and (bore or q is limb):
             q["swells"] = {"by": w.get("by"), "radius": w.get(k, q["radius"])}
     new = {"type": "body", "name": name, "material": sh["material"], "limbs": [limb], "hollows": [{"name": name + "-inside", "limbs": [inner], "material": sh["material"]}] if bore else []}
@@ -443,7 +454,14 @@ def expand(R, d, check_keys):
     folded = {sh.get("on") for p in P for sh in p["shapes"] if isinstance(sh, dict) and sh.get("type") == "folds"}
     for p in P:
         for j, sh in enumerate(p["shapes"]):
-            if isinstance(sh, dict) and sh.get("type") == "tube" and (isinstance(sh.get("swells"), dict) and ("bore" in sh or role(sh) not in ("muscle", "nerve")) or "bore" in sh and sh.get("name") in folded) and "sheath" not in sh:
+            if isinstance(sh, dict) and sh.get("type") == "tube" and oval(sh):
+                two = lambda x: x if isinstance(x, list) else [x, x]
+                bore = sh["bore"] if isinstance(sh["bore"], list) else [sh["bore"]] * len(sh["radius"])
+                bad = next(((k, b, r) for k, (b, r) in enumerate(zip(bore, sh["radius"])) if any(x >= 0.97 * y for x, y in zip(two(b), two(r)))), None)
+                if bad:
+                    R.err("parts/%d/shapes/%d/bore" % (d["parts"].index(p), j), "at point %d the hollow (%s) leaves no wall in a tube of %s" % (bad[0] + 1, bad[1], bad[2]), "Make it about four fifths of the tube there, across and deep.")
+                    return
+            if isinstance(sh, dict) and sh.get("type") == "tube" and (oval(sh) or isinstance(sh.get("swells"), dict) and ("bore" in sh or role(sh) not in ("muscle", "nerve")) or "bore" in sh and sh.get("name") in folded) and "sheath" not in sh:
                 p["shapes"][j] = from_limb(sh) or sh
                 for q in P:
                     for f in q["shapes"]:
@@ -565,7 +583,73 @@ def expand(R, d, check_keys):
         for h in S.hollows:
             if all(S.out(q[0]) > max(q[1], q[3]) for l in h[1] for q in l.C):       # (one that only bites into it is a socket)
                 R.err("parts", "the hollow '%s' lies outside its body '%s'" % (h[0], k), "Lead a limb of the body round it.")
+        idle(R, sh, S)
     IN.looked(R, d, B)
+
+
+def idle(R, sh, S):
+    """a limb that swells deep under the surface of its own body: the page moves the surface that is there at rest, each place with the
+    limbs near it, and a limb that no place is near moves none (body.js, carriedBy). S: the body at rest"""
+    ways = [(math.cos(b) * math.cos(a), math.sin(b), math.cos(b) * math.sin(a)) for b in (-1.2, -0.6, 0.0, 0.6, 1.2) for a in (math.pi * i / 6 for i in range(12))]
+    for what, asked, limbs, f in [(None, sh["limbs"], S.limbs, S.out)] + [(h[0], w["limbs"], h[1], lambda p, h=h: S.hollow(h, p)) for h, w in zip(S.hollows, sh.get("hollows") or [])]:
+        for i, q in enumerate(asked):
+            if not isinstance(q.get("swells"), dict) or len(asked) < 2:
+                continue
+            A, near = limbs[i], 0.0
+            for a in [A.C[j] for j in dict.fromkeys(round(k * (len(A.C) - 1) / 8) for k in range(9))]:
+                for v in ways:
+                    t = 0.0
+                    for _ in range(40):         # out to the surface there
+                        p = tuple(a[0][k] + v[k] * t for k in range(3))
+                        g = f(p)
+                        if g > -0.01 * S.size:
+                            break
+                        t -= g
+                    e = [(l.at(p) ** 2 + 0.02 * l.top * l.top) ** -1.5 for l in limbs if l.below(p) <= max(x.top for x in limbs)]
+                    near = max(near, (A.at(p) ** 2 + 0.02 * A.top * A.top) ** -1.5 / (sum(e) or 1))
+            if near < 0.25:         # (the limbs of a heart come to 1, those of a disc between two bones to 0.55 and more, one in the middle of a slab to 0.06)
+                name = "the limb '%s'" % q["name"] if q.get("name") else "limb %d" % (i + 1)
+                R.warn("parts", "%s of %s swells, and nothing is seen of it: at rest it lies deep in the other limbs, so no surface goes along with it" % (name, "'%s'" % (what or sh["name"])),
+                       "Let it come near the surface at rest: lead its path there, or give it a radius that reaches it. A mound that rises on a flat place is best a small body of its own, in a part that moves up through it.")
+
+
+def shows_through(R, d, nodes, size, cuts):
+    """what lies whole behind the cut face of a body, in its solid: the page paints that face where the far side of the body is, so
+    such a thing is seen in front of it, as if through glass. nodes: every solid as the page opens"""
+    import lens as LN
+    import solids as SO
+    eye, step = LN.reader_dir(), 0.01 * size
+    names = {p["id"]: p.get("name") or p["id"] for p in d["parts"]}
+    for name, b in KNOWN.items():
+        w = cuts.get(b.get("clip"))
+        if not w:
+            continue
+        S = solid(d, b)
+        things = [(n.pid, n.sh, n.sh.get("name"), n.pts, n.dist) for n in nodes if n.sh.get("name") != name and n.sh["type"] in ("tube", "body", "solid") and name not in (n.sh.get("over"), n.sh.get("of")) and b.get("over") != n.sh.get("name")]
+        things += [(None, {}, h[0], [q[:3] for q in points(d, {"type": "hollow", "name": h[0], "of": name}, size / 60)], None) for h in S.hollows]
+        for pid, sh, called, P, own in things:
+            front = lost = 0
+            its = cuts.get(sh.get("clip") or sh.get("with") or "")
+            for q in P[:: max(1, len(P) // 200)]:
+                q = tuple(q[:3])
+                if its and SO.taken(q, its) or SO.taken(q, w):
+                    continue
+                way = [tuple(q[k] + eye[k] * step * i for k in range(3)) for i in range(2, 60)]
+                if own and any(own(x) <= 0 for x in way[:12]):       # (its own near side hides this place)
+                    continue
+                front += 1
+                if own and S.at(q) > -0.2 * step:
+                    continue
+                for i, x in enumerate(way):
+                    if SO.taken(x, w):
+                        lost += i > 1
+                        break
+                    if S.at(x) > 0 and (own or i > 1):
+                        break
+            if front >= 8 and lost > 0.6 * front:
+                R.warn("parts", "%s lies behind the cut face of '%s', inside its solid, and the page shows it all the same, as if the face were glass" % (
+                    "'%s'%s" % (called or names[pid], " of part '%s'" % pid if called else "") if own else "the hollow '%s'" % called, name),
+                    ("Lead it along the face (its middle line in the plane of the cut), or outside the body, or leave it out." if own else "Let the cut open it, or leave it out."))
 
 
 def leaves_ok(sh):

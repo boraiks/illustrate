@@ -70,7 +70,7 @@ A material names a `role` and may add `seams`, `ribs`, `rivets`; a shape may als
 - Blades: `fan-blade`, `blade-light`, `blade-dark`, `blade-hot`, `blade-warm`, `vane`, `vane-hot`, `vane-light`.
 - <!-- guide: round crank -->Hot metal in an engine: `liner`, `disc-warm`, `disc-hot`, `plug` (and the `-hot`, `-warm` blades) warm up inside the `motion.glow` region.<!-- /guide -->
 - <!-- guide: free -->Without a tint: `enamel` (a white painted cabinet that stays white), `black`, `graphite` (dark grey), `leather` (black, dull, grained), `chrome`, `circuit-board`.<!-- /guide -->
-- See-through: `glass`, `plastic-clear`<!-- guide: box still organ -->, `water` (a `plate` or `box` of it in a square tank)<!-- /guide --> are truly transparent, tinted, brighter at the rim; what is inside shows through them and they hide nothing in a close-up.
+- See-through: `glass`, `plastic-clear`<!-- guide: box still organ -->, `water` and `petrol` (pale yellow; a `plate` or `box` of it in a square tank)<!-- /guide --> are truly transparent, tinted, brighter at the rim; what is inside shows through them and they hide nothing in a close-up.
 - <!-- guide: organ solid-organ joint -->Tissue, in the colours of anatomy books, each with a cut face of its own: `muscle` (red-brown), `tendon`, `bone` (ivory), `cartilage` (pale blue-white), `fat` (yellow), `skin`, `membrane` (a thin pink lining), `tissue`, `tissue-dark`, `tissue-white`, `pulp` (of a tooth), `gland`, `nerve` (yellow), `artery` (red), `vein` (blue), `iris`, `leaflet` (the pale leaf of a valve), `cords` (muscle that stands out inside a hollow), `lining-blue` and `lining-red` (the inside of a room with used or fresh blood); the cut face shows the grain of each (fibres in muscle, sponge in bone, lobes in fat, layers in a lining, cut vessels in `tissue-dark`); and see-through: `clear-tissue` (a cornea, a lens), `jelly` (all but invisible).<!-- /guide -->
 - <!-- guide: still -->Ground: `rock`, `rock-dark`, `soil`, `lava`.<!-- /guide -->
 - Others: `rubber`, `ceramic`, `wood`, `mica`, `bread`, `toast`, `oil` (amber, for oil that stands in a sump or a tray and is drawn as a plate), `hot-wire`. `hot-wire` is a heating element: it glows red, then orange and yellow, with a haze, as `motion.glow.by` rises, wherever it is, in the drawing and in the lens.
@@ -84,7 +84,7 @@ A material names a `role` and may add `seams`, `ribs`, `rivets`; a shape may als
 - <!-- guide: rooms -->Water in a tank of a machine that lies down: `pool`.<!-- /guide -->
 - <!-- guide: crank hand-tool -->Parts of links (only in a machine with `axes`): `cam`, `roller`, `gear`, `charge`, `spark`.<!-- /guide -->
 - <!-- guide: jar box -->Kitchen and household pieces: `knife` (flat blades from a hub, each bent up or down: a blender's blades), `toothed` (a toothed or lobed ring across the axis: a drive coupling), `knob` (with grip notches and a pointer), `spout` (a pouring lip on a rim), `handle` (an oval grip that follows a path: a jug handle). A lid is a `revolve` with a `plate` or small `revolve` on top.<!-- /guide -->
-- <!-- guide: jar hand-pump still organ -->Contents: `contents` fills a jar or tank up to a wall with a liquid (`water`, `milk`, `juice`, `smoothie`, `soup`, `oil`, `coffee`, `blood`, `blood-blue`, `lava`) and loose `pieces` (`ice`, `fruit`, `berries`, `beans`, `grains`, `nuts`). Its `motion` (`vortex`, `circulate`, `boil`, `drain`, `still`) follows a quantity; pieces get smaller as a `chop` quantity rises; the level can follow a quantity (filling, draining). It shows through glass and moves in the close-ups too.<!-- /guide -->
+- <!-- guide: jar hand-pump still organ -->Contents: `contents` fills a jar or tank up to a wall with a liquid (`water`, `milk`, `juice`, `smoothie`, `soup`, `oil`, `petrol`, `coffee`, `blood`, `blood-blue`, `lava`) and loose `pieces` (`ice`, `fruit`, `berries`, `beans`, `grains`, `nuts`). Its `motion` (`vortex`, `circulate`, `boil`, `drain`, `still`) follows a quantity; pieces get smaller as a `chop` quantity rises; the level can follow a quantity (filling, draining). It shows through glass and moves in the close-ups too.<!-- /guide -->
 - Whole or cut: a turned shape is cut by its layer. Every other piece stays whole unless it names `clip` (cut through, with a filled face) or `with` (taken away whole when the cut reaches the wall it sits on: feet, screws, small fittings). Never clip thin pieces that wind round the axis (coils, wires): cut, they fall into short arcs.
 - <!-- guide: - -->Off the axis: a handle is a `plate` at the `phi` it points to (90 hangs down), its outline drawn in (s, r) as on paper beside the axis; lean the outline to angle it.<!-- /guide -->
 - <!-- guide: - -->One body: everything must touch the rest of the machine, closed and in every cut. See the next section.<!-- /guide -->
@@ -94,7 +94,7 @@ A material names a `role` and may add `seams`, `ribs`, `rivets`; a shape may als
 
 - One control (`drive`), named quantities computed in order, spools that turn with a quantity, gauges in percent. Never invent real figures.
 - `glow`: hot metal glows along `s` and `r`; `hot-wire` glows wherever it is. Both follow `glow.by`.
-- Flows through a passage ride between two radius tables; flows along a line follow a path (`electric` for a circuit: yellow streaks that run while `rate` is up). <!-- guide: still organ -->A flow has a kind: `cold`, `hot`, `gas`, `liquid`, `steam` (pale grey), `blood-red` (fresh from the lungs), `blood-blue` (spent), `light` (rays, drawn as lines), `electric` (current, nerve signals), `oil`, `smoke`, `powder`. <!-- /guide -->A streak that passes through a `loft` takes its section, so a flattened nozzle gives a flat stream.
+- Flows through a passage ride between two radius tables; flows along a line follow a path (`electric` for a circuit: yellow streaks that run while `rate` is up). <!-- guide: still organ -->A flow has a kind: `cold`, `hot`, `gas`, `liquid`, `steam` (pale grey), `blood-red` (fresh from the lungs), `blood-blue` (spent), `light` (rays, drawn as lines), `electric` (current, nerve signals), `oil`, `petrol` (pale yellow), `smoke`, `powder`. <!-- /guide -->A streak that passes through a `loft` takes its section, so a flattened nozzle gives a flat stream.
 
 ## The lens
 
@@ -114,7 +114,7 @@ Every close-up, chosen or written by hand, is then measured by the same gate: sh
 
 **When one part of the subject stands in front of the other** (`look`: the rod, the crank and the frame; caption: "The crank and its rod"), what the caption names comes first: the build looks from where it is free, with the other part still in the picture, and warns when no direction helps. Pieces of the step's `zone` are kept in the circle where they stand beside the subject; what would hang in the air there is left out. **Long parts** (a lever, a shaft, an outlet) are shown from their side unless `from` says otherwise; what counts is the piece that the caption names first. On a part that moves, the red arrow points the way this step moves it.
 
-To steer it: `look` (other parts), `hide`, `recipe` (`section`, `rotor`, `inside`, `whole`), `from`, `zoom`. `{"same": 2}` borrows step 2's view; the flow and the arrows in it are the borrowing step's own. Raw `eye`, `at`, `fov`, `show` remain the escape hatch, measured like the rest. The top-level `lens` picks which step's close-up the opening page and the switched-off page show.
+To steer it: `look` (other parts), `hide`, `recipe` (`section`, `rotor`, `inside`, `whole`), `from`, `zoom`, and `spot`: the part, the shape or the point on which its line ends. `{"same": 2}` borrows step 2's view; the flow and the arrows in it are the borrowing step's own. Raw `eye`, `at`, `fov`, `show` remain the escape hatch, measured like the rest. The top-level `lens` picks which step's close-up the opening page and the switched-off page show.
 
 ## One colour for one system
 
@@ -183,7 +183,7 @@ A thermos, a light bulb, a volcano or an organ has no motor. Take the starter `s
 Soft bodies have no straight sides, and where a machine has blades and pipes they have coats, fibres, vessels, folds and threads. The outlines first:
 
 - **`"curved": true` on a `revolve`**: the profile becomes one soft line through its points. Points marked 1 are passed in a curve, the others stay corners (the rim of an opening). Eight to twelve points draw an organ.
-- **A limb**: a `tube` whose `radius` is a list, one for each point of its path: a muscle thick in the middle, a bone with thick ends, a stomach. `bore`, a number or a list, makes it hollow; `clip` opens it. It bends as its path does, so it suits what no turned shape can draw.
+- **A limb**: a `tube` whose `radius` is a list, one for each point of its path: a muscle thick in the middle, a bone with thick ends, a stomach. `bore`, a number or a list, makes it hollow; `clip` opens it. [across, deep] in either list makes the hollow tube oval. It bends as its path does, so it suits what no turned shape can draw.
 - **`swells`** on a limb: a second radius list (and `bore` list). On a `revolve`: a second outline `to` with as many points, reached as the quantity `by` goes from 0 to 1. A chamber squeezes, a pupil widens, a lens grows fat.
 
 ```json
@@ -260,6 +260,7 @@ It cannot tell a bump from a dent, a wrong colour or a forgotten part: hold the 
 - A step's `hold` sets the scene for its moment: `{"drive": 1, "heat": 0.6}` shows the water warming in step 3 and `{"heat": 1}` boiling in step 4. Held quantities ease to their values in about a second; the reader moving the control releases them.
 - `motion.events` change the machine when a quantity passes a value: `{"when": "steam", "above": 0.85, "set": {"drive": 0, "snapped": 1}}`. Setting the drive moves the control as if pressed (the shown step stays); other names must be quantities of type `state` or `latch`. Entering a step looks at every event afresh, so a step that holds `steam` at 1 shows the kettle switching itself off.
 - A part with `move` goes between two positions with a quantity: a switch lever tips (`turn`, about a `pivot`), a disc snaps out (`shift`). Moving parts are made of small pieces (boxes, cylinders, plates, knobs, whole revolves).
+- <!-- guide: - -->**One shape that moves in a part that stands** (a flap in a throat) has a `move` of its own, written as on a part: `{"type": "cylinder", "name": "flap", "at": [4.5, 19, 94], "axis": "radial", "radius": 0.58, "length": 0.09, "material": "brass", "move": {"by": "drive", "turn": 78, "pivot": [4.5, 19, 94]}}`. Shapes of one part with the same `move` go together (the flap and its pin). The build makes them a part `part-shape` with the part's name and in all of its steps; in a drawing with `systems` it is plain metal, unless a system lists that id. With `space` it rides on its part.<!-- /guide -->
 - **Lines and close-ups go with such a part** once it travels more than 1.5 percent of the machine; you set nothing for it. In every view the build places the part where it stands then (the opening page with the control at its start, the switched-off page at 0, a step at its `hold`, a `sweep` at the end where more labelled parts show) and looks for a line that stays clear of every text and line through the whole travel. Where none does, the line is right at the places of rest and fades between them. A close-up is judged where the part comes to rest: at the end of its step's sweep.
   - Points you give on such a part (`anchors`) are written as it lies with its quantity at 0.
   - A part that slides out of sight has no line there, and the build's notes name the views. If it is the opening page, choose another `drive.start`, a wider cut, or label a piece that stays in view.
@@ -1174,7 +1175,7 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 | `shapes` | list of shapes | required | what it is made of |
 | `air` | object | none | an invisible passage the reader can point at |
 | `detail` | "auto" or "off" | the file's detail | automatic detailing for this part |
-| `move` | object; with `space` also a list of up to 6 | none | the part moves between two positions with a quantity (a switch that flips, a disc that snaps) |
+| `move` | object; with `space` also a list of up to 6 | none | between two positions with a quantity (a switch); one shape may have its own `move` |
 | `rides` | part id | none | with `space`: that part carries this one along; its own `move` then comes on top of it |
 | `fade` | [[moment, how much shows], ...] | none | with `space`: the part fades out and comes back along the clock play, 0 to 1 |
 | `shift` | [x, y, z] | none | with `space`: added to every place in the part, its hinges too |
@@ -1188,7 +1189,7 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 | key | type and range | default | meaning |
 |---|---|---|---|
 | `by` | quantity name or drive | required | 0 one position, 1 the other (a state set by an event, or the drive) |
-| `turn` | degrees -180..180 | none | turns this far at 1. Above 0: round tips the end at larger s outward, away from the axis; axial turns toward growing phi; radial turns the end at larger s toward smaller phi |
+| `turn` | degrees -180..180 | none | turns this far at 1. Above 0: round tips the end at larger s outward; axial turns toward growing phi; radial turns the end at larger s toward smaller phi |
 | `axis` | round, axial or radial | round | round tips along the axis; axial turns round the main axis; radial spins about its own outward line |
 | `pivot` | [r, s, phi] | [0, 0, 0] | the point it turns about |
 | `shift` | [out, along] | none | moves this far outward and along the axis at 1 |
@@ -1940,7 +1941,7 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 | `loose` | a reason in words | none | only for a thing that really is apart (a lid shown lifted off); everything else must touch the machine |
 | `about` | axis name | the main axis | stands still on this axis: every r, s and phi is then measured about it. Never together with a `spool` that has an axis (that shape turns, and its place comes with the spool) or with `rides` |
 | `rides` | slider link, its ".rod", or follower link | none | moves with the piston (s = 0 is its pin), the rod (its axis is the crank's, r and phi from the crankpin, phi 0 toward the piston) or the valve (as it stands when shut) |
-| `bore` | number below radius, or a list: one for each point | solid | a pipe with a wall, open inside, so that a flow and a valve can be seen in it |
+| `bore` | number below radius, or a list: one for each point | solid | a pipe with a wall, open inside, so that a flow and a valve can be seen in it; [across, deep] in an oval one |
 
 ```json
 {"type": "tube", "path": [[12.4, 4.9, 90], [15, 3.5, 90]], "radius": 0.32, "material": "rubber"}
@@ -2095,7 +2096,7 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 | `from` | s | required |  |
 | `to` | s | required |  |
 | `by` | quantity name | required | how full: 0 empty, 1 full; the surface stays level |
-| `liquid` | water, oil, milk... | "water" |  |
+| `liquid` | water, oil, petrol... | "water" |  |
 | `low` | height above the axis | the tank's bottom | the surface when empty |
 | `high` | height above the axis | the tank's top | the surface when full |
 
@@ -2257,7 +2258,7 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 | `wall` | wall name | required | the inside of the jar or tank; the liquid fills up to it |
 | `from` | s | required | the bottom of the liquid |
 | `level` | s, or {by, from, to} | required | the surface; with by it follows a quantity (0 at from .. 1 at to): filling or draining |
-| `liquid` | water, milk, juice, smoothie, soup, oil, coffee, blood, blood-blue, lava, none | water | its colour and how clear it is; none: only pieces |
+| `liquid` | water, milk, juice, smoothie, soup, oil, petrol, coffee, blood, blood-blue, lava, none | water | its colour; none: only pieces |
 | `motion` | still, vortex, circulate, boil, drain, or a list of them | still | vortex: stirred round, only it dips the surface; circulate: streaks up the wall and down the middle, the surface flat; boil: bubbles form on the bottom, rise and grow, the surface roughens, steam above |
 | `by` | quantity name | required unless still or drain | how hard it moves (0..1) |
 | `reverse` | true | false | circulate the other way: up the middle (heated from below) |
@@ -2439,10 +2440,10 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 | key | type and range | default | meaning |
 |---|---|---|---|
 | `id` | text | required |  |
-| `kind` | cold, gas, hot, liquid, electric, oil, smoke, powder, steam, light, blood-red, blood-blue | required |  |
+| `kind` | cold, gas, hot, liquid, electric, oil, petrol, smoke, powder, steam, light, blood-red, blood-blue | required |  |
 | `rate` | quantity name | required | how many and how fast |
 | `from` | s | required | where it comes in |
-| `to` | s | required | where it leaves; lower than from for a flow that runs the other way, or down |
+| `to` | s | required | where it leaves; lower than from for the other way, or down |
 | `count` | 16..400 | 120 | streaks |
 | `entry` | 0..1 | 1 | share that enters from outside |
 | `speed` | table [[s, v], ...] or one number 0.05..10 | 1 | bunching where slow |
@@ -2610,9 +2611,10 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 | `caption` | up to 6 words | "The <part>, close up" | its first words hold the name of a part or shape it shows |
 | `recipe` | section, rotor, inside, whole | section | rotor: a rotor from the front quarter; inside: the housing cut open, the element whole; whole: from outside |
 | `from` | side, front, back, front-quarter, back-quarter, above, below | side | where the eye is |
-| `section` | true or false | true | a half section through the parts |
+| `section` | true or false | chosen by the build | without `recipe`: a half section, or whole |
 | `zoom` | 0.3..4 | 1 | closer above 1 |
-| `hide` | list of part ids or shape names | none | left out; shapes that wrap round the others are hidden in a whole view anyway |
+| `spot` | part, shape or point | chosen | where its line ends |
+| `hide` | list of part ids or shape names | none | left out |
 | `marks` | list of lens marks | none |  |
 
 ```json
@@ -2623,10 +2625,11 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 
 | key | type and range | default | meaning |
 |---|---|---|---|
-| `caption` | up to 6 words | "The <part>, close up" | names the subject plainly |
-| `hide` | list of names | none | left out of the close-up |
+| `caption` | up to 6 words | "The <part>, close up" |  |
+| `hide` | list of names | none | left out |
 | `recipe` | section, rotor, inside, whole | chosen by the build | limit the build's search |
-| `from` | side, front, back, front-quarter, back-quarter, above, below | chosen | where the eye is; without it a part much longer than wide is shown from its side when it can be |
+| `from` | side, front, back, front-quarter, back-quarter, above, below | chosen | where the eye is |
+| `spot` | part, shape or point | chosen | where its line ends |
 | `zoom` | 0.3..4 | 1 | closer above 1 |
 | `marks` | list of lens marks | placed by the build | a turn arrow, a swirl or the flow |
 
@@ -2707,7 +2710,7 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 | key | type and range | default | meaning |
 |---|---|---|---|
 | `type` | "flow" | required |  |
-| `kind` | cold, hot, liquid, steam, light, blood-red, blood-blue, smoke, powder or move | required | move: a red track of a part changing position |
+| `kind` | cold, hot, liquid, petrol, steam, light, blood-red, blood-blue, smoke, powder or move | required | move: a red track of a moving part |
 | `points` | list of points | required |  |
 | `dots` | number | 3 |  |
 | `pack` | number | 1 |  |
@@ -3494,6 +3497,16 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 
 <!-- fields:end -->
 
+## What the build looks for, and only tells
+
+These are warnings: the page is built, and one of them may be right as it is. Look at the picture and decide.
+
+- **A drive that is drawn is also seen.** Of every chain, belt and pair of gears the build counts how much of each piece stands clear on the opening page and in each step. Each needs 35 percent in one of these views (60 where the drive lies before something about as dark as itself), or a close-up that shows all its pieces. How the light falls is not known to the build: of the colours it makes a rough guess.
+- **A lead goes somewhere.** A tube (a wire, a hose, a pipe) with one end on a plug, a coil, a magneto, a motor, a generator, a battery, a pump, a tank or a carburettor has its other end on something too, or lets out a flow, or lies in a liquid. A cord may also come out of the machine into the open; what comes from a spark plug, an ignition coil, a magneto, a tank or a carburettor may not. A part or a shape is known by its id and its names, so call a coil a coil.
+- **A limb that swells comes near the surface.** The page moves the surface that is there at rest; a limb deep inside the others moves none of it.
+- **Nothing stands in the solid behind a cut face.** The page paints the face of a body that is cut open where its far side is, so a vessel or a closed hollow that lies whole in the solid behind the face is seen in front of it. Lead a vessel along the face; let the cut open a hollow.
+- **A key that does nothing where it stands** is named: a cut that no shape names, `roll` on a round limb, `reverse` on a liquid that does not circulate, `face` and the `s` and `r` of `glow` in a file placed by x, y and z.
+
 ## Limits in one place
 
 Labels 7, label words 16, intro four lines at the page's width (never more than 35 words: count on 28), title 6 words on one line, steps 4 to 6, step name 1 or 2 words (one short word, about 8 letters, with six steps beside a strip or a row), step caption one sentence on one line (about 85 letters), lens caption 6 words, boxes 0 or 2, box caption 14 words, facts 1 to 3, fact words 18, props in a picture 40, solids in one `made` thing 6 to 80, parts 16, gauges 2, quote words 80.
@@ -3501,6 +3514,8 @@ Labels 7, label words 16, intro four lines at the page's width (never more than 
 ## What the build checks, and what needs a browser
 
 The build is the gate. It checks every key and value, then projects every shape (all primitives, the automatic detail, flows within each step's range, red marks) in every view at the page's camera, and keeps the page's 16 px rule between the drawing, the marks, every label and every block, and between the blocks themselves (the measured title, intro, boxes, captions and labels). It checks every lens with a small depth buffer. It also routes every thin line (label leaders, the magnifier's hairline, a side box's line) in every plain view, with the page's own router: no line within 6 px of any text, through the magnifier, or touching another line. A line runs straight when it can; otherwise it leaves the text by a short 45 degree leg and runs level or upright to the part, as in the reference books. The routes go into the page, which draws them, and finds its own by the same rule once the reader turns the model or moves the cutaway. With `#check` after its address the page repeats the check on the rendered image, over every step, cut and control setting, and shows the result in a banner. Without it no check runs and a reader never sees one. Gaps are measured in the page's own 1280 by 800 pixels, whatever size the window is.
+
+Where a Chrome or an Edge is installed, `build.py` opens the finished page once, unseen: a page that stops with an error is not kept, and the build fails with its words. `--unopened` leaves this out (a few seconds a build).
 
 Only a browser can show: whether an anchor point is hidden behind another part (the runtime then uses the next anchor), how a close-up and a picture read, whether a caption inside a side picture lies over its drawing, and the silhouette within a few pixels of the build's estimate.
 
@@ -3515,6 +3530,8 @@ Every message names the place, what is wrong and what to do; most need no more. 
 | `labels: no clean layout of the labels exists ...` | Shorten the label that the message names first (the build has tried it), drop one that it names, or move its anchors toward the side of the part facing a free slot. |
 | `steps/1/lens: the close-up of step 2 hardly shows motor: part 'body' is in front of it` | Use `look`, add `hide`, or move the eye. |
 | `steps/0/lens: the lens of step 1 shows nothing of the parts the step is about` | Look at one of the step's `zone` parts. |
+| `WARNING links/timing: a reader hardly sees this chain at work: at best 22% of 'exhaustSprocket' ...` | Give the drive a step and a close-up that looks at all its pieces, open what the message names, or put a pale wall behind it. |
+| `WARNING parts/12/shapes/3/path/3: 'plugLead' leaves 'plugTop', and its other end ... ends at the wall ...` | Draw what the lead joins, and lead it there. |
 | `(internal): the validator could not read this file` | A value of the wrong type the checks did not foresee: compare the last change with the tables above. |
 | `WARNING steps/3/caption: '2000 W' is a raw figure` | Compare with something familiar instead. |
 | `WARNING labels/1/text: 'thousands of' is a figure without a source` | Approximate magnitudes count as figures too: compare ("faster than you can see") or put the number in a sourced fun fact. |

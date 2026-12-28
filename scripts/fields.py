@@ -216,13 +216,13 @@ SECTIONS = [
   ("shapes", "list of shapes", "required", "what it is made of"),
   ("air", "object", "none", "an invisible passage the reader can point at"),
   ("detail", "\"auto\" or \"off\"", "the file's detail", "automatic detailing for this part"),
-  ("move", "object; with `space` also a list of up to 6", "none", "the part moves between two positions with a quantity (a switch that flips, a disc that snaps)"),
+  ("move", "object; with `space` also a list of up to 6", "none", "between two positions with a quantity (a switch); one shape may have its own `move`"),
   ("rides", "part id", "none", "with `space`: that part carries this one along; its own `move` then comes on top of it"),
   ("fade", "[[moment, how much shows], ...]", "none", "with `space`: the part fades out and comes back along the clock play, 0 to 1"), ("shift", "[x, y, z]", "none", "with `space`: added to every place in the part, its hinges too"),
  ], '{"id": "fan", "name": "Fan", "shapes": [...]}'),
  ("move", "parts[].move", [
   ("by", Q + " or drive", "required", "0 one position, 1 the other (a state set by an event, or the drive)"),
-  ("turn", "degrees -180..180", "none", "turns this far at 1. Above 0: round tips the end at larger s outward, away from the axis; axial turns toward growing phi; radial turns the end at larger s toward smaller phi"), ("axis", "round, axial or radial", "round", "round tips along the axis; axial turns round the main axis; radial spins about its own outward line"),
+  ("turn", "degrees -180..180", "none", "turns this far at 1. Above 0: round tips the end at larger s outward; axial turns toward growing phi; radial turns the end at larger s toward smaller phi"), ("axis", "round, axial or radial", "round", "round tips along the axis; axial turns round the main axis; radial spins about its own outward line"),
   ("pivot", "[r, s, phi]", "[0, 0, 0]", "the point it turns about"), ("shift", "[out, along]", "none", "moves this far outward and along the axis at 1"),
  ], '{"by": "drive", "turn": 28, "pivot": [7.2, 5.2, 90]}'),
  ("move-free", "parts[].move in a file with space", [
@@ -542,7 +542,7 @@ SECTIONS = [
  ], '{"type": "charge", "link": "piston", "r": 2.48, "crown": 1.46, "top": 17, "clip": "block", "states": [[0, "mixture", 0.25], [335, "squeezed", 0.95], [360, "fire", 1], [520, "burnt", 0.5]]}'),
  ("shape:pool", "shape: pool (water in a tank of a machine that lies down)", [
   ("type", "\"pool\"", "required", ""), ("name", "text", "partid-N", ""), ("outer", "wall name or radius", "required", "the tank's outside"), ("inner", "wall name or radius", "0", "what stands in its middle: the hull, a tube"),
-  ("from", "s", "required", ""), ("to", "s", "required", ""), ("by", Q, "required", "how full: 0 empty, 1 full; the surface stays level"), ("liquid", "water, oil, milk...", "\"water\"", ""),
+  ("from", "s", "required", ""), ("to", "s", "required", ""), ("by", Q, "required", "how full: 0 empty, 1 full; the surface stays level"), ("liquid", "water, oil, petrol...", "\"water\"", ""),
   ("low", "height above the axis", "the tank's bottom", "the surface when empty"), ("high", "height above the axis", "the tank's top", "the surface when full"),
  ], '{"type": "pool", "outer": "tankOut", "inner": "hullEnd", "from": 1.2, "to": 7, "by": "water"}'),
  ("shape:spark", "shape: spark", [
@@ -588,7 +588,7 @@ SECTIONS = [
   ("type", "\"contents\"", "required", ""), ("name", "text", "partid-N", ""),
   ("wall", "wall name", "required", "the inside of the jar or tank; the liquid fills up to it"), ("from", "s", "required", "the bottom of the liquid"),
   ("level", "s, or {by, from, to}", "required", "the surface; with by it follows a quantity (0 at from .. 1 at to): filling or draining"),
-  ("liquid", "water, milk, juice, smoothie, soup, oil, coffee, blood, blood-blue, lava, none", "water", "its colour and how clear it is; none: only pieces"),
+  ("liquid", "water, milk, juice, smoothie, soup, oil, petrol, coffee, blood, blood-blue, lava, none", "water", "its colour; none: only pieces"),
   ("motion", "still, vortex, circulate, boil, drain, or a list of them", "still", "vortex: stirred round, only it dips the surface; circulate: streaks up the wall and down the middle, the surface flat; boil: bubbles form on the bottom, rise and grow, the surface roughens, steam above"),
   ("by", Q, "required unless still or drain", "how hard it moves (0..1)"), ("reverse", "true", "false", "circulate the other way: up the middle (heated from below)"),
   ("bubbles", Q, "by", "how hard it boils, when that differs from by (a kettle simmers before it boils)"), ("warm", Q, "none", "how warm it is: the liquid takes a warm tint"),
@@ -638,8 +638,8 @@ SECTIONS = [
  ("radius-wall", "radius as {wall, add}", [("wall", "wall name", "required", ""), ("add", N, "0", "added to the wall's radius at that s")], '{"wall": "hub", "add": -0.02}'),
  ("radius-between", "radius as {between, f, add}", [("between", "[wall, wall]", "required", ""), ("f", "0..1", "required", "fraction of the way across"), ("add", N, "0", "")], '{"between": ["hub", "tip"], "f": 0.5}'),
  ("flow-band", "flows[] through a passage", [
-  ("id", "text", "required", ""), ("kind", "cold, gas, hot, liquid, electric, oil, smoke, powder, steam, light, blood-red, blood-blue", "required", ""), ("rate", Q, "required", "how many and how fast"),
-  ("from", "s", "required", "where it comes in"), ("to", "s", "required", "where it leaves; lower than from for a flow that runs the other way, or down"), ("count", "16..400", "120", "streaks"), ("entry", "0..1", "1", "share that enters from outside"),
+  ("id", "text", "required", ""), ("kind", "cold, gas, hot, liquid, electric, oil, petrol, smoke, powder, steam, light, blood-red, blood-blue", "required", ""), ("rate", Q, "required", "how many and how fast"),
+  ("from", "s", "required", "where it comes in"), ("to", "s", "required", "where it leaves; lower than from for the other way, or down"), ("count", "16..400", "120", "streaks"), ("entry", "0..1", "1", "share that enters from outside"),
   ("speed", "table [[s, v], ...] or one number 0.05..10", "1", "bunching where slow"), ("inner", "table", "required", "inner radius"), ("outer", "table", "required", "outer radius"),
   ("heat", "object", "none", "a gas warming along the way"), ("parts", "list", "none", "parts that own or strengthen it"),
  ], '{"id": "air", "kind": "gas", "rate": "flow", "from": -2.5, "to": 25.5, "inner": [[-4, 0.2], [28, 0.25]], "outer": [[-4, 4.3], [26, 1.6]]}'),
@@ -681,13 +681,14 @@ SECTIONS = [
   ("look", "list of part ids or shape names", "the step's zone", "what the close-up is about; name a small shape (a plug) to look at it alone"), ("caption", "up to 6 words", "\"The <part>, close up\"", "its first words hold the name of a part or shape it shows"),
   ("recipe", "section, rotor, inside, whole", "section", "rotor: a rotor from the front quarter; inside: the housing cut open, the element whole; whole: from outside"),
   ("from", "side, front, back, front-quarter, back-quarter, above, below", "side", "where the eye is"),
-  ("section", "true or false", "true", "a half section through the parts"), ("zoom", "0.3..4", "1", "closer above 1"),
-  ("hide", "list of part ids or shape names", "none", "left out; shapes that wrap round the others are hidden in a whole view anyway"),
+  ("section", "true or false", "chosen by the build", "without `recipe`: a half section, or whole"), ("zoom", "0.3..4", "1", "closer above 1"),
+  ("spot", "part, shape or point", "chosen", "where its line ends"),
+  ("hide", "list of part ids or shape names", "none", "left out"),
   ("marks", "list of lens marks", "none", ""),
  ], '{"look": ["fan"], "recipe": "rotor", "caption": "Fan blades pulling air in"}'),
  ("lens-caption", "steps[].lens with only a caption (the usual form)", [
-  ("caption", "up to 6 words", "\"The <part>, close up\"", "names the subject plainly"), ("hide", "list of names", "none", "left out of the close-up"),
-  ("recipe", "section, rotor, inside, whole", "chosen by the build", "limit the build's search"), ("from", "side, front, back, front-quarter, back-quarter, above, below", "chosen", "where the eye is; without it a part much longer than wide is shown from its side when it can be"),
+  ("caption", "up to 6 words", "\"The <part>, close up\"", ""), ("hide", "list of names", "none", "left out"),
+  ("recipe", "section, rotor, inside, whole", "chosen by the build", "limit the build's search"), ("from", "side, front, back, front-quarter, back-quarter, above, below", "chosen", "where the eye is"), ("spot", "part, shape or point", "chosen", "where its line ends"),
   ("zoom", "0.3..4", "1", "closer above 1"), ("marks", "list of lens marks", "placed by the build", "a turn arrow, a swirl or the flow"),
  ], '{"caption": "The toothed coupling"}'),
  ("q-latch", "quantity: latch", [("type", "\"latch\"", "required", ""), ("of", Q, "required", "follows it up, never down: chopped food stays chopped, toast stays brown; an event may set it back")], '{"type": "latch", "of": "chopNow"}'),
@@ -704,7 +705,7 @@ SECTIONS = [
  ], '{"use": "motor", "section": true}'),
  ("lens-turn", "lens marks: turn", [("type", "\"turn\"", "required", ""), ("r", N, "required", ""), ("s", N, "required", ""), ("from", "degrees", "required", ""), ("to", "degrees", "required", ""), ("spool", "spool name", "none", "turns with it")], '{"type": "turn", "r": 3.9, "s": 1.8, "from": 0, "to": -360, "spool": "fan"}'),
  ("lens-flow", "lens marks: flow", [
-  ("type", "\"flow\"", "required", ""), ("kind", "cold, hot, liquid, steam, light, blood-red, blood-blue, smoke, powder or move", "required", "move: a red track of a part changing position"), ("points", "list of points", "required", ""), ("dots", "number", "3", ""),
+  ("type", "\"flow\"", "required", ""), ("kind", "cold, hot, liquid, petrol, steam, light, blood-red, blood-blue, smoke, powder or move", "required", "move: a red track of a moving part"), ("points", "list of points", "required", ""), ("dots", "number", "3", ""),
   ("pack", N, "1", ""), ("arrow", "true", "false", ""), ("rate", Q, "running", ""), ("delay", N, "0", ""), ("grade", N, "0", ""),
  ], '{"type": "flow", "kind": "hot", "points": [[3, 9, -60], [3, 15, -60]], "dots": 4, "arrow": true, "rate": "flow"}'),
  ("lens-top", "lens (top level)", [
@@ -823,7 +824,7 @@ for sid_, title_, rows_, snip_ in SECTIONS:
     if sid_.startswith("shape:") and sid_[6:] in FRAMED:
         rows_ += [("about", "axis name", "the main axis", "stands still on this axis: every r, s and phi is then measured about it. Never together with a `spool` that has an axis (that shape turns, and its place comes with the spool) or with `rides`"),
                   ("rides", "slider link, its \".rod\", or follower link", "none", "moves with the piston (s = 0 is its pin), the rod (its axis is the crank's, r and phi from the crankpin, phi 0 toward the piston) or the valve (as it stands when shut)")]
-        rows_ += {"revolve": [("clip", "cut layer", "none", "with whole: cut flat through, for a shape about another axis or a piston")], "tube": [("bore", "number below radius, or a list: one for each point", "solid", "a pipe with a wall, open inside, so that a flow and a valve can be seen in it")],
+        rows_ += {"revolve": [("clip", "cut layer", "none", "with whole: cut flat through, for a shape about another axis or a piston")], "tube": [("bore", "number below radius, or a list: one for each point", "solid", "a pipe with a wall, open inside, so that a flow and a valve can be seen in it; [across, deep] in an oval one")],
                   "plate": [("holes", "list of outlines", "none", "openings, each traced once round; an outline or a hole may hold [\"arc\", u, v, radius, from, to] (degrees, 0 up, 90 right)")],
                   "coil": [("squeeze", "follower link, or a part with move", "none", "what holds one of its ends: a valve that shortens it, or a part that goes straight along s (`shift`: [0, how far]); the other end stays"), ("at", "[r, phi]", "the main axis", "wound round a line beside the axis, parallel to it")]}.get(sid_[6:], [])
 
