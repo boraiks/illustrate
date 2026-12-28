@@ -1,0 +1,22 @@
+name: check
+
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      # The build validates each subject file first and fails when one does not pass.
+      # --unopened: the pages are built but not opened in a browser here.
+      - name: Validate and build the twelve examples
+        run: python scripts/build.py --examples --unopened
+      - name: Check the package
+        run: python tests/test_package.py
