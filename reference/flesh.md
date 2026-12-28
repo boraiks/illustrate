@@ -29,7 +29,7 @@ A **`body`** is blended from `limbs`: soft lines with a thickness. Three to five
 - **`skin`** and `lining` are thin coats outside and inside, seen on the cut face. **`over`** the name of another body: lies on it and ends where that begins (cartilage on a bone, fat round a gland). It is a little fatter there, and swells and moves along. Several coats all name the innermost body, which lies over none; the thinnest shows on top.
 - A pipe with a wall (a duct, a gut): a body whose hollow follows the same path with a smaller radius.
 - **A body is for thick things**; a radius under a 150th of its own width or a 300th of the drawing breaks it into bits, a hollow too. A cord, a thin bone, a thin pipe or a spiral is a `tube` with a list of radii (`bore` makes it hollow); a thin skin or disc is a `solid` (`turned`, `plan`).
-- What stands *behind* the cut or in solid tissue is seen only through a hollow round it, in close-ups too: give it that room, or `hide` the tissue in the step's `lens`.
+- What stands *behind* the cut or in solid tissue is seen only through a hollow round it, in close-ups too: give it that room, or `hide` the tissue in the step's `lens`. `"opaque": true` on the body hides it on the page as well.
 
 ### A second tissue inside
 
@@ -145,6 +145,8 @@ A joint has: two bone ends (a firm shell, `pattern` "sponge" inside, marrow of `
 | tooth, bone | a limb with cut ends or two roots | an `inset` inlay, one of `pulp` or marrow, a nerve and vessels |
 | skin, wall of the gut | a flat limb seen from its side | layers as inlays by limbs across it, `tubes`, hairs |
 | ear, nose, larynx | the head's tissue as one body | the ways as hollows, each inner organ in a hollow of its own; small bones, loops and spirals as `tube`s in them |
+
+**A gut, a gullet, a stomach**: `fibres` (`along`, `round`, `slant`) on the body and on `inset` inlays draw its layers of muscle; `wave` lets a squeeze run along it: `"wave": {"by": "roll", "path": [[4, 2, 0], [2, -4, 0], [-3, -4, 0]], "squeeze": [0.35, 0.75], "wide": 1.7}`, `roll` a table of a `clock` from 0 to 1. The food in it is a body with `"wave": "name-of-the-gut"`.
 
 When something in it turns on something else (small bones, a jaw), give that part a `move` with a `hinge`: `py scripts/start.py --section "Bones that turn"`.
 <!-- /guide -->

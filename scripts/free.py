@@ -1478,6 +1478,63 @@ def nodes(Node, pid, sh, step):
         yield n
 
 
+def flats(sh):
+    """the flat sides of boxes and outlines, in the machine's own frame: [(a corner, two edges as units, the way out, [the outline in them], [holes])]"""
+    out = []
+    for M in sh["places"]:
+        turn = lambda v, M=M: tuple(a - b for a, b in zip(placed(M, v), placed(M, (0, 0, 0))))
+        for g in sh["pieces"]:
+            if g["k"] == "box":
+                for a in range(3):
+                    b, c = (a + 1) % 3, (a + 2) % 3
+                    for s in (-1, 1):
+                        o, u, v, n = [0, 0, 0], [0, 0, 0], [0, 0, 0], [0, 0, 0]
+                        o[a], u[b], v[c], n[a] = s * g["h"][a], 1, 1, s
+                        x, y = g["h"][b], g["h"][c]
+                        out.append((placed(M, o), turn(u), turn(v), turn(n), [(-x, -y), (x, -y), (x, y), (-x, y)], []))
+            elif g["k"] == "plan":
+                for w, s in zip(g["w"], (-1, 1)):
+                    out.append((placed(M, (0, 0, w)), turn((1, 0, 0)), turn((0, 1, 0)), turn((0, 0, s)), [tuple(q[:2]) for q in g["outline"]], g.get("holes") or []))
+    return out
+
+
+def in_loop(P, x, y):
+    on = False
+    for (x0, y0), (x1, y1) in zip([q[:2] for q in P], [q[:2] for q in P[1:] + P[:1]]):
+        if (y0 > y) != (y1 > y) and x < x0 + (y - y0) * (x1 - x0) / (y1 - y0):
+            on = not on
+    return on
+
+
+def same_flat(R, d, size):
+    """two flat sides of unlike pieces in one plane, looking the same way, one over the other: the page always shows the same one of the two,
+    but which one the file does not say. Told where the reader sees it, for pieces of another material"""
+    import lens as LN
+    eye, said = LN.reader_dir(), set()
+    F = [(p, i, j, sh, q) for i, p in enumerate(d["parts"]) for j, sh in enumerate(p["shapes"]) if sh.get("type") == "solid" and sh.get("pieces") and not sh.get("auto") and len(sh["places"]) < 9 for q in flats(sh) if sum(a * b for a, b in zip(q[3], eye)) > 0.1]
+    dot = lambda a, b: sum(x * y for x, y in zip(a, b))
+    for x, (p, i, j, sh, A) in enumerate(F):
+        for p2, i2, j2, sh2, B in F[x + 1:]:
+            if sh is sh2 or sh.get("material") == sh2.get("material") or (i, j, i2, j2) in said or dot(A[3], B[3]) < 0.9999 or abs(dot(A[3], B[0]) - dot(A[3], A[0])) > 2e-4 * size:
+                continue
+            area = lambda P: abs(sum(a[0] * b[1] - b[0] * a[1] for a, b in zip(P, P[1:] + P[:1]))) / 2
+            S, T = (A, B) if area(A[4]) <= area(B[4]) else (B, A)
+            lo, hi = [min(q[k] for q in S[4]) for k in (0, 1)], [max(q[k] for q in S[4]) for k in (0, 1)]
+            n = both = 0
+            for a in range(14):
+                for b in range(14):
+                    u, v = lo[0] + (hi[0] - lo[0]) * (a + 0.5) / 14, lo[1] + (hi[1] - lo[1]) * (b + 0.5) / 14
+                    if not in_loop(S[4], u, v) or any(in_loop(h, u, v) for h in S[5]):
+                        continue
+                    w = tuple(S[0][k] + u * S[1][k] + v * S[2][k] - T[0][k] for k in range(3))
+                    s, t = dot(w, T[1]), dot(w, T[2])
+                    n, both = n + 1, both + (in_loop(T[4], s, t) and not any(in_loop(h, s, t) for h in T[5]))
+            if n and both > 0.1 * n and both >= 6:
+                said.add((i, j, i2, j2))
+                R.warn("parts/%d/shapes/%d" % (i2, j2), "a flat side of '%s' lies exactly in one of '%s', one over the other: only one of the two is seen there" % (plain_name(sh2.get("name")) or p2["id"], plain_name(sh.get("name")) or p["id"]),
+                       "Let the one that should be seen stand out by about %.2g." % (0.004 * size))
+
+
 def face(sh, w, step):
     """points of the faces that a box, cut away, leaves on a solid"""
     out = []

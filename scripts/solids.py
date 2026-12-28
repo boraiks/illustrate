@@ -830,7 +830,7 @@ def flicker(R, d, ext):
             if off <= eps and min(A[6], t[1]) - max(0.0, t[0]) >= least:
                 seen.add((A[0], A[1], B[0], B[1]))
                 names = [d["parts"][q[0]]["id"] for q in (A, B)]
-                R.warn("parts/%d/shapes/%d" % (B[0], B[1]), "a surface of '%s' lies exactly on one of '%s' (near r = %.2f, s = %.2f), so the two flicker there" % (names[1], names[0], (B[3][0] + B[4][0]) / 2, (B[3][1] + B[4][1]) / 2),
+                R.warn("parts/%d/shapes/%d" % (B[0], B[1]), "a surface of '%s' lies exactly on one of '%s' (near r = %.2f, s = %.2f): only one of the two is seen there, and at another angle perhaps bits of both" % (names[1], names[0], (B[3][0] + B[4][0]) / 2, (B[3][1] + B[4][1]) / 2),
                        "Let one end inside the other: move that edge by about %.2f, or stop it at the middle of the other's wall." % (0.01 * L))
 
 

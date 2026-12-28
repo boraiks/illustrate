@@ -6,7 +6,7 @@
    Each tissue has a grain of its own on its cut face: muscle its fibres, bone its sponge, fat its lobes, a coat its layers.
    aw: how far a point lies along the wall and across it, in the subject's units; aT: from 0 at one side of the wall to 1 at the
    other, below 0 in a body that is no wall */
-const GRAINS = {fibre:1, lamella:2, strata:3, lumens:4, lobes:5, sponge:6, bundles:7, dots:8, strands:9};
+const GRAINS = {fibre:1, lamella:2, strata:3, lumens:4, lobes:5, sponge:6, bundles:7, dots:8, strands:9, slants:10, ends:11};
 const GRAIN_VS = 'attribute vec2 aw; attribute float aT; varying vec2 vW; varying float vT; void main(){ vW = aw; vT = aT; gl_Position = projectionMatrix*modelViewMatrix*vec4(position, 1.0); }';
 const GRAIN_FN = `uniform float unit;
 float h1(float n){ return fract(sin(n*12.9898)*43758.5453); }
@@ -37,6 +37,10 @@ vec3 grainOf(vec3 own, vec2 W, float T){
   vec3 v = cells(p/0.42); float f = fwidth(p.x/0.42)*pxr; pale = 0.65*(1.0 - smoothstep(0.05, 0.12, v.y)); dark = 0.5*pen(abs(v.y - 0.13), f*1.4, 1.0); vec3 u = cells(p/0.105 + 4.0); float f2 = fwidth(p.x/0.105)*pxr; dark += 0.3*pen(u.y, f2*1.4, 1.0)*step(0.14, v.y); ta = 0.2*v.z; tint = own*0.75;
   #elif GRAIN == 9      // fine tubes side by side, the whole length of the piece
   { float y = p.y/0.2, id = floor(y + 0.5), d = abs(fract(y + 0.5) - 0.5), f = fwidth(y)*pxr; dark = (0.42 + 0.34*h1(id))*pen(d, f, 1.0); float y2 = p.y/0.075 + 0.3*sin(p.x/1.7 + h1(floor(p.y/0.6))*6.0); dark += 0.22*pen(abs(fract(y2 + 0.5) - 0.5), fwidth(y2)*pxr, 0.8); ta = 0.22*h1(id + 4.0); tint = own*0.72; }
+  #elif GRAIN == 10     // fibres cut slantwise: short strokes across the layer
+  vec2 s = vec2(0.62*p.x + 0.78*p.y, 0.62*p.y - 0.78*p.x); dark = 0.66*runs(s, 0.2, 3.0, 0.12, 1.0) + 0.42*runs(s + 5.1, 0.1, 1.6, 0.2, 0.8); pale = 0.3*runs(s + 2.3, 0.4, 3.0, 0.2, 1.1);
+  #elif GRAIN == 11     // fibres that run toward the reader: their round ends, side by side
+  vec3 v = cells(p/0.17); float f = fwidth(p.x/0.17)*pxr, on = 1.0 - smoothstep(0.3, 0.7, f); dark = 0.62*(1.0 - smoothstep(0.17 + 0.1*v.z, 0.17 + 0.1*v.z + f, v.x))*on; pale = 0.55*(1.0 - smoothstep(0.04, 0.04 + f, v.y))*on; ta = 0.24*v.z; tint = own*0.78;
   #else
   vec3 v = cells(p/0.3); float f = fwidth(p.x/0.3)*pxr; dark = 0.4*(1.0 - smoothstep(0.1, 0.1 + f, v.x))*step(0.45, v.z)*(1.0 - smoothstep(0.2, 0.45, f));
   #endif
@@ -55,10 +59,16 @@ ${GRAIN_FN}void main(){
 const FILL_GRAIN = `
 #if defined(GRAIN) && NUM_CLIPPING_PLANES > 0
 uniform mat4 modelViewMatrix;
+#ifdef STILL
+varying vec3 vStill;
+#endif
 ${GRAIN_FN}${WALL_GRAIN}
 vec3 filledFace(vec3 own){
   float t = 0.0; for (int i=0; i<NUM_CLIPPING_PLANES; i++){ vec4 q = clippingPlanes[i]; float d = dot(vClipPosition, q.xyz); if (d <= q.w && abs(d) > 1e-6) t = max(t, min(1.0, q.w/d)); }
   vec3 L = (inverse(modelViewMatrix)*vec4(-vClipPosition*t, 1.0)).xyz;
+  #ifdef STILL
+  L = vStill;
+  #endif
   #ifdef WALLED
   return walled(own, L);
   #endif
@@ -142,12 +152,15 @@ function cordsGeo(curve, sh){
 /* ---------------- vessels ----------------
    lines: [[r, s, phi, half its width], ...], worked out by the build. The wide ones carry an ink line, the twigs are colour alone */
 function vesselGeo(lines, only){
-  const pos = [], idx = [];
+  const pos = [], idx = [], thick = [];
   lines.forEach((L, at) => { if (only && !only[at]) return; const P = L.map(p => eLocal(p[0], p[1], p[2]*D2R)), W = L.map(p => p[3]), n = P.length - 1; if (n < 1) return; const curve = new T.CatmullRomCurve3(P, false, 'centripetal'), k = n*3, m = Math.max(...W) > 0.09*GRAIN_UNIT() ? 9 : 6; let N = null; const row0 = pos.length/3;
-    for (let i=0;i<=k;i++){ const c = curve.getPoint(i/k), t = curve.getTangent(i/k), r = limbAt(W, n*i/k)*(i === k ? 0.15 : 1); if (!N) N = Math.abs(t.z) > 0.8 ? V3(1, 0, 0) : V3(0, 0, 1); N.addScaledVector(t, -N.dot(t)).normalize(); const B = t.clone().cross(N); for (let j=0;j<m;j++){ const a = j/m*TAU, x = Math.cos(a)*r, y = Math.sin(a)*r; pos.push(c.x + N.x*x + B.x*y, c.y + N.y*x + B.y*y, c.z + N.z*x + B.z*y); } }
+    for (let i=0;i<=k;i++){ const c = curve.getPoint(i/k), t = curve.getTangent(i/k), r = limbAt(W, n*i/k)*(i === k ? 0.15 : 1); if (!N) N = Math.abs(t.z) > 0.8 ? V3(1, 0, 0) : V3(0, 0, 1); N.addScaledVector(t, -N.dot(t)).normalize(); const B = t.clone().cross(N); for (let j=0;j<m;j++){ const a = j/m*TAU, x = Math.cos(a)*r, y = Math.sin(a)*r; pos.push(c.x + N.x*x + B.x*y, c.y + N.y*x + B.y*y, c.z + N.z*x + B.z*y); thick.push(r, 0); } }
     for (let i=0;i<k;i++) for (let j=0;j<m;j++){ const a = row0 + i*m + j, b = row0 + i*m + (j+1) % m, c = a + m, d = b + m; idx.push(a, b, c, b, d, c); } });
-  const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); return g;
+  const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(thick, 2)); g.setIndex(idx); g.computeVertexNormals(); return g;
 }
+// so fine a line is drawn no thinner than the canvas can show, or it would break into dots that jump as the drawing turns; and its cut face
+// (that of a thread is too small to be seen) begins inside its rim, where its far side does not peep out. uv.x: half its thickness
+function threaded(m, thin){ const q = m.material; if (!q.defines || !q.uniforms || !q.uniforms.pxr) return; q.defines.THREAD = ''; q.uniforms.canvas = RES; if ('FILLED' in q.defines) q.defines.RIM = thin ? '2.0' : '0.5'; }
 /* ---------------- folds and threads round a ring ---------------- */
 // one fold at angle 0: its outline in the plane through the axis, thick in the middle and running out to a soft edge
 function foldGeo(sh, to){
@@ -182,7 +195,7 @@ function buildTissue(part, sh, X){
   }
   if (sh.type === 'vessels' || sh.type === 'units'){
     const bold = 0.24*GRAIN_UNIT(), wide = sh.lines.map(L => Math.max(...L.map(p => p[3])) >= bold);
-    [wide, wide.map(w => !w)].forEach((only, thin) => { if (!only.some(Boolean)) return; const m = put(vesselGeo(sh.lines, only), sh.material); m.userData.wall = true; if (thin) fine(m); if (sh._face || sh.type === 'units'){ onFace(m); goesWith(bodyOf(sh.on), F => F.limbs, m.geometry, sh.name); } else if (BODY_OF[sh.on] || HOLLOW_OF[sh.on]){ m.userData.open = sh.clip; if (CUT_BOX[sh.clip]) m.userData.box = sh.clip; carriedOn(sh.on, m.geometry); } if (!sh.swells) return;      // on a wall that swells they go along with it
+    [wide, wide.map(w => !w)].forEach((only, thin) => { if (!only.some(Boolean)) return; const m = put(vesselGeo(sh.lines, only), sh.material); m.userData.wall = true; threaded(m, thin); if (thin) fine(m); if (sh._face || sh.type === 'units'){ onFace(m); const B = bodyOf(sh.on); if (B.F[''].hollows.length) goesWithWall(B, m.geometry, sh.name); else goesWith(B, F => F.limbs, m.geometry, sh.name); } else if (BODY_OF[sh.on] || HOLLOW_OF[sh.on]){ m.userData.open = sh.clip; if (CUT_BOX[sh.clip]) m.userData.box = sh.clip; carriedOn(sh.on, m.geometry); } if (!sh.swells) return;      // on a wall that swells they go along with it
       m.frustumCulled = false; lerped(m.geometry, vesselGeo(sh.swells.lines, only), sh); });
     return true;
   }

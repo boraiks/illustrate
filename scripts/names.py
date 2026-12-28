@@ -200,7 +200,8 @@ def targets(V, d, n, sight, base, cuts0):
             at = shapes[0]["at"]
             q = [at[0], at[1], at[2] if len(at) > 2 else 0]
             return [q] if eye.sees(OL.loc(*F.point(q)), pid, base, cuts0) else []
-        return V.more_points(dict(d, parts=[dict(p, shapes=shapes) if p["id"] == pid else p for p in d["parts"]]), pid, base, eye, cuts0)
+        alone = dict(d, parts=[dict(p, shapes=shapes) if p["id"] == pid else p for p in d["parts"]])
+        return V.lasting(alone, pid, V.more_points(alone, pid, base, eye, cuts0), base, eye, cuts0)
     named = lambda k: [sh for sh in part["shapes"] if sh.get("name") == k or sh["type"] == "solid" and FR.plain_name(sh.get("name")) == k]
     if isinstance(n.get("fork"), list):
         out = [[a] if isinstance(a, list) else of(named(a)) for a in n["fork"]]
@@ -227,7 +228,9 @@ def targets(V, d, n, sight, base, cuts0):
         sets = [q for _, q in sorted(sets, key=lambda q: q[0])[:6]]
         return (sets[0], [True] * k, [n["shape"]] * k, sets[1:]) if sets else ([[]], [False], [None], [])
     if n.get("anchors"):
+        st = V.BD.Steady(d)
         ok = [a for a in n["anchors"] if see(a)]
+        ok = [a for a in ok if len(a) > 3 or st.ok(pid, OL.spot(F, a), base)] or ok
         return [ok], [bool(ok)], [None], []
     pts = of(named(n["shape"]) if n.get("shape") else part["shapes"])
     return [pts], [bool(pts)], [n.get("shape")], []
@@ -507,7 +510,11 @@ def place(V, R, d, center, dist, off, scene, states, sight):
         routes[key]["names"] = own
         count[key] = sum(q is not None for q in own)
     if out:
-        d["names"] = [o for _, _, _, o in out]
+        d["names"], st_ = [o for _, _, _, o in out], V.BD.Steady(d)
+        for o in d["names"] if st_.on else []:
+            for g in o["to"]:
+                g[:] = [list(a) for a in g]
+                st_.tag(o["part"], g, base)
     else:
         d.pop("names")
         for r in routes.values():

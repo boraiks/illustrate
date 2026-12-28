@@ -226,6 +226,10 @@ An organ that is no turned shape (a heart, a stomach, a kidney, a lung) is a **`
 - **Ways through**: a hollow whose limb runs into the next hollow opens into it; one that runs out of the body is an opening, for a vessel that begins there. A vessel is a `body` too, with a limb for each branch and `"ends": ["round", "cut"]`.
 - **Each hollow may have a `part`**: its own label, step and close-up. `pillars` stand up in it; `folds` `on` its name line it with cords of muscle (`cords`), with `fine` strands between them, all round or over an `arc`; `vessels` run over its wall too.
 - **It beats**: limbs, hollows and pillars take `swells` with up to three quantities in one body. The vessels on it, the fat `over` it, its cut face and its folds go along.
+- **A squeeze that travels**: `wave` on the body: a tight ring that runs along a line as its quantity goes from 0 to 1, and is not there at either end. It narrows the hollow, takes the outside in a little, and carries lining, folds, inlays, units and vessels along. What lies in the hollow is a body of its own with `"wave": "gut"`, the name of the first. `{"wave": {"by": "roll", "strength": "busy", "path": [...], "squeeze": [0.35, 0.75], "wide": 1.7}}`; a mouthful in a gullet has a `bulge` too. A step sweeps the quantity to about 0.7, so that the ring is there when it comes to rest.
+- **Which way muscle runs**: `"fibres": "along"`, `"round"` or `"slant"` on a body or an inlay, by the body's limbs. The outside gets fine lines that way; on the cut face fibres along it show as lines, round it as the dots of their ends, slantwise as short strokes. Three layers of a gut are a body and two `inset` inlays, each with its own.
+- **`"opaque": true`** on a body that is cut open puts its cut face where it is: what lies behind it in the solid is hidden, and half of a vessel sunk in it too.
+- **Labels stay on what swells.** The build tries every line's end with each quantity at both ends of its way, and takes places that are on their part in all of them. Where there is none (a vessel on the outer rim) the end goes along with the body. Give no `anchors`, or one that lies on the part full and empty.
 - **`valve`**: `leaves` with cords between two rooms, `pockets` where a vessel begins; `by` 0 is shut, 1 open. Its leaves may be unlike one another, it hangs from a `ring`, and `moves` with the limbs that end there.
 - **`clock`**: goes round from 0 to 1. A table of it for every chamber, valve and flow gives each its moment, and steps that `sweep` the clock, one stretch each, tell the round in order:
 
@@ -302,7 +306,7 @@ A machine cut open is still one body. Every solid must touch or overlap the rest
 - A pipe that leaves a casing is a `port`, never a `tube` that ends at the wall.
 - Small things on a wall that is cut away take `"with": "that layer"`.
 - <!-- guide: jar box crank round hand-pump -->A standing machine's housing has a bottom. `housing` has one by itself; an open tube is refused.<!-- /guide -->
-- <!-- guide: - -->Two walls never share one surface (the validator warns: they would flicker). Let one end inside the other's wall.<!-- /guide -->
+- <!-- guide: - -->Two walls never share one surface (the validator warns: only one of the two is seen). Let one end inside the other's wall.<!-- /guide -->
 - `"loose": "the lid is shown lifted off"` is only for a thing that really is apart.
 
 ## Windows: a skin opened in several places
@@ -1434,6 +1438,9 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 | `hollows` | list | none | what is hollow in it. Wall is what the hollows leave, so two of them side by side share one |
 | `inlays` | list | none | other tissues in its wall, seen on its cut face: pyramids, marrow, white matter |
 | `pattern` | as of an inlay | the grain of its tissue | what its own cut face looks like |
+| `fibres` | "along", "round" or "slant" | none | which way its fibres run, by its limbs, on the outside and the cut face; in place of pattern |
+| `wave` | object, or the name of another body | none | a squeeze that runs along it, or that of the named body, as for food in a gut |
+| `opaque` | true | false | its cut face hides what lies behind it in its solid |
 | `blend` | number | a quarter of the largest radius | how far neighbouring limbs flow into one another; less leaves a deeper groove |
 | `material` | material or role | required |  |
 | `clip` | cut layer | none | cut open by this layer, with the grain of its tissue along the wall; whole without it |
@@ -1444,6 +1451,21 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 
 ```json
 {"type": "body", "name": "heart-wall", "material": "muscle", "clip": "front", "limbs": [{"name": "left-wall", "path": [[4, 12, 90], [5, 9, 90], [7, 3, 90]], "radius": [3.5, 4, 1.7]}, {"path": [[3, 7, -90], [2, 5, 70], [4, 3, 88]], "radius": [3.1, 3.2, 1.6]}], "hollows": [{"name": "left-room", "limbs": [{"path": [[4, 12, 90], [6, 5, 90]], "radius": [2, 0.9]}]}, {"name": "right-room", "beside": "left-wall", "limbs": [{"path": [[3, 7, -90], [3.6, 3.4, 88]], "radius": [2.6, 1]}]}]}
+```
+
+### body.wave (a squeeze that runs along it)
+
+| key | type and range | default | meaning |
+|---|---|---|---|
+| `by` | quantity | required | how far it has come: 0 at the start of the path, 1 at its end; it is not there at either, so that a clock begins again without a jump |
+| `path` | list of 2 or more [r, s, phi] | required | the way it takes: the middle line of the hollow |
+| `squeeze` | 0.05..0.95, or two of them | required | how much narrower the hollow is where the ring is tightest; two: at the start and at the end. The wall round it keeps its flesh, so the outside goes in less |
+| `wide` | number | required | how far the ring reaches to either side of its middle |
+| `strength` | quantity | always whole | how strong it is: 0 none, 1 as written (an empty gut rests) |
+| `bulge` | 0..0.6 | 0 | how much wider the hollow is just before it: what is pushed along |
+
+```json
+{"by": "roll", "path": [[4, 6, 90], [2, 2, 90], [2, -2, -90]], "squeeze": [0.2, 0.7], "wide": 1.4}
 ```
 
 ### body.limbs[], hollows[].limbs[] and pillars[]
@@ -1487,6 +1509,7 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 | `inset` | number | this or limbs | the body's own shape, so much further in; with limbs: they come no nearer to the outside |
 | `material` | material or role | required |  |
 | `pattern` | "lines", "fibres", "cords", "lobes", "sponge", "dots" or "plain" | the grain of its tissue | its cut face. Lines and fibres run along each limb and meet where it is thin |
+| `fibres` | "along", "round" or "slant" | none | which way its fibres run, by the limbs of the body: lines, the dots of their ends, or short strokes; in place of pattern |
 
 ```json
 {"name": "pyramids", "part": "medulla", "material": "muscle", "pattern": "lines", "limbs": [{"path": [[2.3, 1.4, 90], [0.6, 0.8, 90]], "radius": [0.95, 0.2]}]}
@@ -3504,7 +3527,8 @@ These are warnings: the page is built, and one of them may be right as it is. Lo
 - **A drive that is drawn is also seen.** Of every chain, belt and pair of gears the build counts how much of each piece stands clear on the opening page and in each step. Each needs 35 percent in one of these views (60 where the drive lies before something about as dark as itself), or a close-up that shows all its pieces. How the light falls is not known to the build: of the colours it makes a rough guess.
 - **A lead goes somewhere.** A tube (a wire, a hose, a pipe) with one end on a plug, a coil, a magneto, a motor, a generator, a battery, a pump, a tank or a carburettor has its other end on something too, or lets out a flow, or lies in a liquid. A cord may also come out of the machine into the open; what comes from a spark plug, an ignition coil, a magneto, a tank or a carburettor may not. A part or a shape is known by its id and its names, so call a coil a coil.
 - **A limb that swells comes near the surface.** The page moves the surface that is there at rest; a limb deep inside the others moves none of it.
-- **Nothing stands in the solid behind a cut face.** The page paints the face of a body that is cut open where its far side is, so a vessel or a closed hollow that lies whole in the solid behind the face is seen in front of it. Lead a vessel along the face; let the cut open a hollow.
+- **Nothing stands in the solid behind a cut face.** The page paints the face of a body that is cut open where its far side is, so a vessel or a closed hollow that lies whole in the solid behind the face is seen in front of it. Write `"opaque": true` on the body, and the face hides it; or lead a vessel along the face, and let the cut open a hollow.
+- **Two flat sides in one plane.** Where a box or an outline has a side exactly in that of another one, of another material, one over the other, only one of them is seen. Let the one that counts stand out a little.
 - **A key that does nothing where it stands** is named: a cut that no shape names, `roll` on a round limb, `reverse` on a liquid that does not circulate, `face` and the `s` and `r` of `glow` in a file placed by x, y and z.
 
 ## Limits in one place

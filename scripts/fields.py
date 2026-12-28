@@ -315,6 +315,9 @@ SECTIONS = [
   ("hollows", "list", "none", "what is hollow in it. Wall is what the hollows leave, so two of them side by side share one"),
   ("inlays", "list", "none", "other tissues in its wall, seen on its cut face: pyramids, marrow, white matter"),
   ("pattern", "as of an inlay", "the grain of its tissue", "what its own cut face looks like"),
+  ("fibres", "\"along\", \"round\" or \"slant\"", "none", "which way its fibres run, by its limbs, on the outside and the cut face; in place of pattern"),
+  ("wave", "object, or the name of another body", "none", "a squeeze that runs along it, or that of the named body, as for food in a gut"),
+  ("opaque", "true", "false", "its cut face hides what lies behind it in its solid"),
   ("blend", N, "a quarter of the largest radius", "how far neighbouring limbs flow into one another; less leaves a deeper groove"),
   ("material", "material or role", "required", ""),
   ("clip", "cut layer", "none", "cut open by this layer, with the grain of its tissue along the wall; whole without it"),
@@ -323,6 +326,14 @@ SECTIONS = [
   ("over", "name of another body", "none", "lies on that one, which itself lies over none, ends where it begins, and swells with it: fat in a groove"),
   ("loose", "a reason in words", "none", "only for a thing that really is apart")
  ], '{"type": "body", "name": "heart-wall", "material": "muscle", "clip": "front", "limbs": [{"name": "left-wall", "path": [[4, 12, 90], [5, 9, 90], [7, 3, 90]], "radius": [3.5, 4, 1.7]}, {"path": [[3, 7, -90], [2, 5, 70], [4, 3, 88]], "radius": [3.1, 3.2, 1.6]}], "hollows": [{"name": "left-room", "limbs": [{"path": [[4, 12, 90], [6, 5, 90]], "radius": [2, 0.9]}]}, {"name": "right-room", "beside": "left-wall", "limbs": [{"path": [[3, 7, -90], [3.6, 3.4, 88]], "radius": [2.6, 1]}]}]}'),
+ ("body-wave", "body.wave (a squeeze that runs along it)", [
+  ("by", "quantity", "required", "how far it has come: 0 at the start of the path, 1 at its end; it is not there at either, so that a clock begins again without a jump"),
+  ("path", "list of 2 or more [r, s, phi]", "required", "the way it takes: the middle line of the hollow"),
+  ("squeeze", "0.05..0.95, or two of them", "required", "how much narrower the hollow is where the ring is tightest; two: at the start and at the end. The wall round it keeps its flesh, so the outside goes in less"),
+  ("wide", N, "required", "how far the ring reaches to either side of its middle"),
+  ("strength", "quantity", "always whole", "how strong it is: 0 none, 1 as written (an empty gut rests)"),
+  ("bulge", "0..0.6", "0", "how much wider the hollow is just before it: what is pushed along")
+ ], '{"by": "roll", "path": [[4, 6, 90], [2, 2, 90], [2, -2, -90]], "squeeze": [0.2, 0.7], "wide": 1.4}'),
  ("body-limb", "body.limbs[], hollows[].limbs[] and pillars[]", [
   ("path", "list of 2 or more [r, s, phi]", "required", "its middle line"),
   ("radius", "one for each point, or one number; [across, deep] for a flat one", "required", ""),
@@ -345,6 +356,7 @@ SECTIONS = [
   ("limbs", "list of 1 to 24", "this or inset", "its shape, one limb for each piece; what lies outside the body or in a hollow is not drawn"),
   ("inset", N, "this or limbs", "the body's own shape, so much further in; with limbs: they come no nearer to the outside"),
   ("material", "material or role", "required", ""), ("pattern", "\"lines\", \"fibres\", \"cords\", \"lobes\", \"sponge\", \"dots\" or \"plain\"", "the grain of its tissue", "its cut face. Lines and fibres run along each limb and meet where it is thin"),
+  ("fibres", "\"along\", \"round\" or \"slant\"", "none", "which way its fibres run, by the limbs of the body: lines, the dots of their ends, or short strokes; in place of pattern"),
  ], '{"name": "pyramids", "part": "medulla", "material": "muscle", "pattern": "lines", "limbs": [{"path": [[2.3, 1.4, 90], [0.6, 0.8, 90]], "radius": [0.95, 0.2]}]}'),
  ("shape:valve", "shape: valve (thin leaves in a ring)", [
   ("type", "\"valve\"", "required", ""),

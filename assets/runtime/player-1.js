@@ -192,6 +192,8 @@ const NSTEP = STEPS.length;
 const COL = {paper:'#ffffff', ink:LOOK.ink.line, inkQ:LOOK.ink.quiet, cut:LOOK.cut.color};
 
 /* ---------------- renderer, camera ---------------- */
+// a surface that lies in the very plane of a cut would come and go point by point as the drawing turns: what lies there stays, by a hair
+T.ShaderChunk.clipping_planes_fragment = T.ShaderChunk.clipping_planes_fragment.replace(/> plane\.w \)/g, '> plane.w + ' + (3e-4*EXTENT.R).toFixed(7) + ' )');
 const canvas = $('gl');
 // the window, and the scale at which the whole page fits it (not innerWidth: some phones shrink that while the reader enlarges the page)
 const winW = () => document.documentElement.clientWidth, winH = () => document.documentElement.clientHeight;
@@ -203,6 +205,8 @@ try { renderer = new T.WebGLRenderer({canvas, antialias:!SUPER, alpha:true, prem
 catch (e) { fail('This browser could not start WebGL, which the drawing needs. Try another browser or turn on hardware acceleration.'); }
 renderer.setClearColor(0x000000, 0);
 renderer.outputColorSpace = T.SRGBColorSpace;
+// a shader that this computer cannot use leaves its pieces out; said in the page's own markup, where the build looks (scripts/look.py, stops)
+renderer.debug.onShaderError = (gl, prog, vs, fs) => { const said = [vs, fs].map(s => gl.getShaderInfoLog(s) || '').join(' ').trim() || gl.getProgramInfoLog(prog) || ''; if (gl.isContextLost()) return; document.documentElement.dataset.shader = said.slice(0, 300); console.error('A shader does not compile:', said); };
 renderer.localClippingEnabled = true;   // surface equipment is cut by clip planes
 // how the side pictures are drawn: "book" (pen and wash on bare paper, as in the books) unless the subject asks for "scene" (the older
 // little lit settings); ?side=scene and ?side=book in the address override it, to compare the two
@@ -298,12 +302,24 @@ const METAL_VS = `
 #include <common>
 #include <clipping_planes_pars_vertex>
 varying vec3 vN; varying vec3 vV; varying vec3 vL; varying vec3 vLN; varying vec2 vUv; varying vec3 vRN;
+#ifdef STILL
+attribute vec3 still; varying vec3 vStill;      // a face that a squeeze has moved: where each place of it was, for its grain and its coats
+#endif
+#ifdef THREAD
+uniform vec2 canvas; uniform float pxr;      // a fine line: at least so wide that the canvas shows it whole (uv.x: half its width)
+#endif
 void main(){
   vec4 p = vec4(position, 1.0); vec3 n = normal;
+  #ifdef THREAD
+  p.xyz += n*max(0.0, 0.62*2.0*length((modelViewMatrix*p).xyz)/(projectionMatrix[1][1]*canvas.y*pxr) - uv.x);
+  #endif
   #ifdef USE_INSTANCING
   p = instanceMatrix * p; n = mat3(instanceMatrix) * n;
   #endif
   vL = p.xyz; vLN = n; vUv = uv;
+  #ifdef STILL
+  vStill = still;
+  #endif
   vec4 mvPosition = modelViewMatrix * p;
   vN = normalMatrix * n; vV = -mvPosition.xyz;
   vRN = normalMatrix * normalize(vec3(p.x, 0.0, p.z) + vec3(1e-5, 0.0, 0.0));
@@ -329,6 +345,18 @@ float winD(vec3 p){ float best = 1e6, ph = atan(p.x, p.z);
       d = min(d, dot(b, b)); bvec3 c = bvec3(q.y >= A.y, q.y < B.y, e.x*v.y > e.y*v.x); if (all(c) || all(not(c))) sg = -sg; }
     best = min(best, sg*sqrt(d)*winO.x); }
   return best; }
+`;
+const THROUGH_CUT = `
+// does the line of sight run through what the cut takes away, before it comes here? Only then is a back side the filled face of a cut;
+// else it is no more than the rim of a round piece, and has the colour of its surface
+bool throughCut(){
+  #if NUM_CLIPPING_PLANES > 0
+  float lo = 0.0, hi = 1.0; for (int i=0; i<NUM_CLIPPING_PLANES; i++){ vec4 q = clippingPlanes[i]; float d = dot(vClipPosition, q.xyz); if (d > 1e-6) lo = max(lo, q.w/d); else if (d < -1e-6) hi = min(hi, q.w/d); else if (q.w >= 0.0) return false; }
+  return hi > lo + 1e-5;
+  #else
+  return true;
+  #endif
+}
 `;
 const METAL_FS = `
 #include <common>
@@ -388,7 +416,7 @@ uniform vec3 winCol;
 ${WIN_GLSL}
 #endif
 float hair(float d, float fw){ return 1.0 - smoothstep(0.35, 1.0, d/max(fw, 1e-5)); }
-${FILL_GRAIN}void main(){
+${FILL_GRAIN}${THROUGH_CUT}void main(){
   #include <clipping_planes_fragment>
   #ifdef HOLED
   if (inHole(vL)) discard;
@@ -406,11 +434,15 @@ ${FILL_GRAIN}void main(){
   bool front = gl_FrontFacing;
   #endif
   #ifdef FILLED
+  bool filled = !front && throughCut();
+  #ifdef RIM
+  filled = filled && abs(dot(normalize(vN), normalize(vV))) > RIM;
+  #endif
   vec3 face = cutCol;
   #if defined(GRAIN) && NUM_CLIPPING_PLANES > 0
-  if (!front) face = mix(cutCol, filledFace(cutCol), 1.0 - quiet);
+  if (filled) face = mix(cutCol, filledFace(cutCol), 1.0 - quiet);
   #endif
-  if (!front){ gl_FragColor = vec4(mix(face, paper, ${WHITE ? 'max(quiet, 0.45*white)' : 'quiet'}), opacity);
+  if (filled){ gl_FragColor = vec4(mix(face, paper, ${WHITE ? 'max(quiet, 0.45*white)' : 'quiet'}), opacity);
   #include <colorspace_fragment>
     return; }
   #endif
@@ -561,8 +593,8 @@ function metal(id, sp, o){
   if (WHITE) u.white = {value:0};
   if (o.tint){ defines.TINTED = ''; u.color2 = {value:new T.Color((ROLES[roleOf(o.tint)] || {}).c || '#ffffff')}; }
   if ((o.clip || o.cuts) && !o.blade && !o.open){ defines.FILLED = ''; u.cutCol = {value:new T.Color(sp.cap || cutTone(sp))}; if (o.grain){ defines.GRAIN = GRAINS[o.grain]; u.unit = {value:GRAIN_UNIT()}; }
-    if (o.side === T.BackSide) defines.BACKED = '';
-    if (o.walls){ const W = o.walls, [a, b] = o.coats, own = {wHole:W.hole, wRind:W.rind, wBeat:W.beat, wLo:W.lo, wWide:W.wide}; defines.WALLED = ''; Object.assign(u, own, {wCoat:{value:new T.Vector4(a ? a.thickness : 0, b ? b.thickness : 0, 0, 0)}, wIn:{value:capOfRole(a ? a.material : 'membrane')}, wOut:{value:capOfRole(b ? b.material : 'membrane')}}); shared = own; } }
+    if (o.side === T.BackSide) defines.BACKED = ''; if (o.still) defines.STILL = '';
+    if (o.walls){ const W = o.walls, [a, b] = o.coats, own = {wHole:W.hole, wRind:W.rind, wBeat:W.beat, wLo:W.lo, wWide:W.wide}; defines.WALLED = ''; Object.assign(u, own, {wCoat:{value:new T.Vector4(a ? a.thickness : 0, b ? b.thickness : 0, W.far, o.ridge ? 1 : 0)}, wRidge:{value:capOfRole(o.ridge ? o.ridge.material : 'membrane')}, wIn:{value:capOfRole(a ? a.material : 'membrane')}, wOut:{value:capOfRole(b ? b.material : 'membrane')}}); shared = own; } }
   const m = new T.ShaderMaterial({uniforms:u, vertexShader:METAL_VS, fragmentShader:METAL_FS, defines,
     polygonOffset:true, polygonOffsetFactor:1, polygonOffsetUnits:1, side:o.side || ((o.clip || o.cuts || o.open) && !o.blade ? T.DoubleSide : T.FrontSide), clipping:!!o.clip});
   if (shared) m.userData.shared = shared; if (u.cutCol && !sp.cap) m.userData.toned = true;
@@ -1639,6 +1671,12 @@ DATA.parts.forEach(part => { P(part.id); (part.shapes || []).forEach(sh => build
 DATA.parts.forEach(part => (part.shapes || []).forEach(sh => { if (sh.tied) tieLimb(sh, NAMED[sh.name].meshes); }));
 engine.traverse(o => { const ms = Array.isArray(o.material) ? o.material : [o.material];
   if (o.isMesh && ms.some(m => m && m.userData && m.userData.glass)){ o.userData.noInk = true; o.renderOrder = 2; const p = parts[o.userData.part]; if (p){ p.capMat.color.set('#c6e4f6'); } } });
+/* Surfaces that lie in one place would show now the one, now the other as the drawing turns. So each piece stands a hair nearer than the one
+   before it, always the same way: far too little to be seen, more than what the numbers of the depth are out by. The pen's pass (SS) does the same */
+const STAND = [16, 16];      // one step, in the smallest steps of the depth, and how many steps
+{ let k = 0; engine.traverse(o => { if (o.isMesh) o.userData.stand = o.userData.lifted ? 0 : -STAND[0]*(k++ % STAND[1]); }); }      // (lifted: a flat piece on the face of a cut, which has a height of its own there)
+function standOff(o, m){ if (m && m.polygonOffset && o.userData.stand !== undefined) m.polygonOffsetUnits = 1 + o.userData.stand; }
+engine.traverse(o => { if (!o.isMesh || Object.prototype.hasOwnProperty.call(o, 'onBeforeRender')) return; o.onBeforeRender = (r, s, c, g, m) => standOff(o, m); });
 // two parts that touch and are cut in nearly one colour: the smaller, which lies in the other, is cut a step deeper
 (function(){
   const box = new T.Box3(), L = [], far = (a, b) => Math.hypot(a.r - b.r, a.g - b.g, a.b - b.b);

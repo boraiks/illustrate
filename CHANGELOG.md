@@ -2,6 +2,15 @@
 
 Newest first.
 
+## Unreleased
+
+- Turning a page is steadier: surfaces lying in one place no longer show by turns, outlines no longer hop, and thin vessels no longer break into dots.
+- `fibres`: the direction of a muscle's fibres (`along`, `round`, `slant`).
+- `wave`: a squeeze that travels along a hollow body, and food that follows it.
+- `opaque`: a cut body that hides what passes behind it.
+- Label lines stay on their parts when a body swells or empties. `look.py --lever` sets a control for a picture.
+- The petrol engine example shows its left cam wheel on the opening page.
+
 ## 0.3.0 - 2026-12-28
 
 - Pages in the language the person asks in. The page's own words come in English, Chinese, Spanish, Hindi, Portuguese, French, Russian, Japanese, German and Turkish; for another language the subject file brings them (`meta.words`). None has been checked by a native speaker yet.

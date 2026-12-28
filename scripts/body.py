@@ -10,7 +10,7 @@ import math
 import soft as SF
 
 LIMB = {"name", "path", "radius", "roll", "ends", "swells", "material", "_level"}
-BODY = {"type", "name", "material", "clip", "blend", "limbs", "hollows", "inlays", "lining", "skin", "over", "loose", "pattern"}
+BODY = {"type", "name", "material", "clip", "blend", "limbs", "hollows", "inlays", "lining", "skin", "over", "loose", "pattern", "fibres", "wave", "opaque"}
 HOLLOW = {"name", "part", "material", "limbs", "beside", "pillars"}
 VALVE = {"type", "name", "kind", "at", "toward", "radius", "leaves", "length", "turn", "by", "material", "clip", "cords", "ring", "moves"}
 CORDS = {"to", "count", "width", "material"}
@@ -405,6 +405,40 @@ def from_limb(sh):
     return dict(new, **{k: sh[k] for k in ("clip", "loose") if k in sh})
 
 
+def fibres_ok(R, path, sh):
+    if "fibres" in sh and sh["fibres"] not in ("along", "round", "slant"):
+        R.err(path + "/fibres", "fibres is \"along\", \"round\" or \"slant\"", "Which way they run, by the limbs: along them, round them, or slantwise between the two.")
+    elif "fibres" in sh and "pattern" in sh:
+        R.err(path + "/pattern", "`fibres` draws the cut face as well, and `pattern` would draw it another way", "Keep one of the two.")
+
+
+def wave_ok(R, path, sh, P):
+    w = sh["wave"]
+    if isinstance(w, str):
+        other = next((q for p in P for q in p["shapes"] if isinstance(q, dict) and q.get("type") == "body" and q.get("name") == w), None)
+        if other is None or other is sh or not isinstance(other.get("wave"), dict):
+            R.err(path, "'%s' goes along with the squeeze of %r, and no other body of that name has a `wave` of its own" % (sh.get("name"), w), "Name the body along which it runs, or write the wave out here.")
+            return False
+        return True
+    if not isinstance(w, dict) or set(w) - {"by", "path", "squeeze", "wide", "bulge", "strength"} or not {"by", "path", "squeeze", "wide"} <= set(w):
+        R.err(path, "a wave is {\"by\": quantity, \"path\": [...], \"squeeze\": 0.6, \"wide\": 1.4} and may have a bulge, or it is the name of a body that has one", "The quantity goes from 0, at the start of the path, to 1, at its end: a clock, or what a step sweeps.")
+        return False
+    n = len(R.errors)
+    if not (isinstance(w["path"], list) and len(w["path"]) >= 2 and all(isinstance(q, list) and len(q) == 3 and all(is_num(v) for v in q) for q in w["path"])) or len({str(q) for q in w["path"]}) != len(w["path"]):
+        R.err(path + "/path", "the way of a wave is a list of two or more places, each another one", "The middle line of the hollow, from where the squeeze begins to where it ends.")
+    q = w["squeeze"] if isinstance(w["squeeze"], list) else [w["squeeze"]] * 2
+    if len(q) != 2 or not all(is_num(v) and 0.05 <= v <= 0.95 for v in q):
+        R.err(path + "/squeeze", "squeeze is how much narrower the hollow grows: 0.05 to 0.95, or two such numbers, for the start and the end", "0.5 leaves half of its width.")
+    if not is_num(w["wide"]) or w["wide"] <= 0:
+        R.err(path + "/wide", "wide is a number above 0: how far the ring reaches to either side", "About as much as the hollow is wide.")
+    if not is_num(w.get("bulge", 0)) or not 0 <= w.get("bulge", 0) <= 0.6:
+        R.err(path + "/bulge", "bulge is 0 to 0.6: how much wider the hollow is just before the ring", "0.25 for a mouthful in a gullet.")
+    for k in ("by", "strength"):
+        if not isinstance(w.get(k, "drive"), str):
+            R.err(path + "/" + k, "%s names a quantity" % k, "A clock, or a table of one." if k == "by" else "0 where nothing squeezes, 1 at full strength.")
+    return len(R.errors) == n
+
+
 def cuts_in(d):
     c = d.get("cut") if isinstance(d.get("cut"), dict) else {}
     return {k: v for w in (c.get("layers"), c.get("boxes")) if isinstance(w, dict) for k, v in w.items() if isinstance(v, dict) and set(v) == {"lo", "hi"} or isinstance(v, list) and len(v) == 2 and all(is_num(x) for x in v)}
@@ -448,6 +482,7 @@ def expand(R, d, check_keys):
     P = [p for p in d.get("parts") or [] if isinstance(p, dict) and isinstance(p.get("shapes"), list)]
     KNOWN.clear()
     CUTS.clear()
+    _MOOD.clear()
     CUTS.update(cuts_in(d))
     home, layers = {p.get("id"): p for p in P}, dict((d.get("cut") or {}).get("layers") or {}, **((d.get("cut") or {}).get("boxes") or {}))
     role = lambda sh: ((d.get("materials") or {}).get(sh.get("material")) or {}).get("role", sh.get("material")) if isinstance(sh.get("material"), str) else None
@@ -494,6 +529,11 @@ def expand(R, d, check_keys):
                 continue
             if "pattern" in sh and sh["pattern"] not in IN.PATTERNS:
                 R.err(path + "/pattern", "pattern is one of %s" % ", ".join(IN.PATTERNS), "What its cut face looks like; without it the tissue's own grain.")
+            fibres_ok(R, path, sh)
+            if "opaque" in sh and (sh["opaque"] is not True or "clip" not in sh):
+                R.err(path + "/opaque", "opaque is true, on a body that is cut open", "Give the body its cut, or leave opaque out: a whole body hides what lies in it anyway.")
+            if "wave" in sh and not wave_ok(R, path + "/wave", sh, P):
+                continue
             if role(sh) == "bone" and sh.get("inlays"):       # the firm shell round the sponge and the marrow
                 sh.setdefault("pattern", "plain")
             for k in ("lining", "skin"):
@@ -584,7 +624,329 @@ def expand(R, d, check_keys):
             if all(S.out(q[0]) > max(q[1], q[3]) for l in h[1] for q in l.C):       # (one that only bites into it is a socket)
                 R.err("parts", "the hollow '%s' lies outside its body '%s'" % (h[0], k), "Lead a limb of the body round it.")
         idle(R, sh, S)
+        if isinstance(sh.get("wave"), dict):
+            along(R, k, sh, S)
     IN.looked(R, d, B)
+
+
+# ---------------- how it stands when it swells ----------------
+class Wave:
+    """a squeeze that runs along a line through a body (assets/runtime/body.js, Wave, is the twin): at each place of the line how much
+    narrower the way through is when the squeeze has come so far; the wall round it keeps its thickness of flesh"""
+
+    def __init__(self, w, S):
+        P = [loc_of(q) for q in w["path"]]
+        n = 64 if len(P) > 2 else 24
+        raw = [SF.spline(P, i * (len(P) - 1) / n) for i in range(n + 1)] if len(P) > 2 else [tuple(P[0][k] + (P[1][k] - P[0][k]) * i / n for k in range(3)) for i in range(n + 1)]
+        self.C, self.D = raw, [0.0]
+        for a, b in zip(raw, raw[1:]):
+            self.D.append(self.D[-1] + math.dist(a, b))
+        self.long, self.wide, self.bulge = self.D[-1] or 1e-6, w["wide"], w.get("bulge", 0.0)
+        self.most = w["squeeze"] if isinstance(w["squeeze"], list) else [w["squeeze"]] * 2
+        self.R = [self.room(S, raw, i) for i in range(len(raw))]
+        self.v = 0.0
+
+    def axes(self, i):
+        """across the line, and as near to the reader as it can be, at a stretch of it"""
+        a, b = self.C[min(i, len(self.C) - 2)], self.C[min(i, len(self.C) - 2) + 1]
+        L = math.dist(a, b) or 1.0
+        t = tuple((b[k] - a[k]) / L for k in range(3))
+        o = SF._flat((0.0, 0.0, 1.0) if abs(t[2]) < 0.95 else (1.0, 0.0, 0.0), t, None)
+        return (t[1] * o[2] - t[2] * o[1], t[2] * o[0] - t[0] * o[2], t[0] * o[1] - t[1] * o[0]), o
+
+    def room(self, S, C, i):
+        """how far the hollow reaches from a place of the line: to either side, to the front and to the back (into another way that opens
+        there no further than twice the least)"""
+        inn = (lambda p: min(S.hollow(h, p) for h in S.hollows)) if S.hollows else S.out
+        c, least = C[i], max(1e-6, -inn(C[i]))
+        if least <= 1e-6:
+            return [least] * 4
+        u, o = self.axes(i)
+        out = []
+        for d, s in ((u, 1), (u, -1), (o, 1), (o, -1)):
+            r = least
+            for _ in range(24):
+                v = inn(tuple(c[k] + d[k] * s * r for k in range(3)))
+                if v > -4e-3 * least:
+                    break
+                r = min(2 * least, r - v)
+            out.append(r)
+        return out
+
+    def tight(self, s):
+        """how much narrower at so far along the line: 0 as at rest, 1 shut"""
+        v = self.v
+        if v <= 0 or v >= 1:
+            return 0.0
+        up = lambda x: (lambda y: y * y * (3 - 2 * y))(max(0.0, min(1.0, x)))
+        at, on = v * self.long, up(v / 0.1) * up((1 - v) / 0.1)
+        ring = lambda x: (1 - x * x) ** 2 if abs(x) < 1 else 0.0
+        return on * ((self.most[0] + (self.most[1] - self.most[0]) * v) * ring((s - at) / self.wide) - self.bulge * ring((s - at) / self.wide - 1.4))
+
+    def foot(self, p):
+        """the nearest place of the line: (how far off, that point, how far along, the room there in this direction)"""
+        best = None
+        for i, (a, b) in enumerate(zip(self.C, self.C[1:])):
+            v = tuple(b[k] - a[k] for k in range(3))
+            f = max(0.0, min(1.0, sum((p[k] - a[k]) * v[k] for k in range(3)) / (sum(x * x for x in v) or 1e-12)))
+            c = tuple(a[k] + v[k] * f for k in range(3))
+            e = math.dist(c, p)
+            if best is None or e < best[0]:
+                best = (e, c, self.D[i] + (self.D[i + 1] - self.D[i]) * f, i, f)
+        r, c, s, i, f = best
+        u, o = self.axes(i)
+        x, y = (sum((p[k] - c[k]) * w[k] for k in range(3)) for w in (u, o))
+        L = math.hypot(x, y) or 1e-6
+        W = [a + (b - a) * f for a, b in zip(self.R[i], self.R[i + 1])]
+        return r, c, s, 1 / (math.hypot(x / L / W[x < 0], y / L / W[2 + (y < 0)]) or 1e-6)
+
+    def go(self, p, back=False):
+        """where a place of the body goes; back: where a place was at rest"""
+        r, c, s, R = self.foot(p)
+        q = self.tight(s)
+        if abs(q) < 1e-5 or r < 1e-6:
+            return p
+        K = R * R * (1 - (1 - q) ** 2)
+        if back:
+            to = r / (1 - q) if r <= R * (1 - q) else math.sqrt(max(0.0, r * r + K))
+        else:
+            to = r * (1 - q) if r <= R else math.sqrt(max((0.15 * r) ** 2, r * r - K))
+        return tuple(c[k] + (p[k] - c[k]) * to / r for k in range(3))
+
+
+def follows(sh):
+    """what a body's shape goes by: the quantities of its own limbs, and of the body it lies on, and that of a squeeze that runs along it"""
+    host = KNOWN.get(sh.get("over"))
+    return set(sh.get("by") or []) | (set(host.get("by") or []) if host else set())
+
+
+def wave_of(sh):
+    w = sh.get("wave")
+    return KNOWN.get(w, {}).get("wave") if isinstance(w, str) else w
+
+
+def moods():
+    """the shapes that the bodies of the subject can take, one after another: at rest, each quantity at its end, all of them, half way"""
+    Q = sorted({q for b in KNOWN.values() for q in b.get("by") or []})
+    return [{q: 1.0} for q in Q] + ([{q: 1.0 for q in Q}] if len(Q) > 1 else []) + ([{q: 0.5 for q in Q}] if Q else [])      # (a squeeze that runs along one is gone again at either end of its way)
+
+
+def swollen(d, name, Q):
+    """the field of a body with its quantities there, and the squeeze that runs along it ((field, wave or None))"""
+    sh = KNOWN[name]
+    host, w = KNOWN.get(sh.get("over")), wave_of(sh)
+    key = (name, json.dumps({q: v for q, v in Q.items() if q in follows(sh) or w and q == w["by"]}, sort_keys=True))
+    if key not in _MOOD:
+        import inner as IN
+        F = OL_frame(d)
+
+        def at(l):
+            w = l.get("swells")
+            v = Q.get(w["by"], 0.0) if w else 0.0
+            if not v:
+                return l
+            mix = lambda a, b: [x + (y - x) * v for x, y in zip(a, b)] if isinstance(a, list) else a + (b - a) * v
+            P = [tuple(mix(list(loc_of(a)), list(loc_of(b)))) for a, b in zip(l["path"], w["path"])]
+            r = [mix(a, b) for a, b in zip(l["radius"], w["radius"])]
+            new = dict({k: x for k, x in l.items() if k not in ("radii", "deeps", "swells")}, path=[q[:3] for q in IN.polar([(p, 0.0) for p in P])], radius=r, radii=[float(x[0] if isinstance(x, list) else x) for x in r])
+            return dict(new, deeps=[float(x[1]) for x in r]) if isinstance(r[0], list) else new
+        body = lambda b: dict(b, limbs=[at(l) for l in b["limbs"]], hollows=[dict(h, limbs=[at(l) for l in h["limbs"]], **({"pillars": [at(l) for l in h["pillars"]]} if h.get("pillars") else {})) for h in b.get("hollows") or []])
+        S = Solid(F, body(sh), Solid(F, body(host)) if host else None)
+        wave = None
+        if w:
+            owner = sh["wave"] if isinstance(sh["wave"], str) else name
+            wave = Wave(w, S if owner == name else swollen(d, owner, {q: v for q, v in Q.items() if q != w["by"]})[0])
+            wave.v = Q.get(w["by"], 0.0)
+        _MOOD[key] = (S, wave)
+    return _MOOD[key]
+
+
+def OL_frame(d):
+    import outline as OL
+    return OL.Frame(d)
+
+
+_MOOD = {}
+
+
+def glimpse(S, wave, sh, w, eye, way, far):
+    """what the reader meets first of a body along a line from the eye: (how far off, the name of the piece: the body, a hollow of it
+    or an inlay), or None. w: what the cut takes away"""
+    import solids as SO
+    a = tuple(eye[k] - 0.0 for k in range(3))
+    box = [(min(q[0][k] - max(q[1], q[3]) for l in S.limbs for q in l.C), max(q[0][k] + max(q[1], q[3]) for l in S.limbs for q in l.C)) for k in range(3)]
+    t0, t1 = 0.0, far
+    for k in range(3):
+        if abs(way[k]) < 1e-9:
+            if not box[k][0] <= a[k] <= box[k][1]:
+                return None
+            continue
+        u, v = sorted(((box[k][0] - a[k]) / way[k], (box[k][1] - a[k]) / way[k]))
+        t0, t1 = max(t0, u), min(t1, v)
+    if t0 >= t1:
+        return None
+    fine, t, cut, was = 0.012 * S.size, t0, True, None
+    while t <= t1:
+        x = tuple(a[k] + way[k] * t for k in range(3))
+        if w and SO.taken(x, w):
+            step = 0.03 * S.size
+            if isinstance(w, dict):         # straight on to where the box of the cut ends
+                out = [((lim - a[k]) / way[k]) for k in range(3) for lim in (w["lo"][k], w["hi"][k]) if lim is not None and abs(way[k]) > 1e-9]
+                step = max(1e-4 * S.size, min([v - t for v in out if v > t] or [far]) + 1e-4 * S.size)
+            t, cut = t + step, True
+            continue
+        y = wave.go(x, True) if wave else x
+        v = S.at(y)
+        if v > (0.0 if cut else fine):
+            t, cut, was = t + max(fine, 0.8 * v), False, y
+            continue
+        if cut:         # on the face of the cut: the last inlay that lies there
+            return t, next((h[0] for h in reversed(S.inlays) if S.inlay(h, y) <= 0), sh["name"])
+        near = min(((abs(S.hollow(h, y)), h[0]) for h in S.hollows), default=None)
+        return t, near[1] if near and near[0] < abs(S.out(y)) else sh["name"]
+    return None
+
+
+class Steady:
+    """which places of the drawing still belong to their part whatever the bodies do (where a label's line may end)"""
+
+    def __init__(self, d):
+        self.d, self.known = d, {}
+        self.on = bool(moods()) and bool(KNOWN)
+        if not self.on:
+            return
+        owner = {sh["name"]: p["id"] for p in d["parts"] for sh in p["shapes"] if sh.get("name")}
+        self.mine = {n: {owner.get(n)} for b in KNOWN.values() for n in [b["name"]] + [h["name"] for h in (b.get("hollows") or []) + (b.get("inlays") or [])]}
+        self.over = {}
+        for p in d["parts"]:
+            for sh in p["shapes"]:
+                if sh.get("type") == "units" and sh.get("in") in self.mine:
+                    self.mine[sh["in"]].add(p["id"])
+                if sh.get("type") == "vessels" and sh.get("lines"):
+                    host = sh["on"] if sh["on"] in KNOWN else next((b["name"] for b in KNOWN.values() if any(h["name"] == sh["on"] for h in b.get("hollows") or [])), None)
+                    if host and (follows(KNOWN[host]) or wave_of(KNOWN[host])):
+                        self.over.setdefault(p["id"], []).append((host, sh))
+        self.lines = {}
+        self.whole = {p["id"] for p in d["parts"] if p["shapes"] and all(sh.get("name") in self.mine and sh["type"] in ("body", "hollow", "inlay") or sh["type"] == "units" and sh.get("in") in self.mine or sh["type"] == "vessels" and p["id"] in self.over for sh in p["shapes"] if not sh.get("auto"))}
+
+    def line(self, cam, p):
+        """from the eye to a place: (the eye, the way, how far)"""
+        back = cam.z if cam.up else (-cam.z[1], cam.z[0], cam.z[2])
+        eye = tuple(back[k] * cam.dist + (cam.center + cam.pan if k == 1 else 0.0) for k in range(3))
+        L = math.dist(eye, p)
+        return eye, tuple((p[k] - eye[k]) / L for k in range(3)), L
+
+    def there(self, cam, p, Q):
+        """the part whose body the reader sees at this place of the page, and how far off"""
+        eye, way, L = self.line(cam, p)
+        got = [g + (n,) for n, b in KNOWN.items() for g in [glimpse(*swollen(self.d, n, Q), b, CUTS.get(b.get("clip")), eye, way, 2 * L)] if g]
+        return min(got) if got else None
+
+    def moved(self, pid, Q):
+        """the wide lines of a part's vessels, gone along with the body they lie on: [(place, half its width)]"""
+        key = (pid, json.dumps(Q, sort_keys=True))
+        if key not in self.lines:
+            out = []
+            for host, sh in self.over[pid]:
+                A, (B, wave) = swollen(self.d, host, {}), swollen(self.d, host, Q)
+                A = A[0]
+                near = lambda S: S.limbs + (S.host.limbs if S.host else [])
+                for L in sh["lines"]:
+                    if max(q[3] for q in L) < 0.35 * sh["width"]:
+                        continue
+                    for r, s, f, w in L:
+                        p = borne(near(A), near(B), loc_of([r, s, f]))
+                        out.append((wave.go(p) if wave else p, w))
+            self.lines[key] = out
+        return self.lines[key]
+
+    def ok(self, pid, p, cam, sure=False):
+        """does this place show its part in every shape the bodies take? Where it shows something else at rest already: False for a part
+        that is all body, and True for one that has other pieces too, which nobody asks here (with `sure`: False)"""
+        if not self.on:
+            return True
+        p = tuple(p[:3])
+        key = (pid, p, cam.x, cam.y, cam.dist, cam.pan, cam.center)
+        if key not in self.known:
+            self.known[key] = self._ok(pid, p, cam)
+        return bool(self.known[key]) if sure or pid in self.whole else self.known[key] is not False
+
+    def tag(self, pid, pts, cam):
+        """points that no choice could keep on their part go along with the body: their fourth member names it (player-2.js, borneOf)"""
+        F = OL_frame(self.d)
+        import outline as OL
+        for a in pts:
+            p = OL.spot(F, a)
+            if len(a) == 3 and not self.ok(pid, p, cam):
+                g = self.there(cam, p, {})
+                host = min(((min(math.dist(p, loc_of(q[:3])) for L in sh["lines"] for q in L), h) for h, sh in self.over.get(pid, ())), default=(0, g and pid in self.mine.get(g[1], ()) and g[2]))[1]
+                if host:
+                    a.append("on " + host)
+
+    def _ok(self, pid, p, cam):
+        def shows(Q):
+            g = self.there(cam, p, Q)
+            if g and pid in self.mine.get(g[1], ()):
+                return True
+            if pid not in self.over:
+                return False
+            at = cam.project([p])[0]
+            L = self.line(cam, p)[2]
+            px = 0.5 * 800 / cam.t / L
+            for q, w in self.moved(pid, Q):
+                a = cam.project([q])[0]
+                if a and at and math.dist(a, at) < max(2.5, w * px + 1.0) and (not g or self.line(cam, q)[2] < g[0] + 0.12 * KNOWN[g[2]].get("_size", 1.0) + 2 * w):
+                    return True
+            return False
+        return all(shows(Q) for Q in moods()) if shows({}) else None
+
+
+def borne(A, B, p):
+    """where a place near these limbs goes as they become those (body.js, carriedBy)"""
+    top, w, to = max(l.top for l in A), 0.0, [0.0, 0.0, 0.0]
+    for l, m in zip(A, B):
+        if l.below(p) > top:
+            continue
+        best = None
+        for i, (a, v, k, ra, da, rb, db, o) in enumerate(l.S):
+            t = max(0.0, min(1.0, sum((p[j] - a[j]) * v[j] for j in range(3)) * k))
+            e = math.dist(p, tuple(a[j] + t * v[j] for j in range(3))) - ra - da * t
+            if best is None or e < best[0]:
+                best = (e, i, t)
+        s = (l.at(p) ** 2 + 0.02 * l.top * l.top) ** -1.5
+        w += s
+        (a, v, _, ra, da), (c, u, _, rc, dc) = l.S[best[1]][:5], m.S[best[1]][:5]
+        t = best[2]
+        g = (rc + dc * t) / (ra + da * t)
+        for j in range(3):
+            x = a[j] + t * v[j]
+            to[j] += s * (c[j] + t * u[j] + (p[j] - x) * g - p[j])
+    return tuple(p[j] + to[j] / w for j in range(3)) if w else p
+
+
+def beyond(d, step):
+    """points of the bodies where, swollen, they reach outside their shape at rest: [(x, y, z, part)]"""
+    out = []
+    for p in d["parts"]:
+        for sh in p["shapes"]:
+            if sh.get("type") != "body" or sh.get("name") not in KNOWN or not (sh.get("by") or follows(sh)):
+                continue
+            S0 = swollen(d, sh["name"], {})[0]
+            for Q in moods():
+                S, _ = swollen(d, sh["name"], Q)
+                if S is not S0:
+                    f = 0.16 * S.size
+                    out += [q + (p["id"],) for q in cover(S.limbs, S.out, lambda q: S.at(q) < 0.08 * S.size, max(f, 0.6 * step)) if S0.skin(q) > 0.04 * S0.size]
+    return out
+
+
+def along(R, name, sh, S):
+    """does the squeeze run through the body, or beside it?"""
+    W = Wave(sh["wave"], S)
+    if sum(r[0] <= 1e-6 for r in W.R) > 0.5 * len(W.R):
+        R.err("parts", "the wave of '%s' runs %s" % (name, "beside its hollow for most of its way" if S.hollows else "outside it"), "Its path is the middle line of the hollow: take the points of the hollow's own limbs.")
+    elif W.wide > 0.5 * W.long:
+        R.warn("parts", "the wave of '%s' is %.2g wide to either side, and its way is only %.2g long: it squeezes all of it at once and is not seen to travel" % (name, W.wide, W.long), "Give it a longer path, or make it about %.2g wide." % (0.2 * W.long))
 
 
 def idle(R, sh, S):
@@ -622,7 +984,7 @@ def shows_through(R, d, nodes, size, cuts):
     names = {p["id"]: p.get("name") or p["id"] for p in d["parts"]}
     for name, b in KNOWN.items():
         w = cuts.get(b.get("clip"))
-        if not w:
+        if not w or b.get("opaque"):
             continue
         S = solid(d, b)
         things = [(n.pid, n.sh, n.sh.get("name"), n.pts, n.dist) for n in nodes if n.sh.get("name") != name and n.sh["type"] in ("tube", "body", "solid") and name not in (n.sh.get("over"), n.sh.get("of")) and b.get("over") != n.sh.get("name")]
@@ -649,7 +1011,7 @@ def shows_through(R, d, nodes, size, cuts):
             if front >= 8 and lost > 0.6 * front:
                 R.warn("parts", "%s lies behind the cut face of '%s', inside its solid, and the page shows it all the same, as if the face were glass" % (
                     "'%s'%s" % (called or names[pid], " of part '%s'" % pid if called else "") if own else "the hollow '%s'" % called, name),
-                    ("Lead it along the face (its middle line in the plane of the cut), or outside the body, or leave it out." if own else "Let the cut open it, or leave it out."))
+                    ("Write \"opaque\": true on that body and the face hides it; or lead it along the face (its middle line in the plane of the cut), or outside the body, or leave it out." if own else "Let the cut open it, or leave it out."))
 
 
 def leaves_ok(sh):

@@ -114,6 +114,8 @@ def place(R, d, S):
                 l["_level"] = True         # the deep way of a flat limb faces the reader
         if sh["type"] == "body":
             sh["_fine"] = True
+            if isinstance(sh.get("wave"), dict) and "path" in sh["wave"]:
+                sh["wave"]["path"] = run(path + "/wave/path", sh["wave"]["path"])
         if sh["type"] in ("vessels", "units") and "from" in sh and not isinstance(sh["from"], str):
             sh["from"] = one(path + "/from", sh["from"])
         if sh["type"] == "vessels" and isinstance(sh.get("to"), list):

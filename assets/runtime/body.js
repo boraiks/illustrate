@@ -120,10 +120,10 @@ function carriedBy(L0, L1, P){
 // works those places out: when they are first needed, or in a free moment after the page has opened
 const LATER = [];
 function idly(){ const f = LATER.shift(); if (!f) return; f(); setTimeout(idly, 12); }
-function morphs(g, rest, keys, find, name, after){
-  let goals = null; const v = {}, ready = () => { if (!goals) goals = find(); return goals; }; LATER.push(ready); if (LATER.length === 1) setTimeout(idly, 60);
-  const put = (at, k) => { const goals = ready(), q = g.attributes[at]; if (!q || !rest[k]) return; const a = q.array, A = rest[k], n = a.length; a.set(A); keys.forEach(m => { const w = v[m], B = w && goals[m] ? goals[m][k] : null; if (!B || B === A) return; for (let i=0;i<n;i++) a[i] += (B[i] - A[i])*w; }); q.needsUpdate = true; };
-  let stale = false; keys.forEach((n, i) => { v[n] = 0; SWELLS.push({by:n, name, now:() => v[n], set(x){ x = clamp(x, 0, 1); if (Math.abs(x - v[n]) >= 2e-3 || x !== v[n] && (x === 0 || x === 1)){ v[n] = x; stale = true; } if (!stale || i < keys.length - 1) return; stale = false; put('position', 'pos'); put('normal', 'nor'); if (after) after(v); }}); });      // (all its quantities are set one after another: it is worked out once, after the last)
+function morphs(g, rest, keys, find, name, after, wave){
+  let goals = null; const v = {}, ready = () => { if (!goals){ goals = find(); if (wave) wave.feet(rest); } return goals; }; LATER.push(ready); if (LATER.length === 1) setTimeout(idly, 60);
+  const put = (at, k) => { const goals = ready(), q = g.attributes[at]; if (!q || !rest[k]) return; const a = q.array, A = rest[k], n = a.length; a.set(A); keys.forEach(m => { const w = v[m], B = w && goals[m] ? goals[m][k] : null; if (!B || B === A) return; for (let i=0;i<n;i++) a[i] += (B[i] - A[i])*w; }); if (wave && k === 'pos'){ if (g.attributes.still){ g.attributes.still.array.set(a); g.attributes.still.needsUpdate = true; } wave.press(g, rest, keys.map(m => v[m] || 0).join()); } q.needsUpdate = true; };
+  let stale = false; const more = wave ? wave.goes : [], last = keys.length + more.length - 1; keys.concat(more).forEach((n, i) => { const k = i < keys.length ? n : ' wave' + i; v[k] = 0; SWELLS.push({by:n, name, now:() => v[k], set(x){ x = clamp(x, 0, 1); if (Math.abs(x - v[k]) >= 2e-3 || x !== v[k] && (x === 0 || x === 1)){ v[k] = x; stale = true; } if (!stale || i < last) return; stale = false; if (wave) wave.stand(); put('normal', 'nor'); put('position', 'pos'); if (after) after(v); }}); });      // (all its quantities are set one after another: it is worked out once, after the last)
 }
 // the flat ends of a body's limbs, ring in ring: the coat inside, the wall, the coat outside
 const RIM = 26;
@@ -134,6 +134,62 @@ function rimsOf(F, coats){
   return bands.map(B => new Float32Array(B));
 }
 const rimIndex = n => { const I = []; for (let r=0;r<n/(2*RIM + 2);r++) for (let i=0;i<RIM;i++){ const a = r*(2*RIM + 2) + 2*i; I.push(a, a+1, a+2, a+1, a+3, a+2); } return I; };
+/* A squeeze that runs along a line through a body (`wave`): as its quantity goes from 0 to 1 a tight ring goes from one end of the line to the
+   other; it is not there at either end. Where it is, the way through grows narrower, and the wall round it moves in by as much flesh as it
+   has. body.py, Wave, is the twin. `feet`: for the points of a piece, the nearest place of the line; `press` moves them */
+const WAVE_AT = 64, ringOfWave = x => { const y = Math.max(0, 1 - x*x); return y*y; };
+class Wave {
+  constructor(w, B){
+    const F0 = B.F[''], c = pathCurve({path:w.path}), N = WAVE_AT, C = this.C0 = Array.from({length:N + 1}, (_, i) => c.getPoint(i/N)), room = f => (q, i, L) => this.roomAt(f, q, L[Math.max(0, i - 1)], L[Math.min(L.length - 1, i + 1)]), flat = L => new Float32Array(L.flatMap(q => q.toArray()));
+    this.w = w; this.by = w.by; this.goes = [w.by].concat(w.strength || []); this.keys = B.by; const to = carriedBy(F0.limbs, Object.fromEntries(B.by.map(q => [q, B.F[q].limbs])), flat(C)); this.R0 = C.map(room(F0)); this.to = Object.fromEntries(B.by.map(q => { const L = C.map((_, i) => V3(to[q][3*i], to[q][3*i+1], to[q][3*i+2])); return [q, [L, L.map(room(B.F[q]))]]; }));
+    this.S = [0]; for (let i=1;i<=N;i++) this.S.push(this.S[i-1] + C[i].distanceTo(C[i-1])); this.long = this.S[N] || 1e-6; this.C = C.map(q => q.clone()); this.R = this.R0.map(q => q.slice()); this.most = Array.isArray(w.squeeze) ? w.squeeze : [w.squeeze, w.squeeze]; this.on = [0, 0, 0];
+    this.A = []; this.stand(true);
+  }
+  // across the line, and as near to the reader as it can be: [side, deep]
+  axes(a, b){ const t = b.clone().sub(a).normalize(), o = Math.abs(t.z) < 0.95 ? V3(0, 0, 1) : V3(1, 0, 0); o.addScaledVector(t, -o.dot(t)).normalize(); return [t.cross(o), o]; }
+  // how far the hollow reaches from a place of the line: to either side, to the front and to the back (into another way that opens there no further than twice the least)
+  roomAt(f, q, a, b){
+    const inn = f.hollows.length ? (x, y, z) => f.allHollows(x, y, z, true) : (x, y, z) => f.out(x, y, z), [u, o] = this.axes(a, b), least = Math.max(1e-6, -inn(q.x, q.y, q.z)); if (least <= 1e-6) return [least, least, least, least];
+    return [[u, 1], [u, -1], [o, 1], [o, -1]].map(([d, s]) => { let r = least; for (let i=0;i<24;i++){ const v = inn(q.x + d.x*s*r, q.y + d.y*s*r, q.z + d.z*s*r); if (v > -4e-3*least) break; r = Math.min(2*least, r - v); } return r; });
+  }
+  // the room at a share f of stretch k, in the way that (x, y, z) goes from the line
+  wide(k, f, x, y, z){ const [u, o] = this.A[k], P = this.R[k], Q = this.R[k+1], c = x*u.x + y*u.y + z*u.z, s = x*o.x + y*o.y + z*o.z, l = Math.sqrt(c*c + s*s) || 1e-6, i = c < 0 ? 1 : 0, j = s < 0 ? 3 : 2, a = c/l/(P[i] + (Q[i] - P[i])*f), b = s/l/(P[j] + (Q[j] - P[j])*f); return 1/(Math.sqrt(a*a + b*b) || 1e-6); }
+  // where the line and the squeeze are now
+  stand(first){
+    const V = first ? [0, 0, ...this.keys.map(() => 0)] : [this.by, this.w.strength || null, ...this.keys].map(q => q === null ? 1 : clamp(qInput(q), 0, 1)), key = V.join(); if (key === this.key) return; this.key = key; const [v, much, ...K] = V;
+    this.C.forEach((c, i) => { c.copy(this.C0[i]); for (let j=0;j<4;j++) this.R[i][j] = this.R0[i][j]; this.keys.forEach((q, k) => { const [L, R] = this.to[q]; c.x += (L[i].x - this.C0[i].x)*K[k]; c.y += (L[i].y - this.C0[i].y)*K[k]; c.z += (L[i].z - this.C0[i].z)*K[k]; for (let j=0;j<4;j++) this.R[i][j] += (R[i][j] - this.R0[i][j])*K[k]; }); });
+    for (let i=0;i<WAVE_AT;i++) this.A[i] = this.axes(this.C[i], this.C[i+1]);
+    const on = v > 0 && v < 1 ? much*smooth(clamp(v/0.1, 0, 1))*smooth(clamp((1 - v)/0.1, 0, 1)) : 0; this.on = [v*this.long, on*(this.most[0] + (this.most[1] - this.most[0])*v), on*(this.w.bulge || 0)];
+  }
+  tight(s){ const x = (s - this.on[0])/this.w.wide; return this.on[1]*ringOfWave(x) - this.on[2]*ringOfWave(x - 1.4); }
+  foot(x, y, z, C, from = 0, to = WAVE_AT){ let best = 1e18, at = from; for (let i=from;i<to;i++){ const a = C[i], b = C[i+1], vx = b.x - a.x, vy = b.y - a.y, vz = b.z - a.z, qx = x - a.x, qy = y - a.y, qz = z - a.z, f = clamp((qx*vx + qy*vy + qz*vz)/((vx*vx + vy*vy + vz*vz) || 1e-12), 0, 1), d = (qx - vx*f)**2 + (qy - vy*f)**2 + (qz - vz*f)**2; if (d < best){ best = d; at = i + f; } } return at; }
+  // what lies loose in the way may move along it as it swells: its nearest places are looked for where it is now
+  near(rest, P, own){ const key = own + ';' + String(this.key).split(',').slice(2); if (rest.at === key) return rest.now; rest.at = key; const C = this.C, n = P.length/3, A = rest.now = rest.now || new Float32Array(n), few = []; for (let k=0;k<=WAVE_AT;k+=4) few.push(C[k]);
+    for (let i=0;i<n;i++){ const x = P[3*i], y = P[3*i+1], z = P[3*i+2], k = 4*Math.floor(this.foot(x, y, z, few, 0, few.length - 1)); A[i] = this.foot(x, y, z, C, Math.max(0, k - 4), Math.min(WAVE_AT, k + 8)); } return A; }
+  feet(rest){ if (rest.feet || this.loose) return; const P = rest.pos, n = P.length/3, A = rest.feet = new Float32Array(n); for (let i=0;i<n;i++) A[i] = this.foot(P[3*i], P[3*i+1], P[3*i+2], this.C0); }
+  // how far out a point goes that was r from the line, at so far along it
+  out(r, s, R){ const q = this.tight(s); return r <= R ? r*(1 - q) : Math.sqrt(Math.max((0.15*r)**2, r*r - R*R*(1 - (1 - q)*(1 - q)))); }
+  press(g, rest, own){
+    if (this.on[1] < 1e-4 && this.on[2] < 1e-4) return; const P = g.attributes.position.array, N = rest.nor && g.attributes.normal ? g.attributes.normal.array : null, A = this.loose ? this.near(rest, P, own) : rest.feet, h = 0.05*this.w.wide, lo = this.on[0] - this.w.wide, hi = this.on[0] + 2.4*this.w.wide;
+    for (let i=0;i<A.length;i++){ const k = Math.min(WAVE_AT - 1, Math.floor(A[i])), f = A[i] - k, s = this.S[k] + (this.S[k+1] - this.S[k])*f; if (s < lo || s > hi) continue;
+      const a = this.C[k], b = this.C[k+1], cx = a.x + (b.x - a.x)*f, cy = a.y + (b.y - a.y)*f, cz = a.z + (b.z - a.z)*f, j = 3*i, x = P[j] - cx, y = P[j+1] - cy, z = P[j+2] - cz, r = Math.sqrt(x*x + y*y + z*z); if (r < 1e-6) continue; const R = this.wide(k, f, x, y, z), m = this.out(r, s, R)/r, U = rest.flat, off = U ? (m - 1)*(x*U[j] + y*U[j+1] + z*U[j+2]) : 0; P[j] = cx + x*m; P[j+1] = cy + y*m; P[j+2] = cz + z*m; if (off){ P[j] -= off*U[j]; P[j+1] -= off*U[j+1]; P[j+2] -= off*U[j+2]; }
+      if (N){ const l = this.S[k+1] - this.S[k] || 1, lean = (this.out(r, s + h, R) - this.out(r, s - h, R))/(2*h)*(N[j]*x + N[j+1]*y + N[j+2]*z)/r; N[j] -= (b.x - a.x)/l*lean; N[j+1] -= (b.y - a.y)/l*lean; N[j+2] -= (b.z - a.z)/l*lean; const q = Math.sqrt(N[j]**2 + N[j+1]**2 + N[j+2]**2) || 1; N[j] /= q; N[j+1] /= q; N[j+2] /= q; } }
+    if (N) g.attributes.normal.needsUpdate = true;
+  }
+  // the same for one place: p at rest, now where the swelling alone has brought it
+  place(p, now){ this.stand(); const at = this.loose ? this.foot(now.x, now.y, now.z, this.C) : this.foot(p.x, p.y, p.z, this.C0), k = Math.min(WAVE_AT - 1, Math.floor(at)), f = at - k, c = this.C[k].clone().lerp(this.C[k+1], f), d = now.clone().sub(c), r = d.length(); return r < 1e-6 ? now : c.addScaledVector(d, this.out(r, this.S[k] + (this.S[k+1] - this.S[k])*f, this.wide(k, f, d.x, d.y, d.z))/r); }
+}
+const waveOf = (sh, B, host) => typeof sh.wave === 'string' ? Object.assign(Object.create(bodyOf(sh.wave).wave), {loose:true, on:[0, 0, 0], key:null}) : sh.wave ? new Wave(sh.wave, B) : host ? host.wave : null;
+/* Fibres that are seen to run one way over the outside of a body: fine lines traced over it along its limbs, round them, or slantwise */
+function fibresOn(B, way){
+  const F = B.F[''], G = GRAIN_UNIT(), P = B.sides[0].attributes.position.array, I = B.sides[0].index.array, used = new Set(), out = [], cell = 0.19*G, key = p => Math.floor(p.x/cell) + ',' + Math.floor(p.y/cell) + ',' + Math.floor(p.z/cell), e = 0.01*F.size, n = V3(), t = V3(), step = 0.3*G, p = V3(), a = way === 'along' ? 0 : way === 'round' ? 90*D2R : 48*D2R;
+  const look = () => { const v = F.out(p.x, p.y, p.z); n.set(F.out(p.x + e, p.y, p.z) - v, F.out(p.x, p.y + e, p.z) - v, F.out(p.x, p.y, p.z + e) - v).normalize(); let top = 0; t.set(0, 0, 0); F.limbs.forEach(l => { if (l.below(p.x, p.y, p.z) > l.top) return; const d = l.at(p.x, p.y, p.z), w = 1/(d*d + 0.02*l.top*l.top)**1.5, q = l.C[l.k].t; const s = top && t.dot(q) < 0 ? -1 : 1; top = 1; t.addScaledVector(q, s*w); }); t.addScaledVector(n, -t.dot(n)); if (t.lengthSq() < 1e-12) return null; t.normalize(); if (a) t.applyAxisAngle(n, a); return v; };
+  const free = () => (!F.host || F.host.out(p.x, p.y, p.z) > 0) && F.allHollows(p.x, p.y, p.z, true) > 0 && (!F.limbs.some(l => l.flat.length) || F.kept(p.x, p.y, p.z) > 0);
+  const m = Math.min(6000, I.length); for (let i=0;i<m && out.length<900;i++){ const k = 3*I[Math.floor(hash1(i + 1)*I.length)]; p.set(P[k], P[k+1], P[k+2]); if (used.has(key(p)) || !free()) continue; const start = p.clone(), mine = new Set([key(p)]), long = (3 + 5*hash1(i*7 + 3))*G/step/2, L = [];
+    for (const sg of [1, -1]){ p.copy(start); const H = []; let was = null; for (let j=0;j<long;j++){ const v = look(); if (v === null) break; if (was && was.dot(t) < 0) t.negate(); was = was || V3(); was.copy(t); p.addScaledVector(n, -v); H.push(p.clone().addScaledVector(n, 0.012*G)); p.addScaledVector(t, sg*step); const c = key(p); if (used.has(c) || !free()) break; mine.add(c); } if (sg > 0) L.push(...H.reverse()); else L.push(...H.slice(1)); }
+    mine.forEach(c => used.add(c)); if (L.length > 3) out.push([L, [0.024*G, 0.014*G]]); }
+  const g = flatGeo(tubesOf(out, 3)), wide = g.attributes.uv; for (let i=0;i<wide.count;i++) wide.setX(i, 0.018*G); return g;
+}
 const BODIES = {}, BODY_OF = {}, HOLLOW_OF = {};
 DATA.parts.forEach(p => (p.shapes || []).forEach(sh => { if (sh.type === 'body'){ BODY_OF[sh.name] = sh; (sh.hollows || []).forEach(h => { HOLLOW_OF[h.name] = sh.name; }); } }));
 function bodyOf(name){
@@ -141,6 +197,7 @@ function bodyOf(name){
   const sh = BODY_OF[name], host = sh.over ? bodyOf(sh.over) : null, by = [...new Set([...(sh.by || []), ...(host ? host.by : [])])] /* its own first: three at most, and only those move its cut face (wallMap); those of the body it lies on move only the outside it shares with that */, F = {}, B = BODIES[name] = {sh, by, F};
   const field = q => new BodyField(sh, host ? host.F[q] || host.F[''] : null, q); F[''] = field(''); by.forEach(q => { F[q] = field(q); });
   const F0 = F[''], size = F0.size, box = F0.limbs.flatMap(l => l.C.map(q => [q.c, Math.max(q.r, q.d)])), lo = ['x', 'y', 'z'].map(c => Math.min(...box.map(([p, r]) => p[c] - r))), hi = ['x', 'y', 'z'].map(c => Math.max(...box.map(([p, r]) => p[c] + r))), thin = L => Math.min(...L.map(q => Math.min(...q.radius.flat()))), wideAll = Math.max(...hi.map((h, k) => h - lo[k])), fine = L => clamp(thin(L)/(sh.hollows && sh.hollows.length ? 1.9 : 1.5), sh._fine ? Math.min(EXTENT.R/38, Math.max(EXTENT.R/110, wideAll/120)) : EXTENT.R/38, EXTENT.R/26); B.lo = lo; B.hi = hi;
+  const wave = B.wave = waveOf(sh, B, host);
   const ends = F0.limbs.some(l => l.flat.length), nh = F0.hollows.length, S = [], each = f => Object.fromEntries(by.map(q => [q, f(F[q])]));
   { const s = sheet((x, y, z) => F0.out(x, y, z), nh || ends || host ? (x, y, z) => { let d = ends ? F0.kept(x, y, z) : 1e9; if (host && d > 0) d = Math.min(d, F0.host.out(x, y, z)); return d > 0 && nh ? Math.min(d, F0.allHollows(x, y, z, true)) : d; } : null, F0.limbs, fine(sh.limbs), size, false); const L = f => host ? [...f.limbs, ...f.host.limbs] : f.limbs; s.ways = [L(F0), each(L)]; S.push(s); }
   F0.hollows.forEach((h, i) => { const s = sheet((x, y, z) => F0.hollow(h, x, y, z), (x, y, z) => { let d = -F0.out(x, y, z); if (ends) d = Math.min(d, F0.kept(x, y, z)); if (d > 0) F0.hollows.forEach((o, k) => { if (k !== i && d > 0) d = Math.min(d, F0.hollow(o, x, y, z, true)); }); return d; }, h.limbs, h.ridges.length ? EXTENT.R/45 : fine(sh.hollows[i].limbs), size, true), L = f => { const o = f.hollows[i]; return [...o.limbs, ...o.beside, ...o.pillars]; }; s.ways = [L(F0), each(L)];
@@ -153,8 +210,8 @@ function bodyOf(name){
   let from = 0; const sets = S.map(s => { const o = from; from += s.pos.length/3; return o ? s.idx.map(k => k + o) : s.idx; }); if (rI.length) sets[0] = sets[0].concat(rI.map(k => k + from));
   B.pos = new T.BufferAttribute(rest.pos.slice(), 3); B.nor = new T.BufferAttribute(rest.nor.slice(), 3); B.uv = new T.BufferAttribute(join([...S.map(s => s.tint || new Float32Array(s.pos.length/3*2)), new Float32Array(rim.length/3*2)]), 2);
   const geo = idx => { const g = new T.BufferGeometry(); g.setAttribute('position', B.pos); g.setAttribute('normal', B.nor); g.setAttribute('uv', B.uv); g.setIndex(idx); return g; };
-  B.all = geo([].concat(...sets)); B.sides = (host ? sets.slice(0, -1) : sets).map(geo); B.tinted = S.map(s => !!s.tint); if (by.length) morphs(B.all, rest, by, goals, name, v => { by.forEach((q, i) => { if (B.map && i < 3) B.map.beat.value.setComponent(i, v[q]); }); [B.all, ...B.sides].forEach(g => { g.boundingSphere = null; }); });
-  B.coats = !rims ? [] : [[0, sh.lining], [2, sh.skin]].filter(([, c]) => c).map(([k, c]) => { const g = new T.BufferGeometry(), N = slopes(rims[k], rI); g.setAttribute('position', new T.BufferAttribute(rims[k].slice(), 3)); g.setAttribute('normal', new T.BufferAttribute(N, 3)); g.setAttribute('uv', new T.BufferAttribute(new Float32Array(rims[k].length/3*2), 2)); g.setIndex(rI); if (by.length) morphs(g, {pos:rims[k]}, by, () => { const R = rimAll(); return Object.fromEntries(by.map(q => [q, {pos:R[q][k]}])); }, name, () => { g.boundingSphere = null; }); return [g, c.material]; });
+  B.all = geo([].concat(...sets)); B.sides = (host ? sets.slice(0, -1) : sets).map(geo); B.tinted = S.map(s => !!s.tint); if (by.length || wave) morphs(B.all, rest, by, goals, name, v => { by.forEach((q, i) => { if (B.map && i < 3) B.map.beat.value.setComponent(i, v[q]); }); [B.all, ...B.sides].forEach(g => { g.boundingSphere = null; }); }, wave);
+  B.coats = !rims ? [] : [[0, sh.lining], [2, sh.skin]].filter(([, c]) => c).map(([k, c]) => { const g = new T.BufferGeometry(), N = slopes(rims[k], rI); g.setAttribute('position', new T.BufferAttribute(rims[k].slice(), 3)); g.setAttribute('normal', new T.BufferAttribute(N, 3)); g.setAttribute('uv', new T.BufferAttribute(new Float32Array(rims[k].length/3*2), 2)); g.setIndex(rI); if (by.length || wave) morphs(g, {pos:rims[k].slice()}, by, () => { const R = rimAll(); return Object.fromEntries(by.map(q => [q, {pos:R[q][k]}])); }, name, () => { g.boundingSphere = null; }, wave); return [g, c.material]; });
   return B;
 }
 /* the cut face: how far each place lies from the nearest hollow and from the outside, at rest and at each of the quantities, so that
@@ -162,19 +219,20 @@ function bodyOf(name){
 const DEEP = 2.0;
 function wallMap(B){
   if (B.map) return B.map;
-  const N = B.lo.map((l, k) => clamp(Math.round((B.hi[k] - l)/(0.55*GRAIN_UNIT())), 8, 52)), n = N[0]*N[1]*N[2], S = ['', ...B.by].slice(0, 4), far = DEEP*GRAIN_UNIT(), H = new Uint8Array(4*n), O = new Uint8Array(4*n), code = v => clamp(Math.round((v/far*0.5 + 0.5)*255), 0, 255); let i = 0;
-  for (let c=0;c<N[2];c++) for (let b=0;b<N[1];b++) for (let a=0;a<N[0];a++, i+=4){ const x = B.lo[0] + (B.hi[0] - B.lo[0])*(a + 0.5)/N[0], y = B.lo[1] + (B.hi[1] - B.lo[1])*(b + 0.5)/N[1], z = B.lo[2] + (B.hi[2] - B.lo[2])*(c + 0.5)/N[2], F0 = B.F[''], o = -F0.out(x, y, z), away = o < -0.7*far, h = away ? far : F0.allHollows(x, y, z, true), still = away || h < -0.9*far; for (let k=0;k<4;k++){ const F = !still && k && k < S.length ? B.F[S[k]] : null; H[i+k] = F ? code(F.allHollows(x, y, z, true)) : k ? H[i] : code(h); O[i+k] = F ? code(-F.out(x, y, z)) : k ? O[i] : code(o); } }
+  const N = B.lo.map((l, k) => clamp(Math.round((B.hi[k] - l)/(0.55*GRAIN_UNIT())), 8, 52)), n = N[0]*N[1]*N[2], S = ['', ...B.by].slice(0, 4), goes = Math.max(0, ...B.by.slice(0, 3).map(q => { const go = (L, M) => Math.max(0, ...L.map((l, i) => l.moves || M[i].moves ? Math.max(...l.C.map((p, k) => { const u = M[i].C[k] || p; return p.c.distanceTo(u.c) + Math.abs(p.r - u.r); })) : 0)), F = B.F[q], F0 = B.F['']; return Math.max(go(F0.limbs, F.limbs), ...F0.hollows.map((h, i) => go(h.limbs, F.hollows[i].limbs))); })), wide = goes > 0.8*DEEP*GRAIN_UNIT() /* a wall that goes far: its distances are kept as far out as it goes */, far = wide ? 1.4*goes : DEEP*GRAIN_UNIT(), H = new Uint8Array(4*n), O = new Uint8Array(4*n), code = v => clamp(Math.round((v/far*0.5 + 0.5)*255), 0, 255); let i = 0;
+  for (let c=0;c<N[2];c++) for (let b=0;b<N[1];b++) for (let a=0;a<N[0];a++, i+=4){ const x = B.lo[0] + (B.hi[0] - B.lo[0])*(a + 0.5)/N[0], y = B.lo[1] + (B.hi[1] - B.lo[1])*(b + 0.5)/N[1], z = B.lo[2] + (B.hi[2] - B.lo[2])*(c + 0.5)/N[2], F0 = B.F[''], o = -F0.out(x, y, z), away = o < -0.7*far, h = away && !wide ? far : F0.allHollows(x, y, z, true), still = away && !wide || !wide && h < -0.9*far; for (let k=0;k<4;k++){ const F = !still && k && k < S.length ? B.F[S[k]] : null; H[i+k] = F ? code(F.allHollows(x, y, z, true)) : k ? H[i] : code(h); O[i+k] = F ? code(-F.out(x, y, z)) : k ? O[i] : code(o); } }
   const tex = d => { const t = new T.Data3DTexture(d, ...N); t.format = T.RGBAFormat; t.minFilter = t.magFilter = T.LinearFilter; t.unpackAlignment = 1; t.needsUpdate = true; return {value:t}; };
-  return B.map = {hole:tex(H), rind:tex(O), beat:{value:new T.Vector3()}, lo:{value:V3(...B.lo)}, wide:{value:V3(...B.hi.map((h, k) => h - B.lo[k]))}};
+  return B.map = {far:2*far/GRAIN_UNIT(), hole:tex(H), rind:tex(O), beat:{value:new T.Vector3()}, lo:{value:V3(...B.lo)}, wide:{value:V3(...B.hi.map((h, k) => h - B.lo[k]))}};
 }
 const WALL_GRAIN = `
 #ifdef WALLED
-uniform highp sampler3D wHole; uniform highp sampler3D wRind; uniform vec3 wBeat; uniform vec3 wLo; uniform vec3 wWide; uniform vec4 wCoat; uniform vec3 wIn; uniform vec3 wOut;
+uniform highp sampler3D wHole; uniform highp sampler3D wRind; uniform vec3 wBeat; uniform vec3 wLo; uniform vec3 wWide; uniform vec4 wCoat; uniform vec3 wIn; uniform vec3 wOut; uniform vec3 wRidge;
 vec3 walled(vec3 own, vec3 L){
-  vec3 q = (L - wLo)/wWide; vec4 a = texture(wHole, q), b = texture(wRind, q); float far = ${(2*DEEP).toFixed(1)}*unit;
+  vec3 q = (L - wLo)/wWide; vec4 a = texture(wHole, q), b = texture(wRind, q); float far = wCoat.z*unit;
   float h = (a.r + dot(a.gba - vec3(a.r), wBeat) - 0.5)*far, o = (b.r + dot(b.gba - vec3(b.r), wBeat) - 0.5)*far, x = 0.62*L.x + 0.78*L.y + 0.4*L.z;
   vec3 c = grainOf(own, vec2(x, 0.5*(h - o)), -1.0); float f = max(fwidth(h), fwidth(o))*pxr;
   if (wCoat.x > 0.0 && h < wCoat.x + f){ c = mix(wIn, c, smoothstep(wCoat.x - f, wCoat.x, h)); c *= 1.0 - 0.6*pen(abs(h - wCoat.x), f, 1.0); }
+  if (wCoat.w > 0.0 && h < 0.0){ vec3 r = grainOf(wRidge, vec2(x, h), -1.0); c = mix(c, r, smoothstep(0.0, max(f, 0.04*unit), -h)); }      // a ridge that the cut goes through
   if (wCoat.y > 0.0 && o < wCoat.y + f){ c = mix(wOut, c, smoothstep(wCoat.y - f, wCoat.y, o)); c *= 1.0 - 0.5*pen(abs(o - wCoat.y), f, 1.0); }
   return c;
 }
@@ -233,8 +291,9 @@ function buildBody(part, sh, X){
   const {id, N, parent, C} = X, own = (g, m) => { const o = new T.Mesh(g, m); o.userData.part = id; o.userData.outer = !!C; o.userData.wall = true; o.userData.open = sh.clip; if (C && CUT_BOX[sh.clip]) o.userData.box = sh.clip; o.frustumCulled = false; parent.add(o); pickables.push(o); N.meshes.push(o); if (C) outerParts.add(id); return o; };
   const dress = (name, o) => { const m = M(id, name, Object.assign(C ? {clip:true, grain:FLAT_GRAIN[roleOf(name)]} : {}, o)); if (C){ m.clippingPlanes = C.planes; m.clipIntersection = true; C.mats.push(m); } return m; };
   if (sh.type === 'body'){
-    const B = bodyOf(sh.name), look = roleOf(sh.material) === 'muscle' ? {slant:[Math.round(TAU*B.F[''].size/(0.2*GRAIN_UNIT())), 1.4/GRAIN_UNIT()]} : {}; own(B.sides[0], dress(sh.material, Object.assign({side:T.FrontSide}, look))); B.coats.forEach(([g, name]) => own(g, dress(name, {side:T.DoubleSide})));
-    if (C){ const walls = B.F[''].hollows.length ? {walls:wallMap(B), coats:[sh.lining, sh.skin]} : {}, m = own(B.all, dress(sh.material, Object.assign({side:T.BackSide}, walls, sh.pattern ? {grain:INLAY_GRAIN[sh.pattern] || (sh.lining || sh.skin ? 'dots' : undefined)} : {}))); vaneSets.push({build(cf){ m.visible = cf > 0; }}); }      // (shut, it has no cut face: seen through, its far side would show)
+    const B = bodyOf(sh.name), look = roleOf(sh.material) === 'muscle' && !sh.fibres ? {slant:[Math.round(TAU*B.F[''].size/(0.2*GRAIN_UNIT())), 1.4/GRAIN_UNIT()]} : {}; own(B.sides[0], dress(sh.material, Object.assign({side:T.FrontSide}, look))); B.coats.forEach(([g, name]) => own(g, dress(name, {side:T.DoubleSide})));
+    if (sh.fibres){ const m = dress(sh.material, {side:T.FrontSide}), o = own(fibresOn(B, sh.fibres), m); m.uniforms.color.value.multiplyScalar(0.42); threaded(o, true); o.userData.noInk = o.userData.fine = true; goesWith(B, f => f.host ? [...f.limbs, ...f.host.limbs] : f.limbs, o.geometry, sh.name); }
+    if (C){ const F0h = B.F[''].hollows.length > 0 /* (its coats keep to it; what has none is the same all through) */, cutFace = more => dress(sh.material, Object.assign({side:T.BackSide}, more, walls, sh.fibres ? {grain:FIBRE_GRAIN[sh.fibres]} : sh.pattern ? {grain:INLAY_GRAIN[sh.pattern] || (sh.lining || sh.skin ? 'dots' : undefined)} : {})), walls = B.F[''].hollows.length ? {walls:wallMap(B), coats:[sh.lining, sh.skin], ridge:sh.opaque || B.wave ? (B.F[''].hollows.find(h => h.ridges.length) || {ridges:[]}).ridges[0] : null} : {}, m = own(B.all, cutFace({})); m.material.userData.bumpy = true; vaneSets.push({build(cf){ m.visible = cf > 0; }}); if (sh.opaque || B.wave) buildFace(B, sh.clip, own, B.wave && F0h ? Object.assign(cutFace({still:true}), {userData:Object.assign({}, m.material.userData)}) : m.material); }      // (shut, it has no cut face: seen through, its far side would show)
     return true;
   }
   if (sh.type === 'inlay'){ buildInlay(sh, X); return true; }
@@ -249,8 +308,14 @@ function buildBody(part, sh, X){
   }
   return false;
 }
+// where a place of a body at rest is now (for the end of a line that goes along with it); of: the body, or what lies in it
+const BORNE = {};
+function borneBy(name, p){
+  const B = bodyOf(HOLLOW_OF[name] || name), k = name + p.toArray().map(x => x.toFixed(3)), S = f => f.host ? [...f.limbs, ...f.host.limbs] : f.limbs, to = BORNE[k] || (BORNE[k] = carriedBy(S(B.F['']), Object.fromEntries(B.by.map(q => [q, S(B.F[q])])), new Float32Array(p.toArray()))), out = p.clone();
+  B.by.forEach(q => { const v = clamp(qInput(q), 0, 1); out.x += (to[q][0] - p.x)*v; out.y += (to[q][1] - p.y)*v; out.z += (to[q][2] - p.z)*v; }); return B.wave ? B.wave.place(p, out) : out;
+}
 // a piece on a body goes along with the limbs it is near
-function goesWith(B, limbs, g, name){ if (!B.by.length) return; const P = g.attributes.position.array.slice(), keys = B.by.filter(q => limbs(B.F[q]).some(l => l.moves)); if (keys.length) morphs(g, {pos:P}, keys, () => { const to = carriedBy(limbs(B.F['']), Object.fromEntries(keys.map(q => [q, limbs(B.F[q])])), P); return Object.fromEntries(keys.map(q => [q, {pos:to[q]}])); }, name); }
+function goesWith(B, limbs, g, name){ if (!B.by.length && !B.wave) return; const P = g.attributes.position.array.slice(), keys = B.by.filter(q => limbs(B.F[q]).some(l => l.moves)); if (keys.length || B.wave) morphs(g, {pos:P}, keys, () => { const to = carriedBy(limbs(B.F['']), Object.fromEntries(keys.map(q => [q, limbs(B.F[q])])), P); return Object.fromEntries(keys.map(q => [q, {pos:to[q]}])); }, name, null, B.wave); }
 // what runs over a body, or over the wall of one of its hollows, lies on it and goes along with it
 function carriedOn(name, g){
   const hole = HOLLOW_OF[name], B = bodyOf(hole || name), k = hole ? B.sh.hollows.findIndex(h => h.name === name) : -1, F0 = B.F[''], skin = hole ? (x, y, z) => -F0.hollow(F0.hollows[k], x, y, z) : (x, y, z) => F0.skin(x, y, z), q = g.attributes.position, a = q.array, e = 0.02*F0.size, cell = 0.08*F0.size, least = (B.sh._fine ? 0.006 : hole ? 0.01 : 0.045)*F0.size, known = new Map();

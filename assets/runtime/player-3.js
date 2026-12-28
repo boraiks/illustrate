@@ -7,14 +7,14 @@ const SS = (function(){
   const NVS = `
 #include <common>
 #include <clipping_planes_pars_vertex>
-uniform float oid; varying vec3 vN; varying float vId; varying vec3 vP;
+uniform float oid; varying vec3 vN; flat varying float vId; varying vec3 vP; varying vec3 vSee;
 void main(){
   vec4 p = vec4(position, 1.0); vec3 n = normal; float id = oid; vP = position;
   #ifdef USE_INSTANCING
   p = instanceMatrix * p; n = mat3(instanceMatrix) * n; id += float(gl_InstanceID)*0.3819;
   #endif
   vec4 mvPosition = modelViewMatrix * p;
-  vN = normalize(normalMatrix * n); vId = id;
+  vN = normalize(normalMatrix * n); vId = id; vSee = -mvPosition.xyz;
   gl_Position = projectionMatrix * mvPosition;
   #include <clipping_planes_vertex>
 }`;
@@ -23,7 +23,7 @@ void main(){
   const NFS = `
 uniform float stand;
 #include <clipping_planes_pars_fragment>
-varying vec3 vN; varying float vId; varying vec3 vP;
+varying vec3 vN; flat varying float vId; /* flat: worked out anew at every point, one number would come out as two, and draw lines over plain faces */ varying vec3 vP; varying vec3 vSee;
 #ifdef BORE
 uniform vec4 bore[BORE];
 #endif
@@ -34,8 +34,7 @@ ${WIN_GLSL}
 uniform vec4 voidA[VOIDS]; uniform vec4 voidB[VOIDS];${VOID_GLSL}
 #endif
 #ifdef HOLED${HOLED_GLSL}
-#endif
-void main(){
+#endif${THROUGH_CUT}void main(){
   #include <clipping_planes_fragment>
   #ifdef BACKED
   bool front = !gl_FrontFacing;
@@ -56,12 +55,22 @@ void main(){
   if (winO.x > 0.002){ float wq = winQ(vP, 2.0*winO.z); if (wq < 0.0) discard; float wd = wq > 0.5 ? 1e6 : winD(vP); if (wd < 0.0) discard; if (wd < winO.z) id += 0.23; }      // an ink line where the pale edge meets the paint
   #endif
   #ifdef FILLED
-  if (!front){ n = vec3(0.0, 0.0, 1.0); id += 0.37; }
+  bool filled = !front && throughCut();
+  #ifdef RIM
+  filled = filled && abs(dot(normalize(vN), normalize(vSee))) > RIM;
+  #endif
+  if (filled){
+  #ifdef BUMPY
+  n = vec3(0.04, 0.0, 1.0);
+  #else
+  n = vec3(0.0, 0.0, 1.0);
+  #endif
+  id += 0.37; }
   #endif
   #ifdef CUT_FACE
   float cutFace = 0.5;
   #elif defined(FILLED)
-  float cutFace = front ? 0.0 : 0.5;
+  float cutFace = filled ? 0.5 : 0.0;
   #else
   float cutFace = 0.0;
   #endif
@@ -72,6 +81,7 @@ uniform sampler2D tN; uniform sampler2D tD; uniform vec2 px; uniform float near;
 uniform vec3 inkC; uniform vec4 P; uniform float stepOn;${ifWhite(` uniform float sheet;   // how far the parts outside the step have turned white`)}
 float lin(float d){ return near*far/(far - d*(far - near)); }
 vec3 normalOf(vec4 t){ vec2 q = t.xy*2.0 - 1.0; return vec3(q, sqrt(max(0.0, 1.0 - dot(q, q)))); }
+float other(vec2 at, float id){ return step(0.002, abs(texture2D(tN, at).a - id)); }
 float standOf(vec4 t){ return (t.b - 0.5*step(0.496, t.b))/0.245 - 1.0; }
 void main(){
   vec2 vUv = gl_FragCoord.xy*px;
@@ -95,10 +105,13 @@ ${ifWhite(`  // white against white paper: the outer edge gets a whole pen line,
       float da = texture2D(tD, vUv + dd).r, db = texture2D(tD, vUv - dd).r;
       if (da > 0.99999 || db > 0.99999) continue;
       float za = lin(da), zb = lin(db);
-      ovl = max(ovl, smoothstep(0.12, 0.45, abs(za + zb - 2.0*zC)));
       vec4 na = texture2D(tN, vUv + dd), nb = texture2D(tN, vUv - dd);
+      // (the cut face of a blended body is flat, whatever lies behind it: its depth is that of the far side, and says nothing. r: BUMPY, above)
+      if (nC.b > 0.496 && na.b > 0.496 && nb.b > 0.496 && min(nC.r, min(na.r, nb.r)) > 0.51 && abs(na.a - nC.a) + abs(nb.a - nC.a) < 0.003) continue;
+      ovl = max(ovl, smoothstep(0.12, 0.45, abs(za + zb - 2.0*zC)));
       cre = max(cre, smoothstep(0.18, 0.5, 1.0 - dot(normalOf(na), normalOf(nb))));
-      idE = max(idE, step(0.002, abs(na.a - nC.a)) + step(0.002, abs(nb.a - nC.a)) > 0.0 ? 1.0 : 0.0);
+      idE = max(idE, 0.5*other(vUv + dd*0.7, nC.a) + 0.5*other(vUv + dd*1.3, nC.a));
+      idE = max(idE, 0.5*other(vUv - dd*0.7, nC.a) + 0.5*other(vUv - dd*1.3, nC.a));      // (in two steps: a line then moves softly from one point of the canvas to the next)
     }
   }
   float ink = max(min(1.0, sil), max(ovl, max(cre*P.w, idE*0.8)));
@@ -134,9 +147,9 @@ ${ifWhite(`  // white against white paper: the outer edge gets a whole pen line,
   function nmat(o){
     if (!o.userData.nmat){
       const m0 = Array.isArray(o.material) ? o.material[0] : o.material, clip = !!(m0 && m0.clippingPlanes && m0.clippingPlanes.length);
-      const m = new T.ShaderMaterial({uniforms:{oid:{value:(++oid*0.1372549) % 1}, stand:{value:0}}, vertexShader:NVS, fragmentShader:NFS, clipping:clip, side:m0 ? m0.side : T.FrontSide});
+      const m = new T.ShaderMaterial({uniforms:{oid:{value:(++oid*0.1372549) % 1}, stand:{value:0}}, vertexShader:NVS, fragmentShader:NFS, clipping:clip, side:m0 ? m0.side : T.FrontSide, polygonOffset:!!(m0 && m0.polygonOffset), polygonOffsetFactor:0, polygonOffsetUnits:1});      // (never by the slope: the lines are read from this depth)
       if (clip){ m.clippingPlanes = m0.clippingPlanes; m.clipIntersection = m0.clipIntersection; }
-      if (m0 && m0.userData.bores){ m.defines = {BORE:m0.userData.bores.length}; m.uniforms.bore = m0.uniforms.bore; } if (m0 && m0.userData.filled) m.defines = Object.assign({FILLED:''}, m.defines); if (m0 && m0.defines && 'BACKED' in m0.defines) m.defines.BACKED = '';
+      if (m0 && m0.userData.bores){ m.defines = {BORE:m0.userData.bores.length}; m.uniforms.bore = m0.uniforms.bore; } if (m0 && m0.userData.filled) m.defines = Object.assign({FILLED:''}, m.defines); if (m0 && m0.defines && 'BACKED' in m0.defines) m.defines.BACKED = ''; if (m0 && m0.userData.bumpy) m.defines.BUMPY = ''; if (m0 && m0.defines && m0.defines.RIM) m.defines.RIM = m0.defines.RIM;
       if (m0 && m0.userData.holed){ m.defines = Object.assign({HOLED:m0.userData.holed.length}, m.defines); Object.assign(m.uniforms, holeUniforms(m0.userData.holed)); }
       if (m0 && m0.userData.windows){ m.defines = {WIN_N:m0.defines.WIN_N, WIN_C:m0.defines.WIN_C}; ['winP', 'winI', 'winB', 'winO', 'winT', 'winM'].forEach(k => { m.uniforms[k] = m0.uniforms[k]; }); }
       if (m0 && m0.userData.voids){ m.defines = {VOIDS:m0.userData.voids.A.length}; m.uniforms.voidA = {value:m0.userData.voids.A}; m.uniforms.voidB = {value:m0.userData.voids.B}; m.side = T.DoubleSide; }
@@ -285,8 +298,9 @@ const LENS = STEPS.every(S => S.lens) ? (function(){
   const LAID = {}, laid = layer => LAID[layer] || (LAID[layer] = (([a, b]) => [new T.Plane().set(new T.Vector3(-Math.cos(a), 0, Math.sin(a)), 0).applyMatrix4(engine.matrixWorld), new T.Plane().set(new T.Vector3(Math.cos(b), 0, -Math.sin(b)), 0).applyMatrix4(engine.matrixWorld)])(LAYER_BASE[layer]));      // a body is opened along its own cut
   function wallMat(m, cut, layer){ const k = m.uuid + !!cut; if (!wallMats.has(k)){ const c = m.clone(); c.uniforms.pxr = PXR; c.uniforms.opacity = {value:1}; c.uniforms.quiet = {value:0}; if (WHITE) c.uniforms.white = {value:0}; c.clipping = !!cut; c.clippingPlanes = !cut ? [] : layer ? laid(layer) : WEDGE; c.clipIntersection = !!cut; c.userData = Object.assign({}, m.userData); c.color = c.uniforms.color.value; Object.assign(c.uniforms, m.userData.shared || {}); wallMats.set(k, c); } return wallMats.get(k); }
   // a solid cut by a box of space is cut by the whole of it in the close-up
-  const boxMats = new Map(), boxMat = (m, b) => { if (!boxMats.has(m)){ const c = m.clone(); c.uniforms.pxr = PXR; c.uniforms.opacity = {value:1}; c.uniforms.quiet = {value:0}; if (WHITE) c.uniforms.white = {value:0}; c.clippingPlanes = boxPlanes(CUT_BOX[b], 1).map(p => p.applyMatrix4(engine.matrixWorld)); c.clipIntersection = true; c.userData = Object.assign({}, m.userData); c.color = c.uniforms.color.value; boxMats.set(m, c); } return boxMats.get(m); };
-  function copyOf(src, vi, cut){ const m = new T.Mesh(src.geometry, src.userData.box ? boxMat(src.material, src.userData.box) : src.userData.wall ? wallMat(src.material, cut, src.userData.open) : openMat(src.material)); m.position.copy(src.position); m.quaternion.copy(src.quaternion); m.scale.copy(src.scale); m.userData.part = src.userData.part; if (src.userData.fine) m.userData.noInk = true; return own(m, src.parent, vi); }
+  const boxMats = new Map(), boxMat = (m, b) => { if (!boxMats.has(m)){ const c = m.clone(); c.uniforms.pxr = PXR; c.uniforms.opacity = {value:1}; c.uniforms.quiet = {value:0}; if (WHITE) c.uniforms.white = {value:0}; c.clippingPlanes = boxPlanes(CUT_BOX[b], 1).map(p => p.applyMatrix4(engine.matrixWorld)); c.clipIntersection = true; c.userData = Object.assign({}, m.userData); c.color = c.uniforms.color.value; Object.assign(c.uniforms, m.userData.shared || {}); boxMats.set(m, c); } return boxMats.get(m); };
+  function copyOf(src, vi, cut){ const m = asIs(src, vi, cut); m.userData.stand = src.userData.stand; m.onBeforeRender = (r, s, c, g, q) => standOff(m, q); return m; }
+  function asIs(src, vi, cut){ const m = new T.Mesh(src.geometry, src.userData.box ? boxMat(src.material, src.userData.box) : src.userData.wall ? wallMat(src.material, cut, src.userData.open) : openMat(src.material)); m.position.copy(src.position); m.quaternion.copy(src.quaternion); m.scale.copy(src.scale); m.userData.part = src.userData.part; if (src.userData.fine) m.userData.noInk = true; return own(m, src.parent, vi); }
   const capM = capMaterial(), lensCaps = {}, lensCap = look => lensCaps[capKey(look)] || (lensCaps[capKey(look)] = lookedCap(look));
   // the half section, brought to the pipe that grows out of this wall (as the big drawing's cut is)
   function wedgeFor(ports){ let w = HALF.slice(); ports.forEach(o => { const p = o.phi; if (p > w[0] + 1 && p < w[1] - 1){ if (p - w[0] < w[1] - p) w = [p, w[1]]; else w = [w[0], p]; } }); return w; }
@@ -498,6 +512,7 @@ function tick(now){
   if (!still){ linesA = RM ? 0 : Math.max(0, linesA - dt/0.09); if (linesA === 0) linesReady = false; }
   else if (linesReady || atRest(dt)){ if (!linesReady){ linesA = 0; placeLines(); } linesA = RM ? 1 : Math.min(1, linesA + dt/0.3); }
   if (linesReady && LENS && LENS.key() !== linesKey && (still || !RIDERS)){ if (carried() && linesA > 0) bump(); else placeLines(); }   // the magnifier shows something else: its hairline goes there
+  layAfterLever();
   leadersEl.style.opacity = linesA.toFixed(3);
   drawArrows();
   renderFrame();
@@ -625,6 +640,10 @@ function checkAll(noLines){
     settle(0); az = CAM.az; el = CAM.el; pan = 0; setStepCut(-1, true); if (LENS) LENS.jump(-1); applyCut(c); drawArrows();
     checkNow(16).forEach(m => { const key = 'cut '+c+', off: '+m; if (!out.includes(key)) out.push(key); });
   });
+  // and the opening page with every body that swells at either end of its way
+  const by = [...new Set(SWELLS.map(w => w.by).filter(q => QDEF[q]))]; if (SWELLING && by.length){ opening = true; overview = true; cutS = 1; applyCut(1); settle(START_L); setStepUI(0); setStepCut(-1, true); applyCut(1); if (LENS) LENS.jump(0); az = CAM.az; el = CAM.el; pan = 0;
+    let first = null;      // (a point that shows something else at rest already was chosen so)
+    [['nothing swollen', {}], ...by.map(q => [q + ' at its end', {[q]:1}]), ['all that swells at its end', Object.fromEntries(by.map(q => [q, 1]))]].forEach(([n, h]) => { HOLD = Object.assign(Object.fromEntries(by.map(q => [q, 0])), h); settleQuantities(); engine.updateMatrixWorld(true); drawArrows(); const bad = checkNow(16), stray = strayEnds(); first = first || stray; bad.concat(stray.filter(q => !first.includes(q)).map(q => 'the line of ' + q + ' ends beside its part')).forEach(m => { const key = 'opening page, ' + n + ': ' + m; if (!out.includes(key)) out.push(key); }); }); HOLD = null; settleQuantities(); }
   restore(saved);
   if (!noLines) sweepLines().problems.forEach(p => out.push(p));
   return {viewport: innerWidth+'x'+innerHeight, blocks: blockRects().length, problems: out};
@@ -704,7 +723,7 @@ requestAnimationFrame(frame);
 /* ---------------- the page checks itself ----------------
    Only with #check after the address (for the person who built the page): the full 16 px check over every step, cut
    and control setting, shown in a banner. A reader never sees a check, and none runs for one. */
-const CHECKING = /(^#|[#&,])check\b/.test(location.hash), ASKED = +(/[#&,]step=(\d+)/.exec(location.hash) || [])[1] || 0, SHUT = /[#&,]shut\b/.test(location.hash);     // #step=3: the page opens on that step, #shut: with the cutaway closed (for a picture of it)
+const CHECKING = /(^#|[#&,])check\b/.test(location.hash), ASKED = +(/[#&,]step=(\d+)/.exec(location.hash) || [])[1] || 0, SHUT = /[#&,]shut\b/.test(location.hash), LEVER = (m => m && !STILL && !POS ? clamp(+m[1], 0, 1) : null)(/[#&,]lever=([\d.]+)/.exec(location.hash));     // #step=3: the page opens on that step, #shut: with the cutaway closed, #lever=0.2: with the control there (for a picture of it)
 const SELF = {seen:new Set(), problems:[], ready:false, shown:false};
 // a page that is opened for a picture (#at) says when it stands still and has really drawn: in its own markup, and to the page that frames it
 let told = AT === null;
@@ -733,13 +752,14 @@ function selfCheck(now){
   // the side pictures first: they need the page to be free, and the sweep that follows keeps it busy for seconds
   const t1 = performance.now(), go = () => {
     const blank = document.hidden ? [] : PICQ.filter(q => !q.shown); if (blank.length && performance.now() - t1 < 15000){ setTimeout(go, 100); return; }
-    const show = () => { if (SHUT){ cutS = 0; $('cut').value = 0; applyCut(0); linesA = 0; linesReady = false; bump(); } if (ASKED) goStep(clamp(ASKED, 1, NSTEP) - 1); SELF.shown = true; }; if (!CHECKING){ show(); return; }      // (the check first: it looks at every step itself)
+    const show = () => { if (SHUT){ cutS = 0; $('cut').value = 0; applyCut(0); linesA = 0; linesReady = false; bump(); } if (LEVER !== null){ settle(LEVER); bump(); } if (ASKED) goStep(clamp(ASKED, 1, NSTEP) - 1); SELF.shown = true; }; if (!CHECKING){ show(); return; }      // (the check first: it looks at every step itself)
     const r = checkAll(), a = agree().bad.concat(blank.map(q => 'side picture (' + q.name + ') is still blank')); showBanner(r.problems.concat(a), !r.problems.length && !a.length); show(); };
-  if (CHECKING || ASKED || SHUT) go(); else SELF.shown = true;
+  if (CHECKING || ASKED || SHUT || LEVER !== null) go(); else SELF.shown = true;
 }, 900));
 
 window.__illustrate = {
   goStep, checkAll, checkNow, lensInk:() => { checkNow(16); return lastInk; }, advance, agree, model, readPage, settle,
+  hold:q => { HOLD = q; settleQuantities(); bump(); }, strayEnds, swollen:() => Object.keys(SWOLLEN),
   setLever:(l)=>{ eng.leverAnim = null; setLever(l, true); if (eng.lever < IDLE_L && eng.lever >= OFF_L) setLever(IDLE_L, true); },
   fps:()=>new Promise(r=>{ const f0 = frames, t0 = performance.now(); setTimeout(()=>r(+((frames-f0)/((performance.now()-t0)/1000)).toFixed(1)), 2000); }),
   view:()=>[+(az/D2R).toFixed(1), +(el/D2R).toFixed(1)], pick:(x,y)=>pick(x,y),

@@ -488,7 +488,7 @@ def check_shape(R, C, path, sh, pid, extents):
         for q in (sh.get("lining"), sh.get("skin"), sh.get("cords"), sh.get("ring"), *[r for h in sh.get("hollows") or [] for r in h.get("ridges") or []]):
             if isinstance(q, dict) and "material" in q:
                 mat_ok(R, C, path + "/material", q["material"])
-        for k in sh.get("by") or [] if t == "body" else [sh.get("by")] + ([sh["moves"]["by"]] if "moves" in sh else []) if t == "valve" else []:
+        for k in (sh.get("by") or []) + ([sh["wave"][q] for q in ("by", "strength") if q in sh["wave"]] if isinstance(sh.get("wave"), dict) else []) if t == "body" else [sh.get("by")] + ([sh["moves"]["by"]] if "moves" in sh else []) if t == "valve" else []:
             if k not in C.quantities:
                 R.err(path + ("/by" if t == "valve" else "/limbs"), "unknown quantity %r" % (k,), "Name a quantity from motion.quantities: at 0 a limb is as written and a valve shut, at 1 it has its second shape and stands open.")
         if t == "body":
@@ -1532,6 +1532,8 @@ def _sample(d, ext, dist, fine):
         parts = [q for q in parts if q[3] not in gone] + [q for q in OL.moved(d, parts, 0.1 * max(ext[1] - ext[0], 2 * ext[2])) if q[3] in gone]
     if d.get("_free"):
         parts = parts + round_ends(d["parts"])
+    if BD.KNOWN:        # and the bodies where they swell beyond the shape they have at rest
+        parts = parts + BD.beyond(d, step_len)
     if fine and any(sh.get("radii") or sh.get("type") == "body" for p in d["parts"] for sh in p["shapes"]):
         parts = TI.outside(d, parts, 0.35 * step_len)
     if fine and d.get("_free"):         # hundreds of small pieces: one point for each small cell is enough
@@ -3217,6 +3219,42 @@ class Sight:
         return " and ".join("'%s'%s" % (n or p, " of part '%s'" % p if n else "") for n, p in most) + (" stands" if len(most) == 1 else " stand") + " before it" if most else ""
 
 
+STEADY = [None]       # while set (body.Steady), only places that stay on their part whatever the bodies do
+
+
+def lasting(d, pid, pts, cam, sight, cuts, want=8):
+    """of these points of a part those that stay on it as the bodies swell and shrink. None does: others, looked for among such places
+    alone. None there either: the same points"""
+    st, F = BD.Steady(d), OL.Frame(d)
+    fits = lambda a: len(a) > 3 or st.ok(pid, OL.spot(F, a), cam)
+    if not st.on or all(fits(a) for a in pts):
+        return pts
+    sure = lambda a: len(a) > 3 or st.ok(pid, OL.spot(F, a), cam, True)
+    good = [a for a in pts if sure(a)]
+    if len(good) >= min(3, want):
+        return good
+    STEADY[0] = lambda q: st.ok(pid, q, cam, True)
+    try:
+        good += [a for a in more_points(d, pid, cam, sight, cuts, want) if a not in good]
+    finally:
+        STEADY[0] = None
+    return [a for a in good if sure(a)] or [a for a in pts if fits(a)] or pts
+
+
+def lasting_labels(d, ext):
+    """before the page is laid out: labels that would point beside their part once the bodies swell get other points on it"""
+    if not BD.KNOWN or not BD.moods():
+        return
+    cam, sight, cuts = OL.Camera((ext[0] + ext[1]) / 2, OL.auto_distance(ext)), None, SO.cuts_of(d)
+    st, F = BD.Steady(d), OL.Frame(d)
+    for l in d.get("labels") or []:
+        pts = l.get("anchors") or [a for a in [visible_anchor(d, l.get("part"), cam)] if a]
+        if not pts or all(len(a) > 3 or st.ok(l["part"], OL.spot(F, a), cam) for a in pts):
+            continue
+        sight = sight or Sight(d, ext)
+        l["anchors"] = lasting(d, l["part"], pts, cam, sight, cuts)[:6]
+
+
 def more_points(d, pid, cam, sight, cuts, want=8):
     """further points of a part the reader sees, spread over it: a line that cannot reach the first one may go to these"""
     with MV.short(d, pid):
@@ -3272,7 +3310,7 @@ def _more_points(d, pid, cam, sight, cuts, want=8, side=False):
     cells = sorted(spread)
     cand = []
     for c in cells[:: max(1, len(cells) // 90)]:
-        hit = next((x for x in spread[c][::max(1, len(spread[c]) // 3)] if sight.sees(x[1][:3], pid, cam, cuts)), None)
+        hit = next((x for x in spread[c][::max(1, len(spread[c]) // 3)] if sight.sees(x[1][:3], pid, cam, cuts) and (STEADY[0] is None or STEADY[0](x[1]))), None)
         if hit:
             cand.append(hit)
     if not cand:        # a rod whose two ends are hidden may still show its side
@@ -3372,9 +3410,9 @@ def route_lines(R, d, ext, center, dist, off, slots, scene=None, free=()):
     titles = [names.get(l["part"], l["part"]) for l in labels]
     RO.MEMO.clear()
     sight, base = Sight(d, ext), OL.Camera(center, dist, off=off)
-    more, known, lost = {}, {}, []
+    more, known, lost, steady = {}, {}, [], BD.Steady(d)
     for pid in {l["part"] for l in labels} | {z for s in steps for z in s.get("zone") or []} | {b["part"] for b in d.get("boxes") or [] if b.get("part")}:
-        more[pid] = more_points(d, pid, base, sight, cuts0)
+        more[pid] = lasting(d, pid, more_points(d, pid, base, sight, cuts0), base, sight, cuts0)
         if mv and pid in mv.mv:         # and those that show when it stands at the other end
             here = dict(mv.v)
             MV.use(d, dict(here, **{q: 0.0 if here[pid] > 0.5 else 1.0 for q in mv.like(pid)}))
@@ -3404,6 +3442,12 @@ def route_lines(R, d, ext, center, dist, off, slots, scene=None, free=()):
             BL.spot(d, s)
             if s["lens"].get("_aim") is not None and aimed(R, d, s, steps.index(s), sight, base, cuts0):
                 continue
+            if s["lens"].get("spot") and s["lens"]["points"] and len(s["lens"]["spot"]) == 3 and s["lens"].get("line") != "spot":
+                Z_ = [z for z in s["lens"].get("zone") or s.get("zone") or [] if steady.on and steps.index(s) in (d.get("_lens_words") or {})]        # (a spot written by hand stays)
+                stay = [a for z in Z_ for a in more[z] if a in s["lens"]["points"] and steady.ok(z, OL.spot(F, a), base, True)]
+                if stay and not any(steady.ok(z, OL.spot(F, s["lens"]["spot"]), base) for z in Z_):        # (it would end beside its part once the body has shrunk)
+                    s["lens"]["spot"] = min(stay, key=lambda q: math.dist(OL.spot(F, s["lens"]["spot"]), OL.spot(F, q)))
+                    continue
             if s["lens"].get("spot") and s["lens"]["points"]:
                 q0 = base.project([OL.spot(F, s["lens"]["spot"])])[0]
                 if any(abs(q[0] - q0[0]) < 14 and abs(q[1] - q0[1]) < 14 for q in drawn if q):
@@ -3568,6 +3612,8 @@ def route_lines(R, d, ext, center, dist, off, slots, scene=None, free=()):
     MX.use(d, None)
     MV.use(d)
     d["routes"] = routes
+    for l in labels if steady.on else []:
+        steady.tag(l["part"], l["anchors"] + l["more"], base)
     every = [P for r in routes.values() for P in r["labels"] + [r["lens"]] if P]
     R.notes.append("lines routed in %d views: %d straight, %d with one bend, %d with two" % (len(routes), *[sum(len(P) == n for P in every) for n in (2, 3, 4)]))
     for t, w in unseen.items():
@@ -4202,7 +4248,7 @@ def idle_control(R, d):
     seen += [x for f in d.get("flows") or [] for x in (f.get("rate"), (f.get("heat") or {}).get("by"))] + [(p.get("move") or {}).get("by") for p in d["parts"]]
     for p in d["parts"]:
         for sh in p["shapes"]:
-            seen += [sh.get(k) for k in ("by", "bubbles", "warm")] + [(sh.get(k) or {}).get(j) for k, j in (("level", "by"), ("pieces", "chop"), ("swells", "by")) if isinstance(sh.get(k), dict)] + (sh["by"] if isinstance(sh.get("by"), list) else [])
+            seen += [sh.get(k) for k in ("by", "bubbles", "warm")] + [(sh.get(k) or {}).get(j) for k, j in (("level", "by"), ("pieces", "chop"), ("swells", "by"), ("wave", "by"), ("wave", "strength")) if isinstance(sh.get(k), dict)] + (sh["by"] if isinstance(sh.get("by"), list) else [])
     if not any(isinstance(x, str) and x in moved for x in seen):
         R.err("motion/drive", "the control '%s' changes nothing a reader can see in the drawing" % (mo.get("drive") or {}).get("name"),
               "Let something follow it (a flow's `rate`, a part's `move`, a level, a `swells`, a material's `by`), or take `drive` out: a thing that stands still needs no control and no `motion`.")
@@ -5118,6 +5164,8 @@ def _validate(d):
         size = max(ext_t[1] - ext_t[0], 2 * ext_t[2])
         BD.shows_through(R, out, SO.nodes_of(out, size / 60), size, SO.cuts_of(out))
     SO.flicker(R, out, ext_t)
+    if out.get("_free"):
+        FR.same_flat(R, out, max(ext_t[1] - ext_t[0], 2 * ext_t[2]))
     MV.attach(out, OL.Frame(out), max(ext_t[1] - ext_t[0], 2 * ext_t[2]))
     resolve(R, out, ext_t)
     MV.use(out)
@@ -5133,6 +5181,7 @@ def _validate(d):
     if n_detail:
         SO.check(Report(), out, ext_t)      # an added detail that the cut would leave hanging is left out
     MV.use(out, (MV.stands(out, None) or [None])[0])
+    lasting_labels(out, ext_t)
     given = {l["part"]: copy.deepcopy(l["anchors"]) for l in out["labels"] if l.get("anchors")}
     while True:
         n_ = len(R.errors)

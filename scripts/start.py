@@ -65,7 +65,7 @@ KINDS = {
     "still": ("a made or natural thing that is cut open and stands still, with walls, layers and hollows and no motor: a thermos, a light bulb, a battery, a volcano",
               ["A body that stands still"], ["3.", "5g."], ["shape:tube", "shape:sphere", "shape:coil", "swells", "drive", "q-state", "event"]),
     "organ": ("an organ that is round about one line, or beats in rooms: an eye, a heart, a bladder, an artery",
-              ["A body that stands still", "Tissue and limbs", "Bodies with rooms", "Likeness"], ["3.", "5h."], ["shape:body", "body-limb", "body-hollow", "body-inlay", "shape:units", "shape:valve", "valve-cords", "q-clock", "sheath", "drive", "likeness", "proportion"]),
+              ["A body that stands still", "Tissue and limbs", "Bodies with rooms", "Likeness"], ["3.", "5h."], ["shape:body", "body-wave", "body-limb", "body-hollow", "body-inlay", "shape:units", "shape:valve", "valve-cords", "q-clock", "sheath", "drive", "likeness", "proportion"]),
     "solid-organ": ("an organ with an outline of its own, cut flat through its middle: a kidney, a lung, a liver, a brain, a stomach, an ear, a tooth, a bone, the skin", [], [], []),
     "joint": ("two or more bones that turn on one another, with all that holds and moves them: a knee, a hip, an elbow, a finger, a jaw, a spine", [], [], []),
     "free": ("any other physical thing, put together from plain solids placed by x, y and z: a camera, a lock, a stapler, a loudspeaker, a sewing machine, a piano's hammer", [], [], []),
@@ -491,7 +491,7 @@ def table(key, shared=(), crank=True, kind=None, uses=()):
     keys that hardly any page needs too"""
     title, rows, _ = rows_of(key, crank)
     if kind in FLESH:
-        spare_ = TURNED.get(key, set())
+        spare_ = TURNED.get(key, set()) | ({"wave", "fibres"} if kind == "joint" and key in ("shape:body", "body-inlay") else set())      # (a gut has them, no joint)
         rows = [("cut", "name of one of cut.boxes", r[2], r[3].replace("cut open by this layer", "cut open by that box")) if r[0] == "clip" and key != "shape:vessels" else r for r in rows if r[0] == "clip" or r[0] not in spare_]
         rows = [(r[0], r[1], r[2], r[3].replace("deep points out from the axis; this turns", "deep runs toward the reader; this turns").replace("; only with a control (`motion.drive`)", "")) for r in rows if not (r[0] == "cut" and key == "shape:folds") and not (r[0] == "clip")]
     if kind in XYZ:          # there a place is always x, y and z
@@ -596,7 +596,7 @@ SELDOM[0].update({"ring", "bevel"})
 WORD_TABLES = ["box", "box-wide", "frame-strip", "frame-row", "source", "book-scene", "book-note", "solid", "fact"]
 
 
-FLESH_TABLES = ["top", "meta", "cut", "cut-box", "motion", "position", "gauge", "drive", "q-clock", "q-table", "part", "move-free", "shape:body", "body-limb", "body-hollow", "body-inlay", "shape:units", "shape:vessels", "shape:folds", "shape:tube", "sheath", "flow-path", "label", "name", "step", "step-flow", "mark-push", "lens-look", "lens-top", "likeness"]
+FLESH_TABLES = ["top", "meta", "cut", "cut-box", "motion", "position", "gauge", "drive", "q-clock", "q-table", "part", "move-free", "shape:body", "body-wave", "body-limb", "body-hollow", "body-inlay", "shape:units", "shape:vessels", "shape:folds", "shape:tube", "sheath", "flow-path", "label", "name", "step", "step-flow", "mark-push", "lens-look", "lens-top", "likeness"]
 # the same in fewer words, for the guide of an organ or a joint: what is said there of machines, or was said above
 SHORTER = {
     "where the reader stands. Choose the side on which a cut corner lies open; front looks nearly straight at it; 50 is that far round to the right, below 0 to the left": "where the reader stands: the side on which a cut corner lies open; front is nearly straight at it, 50 that far round to the right, below 0 to the left",
@@ -668,7 +668,7 @@ For %s.
 **`%s` is for later**: texts, side boxes, facts and their pictures. Open it when the drawing stands. Leave `reference/`, `examples/` and the code closed until a build message names a section. Delete both guides when the page is done.
 """ % (kind, KINDS[kind][0], subject, "joint of two bones" if kind == "joint" else "organ", subject, name.with_suffix(".html").name, name.with_suffix(".html").name, "%d", name.stem + "-words.md")
     limits = "## Limits\n\nTitle 6 words on one line; intro four lines, about 28 words; 4 to 6 steps, step name 1 or 2 words, step caption one sentence of about 85 letters; labels 7, each 16 words with its name; names 8, each 3 words; close-up caption 6 words; parts 32; a body has up to 24 limbs."
-    tabs = [k for k in FLESH_TABLES if not (kind == "solid-organ" and k in ("move-free", "position", "gauge"))]
+    tabs = [k for k in FLESH_TABLES if k not in (("move-free", "position", "gauge") if kind == "solid-organ" else ("body-wave",))]
     text = "\n\n".join([top, F, roles, limits, "## Field tables\n\nEach line: the key, its type or range, required or its default, what it does. A solid (a pin, a plate, a screw) may stand among the tissue: `py scripts/start.py --table solid`."] + [table(k, (), False, kind) for k in tabs])
     for long, short in SHORTER.items():
         text = text.replace(long, short)

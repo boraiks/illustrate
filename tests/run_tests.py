@@ -1979,6 +1979,112 @@ def four(d):
     return d
 
 
+def swell_tests():
+    """bodies that swell and squeeze: the lines of their labels, a squeeze that travels, the way fibres run, the face of a cut that hides what
+    lies behind it; and how still a drawing stands as it is turned"""
+    import body as BD
+    import build
+    import flicker
+    import outline as OL
+    import tempfile
+    failed = 0
+
+    def say(ok, text, why=""):
+        nonlocal failed
+        failed += not ok
+        print(("PASS" if ok else "FAIL") + "  swell: " + text + ("" if ok else ": %s" % (why,)))
+    d = json.loads((HERE / "fixtures" / "stomach.json").read_text(encoding="utf-8"))
+    shape = lambda d, name: next(s for p in d["parts"] for s in p["shapes"] if s.get("name") == name)
+
+    # the squeeze that travels
+    R, out = validate.validate(copy.deepcopy(d))
+    say(out and not R.warnings, "a stomach with three layers of muscle, a cut face that hides, and a squeeze that runs along it builds without a word", R.errors + R.warnings)
+    if not out:
+        return failed
+    S, w = BD.swollen(out, "stomach-wall", {"roll": 0.6})
+    c = w.C[min(range(65), key=lambda i: abs(w.D[i] - 0.6 * w.long))]
+    i = w.C.index(c)
+    t = tuple(w.C[i + 1][k] - w.C[i - 1][k] for k in range(3))
+    n = math.hypot(t[0], t[1])
+    at = lambda r: (c[0] - t[1] / n * r, c[1] + t[0] / n * r, c[2])
+    far = lambda p: math.dist(p, c)
+    most = w.most[0] + (w.most[1] - w.most[0]) * 0.6
+    room = w.foot(at(1.0))[3]
+    say(abs(far(w.go(at(room))) / room - (1 - most)) < 0.03 and 0 < 2.6 - far(w.go(at(2.6))) < 0.45 * room * most, "where the ring is, the hollow is as much narrower as asked, and the outside goes in less", (far(w.go(at(room))), room, far(w.go(at(2.6)))))
+    say(all(math.dist(w.go(w.go(at(r)), True), at(r)) < 0.02 for r in (0.3, 0.9, 1.6, 2.4)), "a place that the ring has moved is found again")
+    ends = []
+    for v in (0.0, 1.0):
+        w.v = v
+        ends.append(max(math.dist(w.go(at(r)), at(r)) for r in (0.5, 1.5)))
+    say(ends == [0.0, 0.0], "at either end of its way it is not there", ends)
+
+    # the lines of the labels: full, empty, squeezed
+    steady, cam = BD.Steady(out), OL.Camera(out["view"]["center"], out["view"]["distance"], off=tuple(out["view"].get("offset") or (0, 0)))
+    OL.set_orientation(out)
+    F = OL.Frame(out)
+    loose = [(l["part"], a) for l in out["labels"] for a in l["anchors"] + l["more"] if len(a) == 3 and l["part"] in steady.whole and not steady.ok(l["part"], OL.spot(F, a), cam)]
+    say(not loose, "every point that a label's line may end at lies on its part full and empty", loose[:4])
+    old = copy.deepcopy(d)
+    next(l for l in old["labels"] if l["part"] == "meal")["anchors"] = [[4.0, 0.0, 0]]
+    R, o2 = validate.validate(old)
+    A = next(l for l in o2["labels"] if l["part"] == "meal")["anchors"]
+    say(o2 and [5.525, 0.0, 90.0] not in A and all(steady.ok("meal", OL.spot(F, a), cam) for a in A), "one written for the full stomach alone is given up for others", A)
+    N = next(n for n in out["names"] if n["name"] == "Blood vessels")["to"][0]
+    say(any(len(a) == 4 and a[3] == "on stomach-wall" for a in N), "a vessel on the outer rim, which moves away whole, takes the end of its line along", N)
+
+    # what is written wrongly
+    def wrong(change, words):
+        q = copy.deepcopy(d)
+        change(q)
+        R = validate.validate(q)[0]
+        return [e for e in R.errors if words in e]
+    cases = [("fibres of no way", lambda q: shape(q, "stomach-wall").update(fibres="up"), "fibres is"), ("fibres and a pattern", lambda q: shape(q, "stomach-wall").update(pattern="dots"), "another way"),
+             ("a face that hides on a whole body", lambda q: shape(q, "mash").pop("cut") and shape(q, "mash").update(opaque=True), "opaque is true, on a body that is cut open"),
+             ("a wave of a body that has none", lambda q: shape(q, "mash").update(wave="duodenum-pipe"), "no other body of that name has a `wave`"), ("a squeeze too tight", lambda q: shape(q, "stomach-wall")["wave"].update(squeeze=1.2), "0.05 to 0.95"),
+             ("a wave beside the hollow", lambda q: shape(q, "stomach-wall")["wave"].update(path=[[9, 9, 0], [12, 9, 0], [14, 7, 0]]), "beside its hollow"), ("a wave that follows nothing", lambda q: shape(q, "stomach-wall")["wave"].update(by="nothing"), "nothing")]
+    lost = [n for n, f, words in cases if not wrong(f, words)]
+    say(not lost, "%d wrong ways to write them are named" % len(cases), lost)
+
+    # the page runs, and stands still as it is turned: two surfaces in one place never show by turns
+    with tempfile.TemporaryDirectory() as t:
+        pages = [(n, pathlib.Path(t) / (n + ".html"), most) for n, most in (("electric-drill", 0.06), ("petrol-engine", 0.03))]
+        for n, p, _ in pages:
+            R, o = validate.validate(json.loads((ROOT / "examples" / (n + ".json")).read_text(encoding="utf-8")))
+            p.write_text(build.assemble(o), encoding="utf-8")
+        p = pathlib.Path(t) / "stomach.html"
+        p.write_text(build.assemble(out), encoding="utf-8")
+        import look
+        stop = look.stops(p)
+        say(not stop, "its page runs%s" % (" (no browser here: not opened)" if stop is None else ""), stop)
+        p.write_text(build.assemble(out).replace("n = vec3(0.04, 0.0, 1.0);", "n = vec3(nothing, 0.0, 1.0);", 1), encoding="utf-8")
+        bad = look.stops(p)
+        say(stop is None or bad and "A shader of the page does not compile" in bad and "nothing" in bad, "a shader that does not compile, and leaves its pieces out without a word, is noticed", bad)
+        for n, p, most in pages:
+            V = flicker.views(p)
+            say(V is None or flicker.mean(V) < most, "%s hardly flickers as it is turned%s" % (n, " (no browser answered: not measured)" if V is None else ""), V and "%.3f, and %.3f is the most" % (flicker.mean(V), most))
+        # what a squeeze runs along keeps a whole face at every stage of its way, and what lies loose in it goes with the wall
+        p = pathlib.Path(t) / "stomach.html"
+        p.write_text(build.assemble(out), encoding="utf-8")
+        V = flicker.ask(p, "SQUEEZE", json.dumps([{"by": "roll", "with": dict(busy=1, **q), "wall": "stomach-wall", "loose": "mash"} for q in ({}, {"empty": 0.9, "full": 0.1})] + [{"by": "slide", "with": {"eaten": 1}, "wall": "gullet-pipe"}]))
+        none = " (no browser answered: not looked at)" if V is None else ""
+        food, walls = [s for r in (V or [])[:2] for s in r], [s for r in V or [] for s in r]
+        bad = [s for s in food if s["hidden"] > 0.04 or s["pieces"] != 1]
+        say(not bad, "the food that a squeeze pinches is one piece, and nothing shows through it%s" % none, bad)
+        bad = [s for s in food if 0.15 < s["v"] < 0.92 and s["apart"] is not None and s["apart"] > 0.15]
+        say(not bad, "the food grows narrow where the wall does%s" % none, bad)
+        bad = [s for s in walls if max(s["wall"][0], s.get("food", [0])[0]) > 0.001 or s["wall"][1] > 0.01]
+        say(not bad, "a cut face stays in the plane of the cut, and no part of it folds over%s" % none, bad)
+    # the build says where one flat side hides another
+    import free as FR
+    a = {"type": "solid", "form": "box", "material": "steel", "name": "one", "pieces": [{"k": "box", "h": [2, 2, 1]}], "places": [[1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0]]}
+    b = dict(a, material="brass", name="two", pieces=[{"k": "box", "h": [1, 1, 1]}])
+    for deep, many in ((1, 1), (1.1, 0)):
+        R = validate.Report()
+        FR.same_flat(R, {"parts": [{"id": "p", "shapes": [a, dict(b, pieces=[{"k": "box", "h": [1, 1, deep]}])]}]}, 10)
+        say(len(R.warnings) == many, "two flat sides in one plane, one over the other, are %s" % ("told" if many else "no matter when one stands out"), R.warnings)
+    return failed
+
+
 def main():
     from concurrent.futures import ProcessPoolExecutor
     failed, seen, t0 = 0, {}, time.time()
@@ -1989,7 +2095,7 @@ def main():
         n = sum(x.startswith("=") for x in names) + 40
         lines, bare = [ex.submit(one, x) for x in names[:n]], [ex.submit(build_one, (x, {"names": None})) for x in NAMED]
         ready = dict([(x[1:] + "{}", r.result()[3]) for x, r in zip(names, lines) if x.startswith("=")] + [r.result() for r in bare])
-        longer = [ex.submit(aside, (t, ready)) for t in ("language_tests", "outside_tests", "trunk_tests", "word_tests", "link_tests", "rod_tests", "face_tests", "height_tests", "starter_tests", "quote_tests", "firm_tests", "name_tests", "lens_gate_tests", "window_tests", "line_tests", "through_tests", "runtime_checks", "mech_tests", "driver_tests", "turning_tests", "change_tests", "follow_tests", "steam_tests", "closeup_tests", "surround_tests", "hidden_tests", "system_tests", "still_tests", "tissue_tests", "body_tests", "free_tests", "flesh_tests", "forms_tests", "face_and_draft_tests", "position_tests", "level_tests", "cut_tests", "arrow_tests", "cause_tests", "measure_tests", "place_tests", "chain_tests", "rolling_tests", "source_tests", "seen_tests")]
+        longer = [ex.submit(aside, (t, ready)) for t in ("language_tests", "outside_tests", "trunk_tests", "word_tests", "link_tests", "rod_tests", "face_tests", "height_tests", "starter_tests", "quote_tests", "firm_tests", "name_tests", "lens_gate_tests", "window_tests", "line_tests", "through_tests", "runtime_checks", "mech_tests", "driver_tests", "turning_tests", "change_tests", "follow_tests", "steam_tests", "closeup_tests", "surround_tests", "hidden_tests", "system_tests", "still_tests", "tissue_tests", "body_tests", "free_tests", "flesh_tests", "forms_tests", "face_and_draft_tests", "position_tests", "level_tests", "cut_tests", "arrow_tests", "cause_tests", "measure_tests", "place_tests", "chain_tests", "rolling_tests", "source_tests", "swell_tests", "seen_tests")]
         lines += [ex.submit(one, x) for x in names[n:]]
         for line, bad, sets, _ in (r.result() for r in lines):
             print(line, flush=True)

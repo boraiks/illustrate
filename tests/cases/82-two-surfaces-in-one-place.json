@@ -1,7 +1,7 @@
 {
  "base": "../tests/fixtures/round-pump",
  "about": "two walls whose surfaces lie in one place",
- "warn": "so the two flicker there",
+ "warn": "only one of the two is seen there",
  "patch": [
   {
    "set": "parts/1/shapes/0/profile/0/0",

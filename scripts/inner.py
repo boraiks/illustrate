@@ -8,7 +8,7 @@ import random
 import body as BD
 import soft as SF
 
-INLAY = {"name", "part", "material", "limbs", "inset", "pattern"}
+INLAY = {"name", "part", "material", "limbs", "inset", "pattern", "fibres"}
 PATTERNS = {"fibres": "fibre", "lines": "strands", "lobes": "lobes", "sponge": "sponge", "cords": "bundles", "dots": "dots", "plain": None}
 UNITS = {"type", "name", "in", "kind", "count", "size", "at", "from", "into", "width", "seed", "material", "clip", "slant", "long"}
 MUST = {"type", "name", "in", "kind", "material"}
@@ -139,6 +139,7 @@ def inlay_ok(R, path, h, limb_ok, by):
     if "pattern" in h and h["pattern"] not in PATTERNS:
         R.err(path + "/pattern", "pattern is one of %s" % ", ".join(PATTERNS), "What its cut face looks like; without it the tissue's own grain. `lines` run along each limb and meet where it is thin.")
         return False
+    BD.fibres_ok(R, path, h)
     L = h.get("limbs", [])
     if not isinstance(L, list) or len(L) > 24 or "limbs" in h and not L:
         R.err(path + "/limbs", "an inlay has 1 to 24 limbs", "One for each piece: eight pyramids are eight limbs of one inlay.")
