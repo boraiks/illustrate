@@ -10,6 +10,10 @@
 <p align="center"><a href="https://boraiks.github.io/illustrate/">boraiks.github.io/illustrate</a></p>
 
 <p align="center">
+  <a href="https://tympanus.net/codrops/discover/illustrate/"><img src="https://img.shields.io/badge/featured%20on-Codrops%20Discover-111111" alt="Featured on Codrops Discover"></a>
+</p>
+
+<p align="center">
   <img src="https://boraiks.github.io/illustrate/docs/media/tour.gif" alt="A tour of two pages: the petrol engine plays its steps, is cut open, has two parts picked and is turned once round; then the human heart plays one beat and opens its list of sources">
 </p>
 
