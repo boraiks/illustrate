@@ -2705,7 +2705,11 @@ def check_words(R, d):
         name = MX.heads(meta["title"])          # ("How a vacuum cleaner works" names a vacuum cleaner)
         key = name.split()[-1].rstrip("s") if name else ""
         first = re.split(r"(?<=[.!?])\s", meta["intro"])[0].lower()
-        if key and key not in first:
+        told = MX.tells(meta["title"])
+        if told is not None:        # ("How We Hear" names nothing, "How a Toaster Browns Bread" says more than a name)
+            if told and not any(w.rstrip("s") in first for w in told):
+                R.warn("meta/intro", "the intro's first sentence speaks of nothing that the title '%s' names" % meta["title"], "Start with what the thing is.")
+        elif key and key not in first:
             one = name if name.endswith("s") else "%s %s" % ("an" if name[0] in "aeiou" else "a", name)
             R.warn("meta/intro", "the intro's first sentence does not say what %s is; the machine's name is taken from the title '%s'" % (one, meta["title"]), "Start with what the thing is: '%s is ...'." % (one[0].upper() + one[1:]))
 

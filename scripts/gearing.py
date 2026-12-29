@@ -1360,8 +1360,9 @@ def pierced(R, d, S_, size_, label):
 
 
 # ---------------- said to move, and still ----------------
-VERB = r"(?:turn|spin|rotate|swing|creep|fall|rise|slide|rock|move|drop|sink|roll|climb|jump|tick|wobble|tip|nod|bob)s?"
-THING = r"(?!\s+(?:the|a|an|its|their|both|each|every|two|three|all|other|this|that|them|it|on or|off|into|electric|heat|power|energy)\b)"
+INTO = r"(?!turns?\s+(?!(?:round|around|over|up|down|back|left|right|clockwise|anticlockwise|fast|with|\w+ly)\b)(?:(?!\b(?:and|that|which|then|to)\b)[\w' -])*?\binto\b)"       # ("turns ripples into signals" is a change, no motion)
+VERB = INTO + r"(?:turn|spin|rotate|swing|creep|fall|rise|slide|rock|move|drop|sink|roll|climb|jump|tick|wobble|tip|nod|bob)s?"
+THING = r"(?!\s+(?:the|a|an|its|their|both|each|every|two|three|all|other|this|that|them|it|on or|off|into|electric|heat|power|energy|sound|light|air|water|steam|oil|fuel|food|blood|signals|waves|ripples)\b)"
 
 
 def said(R, d):

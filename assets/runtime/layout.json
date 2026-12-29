@@ -281,7 +281,7 @@
     "area": [40, 1240, 44, 600]
   },
   "names": {
-    "note": "Small labels, bare names (scripts/names.py, player-2.js). size, line: type and line height; gap: from the text to its line; clear: how far from the drawing one is placed; area: x0, x1, y0, y1 in which they are placed; reach: the longest line; keep: places weighed for each; beam: sets of places weighed together.",
+    "note": "Small labels, bare names (scripts/names.py, player-2.js). size, line: type and line height; gap: from the text to its line; clear: how far from the drawing one is placed; area: x0, x1, y0, y1 in which they are placed; reach: the longest line; keep: places weighed for each; beam: sets of places weighed together; small: how large a small piece is at most, and how near its neighbours stand, when their names may stand closer together; mates: how close (else 16).",
     "size": 12,
     "line": 15,
     "gap": 5,
@@ -289,7 +289,9 @@
     "area": [290, 1030, 28, 606],
     "reach": 215,
     "keep": 60,
-    "beam": 240
+    "beam": 240,
+    "small": 90,
+    "mates": 7
   },
   "wide": {
     "note": "When the second box is a strip or a row it is wide: it runs along the bottom right, beside the steps, and the steps, their caption and the play controls move into the space left of it. box: x, y, width; bottom: how far down it may run; center, room: the steps' own space; thumb, thumbGap: the narrower thumbnails for more than five steps; caption, line: the caption's place (two lines) and its line height; transport: the play controls; gap: between frames, by their number.",

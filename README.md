@@ -16,7 +16,7 @@
 <p align="center">
   <img src="https://img.shields.io/badge/Claude%20Code-tested-2e7d32" alt="Claude Code: tested">
   <img src="https://img.shields.io/badge/Antigravity-tested-2e7d32" alt="Antigravity: tested">
-  <img src="https://img.shields.io/badge/Codex-not%20tried%20yet-8a8a8a" alt="Codex: not tried yet">
+  <img src="https://img.shields.io/badge/Codex-tried%20once-b26a00" alt="Codex: tried once">
 </p>
 
 <p align="center">
@@ -95,7 +95,7 @@ npx skills add boraiks/illustrate
 
 Where a skill is uploaded as a ZIP, or may hold only so many files, take the ZIP from GitHub (Code, then Download ZIP): it leaves out the tests and holds about 110 files in 1.3 MB.
 
-It needs Python 3 and no packages, and Chrome or Edge for the agent to look at its own page. It is tested with Claude models in Claude Code, and once in the Antigravity CLI with a Gemini model, which made a finished page of a bicycle pump from one sentence. For Codex it follows the documented skill format, but it has not been tried there yet.
+It needs Python 3 and no packages, and Chrome or Edge for the agent to look at its own page. It is tested with Claude models in Claude Code, and once in the Antigravity CLI with a Gemini model, which made a finished page of a bicycle pump from one sentence. In the Codex CLI it was tried once too: the model found the skill from a plain sentence and built a valid page of a stapler, plainer than the examples, but its sandbox could not open the browser, so it never looked at its own page. The build no longer stops there; that mend has not been tried in Codex itself yet.
 
 Then ask, for example:
 
@@ -103,11 +103,11 @@ Then ask, for example:
 illustrate a water pump
 ```
 
-To start it by name, type `/illustrate a water pump` in Claude Code and Antigravity, or `$illustrate a water pump` in Codex (in the ChatGPT desktop app, `@` picks a skill). The Codex CLI may show its model only the names of skills, so there the name is the surest way.
+To start it by name, type `/illustrate a water pump` in Claude Code and Antigravity, or `$illustrate a water pump` in Codex (in the ChatGPT desktop app, `@` picks a skill).
 
 What you may need to allow:
 
-- **Codex** runs commands without network access by default, and may start read-only in a folder that is not under version control. Choose a mode that may write to the folder (`/permissions` in the CLI), and approve `quotes.py` (it reads web pages) and `look.py` (it opens Chrome or Edge without a window) when it asks to run them outside the sandbox.
+- **Codex** runs commands without network access by default, and may start read-only in a folder that is not under version control. Choose a mode that may write to the folder (`/permissions` in the CLI), and approve `quotes.py` (it reads web pages) and `look.py` (it opens Chrome or Edge without a window) when it asks to run them outside the sandbox. On Windows the browser cannot start inside the sandbox at all: `build.py` then says so in one line and still builds, and the page is only looked at if `look.py` is approved.
 - **Antigravity**: its sandbox has no network access and cannot open the browser, so `quotes.py` and `look.py` have to run outside it. In Auto mode, the default, the agent did that by itself without asking; a stricter mode asks first, and a run without a window in such a mode stops at the first script. On Windows `py` and `python` may not be found inside the sandbox; the agent then needs the full path of `python.exe`. The skill is also found in the project, at `.agents/skills/illustrate`.
 
 ## How to ask
@@ -156,7 +156,7 @@ It draws things, not ideas, and no whole people or animals. A page takes a capab
 - A site that collects finished pages, like a small encyclopedia of how things work.
 - Larger pages that hold more information about a subject.
 - Abstract ideas explained through something concrete you can see working.
-- Trying the skill in Codex, and on harder subjects in Antigravity.
+- A full run in Codex with the page looked at, and harder subjects in Codex and Antigravity.
 - Spoken narration for the steps.
 
 ## Contributing

@@ -384,26 +384,28 @@ def place(V, R, d, center, dist, off, scene, states, sight):
     X0, X1, Y0, Y1 = SPEC["area"]
     away = lambda r, q: math.hypot(max(r[0] - q[0], 0, q[0] - r[2]), max(r[1] - q[1], 0, q[1] - r[3]))
 
-    def places(j, E):
-        """the places near its part that name j could take on the opening page, best first: [(cost, box, lines of text, lines)]"""
-        spots, reach, found = [e["p"] for g in E for e in g], SPEC["reach"], []
+    def places(j, E, close=False):
+        """the places near its part that name j could take on the opening page, best first: [(cost, box, lines of text, lines)].
+        close: more of them, side by side, and a little further off"""
+        spots, reach, found = [e["p"] for g in E for e in g], SPEC["reach"] * (1.25 if close else 1), []
+        dx, dy, most, keep = (4, 3, 6, 3 * SPEC["keep"]) if close else (6, 4, 2, SPEC["keep"])
         for lines, w, h in layouts(V, names[j].get("name") or title[names[j]["part"]]):
-            y = max(Y0, 4 * math.floor((min(p[1] for p in spots) - reach - h) / 4))
+            y = max(Y0, dy * math.floor((min(p[1] for p in spots) - reach - h) / dy))
             while y <= min(Y1 - h, max(p[1] for p in spots) + reach):
-                x = max(X0, 6 * math.floor((min(p[0] for p in spots) - reach - w) / 6))
+                x = max(X0, dx * math.floor((min(p[0] for p in spots) - reach - w) / dx))
                 while x <= min(X1 - w, max(p[0] for p in spots) + reach):
                     r = [x, y, x + w, y + h]
                     if taken.free(r, 16) and hero.free(r, M):
                         far = max(min(away(r, e["p"]) for e in g) for g in E)
                         if far <= reach:
                             found.append((far + 6 * (len(lines) - 1), r, lines))
-                    x += 6
-                y += 4
+                    x += dx
+                y += dy
         found.sort(key=lambda q: q[0])
         kept, cells = [], {}
         for _, r, lines in found:
             cell = (int(r[0] // 36), int(r[1] // 24))
-            if cells.get(cell, 0) >= 2 or len(kept) >= SPEC["keep"]:
+            if cells.get(cell, 0) >= most or len(kept) >= keep:
                 continue
             if any(RO.hits(a, b, r, RO.M) for P in open_lines for a, b in zip(P, P[1:])):
                 continue
@@ -418,20 +420,23 @@ def place(V, R, d, center, dist, off, scene, states, sight):
             cells[cell] = cells.get(cell, 0) + 1
             kept.append((cost, r, lines, got[0]))
         return kept
-    options = []
-    for j in range(len(names)):
-        kept = []
-        for k, g in enumerate([goal[j]] + others[j]):       # a fork may go to other neighbours of its row
+
+    def offered(j, close=False):
+        kept, first = [], goal[j]
+        for k, g in enumerate([first] + others[j]):       # a fork may go to other neighbours of its row
             goal[j] = g
-            kept += [(c + 3 * k, r, lines, P, g) for c, r, lines, P in places(j, ends(j, op, "open"))]
-        options.append(sorted(kept, key=lambda q: q[0])[:SPEC["keep"]])
-    beside = {}
+            kept += [(c + 3 * k, r, lines, P, g) for c, r, lines, P in places(j, ends(j, op, "open"), close)]
+        if close:
+            goal[j] = first
+        return sorted(kept, key=lambda q: q[0])[:SPEC["keep"] * (3 if close else 1)]
+    options = [offered(j) for j in range(len(names))]
+    beside, tight = {}, set()
 
     def together(j, a, k, b):
         """may name j stand at its place a while name k stands at its place b?"""
         if (j, a, k, b) not in beside:
             r, P, q, S = options[j][a][1], options[j][a][3], options[k][b][1], options[k][b][3]
-            beside[(j, a, k, b)] = V.gap(r, q) >= 16 and not any(RO.hits(u, v, q, RO.M) for p in P for u, v in zip(p, p[1:])) and not any(RO.hits(u, v, r, RO.M) for p in S for u, v in zip(p, p[1:])) \
+            beside[(j, a, k, b)] = V.gap(r, q) >= (SPEC["mates"] if j in tight and k in tight else 16) and not any(RO.hits(u, v, q, RO.M) for p in P for u, v in zip(p, p[1:])) and not any(RO.hits(u, v, r, RO.M) for p in S for u, v in zip(p, p[1:])) \
                 and all(RO.line_gap(p, s) >= RO.LINE["apart"] for p in P for s in S)
         return beside[(j, a, k, b)]
     n = len(names)
@@ -447,6 +452,20 @@ def place(V, R, d, center, dist, off, scene, states, sight):
             beam = nxt[:SPEC["beam"]]
         return [None if a is None else options[j][a] for j, a in enumerate(beam[0][1])]
     best = choose()
+    # small pieces side by side (the bones in an ear) want their names in one spot of free paper: these may stand closer together
+    spot = [[e["p"] for g in E for e in g] for E in (ends(j, op, "open") for j in range(n))]
+    small = [bool(q) and max(max(p[i] for p in q) - min(p[i] for p in q) for i in (0, 1)) <= SPEC["small"] for q in spot]
+    mates = lambda j: [k for k in range(n) if k != j and small[j] and small[k] and min(math.dist(p, q) for p in spot[j] for q in spot[k]) <= SPEC["small"]]
+    for j in range(n):
+        if not best[j] and mates(j):
+            tight |= {j, *mates(j)}
+    if tight:
+        kept, options = (options, best), [offered(j, True) if j in tight else L for j, L in enumerate(options)]
+        beside.clear()
+        best = choose()
+        if sum(map(bool, best)) <= sum(map(bool, kept[1])):      # nothing gained: as they stood
+            (options, best), tight = kept, set()
+            beside.clear()
     if d.get("_mech"):          # a place whose line is crossed as the crank turns is no place: then only those that stay clear all the way round
         seen_, turns_ = {}, V.round_of(d["_mech"], None)
 
@@ -522,4 +541,4 @@ def place(V, R, d, center, dist, off, scene, states, sight):
     left = [names[j].get("name") or title[names[j]["part"]] for j in range(n) if not best[j]]
     st_ = [count["s%d" % i] for i in range(len(steps))]
     R.notes.append("small labels: %d of %d placed%s%s" % (len(out), n, "; in the steps %s" % (str(st_[0]) if len(set(st_)) == 1 else ", ".join(map(str, st_))) if out else "",
-                                                         " (no free place near its part for: %s)" % ", ".join(left) if left else ""))
+                                                         " (no free place near its part for: %s. More room: put it first in `names`, give it an `anchors` point nearer the free paper, take out another name or shorten a label beside it; or say the name inside the label of its part)" % ", ".join(left) if left else ""))

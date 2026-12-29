@@ -2,7 +2,7 @@
 one picture; or one view alone, larger. What the page's own check finds is printed as well.
 
     py scripts/look.py subject.html                 writes subject-look.png beside it      (python elsewhere)
-    py scripts/look.py subject.html --step 3        that step alone, at full size: subject-step3.png
+    py scripts/look.py subject.html --step 3        that step alone, at full size: subject-step3.png (--step all: every step, side by side)
     py scripts/look.py subject.html --play 0.34     the opening page at that moment of the clock `play` (with --step: that step)
     py scripts/look.py subject.html --position Half  with the page's own slider at that stop, or at a place from 0 to 1
     py scripts/look.py subject.html --lever 0        with the page's control at that place, from 0 to 1 (with --step: that step)
@@ -19,9 +19,10 @@ background or with a longer limit. A view that has not drawn is taken again, and
 --moments is for motion. A numbered dot rides on each thing that turns or moves, with the way it has come behind it, and what the dot
 does is printed in words as well ("its near side goes down"): hold it against the red arrows, the labels and the real thing.
 
-It asks an installed Chrome or Edge (or Chromium) for the picture; nothing is installed and nothing is left behind. Without such a
-browser it says so and does nothing: open the page yourself, or go by what the build says. Standard library only.
+It asks an installed Chrome or Edge (or Chromium) for the picture; nothing is installed and nothing is left behind. Where there is no such
+browser, or it cannot start (many sandboxes forbid it: run this command outside), it says so and fails. Standard library only.
 """
+import contextlib
 import html
 import json
 import os
@@ -31,6 +32,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 
 sys.dont_write_bytecode = True
 import language as LA  # noqa: E402
@@ -45,6 +47,69 @@ PLACES = [r"%ProgramFiles%\Google\Chrome\Application\chrome.exe", r"%ProgramFile
 def browser():
     """an installed browser that can take a picture by itself, or None"""
     return next((p for p in [shutil.which(n) for n in NAMES] + [os.path.expandvars(p) for p in PLACES] if p and os.path.isfile(p)), None)
+
+
+@contextlib.contextmanager
+def folder(page):
+    """an empty folder for as long as it is needed: among the computer's temporary files, or beside the page where that cannot be written.
+    On Windows it is made with the rights of the folder it lies in: one that only its owner may open is shut to a sandbox's own processes"""
+    made, bad = None, None
+    for home in (tempfile.gettempdir, lambda: pathlib.Path(page).resolve().parent):
+        try:
+            at = pathlib.Path(home()) / (".illustrate-look-" + os.urandom(6).hex())
+            os.mkdir(at, 0o777 if os.name == "nt" else 0o700)
+            made = at
+            (at / "try").write_text("", encoding="utf-8")
+            (at / "try").unlink()
+            break
+        except OSError as e:
+            bad = e
+            if made:
+                shutil.rmtree(made, ignore_errors=True)
+            made = None
+    if not made:
+        raise NotOpened("no folder for the browser's files could be made; the likely cause is a sandbox (%s)" % bad)
+    try:
+        yield str(made)
+    finally:
+        for _ in range(20):      # (a browser that has just ended may hold its files for a moment)
+            shutil.rmtree(made, ignore_errors=True)
+            if not made.exists():
+                break
+            time.sleep(0.25)
+
+
+class NotOpened(Exception):
+    """no browser has opened the page: why, in a few words"""
+
+
+NONE_HERE = "no Chrome or Edge was found on this computer"
+SHUT_OUT = "the browser could not start; the likely cause is a sandbox that forbids starting one"
+
+
+def remedy(why, page):
+    """what to do about it"""
+    if why == NONE_HERE:
+        return "Open %s in any browser and step through it, or go by what the build says" % page
+    if "sandbox" not in why:
+        return "Run `py scripts/look.py %s`, or open the page in a browser yourself" % page
+    return "Run `py scripts/look.py %s` outside the sandbox (ask for that command to be approved), or open the page in a browser yourself" % page
+
+
+def answer(line, at, seconds):
+    """what the browser prints; None when it took longer than that. One that ends without a word has not started"""
+    with open(pathlib.Path(at) / "said.txt", "wb") as said:
+        try:
+            got = subprocess.run(line, stdout=subprocess.PIPE, stderr=said, stdin=subprocess.DEVNULL, timeout=seconds).stdout.decode("utf-8", "replace")
+        except subprocess.TimeoutExpired:
+            return None
+        except OSError as e:
+            raise NotOpened("%s (%s)" % (SHUT_OUT, e.strerror or e))
+    if "<" not in got:
+        words = [w for w in (pathlib.Path(at) / "said.txt").read_text(encoding="utf-8", errors="replace").splitlines() if w.strip()]
+        last = next((w for w in words if "FATAL" in w), words[-1] if words else "")
+        raise NotOpened(SHUT_OUT + (" (it said: %s)" % re.sub(r"^\[[^\]]*\] ?", "", last.strip())[:160] if last else ""))
+    return got
 
 
 def sheet(page, views, w=W, h=H, k=K, across=2, more=""):
@@ -147,7 +212,7 @@ def moments(exe, page, text, data, steps, ask, out):
     wait = lambda i: gap if ask["--moments"] or not i or "crank" not in (data.get("steps") or [{}] * i)[i - 1] else round(4 * gap, 3)      # (a stroke is shown slowly)
     views = [("%s%s, %s" % (said_of(i), ", close-up" if near else "", "%g s later" % round(m * wait(i), 4) if m else "a moment"), "#moment=%d,%d,%g,%d,%d" % (i, m, wait(i), n, near)) for i, near in seen for m in range(n)]
     print("Drawing %d moments; this takes up to %d minutes." % (len(views), 1 + len(views) // 4), flush=True)
-    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as t:
+    with folder(page) as t:
         copy = pathlib.Path(t) / "moment.html"
         copy.write_text(text.replace("<head>", "<head>\n" + CLOCK, 1), encoding="utf-8")
         said = take(exe, copy, views, out, across=n, more=DOTS % (n, n, how["k"]), **how)
@@ -178,35 +243,42 @@ def command(exe, home, more, url):
 
 def stops(page):
     """opens a page once, without a picture, and gives the words with which it stopped; "" when it did not, None when nobody can say (no
-    browser here, or no answer within a minute). A few seconds: long enough for its first moments, where a runtime error shows"""
+    browser here, or no answer within a minute)"""
+    return opened(page)[0]
+
+
+def opened(page):
+    """the same, and why nobody can say. A few seconds: long enough for its first moments, where a runtime error shows"""
     exe = browser()
     if not exe:
-        return None
-    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as t:
-        ask = [a if not a.startswith("--virtual-time-budget") else "--virtual-time-budget=2500" for a in command(exe, pathlib.Path(t) / "home", ["--window-size=%d,%d" % (W, H), "--dump-dom"], pathlib.Path(page).resolve().as_uri())]
-        try:
-            got = subprocess.run(ask, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=60).stdout.decode("utf-8", "replace")
-        except (subprocess.TimeoutExpired, OSError):
-            return None
+        return None, NONE_HERE
+    try:
+        with folder(page) as t:
+            line = [a if not a.startswith("--virtual-time-budget") else "--virtual-time-budget=2500" for a in command(exe, pathlib.Path(t) / "home", ["--window-size=%d,%d" % (W, H), "--dump-dom"], pathlib.Path(page).resolve().as_uri())]
+            got = answer(line, t, 60)
+    except NotOpened as e:
+        return None, str(e)
+    if got is None:
+        return None, "the browser did not answer within a minute"
     top = re.search(r"<html\b[^>]*>", got)
     if not top or 'id="stage"' not in got:
-        return None
+        return None, "the browser did not show it"
     m = re.search(r'\bdata-failed="([^"]*)"', top.group(0))
     s = re.search(r'\bdata-shader="([^"]*)"', top.group(0))
-    return html.unescape(m.group(1)) if m else "A shader of the page does not compile, and what it draws is missing (%s)." % " ".join(html.unescape(s.group(1)).split()) if s else ""
+    return (html.unescape(m.group(1)) if m else "A shader of the page does not compile, and what it draws is missing (%s)." % " ".join(html.unescape(s.group(1)).split()) if s else ""), ""
 
 
 def take(exe, page, views, out, **how):
-    """the picture of these states: what each of them said once it had drawn (None: it never did), or None when the browser took too long"""
+    """the picture of these states: what each of them said once it had drawn (None: it never did), or None when the browser took too long. A browser that
+    does not start at all is NotOpened"""
     text, (w, h) = sheet(page, views, **how)
-    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as t:
+    with folder(page if pathlib.Path(out).parent == pathlib.Path(page).parent else out) as t:
         at = pathlib.Path(t) / "sheet.html"
         at.write_text(text, encoding="utf-8")
-        try:
-            got = subprocess.run(command(exe, pathlib.Path(t) / "home", ["--window-size=%d,%d" % (w, h), "--dump-dom", "--screenshot=" + str(out)], at.as_uri()), stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=420).stdout
-        except subprocess.TimeoutExpired:
-            return None
-    m = re.search(r'<pre id="?said"?[^>]*>(.*?)</pre>', got.decode("utf-8", "replace"), re.S)
+        got = answer(command(exe, pathlib.Path(t) / "home", ["--window-size=%d,%d" % (w, h), "--dump-dom", "--screenshot=" + str(out)], at.as_uri()), t, 420)
+    if got is None:
+        return None
+    m = re.search(r'<pre id="?said"?[^>]*>(.*?)</pre>', got, re.S)
     try:
         return json.loads(html.unescape(m.group(1)))
     except (AttributeError, ValueError):
@@ -262,6 +334,16 @@ def moment_of(pos, said):
 
 def main(argv):
     LA.any_letter()
+    try:
+        return view(argv)
+    except NotOpened as e:
+        import start
+        page = next(a for a in argv[1:] if a.endswith(".html"))
+        start.say("NO PICTURE TAKEN: %s. %s. If neither can be done, say in the hand-over that nobody has looked at the page." % (e, remedy(str(e), page)))
+        return 1
+
+
+def view(argv):
     args, ask, i = [], {}, 1
     while i < len(argv):
         a = argv[i]
@@ -282,8 +364,8 @@ def main(argv):
     if "--moments" in ask and (set(ask) - {"--moments", "--step", "-o"} or ask["--moments"] and not 0.005 <= float(ask["--moments"]) <= 10):
         print("ERROR: --moments goes with --step 3 or --step all and nothing else; the seconds between two moments are 0.005 to 10")
         return 2
-    if "--step" in ask and not (re.fullmatch(r"[1-9]", ask["--step"]) or "--moments" in ask and ask["--step"] == "all") or "--play" in ask and not re.fullmatch(r"0?\.\d+|[01](\.0*)?", ask["--play"]):
-        print("ERROR: --step is the number of a step, from 1; --play a moment of the clock, from 0 to 1: --step 3 --play 0.34")
+    if "--step" in ask and not re.fullmatch(r"[1-9]|all", ask["--step"]) or "--play" in ask and not re.fullmatch(r"0?\.\d+|[01](\.0*)?", ask["--play"]):
+        print("ERROR: --step is the number of a step, from 1, or `all`; --play a moment of the clock, from 0 to 1: --step 3 --play 0.34")
         return 2
     if "--lever" in ask and (not re.fullmatch(r"0?\.\d+|[01](\.0*)?", ask["--lever"]) or "--position" in ask):
         print("ERROR: --lever is a place of the page's control, from 0 to 1: --lever 0.2; a page whose slider sets a position takes --position")
@@ -296,8 +378,7 @@ def main(argv):
     out = pathlib.Path(ask.get("-o") or page.with_name(page.stem + name + ".png")).resolve()
     exe = browser()
     if not exe:
-        print("No Chrome or Edge was found, so no picture was taken. Open %s in any browser and step through it, or go by what the build says." % page)
-        return 0
+        raise NotOpened(NONE_HERE)
     text = page.read_text(encoding="utf-8")
     data = json.JSONDecoder().raw_decode(text[text.index('{"format":"illustrate/1"'):])[0] if '{"format":"illustrate/1"' in text else {}
     steps = len(data.get("steps") or range(6))
@@ -318,7 +399,12 @@ def main(argv):
         return moments(exe, page, text, data, steps, ask, out)
     moment = "at" + ("=" + ask["--play"] if "--play" in ask else "")
     if alone:
-        views, how = [("this view", "#" + ",".join((["shut"] if "--shut" in ask else []) + (["step=" + ask["--step"]] if "--step" in ask else []) + (["lever=" + ask["--lever"]] if "--lever" in ask else []) + [moment]))], dict(k=1, across=1)
+        state = lambda step: "#" + ",".join((["shut"] if "--shut" in ask else []) + (["step=%s" % step] if step else []) + (["lever=" + ask["--lever"]] if "--lever" in ask else []) + [moment])
+        if ask.get("--step") == "all":
+            views, how = [("step %d" % i, state(i)) for i in range(1, steps + 1)], {}
+            print("Drawing %d views of the page; this takes one to three minutes." % len(views), flush=True)
+        else:
+            views, how = [("this view", state(ask.get("--step")))], dict(k=1, across=1)
     else:
         views, how = [("shut", "#shut,at"), ("opening page, checked", "#check,at")] + [("step %d" % (i + 1), "#step=%d,at" % (i + 1)) for i in range(steps)], {}
         print("Drawing %d views of the page; this takes one to three minutes." % len(views), flush=True)
@@ -334,8 +420,7 @@ def main(argv):
         print("The browser took longer than seven minutes; no picture was taken. Close other programs that keep the computer busy and try again, or open %s yourself." % page)
         return 1
     if not out.exists():
-        print("The browser gave no picture. Open %s yourself." % page)
-        return 1
+        raise NotOpened("the browser ran and wrote no picture; the likely cause is a sandbox that shuts it off from %s" % out.parent)
     blank = [n for (n, _), s in zip(views, said) if s is None]
     if blank:
         print("NOT DRAWN: %s. The picture %s is not to be trusted there, and nothing was checked. Take it again when the computer is less busy; if it stays so, open %s in a browser and read what it says." % (", ".join(blank), out, page))

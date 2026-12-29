@@ -264,7 +264,7 @@ It cannot tell a bump from a dent, a wrong colour or a forgotten part: hold the 
 - A step's `hold` sets the scene for its moment: `{"drive": 1, "heat": 0.6}` shows the water warming in step 3 and `{"heat": 1}` boiling in step 4. Held quantities ease to their values in about a second; the reader moving the control releases them.
 - `motion.events` change the machine when a quantity passes a value: `{"when": "steam", "above": 0.85, "set": {"drive": 0, "snapped": 1}}`. Setting the drive moves the control as if pressed (the shown step stays); other names must be quantities of type `state` or `latch`. Entering a step looks at every event afresh, so a step that holds `steam` at 1 shows the kettle switching itself off.
 - A part with `move` goes between two positions with a quantity: a switch lever tips (`turn`, about a `pivot`), a disc snaps out (`shift`). Moving parts are made of small pieces (boxes, cylinders, plates, knobs, whole revolves).
-- <!-- guide: - -->**One shape that moves in a part that stands** (a flap in a throat) has a `move` of its own, written as on a part: `{"type": "cylinder", "name": "flap", "at": [4.5, 19, 94], "axis": "radial", "radius": 0.58, "length": 0.09, "material": "brass", "move": {"by": "drive", "turn": 78, "pivot": [4.5, 19, 94]}}`. Shapes of one part with the same `move` go together (the flap and its pin). The build makes them a part `part-shape` with the part's name and in all of its steps; in a drawing with `systems` it is plain metal, unless a system lists that id. With `space` it rides on its part.<!-- /guide -->
+- <!-- guide: - -->**One shape that moves in a part that stands** (a flap in a throat) has a `move` of its own, written as on a part: `{"type": "cylinder", "name": "flap", "at": [4.5, 19, 94], "axis": "radial", "radius": 0.58, "length": 0.09, "material": "brass", "move": {"by": "drive", "turn": 78, "pivot": [4.5, 19, 94]}}`. Shapes of one part with the same `move` go together (the flap and its pin). The build makes them a part `part-shape` with the part's name and in all of its steps; in a drawing with `systems` it is plain metal, unless a system lists that id. With `space` it rides on its part.<!-- /guide --> Where every shape of the part has a `move`, each its own (three small bones that rock), the part and its label stay with the first of them, and nothing may ride on it.
 - **Lines and close-ups go with such a part** once it travels more than 1.5 percent of the machine; you set nothing for it. In every view the build places the part where it stands then (the opening page with the control at its start, the switched-off page at 0, a step at its `hold`, a `sweep` at the end where more labelled parts show) and looks for a line that stays clear of every text and line through the whole travel. Where none does, the line is right at the places of rest and fades between them. A close-up is judged where the part comes to rest: at the end of its step's sweep.
   - Points you give on such a part (`anchors`) are written as it lies with its quantity at 0.
   - A part that slides out of sight has no line there, and the build's notes name the views. If it is the opening page, choose another `drive.start`, a wider cut, or label a piece that stays in view.
@@ -409,6 +409,7 @@ A bicycle pump, a soap pump or a syringe has no crank: the piston goes to and fr
 - **What moves**: handle with its rod, and piston, are two parts with the same `"move": {"by": "h", "shift": [0, 8.4]}`; draw them as they stand at the bottom. A whole `revolve` with `clip` shows a cut piston, and the cut goes along with it. The valve is a disc that moves by `open` against a `coil` whose `squeeze` names it.
 - **The air** is a `charge` in the barrel. Without `axes` its `link` names the part that carries the piston, `crown` is the s of the piston's face at the bottom, and its `states` are read from `by`: `{"type": "charge", "link": "piston", "side": "below", "r": 1.68, "crown": 3.4, "bottom": 2.6, "by": "squeeze", "clip": "barrel", "states": [[0, "air", 0.12], [1, "squeezed", 0.9]]}`. Squeezed air is blue: paint the barrel another colour.
 - **Steps** hold the stroke and sweep the piston. Up: `"hold": {"lift": 1, "push": 0}, "sweep": {"of": "h", "from": 0, "to": 1, "seconds": 3}`. Down: `"hold": {"lift": 0, "push": 1}, "sweep": {"of": "h", "from": 1, "to": 0.15, "seconds": 3}`. Valve open: `"hold": {"lift": 0, "push": 1, "h": 0.12}`.
+- **A pressure gauge** on the foot or the hose is another thing than the gauge above, which reads the air in the barrel and falls to nothing at every up-stroke. It stands beyond the valve and reads the tyre: it climbs as you pump and never falls back. Give it a quantity of its own, `"tyre": {"type": "lag", "target": "tyreTo", "up": 6, "down": 6}` with `"tyreTo": {"type": "latch", "of": "open"}`; the needle `move`s by `tyre`, and so does the page's own gauge (`"name": "Tyre pressure", "of": "tyre"`).
 - A pump is tall and thin: about 4 wide and 15 high, the handle 8 to 9 above it when it is up.
 
 ## A slender machine that stands
@@ -1268,7 +1269,7 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 | `curved` | true | false | the profile is one soft line through its points: those marked 1 are passed in a curve, the others stay corners. For a body, a drop, a lens; eight to twelve points are enough |
 | `swells` | object | none | a second outline it goes to with a quantity: a pupil that widens, a chamber that squeezes |
 | `scallop` | object | none | its rim drawn back in arcs all round: a serrated or a frilled edge |
-| `loose` | a reason in words | none | only for a thing that really is apart (a lid shown lifted off); everything else must touch the machine |
+| `loose` | a reason, 3 words or more | none | only for a thing that really is apart (a lid shown lifted off); everything else must touch the machine |
 | `about` | axis name | the main axis | stands still on this axis: every r, s and phi is then measured about it. Never together with a `spool` that has an axis (that shape turns, and its place comes with the spool) or with `rides` |
 | `rides` | slider link, its ".rod", or follower link | none | moves with the piston (s = 0 is its pin), the rod (its axis is the crank's, r and phi from the crankpin, phi 0 toward the piston) or the valve (as it stands when shut) |
 | `clip` | cut layer | none | with whole: cut flat through, for a shape about another axis or a piston |
@@ -1447,7 +1448,7 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 | `lining` | {thickness, material} | none | a thin coat inside, on the cut face and on the rims of cut ends |
 | `skin` | {thickness, material} | none | the same outside: the fat under a heart's own skin |
 | `over` | name of another body | none | lies on that one, which itself lies over none, ends where it begins, and swells with it: fat in a groove |
-| `loose` | a reason in words | none | only for a thing that really is apart |
+| `loose` | a reason, 3 words or more | none | only for a thing that really is apart |
 
 ```json
 {"type": "body", "name": "heart-wall", "material": "muscle", "clip": "front", "limbs": [{"name": "left-wall", "path": [[4, 12, 90], [5, 9, 90], [7, 3, 90]], "radius": [3.5, 4, 1.7]}, {"path": [[3, 7, -90], [2, 5, 70], [4, 3, 88]], "radius": [3.1, 3.2, 1.6]}], "hollows": [{"name": "left-room", "limbs": [{"path": [[4, 12, 90], [6, 5, 90]], "radius": [2, 0.9]}]}, {"name": "right-room", "beside": "left-wall", "limbs": [{"path": [[3, 7, -90], [3.6, 3.4, 88]], "radius": [2.6, 1]}]}]}
@@ -1571,7 +1572,7 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 | key | type and range | default | meaning |
 |---|---|---|---|
 | `measure` | [size, by size] | none | two sizes from the table of measures (`py scripts/measures.py knee`), in place of `what`, `is` and `source` |
-| `what` | text | required without `measure` | in words: the lens across, by the length of the eye |
+| `what` | text, up to 16 words | required without `measure` | in words: the lens across, by the length of the eye |
 | `of` | [part or shape, "length", "across", "long", "broad" or "wall"] | required | what is measured in the drawing; with `space` also "wide", "high", "deep" (along x, y, z) or a place [x, y, z] in a limb (how thick it is there): `length` along s, `across` twice the largest radius, `long` the greatest measure in any direction, `broad` the greatest square to that, `wall` how thick the wall round a body's hollow is |
 | `to` | the same | required | what it is measured by |
 | `is` | [low, high], each 0.001..1000 | required without `measure` | what the share is in the real thing |
@@ -1661,7 +1662,7 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 | `flange` | object | none | a bolted end |
 | `bore` | true or false | true | false: a solid boss or stub |
 | `material` | role or material | required |  |
-| `loose` | a reason in words | none | as on every shape |
+| `loose` | a reason, 3 words or more | none | as on every shape |
 
 ```json
 {"type": "port", "on": "casing-wall", "s": 2.9, "phi": -90, "radius": 1.1, "reach": 9.1, "flange": {"radius": 1.85, "thick": 0.42, "bolts": 6}, "material": "casing"}
@@ -1721,7 +1722,7 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 | `material` | material or role | required |  |
 | `paint` | object | stripes when it turns (auto) | a pattern in a second material |
 | `spool` | spool name | none | makes it turn |
-| `loose` | a reason in words | none | only for a thing that really is apart (a lid shown lifted off); everything else must touch the machine |
+| `loose` | a reason, 3 words or more | none | only for a thing that really is apart (a lid shown lifted off); everything else must touch the machine |
 | `about` | axis name | the main axis | stands still on this axis: every r, s and phi is then measured about it. Never together with a `spool` that has an axis (that shape turns, and its place comes with the spool) or with `rides` |
 | `rides` | slider link, its ".rod", or follower link | none | moves with the piston (s = 0 is its pin), the rod (its axis is the crank's, r and phi from the crankpin, phi 0 toward the piston) or the valve (as it stands when shut) |
 
@@ -1771,7 +1772,7 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 | `open` | true | none | a turning row with no casing round it: see Blades in the open |
 | `cutWith` | cut layer | none | a fixed row removed in that wedge |
 | `material` | material or role | required |  |
-| `loose` | a reason in words | none | only for a thing that really is apart (a lid shown lifted off); everything else must touch the machine |
+| `loose` | a reason, 3 words or more | none | only for a thing that really is apart (a lid shown lifted off); everything else must touch the machine |
 
 ```json
 {"type": "blades", "at": 1.8, "count": 5, "chord": [1.3, 1.5], "stagger": [30, 58], "thickness": [0.1, 0.05], "hub": {"wall": "hub"}, "tip": {"wall": "inner", "add": -0.1}, "material": "fan-blade", "spool": "fan"}
@@ -1807,7 +1808,7 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 | `clip` | cut layer | none | same as layer |
 | `outer` | true | false | turns see-through with the slider |
 | `with` | layer | none | taken away whole when that layer's cut reaches it (it sits on that wall) |
-| `loose` | a reason in words | none | only for a thing that really is apart (a lid shown lifted off); everything else must touch the machine |
+| `loose` | a reason, 3 words or more | none | only for a thing that really is apart (a lid shown lifted off); everything else must touch the machine |
 
 ```json
 {"type": "loft", "sections": [{"s": 16.5, "w": 4, "h": 4, "round": 1}, {"s": 22.4, "w": 3.3, "h": 1, "round": 0.25}], "thickness": 0.22, "material": "plastic-black"}
@@ -1844,7 +1845,7 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 | `clip` | cut layer | none | do not: a cut coil falls into arcs |
 | `spool` | spool name | none |  |
 | `with` | layer | none | taken away whole when that layer's cut reaches it (it sits on that wall) |
-| `loose` | a reason in words | none | only for a thing that really is apart (a lid shown lifted off); everything else must touch the machine |
+| `loose` | a reason, 3 words or more | none | only for a thing that really is apart (a lid shown lifted off); everything else must touch the machine |
 | `about` | axis name | the main axis | stands still on this axis: every r, s and phi is then measured about it. Never together with a `spool` that has an axis (that shape turns, and its place comes with the spool) or with `rides` |
 | `rides` | slider link, its ".rod", or follower link | none | moves with the piston (s = 0 is its pin), the rod (its axis is the crank's, r and phi from the crankpin, phi 0 toward the piston) or the valve (as it stands when shut) |
 | `squeeze` | follower link, or a part with move | none | what holds one of its ends: a valve that shortens it, or a part that goes straight along s (`shift`: [0, how far]); the other end stays |
@@ -1883,7 +1884,7 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 | `clip` | cut layer | none |  |
 | `spool` | spool name | none |  |
 | `with` | layer | none | taken away whole when that layer's cut reaches it (it sits on that wall) |
-| `loose` | a reason in words | none | only for a thing that really is apart (a lid shown lifted off); everything else must touch the machine |
+| `loose` | a reason, 3 words or more | none | only for a thing that really is apart (a lid shown lifted off); everything else must touch the machine |
 | `about` | axis name | the main axis | stands still on this axis: every r, s and phi is then measured about it. Never together with a `spool` that has an axis (that shape turns, and its place comes with the spool) or with `rides` |
 | `rides` | slider link, its ".rod", or follower link | none | moves with the piston (s = 0 is its pin), the rod (its axis is the crank's, r and phi from the crankpin, phi 0 toward the piston) or the valve (as it stands when shut) |
 | `holes` | list of outlines | none | openings, each traced once round; an outline or a hole may hold ["arc", u, v, radius, from, to] (degrees, 0 up, 90 right) |
@@ -1908,7 +1909,7 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 | `spool` | spool name | none |  |
 | `merge` | true | false | one mesh (needed for lens subsets) |
 | `with` | layer | none | taken away whole when that layer's cut reaches it (it sits on that wall) |
-| `loose` | a reason in words | none | only for a thing that really is apart (a lid shown lifted off); everything else must touch the machine |
+| `loose` | a reason, 3 words or more | none | only for a thing that really is apart (a lid shown lifted off); everything else must touch the machine |
 | `about` | axis name | the main axis | stands still on this axis: every r, s and phi is then measured about it. Never together with a `spool` that has an axis (that shape turns, and its place comes with the spool) or with `rides` |
 | `rides` | slider link, its ".rod", or follower link | none | moves with the piston (s = 0 is its pin), the rod (its axis is the crank's, r and phi from the crankpin, phi 0 toward the piston) or the valve (as it stands when shut) |
 
@@ -1961,7 +1962,7 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 | `clamps` | object | auto on pipes | clamps along it |
 | `wound` | object | none | a wire wound round it all along, as in the wall of a hose; the hose itself may then be plastic-clear and show its flow |
 | `with` | layer | none | taken away whole when that layer's cut reaches it (it sits on that wall) |
-| `loose` | a reason in words | none | only for a thing that really is apart (a lid shown lifted off); everything else must touch the machine |
+| `loose` | a reason, 3 words or more | none | only for a thing that really is apart (a lid shown lifted off); everything else must touch the machine |
 | `about` | axis name | the main axis | stands still on this axis: every r, s and phi is then measured about it. Never together with a `spool` that has an axis (that shape turns, and its place comes with the spool) or with `rides` |
 | `rides` | slider link, its ".rod", or follower link | none | moves with the piston (s = 0 is its pin), the rod (its axis is the crank's, r and phi from the crankpin, phi 0 toward the piston) or the valve (as it stands when shut) |
 | `bore` | number below radius, or a list: one for each point | solid | a pipe with a wall, open inside, so that a flow and a valve can be seen in it; [across, deep] in an oval one |
@@ -2032,7 +2033,7 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 | `s` | number | required | its middle, along the camshaft's axis |
 | `thickness` | number | required |  |
 | `material` | material or role | required |  |
-| `loose` | a reason in words | none | see revolve |
+| `loose` | a reason, 3 words or more | none | see revolve |
 
 ```json
 {"type": "cam", "link": "inlet", "s": 0, "thickness": 0.75, "material": "shaft-light"}
@@ -2047,7 +2048,7 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 | `link` | follower link | required | it rides the valve and touches the cam all the way round |
 | `length` | number | required | across the cam |
 | `material` | material or role | required |  |
-| `loose` | a reason in words | none | see revolve |
+| `loose` | a reason, 3 words or more | none | see revolve |
 
 ```json
 {"type": "roller", "link": "inlet", "length": 0.62, "material": "polished"}
@@ -2065,7 +2066,7 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 | `thickness` | number | required |  |
 | `inner` | number | 0 | radius of the hole |
 | `material` | material or role | required |  |
-| `loose` | a reason in words | none | see revolve |
+| `loose` | a reason, 3 words or more | none | see revolve |
 
 ```json
 {"type": "gear", "link": "camgears", "end": "from", "s": 1.75, "thickness": 0.5, "material": "drum-dark"}
@@ -2081,7 +2082,7 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 | `s` | number | required | its middle, along the driving shaft's axis: one plane for the chain and all its wheels |
 | `width` | number | required | across the chain |
 | `material` | material or role | required | rubber makes it a belt |
-| `loose` | a reason in words | none | see revolve |
+| `loose` | a reason, 3 words or more | none | see revolve |
 
 ```json
 {"type": "chain", "link": "timing", "s": 4.4, "width": 0.5, "material": "shaft-light"}
@@ -2153,7 +2154,7 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 | `material` | material or role | required |  |
 | `clip` | cut layer | none |  |
 | `with` | layer | none | taken away whole when that layer's cut reaches it (it sits on that wall) |
-| `loose` | a reason in words | none | only for a thing that really is apart (a lid shown lifted off); everything else must touch the machine |
+| `loose` | a reason, 3 words or more | none | only for a thing that really is apart (a lid shown lifted off); everything else must touch the machine |
 | `about` | axis name | the main axis | stands still on this axis: every r, s and phi is then measured about it. Never together with a `spool` that has an axis (that shape turns, and its place comes with the spool) or with `rides` |
 | `rides` | slider link, its ".rod", or follower link | none | moves with the piston (s = 0 is its pin), the rod (its axis is the crank's, r and phi from the crankpin, phi 0 toward the piston) or the valve (as it stands when shut) |
 
@@ -2177,7 +2178,7 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 | `anchor` | "centre" or "base" | "centre" | centre: `at` is the middle of the shape; base: the shape starts at `at` and runs along its axis (feet, posts) |
 | `spool` | spool name | none | turns with that spool |
 | `with` | layer | none | taken away whole when that layer's cut reaches it (it sits on that wall) |
-| `loose` | a reason in words | none | only for a thing that really is apart (a lid shown lifted off); everything else must touch the machine |
+| `loose` | a reason, 3 words or more | none | only for a thing that really is apart (a lid shown lifted off); everything else must touch the machine |
 | `about` | axis name | the main axis | stands still on this axis: every r, s and phi is then measured about it. Never together with a `spool` that has an axis (that shape turns, and its place comes with the spool) or with `rides` |
 | `rides` | slider link, its ".rod", or follower link | none | moves with the piston (s = 0 is its pin), the rod (its axis is the crank's, r and phi from the crankpin, phi 0 toward the piston) or the valve (as it stands when shut) |
 
@@ -2204,7 +2205,7 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 | `anchor` | "centre" or "base" | "centre" | centre: `at` is the middle of the shape; base: the shape starts at `at` and runs along its axis (feet, posts) |
 | `spool` | spool name | none | turns with that spool |
 | `with` | layer | none | taken away whole when that layer's cut reaches it (it sits on that wall) |
-| `loose` | a reason in words | none | only for a thing that really is apart (a lid shown lifted off); everything else must touch the machine |
+| `loose` | a reason, 3 words or more | none | only for a thing that really is apart (a lid shown lifted off); everything else must touch the machine |
 | `about` | axis name | the main axis | stands still on this axis: every r, s and phi is then measured about it. Never together with a `spool` that has an axis (that shape turns, and its place comes with the spool) or with `rides` |
 | `rides` | slider link, its ".rod", or follower link | none | moves with the piston (s = 0 is its pin), the rod (its axis is the crank's, r and phi from the crankpin, phi 0 toward the piston) or the valve (as it stands when shut) |
 
@@ -2228,7 +2229,7 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 | `clip` | cut layer | none |  |
 | `spool` | spool name | none | turns with that spool |
 | `with` | layer | none | taken away whole when that layer's cut reaches it (it sits on that wall) |
-| `loose` | a reason in words | none | only for a thing that really is apart (a lid shown lifted off); everything else must touch the machine |
+| `loose` | a reason, 3 words or more | none | only for a thing that really is apart (a lid shown lifted off); everything else must touch the machine |
 | `about` | axis name | the main axis | stands still on this axis: every r, s and phi is then measured about it. Never together with a `spool` that has an axis (that shape turns, and its place comes with the spool) or with `rides` |
 | `rides` | slider link, its ".rod", or follower link | none | moves with the piston (s = 0 is its pin), the rod (its axis is the crank's, r and phi from the crankpin, phi 0 toward the piston) or the valve (as it stands when shut) |
 
@@ -2289,7 +2290,7 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 | `warm` | quantity name | none | how warm it is: the liquid takes a warm tint |
 | `layer` | cut layer | none | the jar's layer, so the cut opens the liquid too |
 | `gap` | number | 2% of the radius | kept off the wall |
-| `loose` | a reason in words | none | allowed, and needed by none: a liquid lies in its vessel |
+| `loose` | a reason, 3 words or more | none | allowed, and needed by none: a liquid lies in its vessel |
 | `pieces` | object | none | loose pieces carried by the motion |
 
 ```json
@@ -2340,7 +2341,7 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 | `spool` | spool name | none |  |
 | `clip` | cut layer | none |  |
 | `with` | layer | none | taken away whole when that layer's cut reaches it (it sits on that wall) |
-| `loose` | a reason in words | none | only for a thing that really is apart (a lid shown lifted off); everything else must touch the machine |
+| `loose` | a reason, 3 words or more | none | only for a thing that really is apart (a lid shown lifted off); everything else must touch the machine |
 
 ```json
 {"type": "knife", "at": 12.65, "count": 4, "length": 2.9, "chord": 0.6, "thickness": 0.07, "dihedral": [24, -16], "pitch": 14, "material": "polished", "spool": "rotor"}
@@ -2363,7 +2364,7 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 | `spool` | spool name | none |  |
 | `clip` | cut layer | none |  |
 | `with` | layer | none | taken away whole when that layer's cut reaches it (it sits on that wall) |
-| `loose` | a reason in words | none | only for a thing that really is apart (a lid shown lifted off); everything else must touch the machine |
+| `loose` | a reason, 3 words or more | none | only for a thing that really is apart (a lid shown lifted off); everything else must touch the machine |
 | `about` | axis name | the main axis | stands still on this axis: every r, s and phi is then measured about it. Never together with a `spool` that has an axis (that shape turns, and its place comes with the spool) or with `rides` |
 | `rides` | slider link, its ".rod", or follower link | none | moves with the piston (s = 0 is its pin), the rod (its axis is the crank's, r and phi from the crankpin, phi 0 toward the piston) or the valve (as it stands when shut) |
 
@@ -2390,7 +2391,7 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 | `clip` | cut layer | none |  |
 | `spool` | spool name | none |  |
 | `with` | layer | none | taken away whole when that layer's cut reaches it (it sits on that wall) |
-| `loose` | a reason in words | none | only for a thing that really is apart (a lid shown lifted off); everything else must touch the machine |
+| `loose` | a reason, 3 words or more | none | only for a thing that really is apart (a lid shown lifted off); everything else must touch the machine |
 
 ```json
 {"type": "knob", "at": [5.15, 4.6, -28], "radius": 1.05, "length": 0.8, "notches": 12, "material": "plastic-white"}
@@ -2411,7 +2412,7 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 | `material` | material or role | required |  |
 | `clip` | cut layer | none |  |
 | `with` | layer | none | taken away whole when that layer's cut reaches it (it sits on that wall) |
-| `loose` | a reason in words | none | only for a thing that really is apart (a lid shown lifted off); everything else must touch the machine |
+| `loose` | a reason, 3 words or more | none | only for a thing that really is apart (a lid shown lifted off); everything else must touch the machine |
 
 ```json
 {"type": "spout", "at": [5.5, 31, -110], "length": 1.3, "width": 1.6, "tilt": 25, "material": "glass"}
@@ -2429,7 +2430,7 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 | `material` | material or role | required |  |
 | `clip` | cut layer | none |  |
 | `with` | layer | none | taken away whole when that layer's cut reaches it (it sits on that wall) |
-| `loose` | a reason in words | none | only for a thing that really is apart (a lid shown lifted off); everything else must touch the machine |
+| `loose` | a reason, 3 words or more | none | only for a thing that really is apart (a lid shown lifted off); everything else must touch the machine |
 
 ```json
 {"type": "handle", "path": [[5.1, 27.5, 90], [7.9, 24, 90], [7.8, 18, 90], [4.4, 14.4, 90]], "width": 1.0, "depth": 0.75, "material": "plastic-black"}
@@ -2525,7 +2526,7 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 | key | type and range | default | meaning |
 |---|---|---|---|
 | `part` | part id | required |  |
-| `text` | text; name and text up to 16 words | required | what the part does, never a repeat of its name |
+| `text` | 4 words or more; with the name up to 16 | required | what the part does, never a repeat of its name |
 | `anchors` | 1 to 6 points [r, s, phi] | found by the build | points on the part, best first (on a part with move: as it lies at rest); any inside the cut wedge are skipped, and with none left the build picks a visible point of the part |
 | `slot` | lying: top-1..top-4, right-1, bottom-1, bottom-2; upright: left-1..left-4, right-1..right-4 | chosen by the build | leave out |
 
@@ -2552,7 +2553,7 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 | key | type and range | default | meaning |
 |---|---|---|---|
 | `name` | 1 to 2 words | required | under the thumbnail; with six steps beside a strip or a row only one short word fits (about 8 letters) |
-| `caption` | one sentence | required | follows from the step before |
+| `caption` | one sentence, up to 20 words | required | follows from the step before |
 | `zone` | list of part ids | required | what the step is about; the rest ghosts |
 | `camera` | [turn -12..22, tilt -5..5] degrees | [0, 0] | a small nudge (turn -22..12 with the face at the end) |
 | `pan` | s, up to a fifth of the length | 0 | move the view along the axis |
@@ -2838,10 +2839,10 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 
 | key | type and range | default | meaning |
 |---|---|---|---|
-| `name` | text | required | the work and who made it |
+| `name` | text, up to 16 words | required | the work and who made it |
 | `url` | https address | required | where it stands |
-| `licence` | text | required | the licence's name |
-| `what` | text | required | what was taken from it, without a full stop |
+| `licence` | text, up to 12 words | required | the licence's name |
+| `what` | text, up to 20 words | required | what was taken from it, without a full stop |
 
 ```json
 {"name": "Open Bone Library", "url": "https://example.org/bones", "licence": "CC BY 4.0", "what": "The outline of the kneecap"}
@@ -2851,7 +2852,7 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 
 | key | type and range | default | meaning |
 |---|---|---|---|
-| `name` | text | required | site and page |
+| `name` | text, up to 12 words | required | site and page |
 | `url` | https address | required |  |
 | `quote` | text, or a list of separate excerpts; up to 80 words in all | required | the words on that page that support yours, each one unbroken stretch (no ellipsis joins) |
 
@@ -3029,7 +3030,7 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 | `material` | material or role | required |  |
 | `repeat` | {count, step} or {count, round, about, angle}, or a list of two; or {scatter, in, round, seed, tumbled} | none | in a row, in a ring round a line through `about`, or `scatter` of them strewn in a room of the size `in` [x, y, z] round the first, `round` when that room is, `tumbled` each its own way |
 | `mirror` | "x", "y" or "z" | none | the same again on the other side of 0 |
-| `loose` | a reason in words | none | only for what really lies apart |
+| `loose` | a reason, 3 words or more | none | only for what really lies apart |
 | `pluck` | {by, swing, hinge, soft} | none | each piece of a `repeat` gives way to a pin of `by` and springs back; soft: is lifted and let down |
 
 ```json
@@ -3059,7 +3060,7 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 | `material` | material or role | required |  |
 | `repeat` | {count, step} or {count, round, about, angle}, or a list of two; or {scatter, in, round, seed, tumbled} | none | in a row, in a ring round a line through `about`, or `scatter` of them strewn in a room of the size `in` [x, y, z] round the first, `round` when that room is, `tumbled` each its own way |
 | `mirror` | "x", "y" or "z" | none | the same again on the other side of 0 |
-| `loose` | a reason in words | none | only for what really lies apart |
+| `loose` | a reason, 3 words or more | none | only for what really lies apart |
 | `pluck` | {by, swing, hinge, soft} | none | each piece of a `repeat` gives way to a pin of `by` and springs back; soft: is lifted and let down |
 
 ```json
@@ -3084,7 +3085,7 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 | `material` | material or role | required |  |
 | `repeat` | {count, step} or {count, round, about, angle}, or a list of two; or {scatter, in, round, seed, tumbled} | none | in a row, in a ring round a line through `about`, or `scatter` of them strewn in a room of the size `in` [x, y, z] round the first, `round` when that room is, `tumbled` each its own way |
 | `mirror` | "x", "y" or "z" | none | the same again on the other side of 0 |
-| `loose` | a reason in words | none | only for what really lies apart |
+| `loose` | a reason, 3 words or more | none | only for what really lies apart |
 | `pluck` | {by, swing, hinge, soft} | none | each piece of a `repeat` gives way to a pin of `by` and springs back; soft: is lifted and let down |
 
 ```json
@@ -3111,7 +3112,7 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 | `material` | material or role | required |  |
 | `repeat` | {count, step} or {count, round, about, angle}, or a list of two; or {scatter, in, round, seed, tumbled} | none | in a row, in a ring round a line through `about`, or `scatter` of them strewn in a room of the size `in` [x, y, z] round the first, `round` when that room is, `tumbled` each its own way |
 | `mirror` | "x", "y" or "z" | none | the same again on the other side of 0 |
-| `loose` | a reason in words | none | only for what really lies apart |
+| `loose` | a reason, 3 words or more | none | only for what really lies apart |
 | `pluck` | {by, swing, hinge, soft} | none | each piece of a `repeat` gives way to a pin of `by` and springs back; soft: is lifted and let down |
 
 ```json
@@ -3136,7 +3137,7 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 | `material` | material or role | required |  |
 | `repeat` | {count, step} or {count, round, about, angle}, or a list of two; or {scatter, in, round, seed, tumbled} | none | in a row, in a ring round a line through `about`, or `scatter` of them strewn in a room of the size `in` [x, y, z] round the first, `round` when that room is, `tumbled` each its own way |
 | `mirror` | "x", "y" or "z" | none | the same again on the other side of 0 |
-| `loose` | a reason in words | none | only for what really lies apart |
+| `loose` | a reason, 3 words or more | none | only for what really lies apart |
 | `pluck` | {by, swing, hinge, soft} | none | each piece of a `repeat` gives way to a pin of `by` and springs back; soft: is lifted and let down |
 
 ```json
@@ -3162,7 +3163,7 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 | `material` | material or role | required |  |
 | `repeat` | {count, step} or {count, round, about, angle}, or a list of two; or {scatter, in, round, seed, tumbled} | none | in a row, in a ring round a line through `about`, or `scatter` of them strewn in a room of the size `in` [x, y, z] round the first, `round` when that room is, `tumbled` each its own way |
 | `mirror` | "x", "y" or "z" | none | the same again on the other side of 0 |
-| `loose` | a reason in words | none | only for what really lies apart |
+| `loose` | a reason, 3 words or more | none | only for what really lies apart |
 | `pluck` | {by, swing, hinge, soft} | none | each piece of a `repeat` gives way to a pin of `by` and springs back; soft: is lifted and let down |
 
 ```json
@@ -3189,7 +3190,7 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 | `material` | material or role | required |  |
 | `repeat` | {count, step} or {count, round, about, angle}, or a list of two; or {scatter, in, round, seed, tumbled} | none | in a row, in a ring round a line through `about`, or `scatter` of them strewn in a room of the size `in` [x, y, z] round the first, `round` when that room is, `tumbled` each its own way |
 | `mirror` | "x", "y" or "z" | none | the same again on the other side of 0 |
-| `loose` | a reason in words | none | only for what really lies apart |
+| `loose` | a reason, 3 words or more | none | only for what really lies apart |
 | `pluck` | {by, swing, hinge, soft} | none | each piece of a `repeat` gives way to a pin of `by` and springs back; soft: is lifted and let down |
 
 ```json
@@ -3213,7 +3214,7 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 | `material` | material or role | required |  |
 | `repeat` | {count, step} or {count, round, about, angle}, or a list of two; or {scatter, in, round, seed, tumbled} | none | in a row, in a ring round a line through `about`, or `scatter` of them strewn in a room of the size `in` [x, y, z] round the first, `round` when that room is, `tumbled` each its own way |
 | `mirror` | "x", "y" or "z" | none | the same again on the other side of 0 |
-| `loose` | a reason in words | none | only for what really lies apart |
+| `loose` | a reason, 3 words or more | none | only for what really lies apart |
 | `pluck` | {by, swing, hinge, soft} | none | each piece of a `repeat` gives way to a pin of `by` and springs back; soft: is lifted and let down |
 
 ```json
@@ -3237,7 +3238,7 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 | `material` | material or role | required |  |
 | `repeat` | {count, step} or {count, round, about, angle}, or a list of two; or {scatter, in, round, seed, tumbled} | none | in a row, in a ring round a line through `about`, or `scatter` of them strewn in a room of the size `in` [x, y, z] round the first, `round` when that room is, `tumbled` each its own way |
 | `mirror` | "x", "y" or "z" | none | the same again on the other side of 0 |
-| `loose` | a reason in words | none | only for what really lies apart |
+| `loose` | a reason, 3 words or more | none | only for what really lies apart |
 | `pluck` | {by, swing, hinge, soft} | none | each piece of a `repeat` gives way to a pin of `by` and springs back; soft: is lifted and let down |
 
 ```json
@@ -3260,7 +3261,7 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 | `material` | material or role | required |  |
 | `repeat` | {count, step} or {count, round, about, angle}, or a list of two; or {scatter, in, round, seed, tumbled} | none | in a row, in a ring round a line through `about`, or `scatter` of them strewn in a room of the size `in` [x, y, z] round the first, `round` when that room is, `tumbled` each its own way |
 | `mirror` | "x", "y" or "z" | none | the same again on the other side of 0 |
-| `loose` | a reason in words | none | only for what really lies apart |
+| `loose` | a reason, 3 words or more | none | only for what really lies apart |
 | `pluck` | {by, swing, hinge, soft} | none | each piece of a `repeat` gives way to a pin of `by` and springs back; soft: is lifted and let down |
 
 ```json
@@ -3286,7 +3287,7 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 | `material` | material or role | required |  |
 | `repeat` | {count, step} or {count, round, about, angle}, or a list of two; or {scatter, in, round, seed, tumbled} | none | in a row, in a ring round a line through `about`, or `scatter` of them strewn in a room of the size `in` [x, y, z] round the first, `round` when that room is, `tumbled` each its own way |
 | `mirror` | "x", "y" or "z" | none | the same again on the other side of 0 |
-| `loose` | a reason in words | none | only for what really lies apart |
+| `loose` | a reason, 3 words or more | none | only for what really lies apart |
 | `pluck` | {by, swing, hinge, soft} | none | each piece of a `repeat` gives way to a pin of `by` and springs back; soft: is lifted and let down |
 
 ```json
@@ -3313,7 +3314,7 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 | `material` | material or role | required |  |
 | `repeat` | {count, step} or {count, round, about, angle}, or a list of two; or {scatter, in, round, seed, tumbled} | none | in a row, in a ring round a line through `about`, or `scatter` of them strewn in a room of the size `in` [x, y, z] round the first, `round` when that room is, `tumbled` each its own way |
 | `mirror` | "x", "y" or "z" | none | the same again on the other side of 0 |
-| `loose` | a reason in words | none | only for what really lies apart |
+| `loose` | a reason, 3 words or more | none | only for what really lies apart |
 | `pluck` | {by, swing, hinge, soft} | none | each piece of a `repeat` gives way to a pin of `by` and springs back; soft: is lifted and let down |
 
 ```json
@@ -3342,7 +3343,7 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 | `material` | material or role | required |  |
 | `repeat` | {count, step} or {count, round, about, angle}, or a list of two; or {scatter, in, round, seed, tumbled} | none | in a row, in a ring round a line through `about`, or `scatter` of them strewn in a room of the size `in` [x, y, z] round the first, `round` when that room is, `tumbled` each its own way |
 | `mirror` | "x", "y" or "z" | none | the same again on the other side of 0 |
-| `loose` | a reason in words | none | only for what really lies apart |
+| `loose` | a reason, 3 words or more | none | only for what really lies apart |
 | `pluck` | {by, swing, hinge, soft} | none | each piece of a `repeat` gives way to a pin of `by` and springs back; soft: is lifted and let down |
 
 ```json
@@ -3369,7 +3370,7 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 | `material` | material or role | required |  |
 | `repeat` | {count, step} or {count, round, about, angle}, or a list of two; or {scatter, in, round, seed, tumbled} | none | in a row, in a ring round a line through `about`, or `scatter` of them strewn in a room of the size `in` [x, y, z] round the first, `round` when that room is, `tumbled` each its own way |
 | `mirror` | "x", "y" or "z" | none | the same again on the other side of 0 |
-| `loose` | a reason in words | none | only for what really lies apart |
+| `loose` | a reason, 3 words or more | none | only for what really lies apart |
 | `pluck` | {by, swing, hinge, soft} | none | each piece of a `repeat` gives way to a pin of `by` and springs back; soft: is lifted and let down |
 
 ```json
@@ -3398,7 +3399,7 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 | `material` | material or role | required |  |
 | `repeat` | {count, step} or {count, round, about, angle}, or a list of two; or {scatter, in, round, seed, tumbled} | none | in a row, in a ring round a line through `about`, or `scatter` of them strewn in a room of the size `in` [x, y, z] round the first, `round` when that room is, `tumbled` each its own way |
 | `mirror` | "x", "y" or "z" | none | the same again on the other side of 0 |
-| `loose` | a reason in words | none | only for what really lies apart |
+| `loose` | a reason, 3 words or more | none | only for what really lies apart |
 | `pluck` | {by, swing, hinge, soft} | none | each piece of a `repeat` gives way to a pin of `by` and springs back; soft: is lifted and let down |
 
 ```json
@@ -3424,7 +3425,7 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 | `material` | material or role | required |  |
 | `repeat` | {count, step} or {count, round, about, angle}, or a list of two; or {scatter, in, round, seed, tumbled} | none | in a row, in a ring round a line through `about`, or `scatter` of them strewn in a room of the size `in` [x, y, z] round the first, `round` when that room is, `tumbled` each its own way |
 | `mirror` | "x", "y" or "z" | none | the same again on the other side of 0 |
-| `loose` | a reason in words | none | only for what really lies apart |
+| `loose` | a reason, 3 words or more | none | only for what really lies apart |
 | `pluck` | {by, swing, hinge, soft} | none | each piece of a `repeat` gives way to a pin of `by` and springs back; soft: is lifted and let down |
 
 ```json
@@ -3452,7 +3453,7 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 | `material` | material or role | required |  |
 | `repeat` | {count, step} or {count, round, about, angle}, or a list of two; or {scatter, in, round, seed, tumbled} | none | in a row, in a ring round a line through `about`, or `scatter` of them strewn in a room of the size `in` [x, y, z] round the first, `round` when that room is, `tumbled` each its own way |
 | `mirror` | "x", "y" or "z" | none | the same again on the other side of 0 |
-| `loose` | a reason in words | none | only for what really lies apart |
+| `loose` | a reason, 3 words or more | none | only for what really lies apart |
 | `pluck` | {by, swing, hinge, soft} | none | each piece of a `repeat` gives way to a pin of `by` and springs back; soft: is lifted and let down |
 
 ```json
@@ -3480,7 +3481,7 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 | `material` | material or role | required |  |
 | `repeat` | {count, step} or {count, round, about, angle}, or a list of two; or {scatter, in, round, seed, tumbled} | none | in a row, in a ring round a line through `about`, or `scatter` of them strewn in a room of the size `in` [x, y, z] round the first, `round` when that room is, `tumbled` each its own way |
 | `mirror` | "x", "y" or "z" | none | the same again on the other side of 0 |
-| `loose` | a reason in words | none | only for what really lies apart |
+| `loose` | a reason, 3 words or more | none | only for what really lies apart |
 | `pluck` | {by, swing, hinge, soft} | none | each piece of a `repeat` gives way to a pin of `by` and springs back; soft: is lifted and let down |
 
 ```json
@@ -3511,7 +3512,7 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 | `material` | material or role | required |  |
 | `repeat` | {count, step} or {count, round, about, angle}, or a list of two; or {scatter, in, round, seed, tumbled} | none | in a row, in a ring round a line through `about`, or `scatter` of them strewn in a room of the size `in` [x, y, z] round the first, `round` when that room is, `tumbled` each its own way |
 | `mirror` | "x", "y" or "z" | none | the same again on the other side of 0 |
-| `loose` | a reason in words | none | only for what really lies apart |
+| `loose` | a reason, 3 words or more | none | only for what really lies apart |
 | `pluck` | {by, swing, hinge, soft} | none | each piece of a `repeat` gives way to a pin of `by` and springs back; soft: is lifted and let down |
 
 ```json
@@ -3533,7 +3534,7 @@ These are warnings: the page is built, and one of them may be right as it is. Lo
 
 ## Limits in one place
 
-Labels 7, label words 16, intro four lines at the page's width (never more than 35 words: count on 28), title 6 words on one line, steps 4 to 6, step name 1 or 2 words (one short word, about 8 letters, with six steps beside a strip or a row), step caption one sentence on one line (about 85 letters), lens caption 6 words, boxes 0 or 2, box caption 14 words, facts 1 to 3, fact words 18, props in a picture 40, solids in one `made` thing 6 to 80, parts 16, gauges 2, quote words 80.
+Labels 7, label words 16 with the name and at least 4 without it (begin with a verb), small label 3 words, part name 3, intro four lines at the page's width (at most 35 words: count on 28), title 6 words on one line, steps 4 to 6, step name 1 or 2 words (one short word, about 8 letters, with six steps beside a strip or a row), step caption one sentence on one line (about 85 letters, at most 20 words), lens caption 6 words, boxes 0 or 2, box title 4 words and some 20 letters (strip or row 6 words), box caption 14 words, facts 1 to 3, each one sentence of up to 18 words, `simplified` 1 to 3 entries, each one sentence of up to 14 words, props in a picture 40, solids in one `made` thing 6 to 80, parts 16, gauges 2, quote words 80.
 
 ## What the build checks, and what needs a browser
 

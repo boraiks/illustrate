@@ -69,6 +69,20 @@ def heads(title):
     return re.sub(r"^(?:an?|the) ", "", t).removesuffix(" works").strip()
 
 
+def tells(title):
+    """of a title that is a sentence about something and not its name, the words that may name a thing (none in "How We Hear"); None for
+    a title that names one ("How a kettle works", "The kettle")"""
+    t = " ".join(re.sub(r"[^a-z0-9' -]", " ", str(title).lower()).split())
+    m = re.match(r"(?:how|why|what|when|where)\b(?: (?:does|do|is|are|makes?|happens))? ?(.*)", t)
+    if not m or re.search(r" (?:works?|is (?:made|built)|moves|turns|spins|flies|runs)$", t) or len(m.group(1).split()) < 2:
+        return None
+    if re.match(r"(?:an?|the|your) \S+$", m.group(1)):
+        return None
+    if re.search(r"\b(?:we|you|i|it|they|people|things|us)\b", m.group(1)):
+        return []
+    return [w for w in m.group(1).split() if len(w) > 3 and w not in ("your", "from", "with", "into", "makes", "make", "that", "this")]
+
+
 PEOPLE = "whole people, animals and figures are"
 
 

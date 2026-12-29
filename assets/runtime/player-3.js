@@ -538,14 +538,14 @@ function advance(ms){ for (let t=0; t<ms; t+=16){ clockOffset += 16; tick(clock(
 function designRect(el, sr){ sr = sr || stage.getBoundingClientRect(); const k = sr.width/W || 1, r = el.getBoundingClientRect(); return {left:(r.left - sr.left)/k, right:(r.right - sr.left)/k, top:(r.top - sr.top)/k, bottom:(r.bottom - sr.top)/k, width:r.width/k, height:r.height/k}; }
 function blockRects(){ const sr = stage.getBoundingClientRect(); return [...document.querySelectorAll('[data-block]')].filter(e => !e.classList.contains('gone') && e.offsetParent !== null && e.getBoundingClientRect().width > 0).map(e => ({name:e.dataset.block, r:designRect(e, sr), el:e})); }
 function gapOf(a, b){ return Math.max(a.left-b.right, b.left-a.right, a.top-b.bottom, b.top-a.bottom); }
-// the 16 px rule: text blocks, controls and the drawing keep 16 page px from each other
+// the 16 px rule: text blocks, controls and the drawing keep 16 page px from each other (small names of neighbouring small pieces: less)
 function checkNow(min){
   min = min || 16;
   if (!ZM.on) placeLines();   // the small labels come and go with the view
   const bl = blockRects(), bad = [];
   for (let i=0;i<bl.length;i++) for (let j=i+1;j<bl.length;j++){
     if (bl[i].el.contains(bl[j].el) || bl[j].el.contains(bl[i].el)) continue;
-    const g = gapOf(bl[i].r, bl[j].r); if (g < min - 0.5) bad.push(bl[i].name+' / '+bl[j].name+' gap '+g.toFixed(1)); }
+    const g = gapOf(bl[i].r, bl[j].r), names = bl[i].name.startsWith('name:') && bl[j].name.startsWith('name:'); if (g < (names ? Math.min(min, LAYOUT.names.mates) : min) - 0.5) bad.push(bl[i].name+' / '+bl[j].name+' gap '+g.toFixed(1)); }
   updateCamera(); renderFrame();
   const gl = renderer.getContext(), bw = gl.drawingBufferWidth, bh = gl.drawingBufferHeight, px = new Uint8Array(bw*bh*4);
   gl.readPixels(0, 0, bw, bh, gl.RGBA, gl.UNSIGNED_BYTE, px);

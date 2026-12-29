@@ -17,6 +17,7 @@ import os
 import pathlib
 import re
 import shutil
+import subprocess
 import sys
 
 sys.dont_write_bytecode = True
@@ -172,17 +173,41 @@ def python(windows=os.name == "nt", which=shutil.which):
     return next((n for n in names if which(n)), names[0])
 
 
-def with_python(t, py=python()):
+def runs(at):
+    """does this program start? The aliases that Windows keeps for Python (WindowsApps) may only point to the Store, or be shut to a sandbox"""
+    try:
+        return subprocess.run([at, "-c", ""], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=20).returncode == 0
+    except (OSError, subprocess.SubprocessError):
+        return False
+
+
+COMMAND = []
+
+
+def command(windows=os.name == "nt", which=shutil.which, runs=runs, own=sys.executable):
+    """how a command begins here: with that name, or where no such name starts Python with the full path of the one that runs this"""
+    alias = lambda at: "windowsapps" in at.lower()
+    name = python(windows, which)
+    if not windows or not own or which(name) and not alias(which(name)):
+        return name
+    name = next((n for n in ("py", "python", "python3") if which(n) and (not alias(which(n)) or runs(which(n)))), None)
+    own = pathlib.PureWindowsPath(own).as_posix()
+    return name or ('"%s"' % own if " " in own else own)
+
+
+def with_python(t, py=None):
     """the commands in a text with this computer's own name for Python"""
+    if py is None:
+        COMMAND[:] = COMMAND or [command()]
+        py = COMMAND[0]
     return re.sub(r"\b(?:py|python3|python) (?=scripts/\w+\.py)", py + " ", t.replace(" (`python3` elsewhere)", ""))
 
 
 def whole(t):
     """the commands in a text with the full path of the scripts, so that they work from any folder"""
-    t = with_python(t)
     at = HERE.as_posix()
     at = '"%s/' % at if " " in at else at + "/"
-    return re.sub(r"\b(py|python3|python) scripts/(\w+\.py)", lambda m: "%s %s%s%s" % (m.group(1), at, m.group(2), '"' if at[0] == '"' else ""), t)
+    return re.sub(r"%s scripts/(\w+\.py)" % re.escape(with_python("py scripts/x.py").rsplit(" ", 1)[0]), lambda m: "%s%s%s" % (with_python("py scripts/x.py").replace("scripts/x.py", at), m.group(1), '"' if at[0] == '"' else ""), with_python(t))
 
 
 def say(t):
@@ -549,9 +574,9 @@ def guide(kind, subject="subject.json"):
 
 For %s.
 
-**Make a first build before you read on.** `%s` is a complete, valid file, and this page is enough to begin:
+**Make a first build before you read on.** `%s` is a complete, valid file:
 
-1. `py scripts/build.py %s -o %s` (`python3` elsewhere), and look at the draft (`py scripts/look.py %s` makes a picture of every view): which of its pieces does your real machine have?
+1. `py scripts/build.py %s -o %s`, and look at the draft (`py scripts/look.py %s` makes a picture of every view): which of its pieces does your real machine have?
 2. Take away the pieces it does not have, with their `labels`, `names` and `zone`s.
 3. Give the outer case (%s) the real object's outline, and the inside table in `walls` the same bend.
 4. Give it its own colours (`material`), then the pieces the starter lacks, one or two at a time.
@@ -561,15 +586,15 @@ For %s.
 
 **Does it turn the right way?** `py scripts/look.py %s --moments` (`--step 3`, `--step all`) shows moments of the running page side by side and says which way each thing goes: hold that beside the real one.
 
-**Then read on as far as `## Field tables`** (about %d KB); the tables and the props after it are for looking up: search this file for a key, or `py scripts/start.py --table loft coil`, `--props soap box`, `--section "Side pictures"`. Leave `reference/`, `examples/` and the code closed until a build message names a section. Delete this file when the page is done.
+**Then read on as far as `## Field tables`** (about %d KB); the tables and the props after it are for looking up: search this file for a key, or `py scripts/start.py --table loft coil`, `--props soap box`, `--section "Side pictures"`. Leave `reference/`, `examples/` and the code closed until a build message names a section.
 
-**Is this the right kind?** If your machine only shares a part with the ones above (a bin, a handle, a motor), run `py scripts/start.py "name of the machine"`. This starter under another name is refused, and so is a page with 6 in 10 pieces untouched. Only the very machine it draws may keep them: change what the real one has otherwise.
+**Is this the right kind?** If your machine only shares a part with the ones above, run `py scripts/start.py "name of the machine"`. This starter under another name is refused, and so is a page with 6 in 10 pieces untouched. Only the very machine it draws may keep them.
 
 **Then the words**
 
 1. Every text in [square brackets] says what belongs there. Not in English: see SKILL.md.
 2. Boxes and facts: **first look at what can be drawn** (the props at the end; `py scripts/start.py --props word word`), then look for a true story about one of these things. `py scripts/quotes.py "ADDRESS" word word` prints a page's own sentences, `py scripts/quotes.py %s` checks your quotes.
-3. Lengths: intro four lines, about 28 words; title 6 words; box title 4, some 20 letters; box caption 14; fact 18; label 16 with its name; close-up caption 6; step name 1 or 2.
+3. Lengths: see Limits in one place, below.
 4. The title last. From then on the build refuses what is left of the starter: brackets, cardboard boxes, untouched pieces.
 
 %s
@@ -667,7 +692,7 @@ For %s.
 
 **`%s` is for later**: texts, side boxes, facts and their pictures. Open it when the drawing stands. Leave `reference/`, `examples/` and the code closed until a build message names a section. Delete both guides when the page is done.
 """ % (kind, KINDS[kind][0], subject, "joint of two bones" if kind == "joint" else "organ", subject, name.with_suffix(".html").name, name.with_suffix(".html").name, "%d", name.stem + "-words.md")
-    limits = "## Limits\n\nTitle 6 words on one line; intro four lines, about 28 words; 4 to 6 steps, step name 1 or 2 words, step caption one sentence of about 85 letters; labels 7, each 16 words with its name; names 8, each 3 words; close-up caption 6 words; parts 32; a body has up to 24 limbs."
+    limits = "## Limits\n\nIntro four lines, about 28 words; 4 to 6 steps, step caption one sentence of about 85 letters; labels 7, each 16 words with its name and 4 or more without; names 8; parts 32; a body has up to 24 limbs."
     tabs = [k for k in FLESH_TABLES if k not in (("move-free", "position", "gauge") if kind == "solid-organ" else ("body-wave",))]
     text = "\n\n".join([top, F, roles, limits, "## Field tables\n\nEach line: the key, its type or range, required or its default, what it does. A solid (a pin, a plate, a screw) may stand among the tissue: `py scripts/start.py --table solid`."] + [table(k, (), False, kind) for k in tabs])
     for long, short in SHORTER.items():
@@ -701,7 +726,7 @@ For %s.
 
 **`%s` is for later**: texts, side boxes, facts and their pictures. Open it when the drawing stands. Leave `reference/`, `examples/` and the code closed until a build message names a section. Delete both guides when the page is done.
 """ % (KINDS["free"][0], subject, subject, name.with_suffix(".html").name, name.with_suffix(".html").name, name.stem + "-words.md")
-    limits = "## Limits\n\nTitle 6 words on one line; intro four lines, about 28 words; 4 to 6 steps, step name 1 or 2 words, step caption one sentence of about 85 letters; labels 7, each 16 words with its name; names 8, each 3 words; close-up caption 6 words; parts 32."
+    limits = "## Limits\n\nIntro four lines, about 28 words; 4 to 6 steps, step caption one sentence of about 85 letters; labels 7, each 16 words with its name and 4 or more without; names 8; parts 32."
     text = "\n\n".join([top, F, S["Materials and roles"], limits, "## Field tables\n\nEach line: the key, its type or range, required or its default, what it does.\n\n" + solids] + [table(k, (), False, "free") for k in FREE_TABLES if k not in SELDOM[1]])
     text = re.sub(r"\n{3,}", "\n\n", text) + "\n"
     return text.replace("(about @@ KB)", "(about %d KB)" % round(len(text[:text.index("\n## Field tables")].encode("utf-8")) / 1000), 1)
@@ -716,7 +741,7 @@ def words_guide(subject="subject.json", kind="free"):
 
 For when the drawing stands. How the texts should sound is in SKILL.md, Writing like the book.
 
-1. Every text in [square brackets] says what belongs there; for a page that is not in English see `py scripts/start.py --section "The page's language"`. Lengths: intro four lines, about 28 words; box title 4 words and about 20 letters, of a strip or a row 6 and 35 (it must fit its line by width); box caption 14; fact 18.
+1. Every text in [square brackets] says what belongs there; for a page that is not in English see `py scripts/start.py --section "The page's language"`. Lengths: intro four lines, about 28 words; box title 4 words and about 20 letters, of a strip or a row 6 and 35 (it must fit its line by width); box caption 14; fact 18; an entry of `simplified` one sentence of up to 14 words, 1 to 3 of them.
 2. Boxes and facts: **first look at what can be drawn** (the props at the end; `py scripts/start.py --props word word`), then look for a true story about one of these things. `py scripts/quotes.py "ADDRESS" word word` prints a page's own sentences, `py scripts/quotes.py %s` checks your quotes. What the props lack is put together with `made` from solids.
 3. The title last. From then on the build refuses what is left of the starter: brackets, cardboard boxes, untouched pieces.
 

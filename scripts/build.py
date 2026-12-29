@@ -6,7 +6,8 @@
 
 The subject is checked first (scripts/validate.py); nothing is written when a check fails. Where a Chrome or an Edge is installed
 the finished page is then opened once, unseen, for two to five seconds: one that stops with an error is taken away again, and the
-build fails with its words (--unopened leaves this out). The page holds the fixed
+build fails with its words (--unopened leaves this out). Where no browser can start, as in many sandboxes, the page is built all the
+same and a line says that it was not opened, and why. The page holds the fixed
 runtime, three.js r170 (MIT), the Cabin font (SIL OFL 1.1) and the subject data, and needs no network.
 """
 import base64
@@ -120,13 +121,13 @@ def build(src_path, out_path):
     n = sum(1 for _ in quotes.sources(data))
     if n:
         validate.SR.say("NOTE sources: %d; whether each quote stands on its page is not checked here: py scripts/quotes.py %s" % (n, src_path))
-    stopped = look.stops(out) if OPEN[0] else None
+    stopped, why = look.opened(out) if OPEN[0] else (None, "")
     if stopped:
         out.unlink()
         validate.SR.say("ERROR (page): the page passes every check and still does not run: %s Take back your last change to find what it cannot bear; the page was not kept." % stopped)
         return 1
     if stopped is None:
-        validate.SR.say("NOTE the page was not opened here, so whether it runs is not known: open it, or run scripts/look.py")
+        validate.SR.say("NOTE the page was not opened here, so whether it runs is not known: " + ("%s. %s" % (why, look.remedy(why, out_path)) if why else "open it, or run scripts/look.py"))
     validate.SR.say("OK: built %s (%d bytes, %d labels placed) in %.2f s" % (out, len(page.encode("utf-8")), len(resolved["labels"]), time.time() - t0))
     if data.get("space"):
         validate.SR.say("NEXT: py scripts/look.py %s, then look at the picture and read what the page's own check says of it: lines that cross once parts have moved show only there" % out_path)

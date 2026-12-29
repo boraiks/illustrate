@@ -155,6 +155,21 @@ def word_tests():
         validate.dull(R, "boxes/0/captions", t)
         if bool(R.warnings) != want:
             bad.append(t)
+    import gearing
+    turns = {"Turns ripples in fluid into signals.": False, "Turns light into current.": False, "Moves sound along.": False, "Turns the wheel.": False, "Turns slowly.": True, "Turns round and round.": True,
+             "Turns with the wheel, and air flows into it.": True, "Turns fast and pushes air into the bag.": True, "Swings to and fro.": True}
+    for t, want in turns.items():
+        R = validate.Report()
+        gearing.said(R, {"parts": [{"id": "snail", "name": "Snail", "shapes": []}], "labels": [{"part": "snail", "text": t}]})
+        if bool(R.warnings) != want:
+            bad.append(t)
+    for t, first, want in (("How We Hear", "Your ear catches sound.", None), ("How a Toaster Browns Bread", "A toaster has glowing wires.", None), ("How a Toaster Browns Bread", "Glowing wires give off heat.", "speaks of nothing"),
+                           ("How a kettle works", "Water boils.", "what a kettle is"), ("The Kettle", "Water boils.", "what a kettle is"), ("The Kettle", "A kettle boils water.", None)):
+        R = validate.Report()
+        validate.check_words(R, {"meta": {"title": t, "intro": first}})
+        W = [w for w in R.warnings if w.startswith("meta/intro")]
+        if bool(W) != bool(want) or want and want not in W[0]:
+            bad.append("%s / %s: %s" % (t, first, W))
     print(("FAIL" if bad else "PASS") + "  words: what a caption says that moves, and what only says that a thing is used" + (": misread " + "; ".join(bad) if bad else ""))
     failed += bool(bad)
     import scenes
@@ -1953,6 +1968,166 @@ def seen_tests():
     return failed
 
 
+def sandbox_tests():
+    """what a script does where it may not do all it wants: no folder that only its owner may open, no browser, no name for Python"""
+    import contextlib
+    import io
+    import tempfile
+    import build
+    import fields
+    import look
+    import start
+    failed = 0
+
+    def say(ok, text, why=""):
+        nonlocal failed
+        failed += not ok
+        print(("PASS" if ok else "FAIL") + "  sandbox: " + text + ("" if ok else ": %s" % (why,)))
+
+    @contextlib.contextmanager
+    def swapped(*what):
+        kept = [(m, k, getattr(m, k)) for m, k, _ in what]
+        for m, k, v in what:
+            setattr(m, k, v)
+        try:
+            yield
+        finally:
+            for m, k, v in kept:
+                setattr(m, k, v)
+    code = {p.name: p.read_text(encoding="utf-8") for p in sorted((ROOT / "scripts").glob("*.py"))}
+    say(not [n for n, c in code.items() if re.search(r"mkdtemp|TemporaryDirectory|NamedTemporaryFile|mkstemp", c)], "no script makes a folder that only its owner may open")
+    say(not [n for n, c in code.items() if re.search(r"(?:run|Popen|call|system|check_output)\(\s*\[?f?[\"'](?:py|python3?)\b", c)], "no script starts another Python by a bare name")
+
+    with tempfile.TemporaryDirectory() as t:
+        page, modes, mkdir = pathlib.Path(t) / "page.html", [], os.mkdir
+        page.write_text("<html></html>", encoding="utf-8")
+
+        def noted(p, mode=0o777, **k):
+            modes.append(mode)
+            return mkdir(p, mode, **k)
+        with swapped((tempfile, "gettempdir", lambda: t)):
+            with swapped((os, "mkdir", noted)), look.folder(page) as at:
+                (pathlib.Path(at) / "home").mkdir()
+                there = [p.name for p in pathlib.Path(t).iterdir()]
+            say(len(there) == 2 and modes[0] == (0o777 if os.name == "nt" else 0o700), "on Windows its folder has the rights of the one it lies in", (there, modes))
+            try:
+                with look.folder(page):
+                    raise KeyError
+            except KeyError:
+                pass
+            say([p.name for p in pathlib.Path(t).iterdir()] == ["page.html"], "and is gone when a run ends, or fails")
+        with swapped((tempfile, "gettempdir", lambda: str(pathlib.Path(t) / "none"))), look.folder(page) as at:
+            beside = pathlib.Path(at).parent.resolve() == pathlib.Path(t).resolve()
+        say(beside and len(list(pathlib.Path(t).iterdir())) == 1, "where temporary files cannot be written it lies beside the page, as long as it is needed")
+
+        # a browser that ends as it starts, one that cannot be started, and none
+        dies = lambda exe, home, more, url: [sys.executable, "-c", "import sys; sys.stderr.write('[1:2:FATAL:x.cc] Access is denied.'); sys.exit(3)"]
+        gone = lambda *a: [str(pathlib.Path(t) / "no-such-browser")]
+
+        def said(f):
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                code = f()
+            return code, out.getvalue()
+
+        def made():
+            R = validate.Report()
+            subject = pathlib.Path(t) / "s.json"
+            subject.write_text("{}", encoding="utf-8")
+            with swapped((validate, "validate", lambda d: (R, {"labels": []})), (build, "assemble", lambda d: "<html>")):
+                return said(lambda: build.build(str(subject), str(pathlib.Path(t) / "s.html")))
+        for name, line, exe, words in (("dies", dies, sys.executable, "sandbox"), ("cannot be started", gone, "x", "sandbox"), ("is not there", dies, None, "no Chrome or Edge")):
+            with swapped((look, "browser", lambda exe=exe: exe), (look, "command", line)):
+                (pathlib.Path(t) / "s.html").unlink(missing_ok=True)
+                code, text = made()
+                notes = [l for l in text.splitlines() if "was not opened here" in l]
+                say(code == 0 and (pathlib.Path(t) / "s.html").exists() and "OK: built" in text and len(notes) == 1 and words in notes[0] and ("look.py" in notes[0] or exe is None), "a page is built where the browser %s, and one line says why it was not opened" % name, (code, text))
+                for more in ([], ["--moments"], ["--step", "all"]):
+                    code, text = said(lambda: look.main(["", str(page)] + more))
+                    lines = [l for l in text.splitlines() if not l.startswith("Drawing ")]
+                    if code != 1 or len(lines) != 1 or not lines[0].startswith("NO PICTURE TAKEN: ") or words not in lines[0] or exe and "outside the sandbox" not in lines[0]:
+                        break
+                else:
+                    more = None
+                say(more is None, "and look.py fails with one line that names the cause and what to do", (more, code, text))
+        with swapped((build, "OPEN", [False]), (look, "opened", None)):
+            code, text = made()
+        say(code == 0 and "whether it runs is not known: open it, or run" in text, "--unopened still leaves the browser out", (code, text))
+
+        # every step on one sheet
+        asked = []
+
+        def take(exe, page, views, out, **how):
+            asked.append(views)
+            pathlib.Path(out).write_bytes(b"x")
+            return [""] * len(views)
+        page.write_text('<html>{"format":"illustrate/1","steps":[1,2,3,4,5]}</html>', encoding="utf-8")
+        with swapped((look, "browser", lambda: "x"), (look, "take", take)):
+            code, text = said(lambda: look.main(["", str(page), "--step", "all"]))
+            code2, _ = said(lambda: look.main(["", str(page), "--step", "2"]))
+        say((code, code2) == (0, 0) and [v[1] for v in asked[0]] == ["#step=%d,at" % i for i in range(1, 6)] and len(asked[1]) == 1 and (pathlib.Path(t) / "page-stepall.png").exists(), "look.py --step all draws every step on one sheet", (code, text, asked))
+
+    # the name of Python in the commands
+    W = "C:\\Users\\x\\Microsoft\\WindowsApps\\"
+    has = lambda **k: k.get
+    got = [start.command(True, has(py=W + "py.exe", python=W + "python.exe"), lambda at: False, "C:\\Py thon\\python.exe"), start.command(True, has(py=W + "py.exe"), lambda at: True, "C:\\P\\python.exe"),
+           start.command(True, has(py=W + "py.exe", python="C:\\P\\python.exe"), lambda at: False, "C:\\P\\python.exe"), start.command(True, has(), lambda at: False, "C:\\P\\python.exe"), start.command(False, has(python3="/usr/bin/python3"), None, "/x")]
+    say(got == ['"C:/Py thon/python.exe"', "py", "python", "C:/P/python.exe", "python3"], "where the names of Python start nothing, commands have its full path", got)
+    with swapped((start, "COMMAND", ["C:/P/python.exe"])):
+        whole = start.whole("`py scripts/look.py x.html`")
+    say(whole == "`C:/P/python.exe %s/look.py x.html`" % start.HERE.as_posix() or " " in str(start.HERE), "together with that of the script", whole)
+    skill = (ROOT / "SKILL.md").read_text(encoding="utf-8")
+    look_step = next(l for l in skill.splitlines() if l.startswith("10. "))
+    say("outside" in look_step and "sandbox" in look_step and "quotes.py" in look_step and "hand-over" in look_step and "python.exe" in skill, "SKILL.md says what to do in a sandbox")
+
+    # a limit that is enforced is written where the author reads
+    row = lambda table, key: next(" ".join(map(str, r)) for k, _, rows, _ in fields.SECTIONS if k == table for r in rows if r[0] == key)
+    L = validate.LIMITS
+    want = [("top", "simplified", L["simplified"]), ("label", "text", L["label"]), ("label", "text", validate.FEWEST), ("step", "caption", 20), ("proportion", "what", 16), ("source", "name", 12), ("credit", "name", 16), ("credit", "licence", 12), ("credit", "what", 20),
+            ("meta", "title", L["title"]), ("meta", "intro", L["intro"]), ("meta", "opening", 14), ("meta", "offCaption", 16), ("meta", "drawingLabel", 40), ("fact", "text", L["fact"]), ("name", "name", L["name"])]
+    lost = [(k, q, n) for k, q, n in want if not re.search(r"\b%d\b" % n, row(k, q))]
+    say(not lost, "the field tables give the lengths that the build holds a text to", lost)
+    lost = [k for k in start.KINDS if not re.search(r"`simplified`[^.;]*14 words", start.words_guide("fan.json", k) if k in start.SPLIT else start.guide(k, "fan.json"))]
+    say(not lost and re.search(r"`simplified`[^.;]*14 words", skill), "and every guide, and SKILL.md, that of `simplified`", lost)
+    return failed
+
+
+def small_tests():
+    """small pieces side by side that each move their own way (three bones in an ear): one part, one label, and a name for each"""
+    import moves as MV
+    failed = 0
+
+    def say(ok, text, why=""):
+        nonlocal failed
+        failed += not ok
+        print(("PASS" if ok else "FAIL") + "  small: " + text + ("" if ok else ": %s" % (why,)))
+    d = json.loads((HERE / "fixtures" / "ear-bones.json").read_text(encoding="utf-8"))
+    R, out = validate.validate(copy.deepcopy(d))
+    say(out and not R.warnings, "a part of which every shape moves its own way is built", (R.errors + R.warnings)[:3])
+    if out:
+        ids = [p["id"] for p in out["parts"] if p["id"].startswith("bones")]
+        say(ids == ["bones", "bones-anvil", "bones-stirrup"] and all(p.get("move") and "rides" not in p for p in out["parts"] if p["id"] in ids) and set(ids) <= set(out["steps"][2]["zone"]), "each of them moves by itself, in the steps of the part", ids)
+        box = {n["name"]: n["box"] for n in out.get("names") or []}
+        gaps = [validate.gap(box[a], box[b]) for a, b in (("Hammer", "Anvil"), ("Anvil", "Stirrup"), ("Hammer", "Stirrup"))] if len(box) == 3 else []
+        say(len(gaps) == 3 and min(gaps) >= 7, "and each has its name, side by side on the free paper", (box, gaps, [n for n in R.notes if "small labels" in n]))
+
+    def alone(**change):
+        P = [dict({"id": "a", "shapes": [{"type": "x", "name": "one", "move": {"by": "q"}}, {"type": "x", "name": "two", "move": {"by": "r"}}]}, **change), {"id": "b", "shapes": []}]
+        return validate.Report(), {"space": "xyz", "parts": P}
+    R, q = alone()
+    MV.alone(R, q)
+    R.errors = ["parts/0/move/by: no", "parts/0/shapes/0/type: no", "parts/1/move/by: no", "parts/0/name: no", "parts/2/name: no"]
+    MV.said_of(R)
+    say(R.errors == ["parts/0/shapes/0/move/by: no", "parts/0/shapes/0/type: no", "parts/0/shapes/1/move/by: no", "parts/0/name: no", "parts/1/name: no"], "what is wrong with one is said of the shape as written", R.errors)
+    for change, words in (({"move": {"by": "q"}}, "to go with the `move` of the part"), ({}, "to carry 'b'")):
+        R, q = alone(**change)
+        if not change:
+            q["parts"][1]["rides"] = "a"
+        MV.alone(R, q)
+        say(len(R.errors) == 1 and words in R.errors[0] and "Leave one shape without a `move`" in R.errors[0], "a part that nothing is left of, but that something needs, is refused, with the way out", R.errors)
+    return failed
+
+
 def four(d):
     """the starter of an organ with a body over another: three quantities in the one, a fourth in the other"""
     b = next(s for p in d["parts"] for s in p["shapes"] if s["type"] == "body")
@@ -2228,7 +2403,7 @@ def main():
         n = sum(x.startswith("=") for x in names) + 40
         lines, bare = [ex.submit(one, x) for x in names[:n]], [ex.submit(build_one, (x, {"names": None})) for x in NAMED]
         ready = dict([(x[1:] + "{}", r.result()[3]) for x, r in zip(names, lines) if x.startswith("=")] + [r.result() for r in bare])
-        longer = [ex.submit(aside, (t, ready)) for t in ("language_tests", "outside_tests", "trunk_tests", "word_tests", "link_tests", "rod_tests", "face_tests", "height_tests", "starter_tests", "quote_tests", "firm_tests", "name_tests", "lens_gate_tests", "window_tests", "line_tests", "through_tests", "runtime_checks", "mech_tests", "driver_tests", "turning_tests", "change_tests", "follow_tests", "steam_tests", "closeup_tests", "surround_tests", "hidden_tests", "system_tests", "still_tests", "tissue_tests", "body_tests", "free_tests", "flesh_tests", "forms_tests", "face_and_draft_tests", "position_tests", "level_tests", "cut_tests", "arrow_tests", "cause_tests", "measure_tests", "place_tests", "chain_tests", "rolling_tests", "source_tests", "swell_tests", "seen_tests", "pour_tests")]
+        longer = [ex.submit(aside, (t, ready)) for t in ("language_tests", "outside_tests", "trunk_tests", "word_tests", "link_tests", "rod_tests", "face_tests", "height_tests", "starter_tests", "quote_tests", "firm_tests", "name_tests", "lens_gate_tests", "window_tests", "line_tests", "through_tests", "runtime_checks", "mech_tests", "driver_tests", "turning_tests", "change_tests", "follow_tests", "steam_tests", "closeup_tests", "surround_tests", "hidden_tests", "system_tests", "still_tests", "tissue_tests", "body_tests", "free_tests", "flesh_tests", "forms_tests", "face_and_draft_tests", "position_tests", "level_tests", "cut_tests", "arrow_tests", "cause_tests", "measure_tests", "place_tests", "chain_tests", "rolling_tests", "source_tests", "swell_tests", "seen_tests", "pour_tests", "sandbox_tests", "small_tests")]
         lines += [ex.submit(one, x) for x in names[n:]]
         for line, bad, sets, _ in (r.result() for r in lines):
             print(line, flush=True)

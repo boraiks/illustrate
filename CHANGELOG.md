@@ -15,7 +15,13 @@ Newest first.
 - With the cutaway shut, the label of a covered part is pale and has no line.
 - `coffee` and `coffee-grounds`: materials that stay dark where they are cut.
 - The scripts print any letter on Windows, also into a file or pipe.
-- Tried once in the Antigravity CLI with a Gemini model.
+- The build and `look.py` work where temporary folders are restricted, as in the Codex sandbox on Windows. Where the browser cannot start, the build says so in one line and still succeeds, and `look.py` fails with a plain message.
+- `look.py --step all` draws every step on one sheet.
+- Names of small neighbouring parts find a place more often.
+- A part whose shapes each have a different `move` is accepted: the shapes become parts of their own.
+- A title that is a sentence is no longer read as a name, and "turns X into Y" no longer counts as motion.
+- The guides state every text limit the validator enforces.
+- Tried once each in the Antigravity CLI with a Gemini model and in the Codex CLI.
 
 ## 0.3.0 - 2026-12-28
 
