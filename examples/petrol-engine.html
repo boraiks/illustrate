@@ -325,7 +325,7 @@ const LANG = DATA.meta.language || 'en', WORDS = {"cutaway": "Cutaway", "closed"
 const word = (k, v) => WORDS[k].replace(/\{(\w+)\}/g, (m, q) => v && q in v ? v[q] : m);
 const lower = t => /^en\b/.test(LANG) ? t.toLowerCase() : t;     // what is read out inside a phrase; other languages keep the letters as written (a German noun, a Turkish \u0130)
 if (!T || !T.WebGLRenderer) fail('The drawing library did not load.');
-const LAYOUT = {"slots": {"top-1": {"side": "T", "x": 318, "y": 44, "w": 178, "lx": 0.25}, "top-2": {"side": "T", "x": 512, "y": 44, "w": 178, "lx": 0.35}, "top-3": {"side": "T", "x": 706, "y": 44, "w": 150, "lx": 0.2}, "top-4": {"side": "T", "x": 872, "y": 44, "w": 144, "lx": 0.3}, "right-1": {"side": "R", "x": 1060, "y": 456, "w": 160}, "bottom-1": {"side": "B", "x": 968, "y": 509, "w": 150, "lx": 0.22}, "bottom-2": {"side": "B", "x": 772, "y": 534, "w": 180, "lx": 0.25}}, "slotsUpright": {"left-1": {"side": "L", "x": 318, "y": 70, "w": 170}, "left-2": {"side": "L", "x": 318, "y": 200, "w": 170}, "left-3": {"side": "L", "x": 318, "y": 330, "w": 170}, "left-4": {"side": "L", "x": 318, "y": 460, "w": 170}, "right-1": {"side": "R", "x": 832, "y": 70, "w": 168}, "right-2": {"side": "R", "x": 832, "y": 200, "w": 168}, "right-3": {"side": "R", "x": 832, "y": 330, "w": 168}, "right-4": {"side": "R", "x": 832, "y": 460, "w": 168}}, "slotsBoth": {"top-1": {"side": "T", "x": 318, "y": 44, "w": 178, "lx": 0.25}, "top-2": {"side": "T", "x": 512, "y": 44, "w": 178, "lx": 0.35}, "top-3": {"side": "T", "x": 706, "y": 44, "w": 150, "lx": 0.2}, "top-4": {"side": "T", "x": 872, "y": 44, "w": 144, "lx": 0.3}, "right-1": {"side": "R", "x": 1060, "y": 456, "w": 160}, "bottom-1": {"side": "B", "x": 968, "y": 509, "w": 150, "lx": 0.22}, "bottom-2": {"side": "B", "x": 772, "y": 534, "w": 180, "lx": 0.25}, "left-1": {"side": "L", "x": 302, "y": 70, "w": 136}, "side-1": {"side": "R", "x": 880, "y": 70, "w": 136}, "left-2": {"side": "L", "x": 302, "y": 200, "w": 136}, "side-2": {"side": "R", "x": 880, "y": 200, "w": 136}, "left-3": {"side": "L", "x": 302, "y": 330, "w": 136}, "side-3": {"side": "R", "x": 880, "y": 330, "w": 136}, "left-4": {"side": "L", "x": 302, "y": 460, "w": 136}, "side-4": {"side": "R", "x": 880, "y": 460, "w": 136}}, "slotsNarrow": {"left-1": {"side": "L", "x": 302, "y": 70, "w": 142}, "left-2": {"side": "L", "x": 302, "y": 200, "w": 142}, "left-3": {"side": "L", "x": 302, "y": 330, "w": 142}, "left-4": {"side": "L", "x": 302, "y": 460, "w": 142}, "right-1": {"side": "R", "x": 874, "y": 70, "w": 142}, "right-2": {"side": "R", "x": 874, "y": 200, "w": 142}, "right-3": {"side": "R", "x": 874, "y": 330, "w": 142}, "right-4": {"side": "R", "x": 874, "y": 460, "w": 142}}, "lines": {"note": "Leader lines (assets/runtime/routes.js and scripts/route.py). margin: page px from any text; apart: from another line; minLeg: the shortest leg of a bent line; shortLeg: a 45 degree leg is short up to here; jogs: lengths tried for the first of three legs; outward: how squarely a line leaves its start; cost: what each choice costs, in px of length.", "margin": 6.5, "gap": 8, "apart": 5, "bunch": 12, "minLeg": 14, "shortLeg": 70, "outward": 0.17, "keep": 40, "nodes": 2000, "jogs": [14, 24, 40, 64, 100, 150, 220, 310], "cost": {"bend": 70, "twoBends": 190, "levelFirst": 25, "longDiagonal": 0.5, "near": 10, "bunch": 30, "rim": 60, "otherLine": 16, "otherSide": 50, "otherAnchor": 36, "hiddenAnchor": 30, "drop": 1400, "joint": 60, "morePoint": 60, "moreFar": 0.2}, "perEnd": 5, "slack": 15, "bendEnds": 8}, "wide": {"note": "When the second box is a strip or a row it is wide: it runs along the bottom right, beside the steps, and the steps, their caption and the play controls move into the space left of it. box: x, y, width; bottom: how far down it may run; center, room: the steps' own space; thumb, thumbGap: the narrower thumbnails for more than five steps; caption, line: the caption's place (two lines) and its line height; transport: the play controls; gap: between frames, by their number.", "box": [780, 604, 460], "bottom": 790, "center": 532, "room": 464, "thumb": 64, "thumbGap": 16, "caption": 698, "line": 18, "transport": 750, "gap": {"2": 18, "3": 14, "4": 10}}, "names": {"note": "Small labels, bare names (scripts/names.py, player-2.js). size, line: type and line height; gap: from the text to its line; clear: how far from the drawing one is placed; area: x0, x1, y0, y1 in which they are placed; reach: the longest line; keep: places weighed for each; beam: sets of places weighed together.", "size": 12, "line": 15, "gap": 5, "clear": 18, "area": [290, 1030, 28, 606], "reach": 215, "keep": 60, "beam": 240}};
+const LAYOUT = {"slots": {"top-1": {"side": "T", "x": 318, "y": 44, "w": 178, "lx": 0.25}, "top-2": {"side": "T", "x": 512, "y": 44, "w": 178, "lx": 0.35}, "top-3": {"side": "T", "x": 706, "y": 44, "w": 150, "lx": 0.2}, "top-4": {"side": "T", "x": 872, "y": 44, "w": 144, "lx": 0.3}, "right-1": {"side": "R", "x": 1060, "y": 456, "w": 160}, "bottom-1": {"side": "B", "x": 968, "y": 509, "w": 150, "lx": 0.22}, "bottom-2": {"side": "B", "x": 772, "y": 534, "w": 180, "lx": 0.25}}, "slotsUpright": {"left-1": {"side": "L", "x": 318, "y": 70, "w": 170}, "left-2": {"side": "L", "x": 318, "y": 200, "w": 170}, "left-3": {"side": "L", "x": 318, "y": 330, "w": 170}, "left-4": {"side": "L", "x": 318, "y": 460, "w": 170}, "right-1": {"side": "R", "x": 832, "y": 70, "w": 168}, "right-2": {"side": "R", "x": 832, "y": 200, "w": 168}, "right-3": {"side": "R", "x": 832, "y": 330, "w": 168}, "right-4": {"side": "R", "x": 832, "y": 460, "w": 168}}, "slotsBoth": {"top-1": {"side": "T", "x": 318, "y": 44, "w": 178, "lx": 0.25}, "top-2": {"side": "T", "x": 512, "y": 44, "w": 178, "lx": 0.35}, "top-3": {"side": "T", "x": 706, "y": 44, "w": 150, "lx": 0.2}, "top-4": {"side": "T", "x": 872, "y": 44, "w": 144, "lx": 0.3}, "right-1": {"side": "R", "x": 1060, "y": 456, "w": 160}, "bottom-1": {"side": "B", "x": 968, "y": 509, "w": 150, "lx": 0.22}, "bottom-2": {"side": "B", "x": 772, "y": 534, "w": 180, "lx": 0.25}, "left-1": {"side": "L", "x": 302, "y": 70, "w": 136}, "side-1": {"side": "R", "x": 880, "y": 70, "w": 136}, "left-2": {"side": "L", "x": 302, "y": 200, "w": 136}, "side-2": {"side": "R", "x": 880, "y": 200, "w": 136}, "left-3": {"side": "L", "x": 302, "y": 330, "w": 136}, "side-3": {"side": "R", "x": 880, "y": 330, "w": 136}, "left-4": {"side": "L", "x": 302, "y": 460, "w": 136}, "side-4": {"side": "R", "x": 880, "y": 460, "w": 136}}, "slotsNarrow": {"left-1": {"side": "L", "x": 302, "y": 70, "w": 142}, "left-2": {"side": "L", "x": 302, "y": 200, "w": 142}, "left-3": {"side": "L", "x": 302, "y": 330, "w": 142}, "left-4": {"side": "L", "x": 302, "y": 460, "w": 142}, "right-1": {"side": "R", "x": 874, "y": 70, "w": 142}, "right-2": {"side": "R", "x": 874, "y": 200, "w": 142}, "right-3": {"side": "R", "x": 874, "y": 330, "w": 142}, "right-4": {"side": "R", "x": 874, "y": 460, "w": 142}}, "lines": {"note": "Leader lines (assets/runtime/routes.js and scripts/route.py). margin: page px from any text; apart: from another line; minLeg: the shortest leg of a bent line; shortLeg: a 45 degree leg is short up to here; jogs: lengths tried for the first of three legs; outward: how squarely a line leaves its start; cost: what each choice costs, in px of length.", "margin": 6.5, "gap": 8, "apart": 5, "bunch": 12, "minLeg": 14, "shortLeg": 70, "outward": 0.17, "keep": 40, "nodes": 2000, "jogs": [14, 24, 40, 64, 100, 150, 220, 310], "cost": {"bend": 70, "twoBends": 190, "levelFirst": 25, "longDiagonal": 0.5, "near": 10, "bunch": 30, "rim": 60, "otherLine": 16, "otherSide": 50, "otherAnchor": 36, "hiddenAnchor": 30, "drop": 1400, "joint": 60, "morePoint": 60, "moreFar": 0.2}, "perEnd": 5, "slack": 15, "bendEnds": 8}, "wide": {"note": "When the second box is a strip or a row it is wide: it runs along the bottom right, beside the steps, and the steps, their caption and the play controls move into the space left of it. box: x, y, width; bottom: how far down it may run; center, room: the steps' own space; thumb, thumbGap: the narrower thumbnails for more than five steps; caption, line: the caption's place (two lines) and its line height; transport: the play controls; gap: between frames, by their number.", "box": [780, 604, 460], "bottom": 790, "center": 532, "room": 464, "thumb": 64, "thumbGap": 16, "caption": 698, "line": 18, "transport": 750, "gap": {"2": 18, "3": 14, "4": 10}}, "names": {"note": "Small labels, bare names (scripts/names.py, player-2.js). size, line: type and line height; gap: from the text to its line; clear: how far from the drawing one is placed; area: x0, x1, y0, y1 in which they are placed; reach: the longest line; keep: places weighed for each; beam: sets of places weighed together; small: how large a small piece is at most, and how near its neighbours stand, when their names may stand closer together; mates: how close (else 16).", "size": 12, "line": 15, "gap": 5, "clear": 18, "area": [290, 1030, 28, 606], "reach": 215, "keep": 60, "beam": 240, "small": 90, "mates": 7}};
 // an upright subject (standing on its base) uses its own label slots: two columns either side of a tall drawing
 if (LAYOUT && typeof DATA !== 'undefined' && DATA && DATA.orientation === 'upright' && LAYOUT.slotsUpright) LAYOUT.slots = DATA.view && DATA.view.slots === 'narrow' ? LAYOUT.slotsNarrow : LAYOUT.slotsUpright;
 // and a lying one that is drawn tall and narrow has places on both sides of it as well
@@ -3683,6 +3683,9 @@ const ROLES = {
   'forged':{c:'#c4957a', val:0.86, off:0.16, env:0.5, gloss:0.5, spec:0.4},
   'bread':{c:'#fbeac4', val:0.2, off:0.8, env:0.05, gloss:0.15, spec:0.04},      // it stays pale where it turns from the light
   'toast':{c:'#d6a062', val:0.95, off:0.17, env:0.1, gloss:0.15, spec:0.05},
+  // a dark drink, and what it is made from: as dark on a cut face as on the outside
+  'coffee':{c:'#7a4e36', val:0.66, off:0.1, env:0.2, gloss:0.85, spec:0.55, cap:'#5b3827'},
+  'coffee-grounds':{c:'#85593f', val:0.72, off:0.08, env:0.03, gloss:0.15, spec:0.04, cap:'#6b4430'},
   'oil':{c:'#d08f45', val:0.92, off:0.12, env:0.5, gloss:0.7, spec:0.5},
   'mica':{c:'#f2e8cf', val:0.98, off:0.08, env:0.35, gloss:0.4, spec:0.25},
   'wire':{c:'#f0b48a', val:0.85, off:0.0, env:0.8, gloss:0.7, spec:0.6},
@@ -3847,7 +3850,7 @@ const PXR = {value:1};   // device pixels per page pixel, for patterns drawn in 
 const SYSTEMS = DATA.systems || null, SYSTEM_OF = {};
 if (SYSTEMS) SYSTEMS.forEach(s => s.parts.forEach(p => { SYSTEM_OF[p] = s; }));
 function tinted(id, sp, role, own){
-  if (!SYSTEMS || sp.glass || sp.emit || own || role === 'marking' || role === 'oil') return sp;
+  if (!SYSTEMS || sp.glass || sp.emit || own || role === 'marking' || role === 'oil' || role === 'coffee' || role === 'coffee-grounds') return sp;
   const s = SYSTEM_OF[id];
   if (s) return Object.assign({}, sp, {c:LOOK.system[s.color], val:Math.max(sp.val ?? 1, 0.92), off:Math.max(sp.off ?? 0, 0.1), env:Math.min(sp.env ?? 0.5, 0.62), warm:0});
   const light = h => { const c = parseInt(h.slice(1), 16); return 0.2126*(c >> 16) + 0.7152*((c >> 8) & 255) + 0.0722*(c & 255); }, c0 = sp.c || '#ffffff', k = Math.min(1.05, light(c0)/light(LOOK.system.plain));
@@ -5213,8 +5216,9 @@ function soFar(W, t){ if (!W) return t; let a = 0, x0 = 0, y0 = interp(W, 0); W.
 function goneRound(id, ax){ const M0 = MOVERS[id], v = Math.max(0, M0.v); return (M0.mv.each || [M0.mv]).reduce((a, e) => { if (!e.turn) return a; const l = e.line[1], c = l[0]*ax[0] + l[1]*ax[1] + l[2]*ax[2]; return Math.abs(c) > 0.99 ? a + Math.sign(c)*e.turn*partWay(e, v) : a; }, 0); }
 // a part that fades away in the course of the round (parts[].fade: [moment, how much of it shows])
 const FADES = DATA.parts.filter(p => p.fade).map(p => ({id:p.id, T:p.fade, was:1, list:null})), fadedOut = id => FADES.some(F => F.id === id && F.was < 0.5);
+const shareOf = F => clamp(interp(F.T, Q.play || 0), 0, 1);
 function fadeParts(){ FADES.forEach(F => {
-  const a = clamp(interp(F.T, Q.play || 0), 0, 1); if (Math.abs(a - F.was) < 0.004) return; F.was = a;
+  const a = shareOf(F); if (Math.abs(a - F.was) < 0.004) return; F.was = a;
   if (!F.list){ F.list = []; engine.traverse(o => { if (o.isMesh && o.userData.part === F.id && !o.userData.gone) F.list.push(o); }); }
   const off = a < 0.5; if (F.off !== off){ F.off = off; NAMES.forEach(N => { if (N.id === F.id) [N.el].concat(N.lines).forEach(q => { q.style.visibility = off ? 'hidden' : ''; }); }); LABELS.forEach(L => { if (L.id === F.id) L.el.style.opacity = off ? '0.35' : ''; }); }
   F.list.forEach(o => { if (o.userData.outer){      // a piece that is cut open: the cutaway has the say over its opacity (applyCut), so it keeps its share of that
@@ -5897,20 +5901,22 @@ let inFront = null;      // (for the page's own check: the part that stood befor
 function anchorVisible(id, wpt){
   const turnedWalls = shells.filter(S => S.loops);
   if (!stillThings){ const own = new Set(); turnedWalls.forEach(S => { own.add(S.mesh); own.add(S.cap); }); stillThings = pickables.filter(o => !o.isInstancedMesh && !own.has(o) && !(DATA.view && DATA.view.base && o.userData.turning)); }      // (single blades that turn before a face hide nothing for long)
-  const dir = wpt.clone().sub(camera.position), dist = dir.length(); dir.normalize(); let mine = Infinity, other = Infinity;
+  const dir = wpt.clone().sub(camera.position), dist = dir.length(); dir.normalize(); let mine = Infinity, other = Infinity, skin = false;
   sightM = (sightM || new T.Matrix4()).copy(engine.matrixWorld).invert(); const o = camera.position.clone().applyMatrix4(sightM), d = dir.clone().transformDirection(sightM);
   for (const S of turnedWalls){ const m0 = Array.isArray(S.mesh.material) ? S.mesh.material[0] : S.mesh.material, glass = !!(m0.userData && m0.userData.clear), seeThrough = glass || (S.outer && !shellPick);
-    if (S.id !== id && seeThrough) continue; if (S.id === id && S.outer && !shellPick && !glass) continue; const t = wallHit(S, o, d, dist + 1); if (S.id === id) mine = Math.min(mine, t); else other = Math.min(other, t); if (other < dist - 0.5 && mine > other && S.id !== id && !turnedWalls.some(Q => Q.id === id)) return false; }
+    if (S.id !== id && seeThrough) continue; if (S.id === id && S.outer && !shellPick && !glass) continue; const t = wallHit(S, o, d, dist + 1); if (S.id === id) mine = Math.min(mine, t); else if (t < other){ other = t; skin = S.outer; } if (other < dist - 0.5 && mine > other && S.id !== id && !turnedWalls.some(Q => Q.id === id)) return false; }
   ray.set(camera.position, dir); ray.near = 0; ray.far = dist + 1;
   for (const h of ray.intersectObjects(stillThings, false)){
     if (!h.object.visible || cutAway(h)) continue;
     const m0 = Array.isArray(h.object.material) ? h.object.material[0] : h.object.material, glass = !!(m0 && m0.userData && m0.userData.clear);
     if (h.object.userData.part === id && (glass || blocks(h.object))){ mine = Math.min(mine, h.distance); break; }
     if (glass || !blocks(h.object) || h.object.userData.fine) continue;   // what stands behind glass, or behind fine threads, can be seen
-    other = Math.min(other, h.distance); inFront = h.object.userData.part || null; break;
+    inFront = h.object.userData.part || null; if (h.distance < other){ other = h.distance; skin = h.object.userData.outer || h.object.userData.gone; } break;
   }
-  return mine <= other || other > dist - 0.5;
+  return mine <= other || other > dist - (skin && shutUp() ? 0.02*EXTENT.R : 0.5);
 }
+// with the cutaway shut, what a skin covers is out of sight, however close it lies under it
+const shutUp = () => cutFrac < 0.02 && shellPick;
 // The parts that are nothing but bodies that swell: a point that lies on one at rest may lie beside it later. Asked by a ray: is it this part that
 // the page shows at that very place?
 const SWOLLEN = (() => { const of = {}, on = {}; DATA.parts.forEach(p => (p.shapes || []).forEach(s => { if (s.type === 'body') of[s.name] = s; })); const goes = s => !!s && ((s.by || []).length > 0 || !!s.wave || s.over && ((of[s.over] || {}).by || []).length > 0);
@@ -6064,15 +6070,14 @@ function placeLines(){
   stopLines();
   if (RIDERS) rideLines();   // a line that is not right where its part stands now starts faded
 }
-// with the cutaway shut, the line to something inside ends where it comes to the case; it does not run on across it
+// with the cutaway shut, the magnifier's line to something inside ends where it comes to the case; it does not run on across it
+// (a label whose part is covered then turns pale and has no line: see anchorVisible)
 function stopLines(){
-  const shut = Object.keys(CUT_BOX).length && cutFrac < 0.02 && shellPick, all = LABELS.map(L => [L.line, L.path, L.id]).concat(...NAMES.map(N => (N.paths || []).map((P, k) => [N.lines[k], P, N.id])), LENS ? [[LENS.line, LENS.path(), null]] : []);
-  const skins = shut ? pickables.filter(o => o.visible && (o.userData.outer || o.userData.gone)) : [], at = new T.Vector2(), hit = p => { at.set((p[0] - VR.x)/VR.w*2 - 1, 1 - (p[1] - VR.y)/VR.h*2); ray.setFromCamera(at, camera); ray.near = 0; ray.far = Infinity; return ray.intersectObjects(skins, false).find(h => { const m = Array.isArray(h.object.material) ? h.object.material[0] : h.object.material; return !(m.userData.holed && cutAway(h)); }); };
-  all.forEach(([l, P, id]) => { if (!l || !P) return; delete l.dataset.stop; if (!shut) return;
-    const end = P[P.length-1], h = hit(end); if (!h || h.object.userData.part === id) return;
-    ray.intersectObjects(pickables.filter(o => o.visible && !skins.includes(o) && !(o.userData.air) && (id === null || o.userData.part === id)), false).some(q => q.distance < h.distance) || (() => {
-      for (let i=0;i<P.length-1;i++){ const a = P[i], b = P[i+1], on = t => [a[0] + (b[0] - a[0])*t, a[1] + (b[1] - a[1])*t]; for (let k=1;k<=14;k++) if (hit(on(k/14))){ let x = (k - 1)/14, y = k/14; for (let j=0;j<5;j++){ const m = (x + y)/2; if (hit(on(m))) y = m; else x = m; }
-        l.dataset.stop = '1'; l.setAttribute('d', pathOf(P.slice(0, i + 1).concat([on(y)]))); return; } } })(); });
+  const shut = shutUp() && Object.keys(CUT_BOX).length > 0, l = LENS && LENS.line, P = LENS && LENS.path(); if (!l || !P) return; delete l.dataset.stop; if (!shut) return;
+  const skins = pickables.filter(o => o.visible && (o.userData.outer || o.userData.gone)), at = new T.Vector2(), hit = p => { at.set((p[0] - VR.x)/VR.w*2 - 1, 1 - (p[1] - VR.y)/VR.h*2); ray.setFromCamera(at, camera); ray.near = 0; ray.far = Infinity; return ray.intersectObjects(skins, false).find(h => { const m = Array.isArray(h.object.material) ? h.object.material[0] : h.object.material; return !(m.userData.holed && cutAway(h)); }); };
+  const h = hit(P[P.length-1]); if (!h || ray.intersectObjects(pickables.filter(o => o.visible && !skins.includes(o) && !o.userData.air), false).some(q => q.distance < h.distance)) return;
+  for (let i=0;i<P.length-1;i++){ const a = P[i], b = P[i+1], on = t => [a[0] + (b[0] - a[0])*t, a[1] + (b[1] - a[1])*t]; for (let k=1;k<=14;k++) if (hit(on(k/14))){ let x = (k - 1)/14, y = k/14; for (let j=0;j<5;j++){ const m = (x + y)/2; if (hit(on(m))) y = m; else x = m; }
+    l.dataset.stop = '1'; l.setAttribute('d', pathOf(P.slice(0, i + 1).concat([on(y)]))); return; } }
 }
 // the twin of the build's rule: no line within the margin of any text, through the magnifier, or against another line
 function lineProblems(){
@@ -6126,6 +6131,9 @@ function LOFT_WARP(s, u, ph){
   }
   return null;
 }
+// how strong a streak is at s of a flow that goes from a to b: it comes in over 2 and goes out over 2.5 (a ray of light over 0.4).
+// On a short way both together take no more than two thirds of it, so that it shows (outline.flow_ends counts the same)
+function flowEnds(s, a, b, ray){ const o = ray ? 0.4 : 2.5, k = Math.min(1, (b - a)/1.5/(2 + o)) || 1; return smooth((s - a)/(2*k))*smooth((b - s)/(o*k)); }
 const STREAKS = FLOWS.length ? (function(){
   const F = LOOK.flow;
   const lanes = {};
@@ -6186,10 +6194,10 @@ void main(){
       P.forEach((p, i) => {
         const L = lanes[p.ln], fl = L.fl, v = interp(L.v, p.s), s1 = p.s, ray = fl.kind === 'light', s0 = Math.max(ray ? (L.turns ? L.turns.reduce((a, x) => x < p.s ? x : a, L.s0) : L.s0) : -1e9, p.s - F.len*(ray ? 3.2 : 1)*v*(fl.back ? -1 : 1)), rate = Q[fl.rate] || 0;
         // spread: streaks side by side across a wide pipe, in the plane that faces the reader
-        const pt = L.at && fl.spread ? s => { const q = L.at(s), e = L.at(Math.min(s + 0.1, L.s1)), b = L.at(Math.max(s - 0.1, L.s0)), x = e[0] - b[0], y = e[1] - b[1], l = Math.hypot(x, y) || 1, w = fl.spread*p.f; return [q[0] - y/l*w, q[1] + x/l*w, q[2]]; } : L.at ? L.at : s => { const b = L.band(s), r = b[0] + (b[1] - b[0])*p.f, w = LOFT_WARP(s, r/Math.max(b[1], 1e-6), p.ph);
+        const pt = L.at && fl.spread ? s0 => { const s = clamp(s0, L.s0, L.s1), q = L.at(s), e = L.at(Math.min(s + 0.1, L.s1)), b = L.at(Math.max(s - 0.1, L.s0)), x = e[0] - b[0], y = e[1] - b[1], l = Math.hypot(x, y) || 1, w = fl.spread*p.f; return [q[0] - y/l*w, q[1] + x/l*w, q[2]]; } : L.at ? L.at : s => { const b = L.band(s), r = b[0] + (b[1] - b[0])*p.f, w = LOFT_WARP(s, r/Math.max(b[1], 1e-6), p.ph);
           return w || [r*Math.sin(p.ph), s, r*Math.cos(p.ph)]; };
         const h = pt(s1), t = pt(s0);
-        const z = flowZone(fl, s1), ends = smooth((s1 - L.s0)/2)*smooth((L.s1 - s1)/(ray ? 0.4 : 2.5))*(fl.entry !== undefined && s1 < fl.entry ? F.open : 1);
+        const z = flowZone(fl, s1), ends = flowEnds(s1, L.s0, L.s1, ray)*(fl.entry !== undefined && s1 < fl.entry ? F.open : 1);
         const a = smooth(rate/0.06)*ends*((ray ? 0.3 : F.rest) + (F.on - (ray ? 0.3 : F.rest))*clamp((z - F.base)/(1 - F.base), 0, 1));     // (rays of light are long and never quite fade: they are drawn as lines, not as a stream)
         c.copy(colOf[fl.id]);
         if (fl.kind === 'gas' && fl.heat) c.lerp(hot, clamp(interp(fl.heat.along, s1)*(Q[fl.heat.by] || 0), 0, 1));
@@ -7285,6 +7293,10 @@ const LENS = STEPS.every(S => S.lens) ? (function(){
       flameGroups.forEach((g, G) => { g.scale.copy(G.group.scale); });
       const q = allMats.map(m => [m.uniforms.quiet.value, m.uniforms.ink.value.w, m.uniforms.opacity.value, m.depthWrite, m.uniforms.white ? m.uniforms.white.value : 0]);
       allMats.forEach(m => { m.uniforms.quiet.value = 0; m.uniforms.ink.value.w = LENS_INK; m.uniforms.opacity.value = 1; m.depthWrite = true; if (m.uniforms.white) m.uniforms.white.value = 0; });   // a light ink at the enlarged scale
+      // a part that comes and goes with the clock shows as much of itself here as in the big drawing
+      const gone = {}; FADES.forEach(F => { gone[F.id] = shareOf(F); });
+      if (FADES.length) ks.forEach(o => { const a = gone[o.userData.part]; if (a === undefined) return; if (a <= 0.02) o.visible = false;
+        (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => { if (m.userData.clear || !m.uniforms || !m.uniforms.opacity) return; m.uniforms.opacity.value = a; m.transparent = true; m.depthWrite = a > 0.4; }); });
       const liq = allMats.filter(m => m.userData.clear && !m.userData.glass && !m.userData.gas), body = liq.map(m => m.uniforms.body.value);
       liq.forEach(m => { m.uniforms.body.value *= 0.45; });   // a liquid is clearer in the close-up, so what is in it shows
       lastDrawn = vi + ':' + ks.filter(o => o.visible).length;
@@ -7352,14 +7364,14 @@ function advance(ms){ for (let t=0; t<ms; t+=16){ clockOffset += 16; tick(clock(
 function designRect(el, sr){ sr = sr || stage.getBoundingClientRect(); const k = sr.width/W || 1, r = el.getBoundingClientRect(); return {left:(r.left - sr.left)/k, right:(r.right - sr.left)/k, top:(r.top - sr.top)/k, bottom:(r.bottom - sr.top)/k, width:r.width/k, height:r.height/k}; }
 function blockRects(){ const sr = stage.getBoundingClientRect(); return [...document.querySelectorAll('[data-block]')].filter(e => !e.classList.contains('gone') && e.offsetParent !== null && e.getBoundingClientRect().width > 0).map(e => ({name:e.dataset.block, r:designRect(e, sr), el:e})); }
 function gapOf(a, b){ return Math.max(a.left-b.right, b.left-a.right, a.top-b.bottom, b.top-a.bottom); }
-// the 16 px rule: text blocks, controls and the drawing keep 16 page px from each other
+// the 16 px rule: text blocks, controls and the drawing keep 16 page px from each other (small names of neighbouring small pieces: less)
 function checkNow(min){
   min = min || 16;
   if (!ZM.on) placeLines();   // the small labels come and go with the view
   const bl = blockRects(), bad = [];
   for (let i=0;i<bl.length;i++) for (let j=i+1;j<bl.length;j++){
     if (bl[i].el.contains(bl[j].el) || bl[j].el.contains(bl[i].el)) continue;
-    const g = gapOf(bl[i].r, bl[j].r); if (g < min - 0.5) bad.push(bl[i].name+' / '+bl[j].name+' gap '+g.toFixed(1)); }
+    const g = gapOf(bl[i].r, bl[j].r), names = bl[i].name.startsWith('name:') && bl[j].name.startsWith('name:'); if (g < (names ? Math.min(min, LAYOUT.names.mates) : min) - 0.5) bad.push(bl[i].name+' / '+bl[j].name+' gap '+g.toFixed(1)); }
   updateCamera(); renderFrame();
   const gl = renderer.getContext(), bw = gl.drawingBufferWidth, bh = gl.drawingBufferHeight, px = new Uint8Array(bw*bh*4);
   gl.readPixels(0, 0, bw, bh, gl.RGBA, gl.UNSIGNED_BYTE, px);
