@@ -254,8 +254,7 @@ def wanted(d):
 
 
 def main(argv):
-    if hasattr(sys.stdout, "reconfigure"):
-        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    LA.any_letter()
     if len(argv) > 1 and argv[1] in ("-h", "--help"):
         print(__doc__)
         return 2

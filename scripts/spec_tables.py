@@ -10,6 +10,7 @@ HERE = pathlib.Path(__file__).resolve().parent
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(HERE))
 import fields  # noqa: E402
+import language  # noqa: E402
 
 SPEC = HERE.parent / "reference" / "spec.md"
 BEGIN, END = "<!-- fields:begin (written by scripts/spec_tables.py) -->", "<!-- fields:end -->"
@@ -21,6 +22,7 @@ def render(text):
 
 
 def main(argv):
+    language.any_letter()
     text = SPEC.read_text(encoding="utf-8")
     new = render(text)
     if "--check" in argv:

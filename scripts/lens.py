@@ -1123,6 +1123,25 @@ def _view_of(d, mode, v, E, items, T):
     return {"eye": _polar(E), "at": _polar(T), "fov": FOV, "spot": _polar(T), "show": show, "dir": list(v), "mode": mode}
 
 
+def shown_run(d, view, path):
+    """(the points of a flow's line, the longest stretch of it that the circle shows)"""
+    path = [q for q in path if isinstance(q, list) and len(q) == 3 and all(isinstance(x, (int, float)) for x in q)]
+    dense = []
+    for a, b in zip(path, path[1:]):
+        for j in range(4):
+            if d.get("_free"):      # (between two places in space the way is straight, also where it passes the axis)
+                p, q = OL.loc(*a), OL.loc(*b)
+                dense.append(_polar(tuple(p[i] + (q[i] - p[i]) * j / 4 for i in range(3))) if j else a)
+            else:
+                dense.append([round(a[i] + (b[i] - a[i]) * j / 4, 3) for i in range(3)])
+    best, run = [], []
+    for q in dense + path[-1:]:
+        run = run + [q] if in_circle(d, view, [q]) else []
+        if len(run) > len(best):
+            best = run
+    return path, best
+
+
 def auto_marks(d, view, target_ids, step):
     """marks placed on the subject from the chosen view: a turn arrow round a rotor, a swirl in a liquid, the flow"""
     E = OL.loc(*view["eye"])
@@ -1146,32 +1165,21 @@ def auto_marks(d, view, target_ids, step):
     flows = {f.get("id"): f for f in d.get("flows") or []}
     tp = []
     for p in d.get("parts", []):
-        if p["id"] in target_ids:
-            tp += OL.sample_parts({"walls": d.get("walls"), "parts": [p]}, 0.5, 12)
+        mine = p["shapes"] if p["id"] in target_ids else [sh for sh in p["shapes"] if sh.get("name") in target_ids]
+        if mine:
+            tp += OL.sample_parts({"walls": d.get("walls"), "parts": [dict(p, shapes=mine)]}, 0.5, 12)
     if tp:
         s0, s1 = min(q[1] for q in tp), max(q[1] for q in tp)
+        lines = {z.get("flow"): shown_run(d, view, flows[z["flow"]]["path"]) for z in step.get("flows") or [] if "path" in flows.get(z.get("flow"), {})}
+        crossing = [k for k, (_, r) in lines.items() if len(r) >= 3]
         for z in step.get("flows") or []:
             f = flows.get(z.get("flow"))
-            if not f:
+            if not f or z["flow"] in lines and crossing and z["flow"] not in crossing:       # (of several flows, one that the circle shows)
+                continue
+            if f.get("kind") == "electric" and not any(p["id"] in target_ids for p in d["parts"]):       # (a current is shown in its wire, not across one piece of a part)
                 continue
             if "path" in f:   # a flow along a line: dots along its stretch nearest the subject
-                path = [q for q in f["path"] if isinstance(q, list) and len(q) == 3 and all(isinstance(x, (int, float)) for x in q)]
-                dense_ = []
-                for k in range(len(path) - 1):   # the longest stretch of the path the circle shows
-                    a_, b_ = path[k], path[k + 1]
-                    for j in range(4):
-                        u = j / 4
-                        dense_.append([round(a_[i] + (b_[i] - a_[i]) * u, 3) for i in range(3)])
-                if path:
-                    dense_.append(path[-1])
-                best_run, run = [], []
-                for q in dense_:
-                    if in_circle(d, view, [q]):
-                        run.append(q)
-                        if len(run) > len(best_run):
-                            best_run = list(run)
-                    else:
-                        run = []
+                path, best_run = lines[z["flow"]]
                 pts = best_run[:: max(1, len(best_run) // 5)] if len(best_run) >= 3 else path[:4]
                 if len(best_run) >= 3 and len(pts) >= 2 and pts[-1] != best_run[-1]:
                     pts.append(best_run[-1])

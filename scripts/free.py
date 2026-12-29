@@ -687,6 +687,11 @@ def alike(d, called):
                 L[key] = [x for k in L[key] for x in [k] + (more.get(k, []) if isinstance(k, str) else [])]
 
 
+def stands_by_itself(d):
+    """a liquid of the type `contents` stands in its vessel, round the main axis: such a thing is never laid down"""
+    return any(isinstance(sh, dict) and sh.get("type") == "contents" for p in d.get("parts") or [] if isinstance(p, dict) and isinstance(p.get("shapes"), list) for sh in p["shapes"])
+
+
 # ---------------- the file in the machine's own places ----------------
 class Space:
     """x, y and z of the file in the machine's own frame. The main axis runs through the middle of the thing: the framing, the
@@ -807,7 +812,7 @@ def expand(R, d, check_keys):
                         lo[k], hi[k] = min(lo[k], x), max(hi[k], x)
     JT.room(d, lo, hi)
     if "orientation" not in d and (solids or flesh) and hi[0] > lo[0]:
-        d["orientation"] = "upright" if hi[1] - lo[1] > 0.95 * (hi[0] - lo[0]) else "horizontal"
+        d["orientation"] = "upright" if hi[1] - lo[1] > 0.95 * (hi[0] - lo[0]) or stands_by_itself(d) else "horizontal"
     up = d.get("orientation") == "upright"
     if not up:         # (nothing that lies has a shadow under it)
         d.pop("floats", None)
@@ -1476,6 +1481,28 @@ def nodes(Node, pid, sh, step):
             n.dist = lambda p, f=n.dist: min((free_of(p, h) for h in sh["voids"] if in_void(p, h)), default=0.0) or f(p)
         n.box()
         yield n
+
+
+def through_whole(R, d, nodes, size):
+    """a flow whose line runs through a solid shows on its cut face, and is hidden where that solid stands whole: that is said"""
+    import detail as DT
+    import outline as OL
+    boxes = (d.get("cut") or {}).get("boxes") or {}
+    N = [n for n in nodes if n.sh.get("type") == "solid" and n.sh.get("clip") not in boxes and n.sh.get("with") not in boxes and DT.role_of(d, n.sh.get("material")) not in OL.CLEAR]
+    F = OL.Frame(d)
+    for i, f in enumerate(d.get("flows") or []):
+        if not f.get("path") or f.get("kind") in ("light", "electric"):
+            continue
+        P = [OL.loc(*F.point(q)) for q in f["path"]]
+        P = [tuple(a[k] + (b[k] - a[k]) * j / m for k in range(3)) for a, b in zip(P, P[1:]) for m in [max(1, math.ceil(math.dist(a, b) / (0.01 * size)))] for j in range(m)] + P[-1:]
+        who = {}
+        for q in P:
+            n = next((n for n in N if all(n.lo[k] <= q[k] <= n.hi[k] for k in range(3)) and n.dist(q) == 0), None)
+            if n:
+                who[n.sh.get("name") or n.pid] = who.get(n.sh.get("name") or n.pid, 0) + 1
+        L = [k for k, c in who.items() if c * 0.01 >= 0.04]
+        if L:
+            R.notes.append("the flow '%s' runs through %s, and is not seen there, because %s whole. A solid that is cut open (its `cut`) shows the stream on its cut face" % (f.get("id", i), " and ".join("'%s'" % k for k in L[:3]), "it stands" if len(L) == 1 else "they stand"))
 
 
 def flats(sh):

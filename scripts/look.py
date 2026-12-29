@@ -32,6 +32,9 @@ import subprocess
 import sys
 import tempfile
 
+sys.dont_write_bytecode = True
+import language as LA  # noqa: E402
+
 W, H, K = 1280, 800, 0.62        # a page, and how large it stands on the sheet
 NAMES = ("chrome", "google-chrome", "google-chrome-stable", "chromium", "chromium-browser", "msedge", "microsoft-edge")
 PLACES = [r"%ProgramFiles%\Google\Chrome\Application\chrome.exe", r"%ProgramFiles(x86)%\Google\Chrome\Application\chrome.exe", r"%LOCALAPPDATA%\Google\Chrome\Application\chrome.exe",
@@ -258,6 +261,7 @@ def moment_of(pos, said):
 
 
 def main(argv):
+    LA.any_letter()
     args, ask, i = [], {}, 1
     while i < len(argv):
         a = argv[i]

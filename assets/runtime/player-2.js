@@ -289,20 +289,22 @@ let inFront = null;      // (for the page's own check: the part that stood befor
 function anchorVisible(id, wpt){
   const turnedWalls = shells.filter(S => S.loops);
   if (!stillThings){ const own = new Set(); turnedWalls.forEach(S => { own.add(S.mesh); own.add(S.cap); }); stillThings = pickables.filter(o => !o.isInstancedMesh && !own.has(o) && !(DATA.view && DATA.view.base && o.userData.turning)); }      // (single blades that turn before a face hide nothing for long)
-  const dir = wpt.clone().sub(camera.position), dist = dir.length(); dir.normalize(); let mine = Infinity, other = Infinity;
+  const dir = wpt.clone().sub(camera.position), dist = dir.length(); dir.normalize(); let mine = Infinity, other = Infinity, skin = false;
   sightM = (sightM || new T.Matrix4()).copy(engine.matrixWorld).invert(); const o = camera.position.clone().applyMatrix4(sightM), d = dir.clone().transformDirection(sightM);
   for (const S of turnedWalls){ const m0 = Array.isArray(S.mesh.material) ? S.mesh.material[0] : S.mesh.material, glass = !!(m0.userData && m0.userData.clear), seeThrough = glass || (S.outer && !shellPick);
-    if (S.id !== id && seeThrough) continue; if (S.id === id && S.outer && !shellPick && !glass) continue; const t = wallHit(S, o, d, dist + 1); if (S.id === id) mine = Math.min(mine, t); else other = Math.min(other, t); if (other < dist - 0.5 && mine > other && S.id !== id && !turnedWalls.some(Q => Q.id === id)) return false; }
+    if (S.id !== id && seeThrough) continue; if (S.id === id && S.outer && !shellPick && !glass) continue; const t = wallHit(S, o, d, dist + 1); if (S.id === id) mine = Math.min(mine, t); else if (t < other){ other = t; skin = S.outer; } if (other < dist - 0.5 && mine > other && S.id !== id && !turnedWalls.some(Q => Q.id === id)) return false; }
   ray.set(camera.position, dir); ray.near = 0; ray.far = dist + 1;
   for (const h of ray.intersectObjects(stillThings, false)){
     if (!h.object.visible || cutAway(h)) continue;
     const m0 = Array.isArray(h.object.material) ? h.object.material[0] : h.object.material, glass = !!(m0 && m0.userData && m0.userData.clear);
     if (h.object.userData.part === id && (glass || blocks(h.object))){ mine = Math.min(mine, h.distance); break; }
     if (glass || !blocks(h.object) || h.object.userData.fine) continue;   // what stands behind glass, or behind fine threads, can be seen
-    other = Math.min(other, h.distance); inFront = h.object.userData.part || null; break;
+    inFront = h.object.userData.part || null; if (h.distance < other){ other = h.distance; skin = h.object.userData.outer || h.object.userData.gone; } break;
   }
-  return mine <= other || other > dist - 0.5;
+  return mine <= other || other > dist - (skin && shutUp() ? 0.02*EXTENT.R : 0.5);
 }
+// with the cutaway shut, what a skin covers is out of sight, however close it lies under it
+const shutUp = () => cutFrac < 0.02 && shellPick;
 // The parts that are nothing but bodies that swell: a point that lies on one at rest may lie beside it later. Asked by a ray: is it this part that
 // the page shows at that very place?
 const SWOLLEN = (() => { const of = {}, on = {}; DATA.parts.forEach(p => (p.shapes || []).forEach(s => { if (s.type === 'body') of[s.name] = s; })); const goes = s => !!s && ((s.by || []).length > 0 || !!s.wave || s.over && ((of[s.over] || {}).by || []).length > 0);
@@ -456,15 +458,14 @@ function placeLines(){
   stopLines();
   if (RIDERS) rideLines();   // a line that is not right where its part stands now starts faded
 }
-// with the cutaway shut, the line to something inside ends where it comes to the case; it does not run on across it
+// with the cutaway shut, the magnifier's line to something inside ends where it comes to the case; it does not run on across it
+// (a label whose part is covered then turns pale and has no line: see anchorVisible)
 function stopLines(){
-  const shut = Object.keys(CUT_BOX).length && cutFrac < 0.02 && shellPick, all = LABELS.map(L => [L.line, L.path, L.id]).concat(...NAMES.map(N => (N.paths || []).map((P, k) => [N.lines[k], P, N.id])), LENS ? [[LENS.line, LENS.path(), null]] : []);
-  const skins = shut ? pickables.filter(o => o.visible && (o.userData.outer || o.userData.gone)) : [], at = new T.Vector2(), hit = p => { at.set((p[0] - VR.x)/VR.w*2 - 1, 1 - (p[1] - VR.y)/VR.h*2); ray.setFromCamera(at, camera); ray.near = 0; ray.far = Infinity; return ray.intersectObjects(skins, false).find(h => { const m = Array.isArray(h.object.material) ? h.object.material[0] : h.object.material; return !(m.userData.holed && cutAway(h)); }); };
-  all.forEach(([l, P, id]) => { if (!l || !P) return; delete l.dataset.stop; if (!shut) return;
-    const end = P[P.length-1], h = hit(end); if (!h || h.object.userData.part === id) return;
-    ray.intersectObjects(pickables.filter(o => o.visible && !skins.includes(o) && !(o.userData.air) && (id === null || o.userData.part === id)), false).some(q => q.distance < h.distance) || (() => {
-      for (let i=0;i<P.length-1;i++){ const a = P[i], b = P[i+1], on = t => [a[0] + (b[0] - a[0])*t, a[1] + (b[1] - a[1])*t]; for (let k=1;k<=14;k++) if (hit(on(k/14))){ let x = (k - 1)/14, y = k/14; for (let j=0;j<5;j++){ const m = (x + y)/2; if (hit(on(m))) y = m; else x = m; }
-        l.dataset.stop = '1'; l.setAttribute('d', pathOf(P.slice(0, i + 1).concat([on(y)]))); return; } } })(); });
+  const shut = shutUp() && Object.keys(CUT_BOX).length > 0, l = LENS && LENS.line, P = LENS && LENS.path(); if (!l || !P) return; delete l.dataset.stop; if (!shut) return;
+  const skins = pickables.filter(o => o.visible && (o.userData.outer || o.userData.gone)), at = new T.Vector2(), hit = p => { at.set((p[0] - VR.x)/VR.w*2 - 1, 1 - (p[1] - VR.y)/VR.h*2); ray.setFromCamera(at, camera); ray.near = 0; ray.far = Infinity; return ray.intersectObjects(skins, false).find(h => { const m = Array.isArray(h.object.material) ? h.object.material[0] : h.object.material; return !(m.userData.holed && cutAway(h)); }); };
+  const h = hit(P[P.length-1]); if (!h || ray.intersectObjects(pickables.filter(o => o.visible && !skins.includes(o) && !o.userData.air), false).some(q => q.distance < h.distance)) return;
+  for (let i=0;i<P.length-1;i++){ const a = P[i], b = P[i+1], on = t => [a[0] + (b[0] - a[0])*t, a[1] + (b[1] - a[1])*t]; for (let k=1;k<=14;k++) if (hit(on(k/14))){ let x = (k - 1)/14, y = k/14; for (let j=0;j<5;j++){ const m = (x + y)/2; if (hit(on(m))) y = m; else x = m; }
+    l.dataset.stop = '1'; l.setAttribute('d', pathOf(P.slice(0, i + 1).concat([on(y)]))); return; } }
 }
 // the twin of the build's rule: no line within the margin of any text, through the magnifier, or against another line
 function lineProblems(){
@@ -518,6 +519,9 @@ function LOFT_WARP(s, u, ph){
   }
   return null;
 }
+// how strong a streak is at s of a flow that goes from a to b: it comes in over 2 and goes out over 2.5 (a ray of light over 0.4).
+// On a short way both together take no more than two thirds of it, so that it shows (outline.flow_ends counts the same)
+function flowEnds(s, a, b, ray){ const o = ray ? 0.4 : 2.5, k = Math.min(1, (b - a)/1.5/(2 + o)) || 1; return smooth((s - a)/(2*k))*smooth((b - s)/(o*k)); }
 const STREAKS = FLOWS.length ? (function(){
   const F = LOOK.flow;
   const lanes = {};
@@ -578,10 +582,10 @@ void main(){
       P.forEach((p, i) => {
         const L = lanes[p.ln], fl = L.fl, v = interp(L.v, p.s), s1 = p.s, ray = fl.kind === 'light', s0 = Math.max(ray ? (L.turns ? L.turns.reduce((a, x) => x < p.s ? x : a, L.s0) : L.s0) : -1e9, p.s - F.len*(ray ? 3.2 : 1)*v*(fl.back ? -1 : 1)), rate = Q[fl.rate] || 0;
         // spread: streaks side by side across a wide pipe, in the plane that faces the reader
-        const pt = L.at && fl.spread ? s => { const q = L.at(s), e = L.at(Math.min(s + 0.1, L.s1)), b = L.at(Math.max(s - 0.1, L.s0)), x = e[0] - b[0], y = e[1] - b[1], l = Math.hypot(x, y) || 1, w = fl.spread*p.f; return [q[0] - y/l*w, q[1] + x/l*w, q[2]]; } : L.at ? L.at : s => { const b = L.band(s), r = b[0] + (b[1] - b[0])*p.f, w = LOFT_WARP(s, r/Math.max(b[1], 1e-6), p.ph);
+        const pt = L.at && fl.spread ? s0 => { const s = clamp(s0, L.s0, L.s1), q = L.at(s), e = L.at(Math.min(s + 0.1, L.s1)), b = L.at(Math.max(s - 0.1, L.s0)), x = e[0] - b[0], y = e[1] - b[1], l = Math.hypot(x, y) || 1, w = fl.spread*p.f; return [q[0] - y/l*w, q[1] + x/l*w, q[2]]; } : L.at ? L.at : s => { const b = L.band(s), r = b[0] + (b[1] - b[0])*p.f, w = LOFT_WARP(s, r/Math.max(b[1], 1e-6), p.ph);
           return w || [r*Math.sin(p.ph), s, r*Math.cos(p.ph)]; };
         const h = pt(s1), t = pt(s0);
-        const z = flowZone(fl, s1), ends = smooth((s1 - L.s0)/2)*smooth((L.s1 - s1)/(ray ? 0.4 : 2.5))*(fl.entry !== undefined && s1 < fl.entry ? F.open : 1);
+        const z = flowZone(fl, s1), ends = flowEnds(s1, L.s0, L.s1, ray)*(fl.entry !== undefined && s1 < fl.entry ? F.open : 1);
         const a = smooth(rate/0.06)*ends*((ray ? 0.3 : F.rest) + (F.on - (ray ? 0.3 : F.rest))*clamp((z - F.base)/(1 - F.base), 0, 1));     // (rays of light are long and never quite fade: they are drawn as lines, not as a stream)
         c.copy(colOf[fl.id]);
         if (fl.kind === 'gas' && fl.heat) c.lerp(hot, clamp(interp(fl.heat.along, s1)*(Q[fl.heat.by] || 0), 0, 1));

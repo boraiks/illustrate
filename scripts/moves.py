@@ -68,6 +68,16 @@ def shows(p, v):
     return place_of({"when": p["fade"]}, v) if p.get("fade") else 1.0
 
 
+def unseen(d, step, i):
+    """the parts that do not show at any moment of this step (the i-th): the page leaves them out of its close-up too. A step whose close-up the opening page shows as well counts the moment at which that page stands"""
+    clock = ((d.get("motion") or {}).get("quantities") or {}).get("play") or {}
+    sw, at = step.get("sweep") or {}, (step.get("hold") or {}).get("play")
+    span = [sw["from"], sw["to"]] if sw.get("of") == "play" else [at] * 2 if at is not None else [0.0, 1.0]
+    first = ((d.get("lens") or {}).get("opening") or {}).get("step", 1) - 1
+    more = [clock.get("start", 0.0)] if i == first else []
+    return [p["id"] for p in d["parts"] if p.get("fade") and max(shows(p, v) for v in more + span + [q[0] for q in p["fade"] if span[0] <= q[0] <= span[1]]) <= 0.02]
+
+
 FAR = 0.015
 
 

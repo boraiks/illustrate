@@ -115,6 +115,9 @@ const ROLES = {
   'forged':{c:'#c4957a', val:0.86, off:0.16, env:0.5, gloss:0.5, spec:0.4},
   'bread':{c:'#fbeac4', val:0.2, off:0.8, env:0.05, gloss:0.15, spec:0.04},      // it stays pale where it turns from the light
   'toast':{c:'#d6a062', val:0.95, off:0.17, env:0.1, gloss:0.15, spec:0.05},
+  // a dark drink, and what it is made from: as dark on a cut face as on the outside
+  'coffee':{c:'#7a4e36', val:0.66, off:0.1, env:0.2, gloss:0.85, spec:0.55, cap:'#5b3827'},
+  'coffee-grounds':{c:'#85593f', val:0.72, off:0.08, env:0.03, gloss:0.15, spec:0.04, cap:'#6b4430'},
   'oil':{c:'#d08f45', val:0.92, off:0.12, env:0.5, gloss:0.7, spec:0.5},
   'mica':{c:'#f2e8cf', val:0.98, off:0.08, env:0.35, gloss:0.4, spec:0.25},
   'wire':{c:'#f0b48a', val:0.85, off:0.0, env:0.8, gloss:0.7, spec:0.6},
@@ -279,7 +282,7 @@ const PXR = {value:1};   // device pixels per page pixel, for patterns drawn in 
 const SYSTEMS = DATA.systems || null, SYSTEM_OF = {};
 if (SYSTEMS) SYSTEMS.forEach(s => s.parts.forEach(p => { SYSTEM_OF[p] = s; }));
 function tinted(id, sp, role, own){
-  if (!SYSTEMS || sp.glass || sp.emit || own || role === 'marking' || role === 'oil') return sp;
+  if (!SYSTEMS || sp.glass || sp.emit || own || role === 'marking' || role === 'oil' || role === 'coffee' || role === 'coffee-grounds') return sp;
   const s = SYSTEM_OF[id];
   if (s) return Object.assign({}, sp, {c:LOOK.system[s.color], val:Math.max(sp.val ?? 1, 0.92), off:Math.max(sp.off ?? 0, 0.1), env:Math.min(sp.env ?? 0.5, 0.62), warm:0});
   const light = h => { const c = parseInt(h.slice(1), 16); return 0.2126*(c >> 16) + 0.7152*((c >> 8) & 255) + 0.0722*(c & 255); }, c0 = sp.c || '#ffffff', k = Math.min(1.05, light(c0)/light(LOOK.system.plain));
@@ -1645,8 +1648,9 @@ function soFar(W, t){ if (!W) return t; let a = 0, x0 = 0, y0 = interp(W, 0); W.
 function goneRound(id, ax){ const M0 = MOVERS[id], v = Math.max(0, M0.v); return (M0.mv.each || [M0.mv]).reduce((a, e) => { if (!e.turn) return a; const l = e.line[1], c = l[0]*ax[0] + l[1]*ax[1] + l[2]*ax[2]; return Math.abs(c) > 0.99 ? a + Math.sign(c)*e.turn*partWay(e, v) : a; }, 0); }
 // a part that fades away in the course of the round (parts[].fade: [moment, how much of it shows])
 const FADES = DATA.parts.filter(p => p.fade).map(p => ({id:p.id, T:p.fade, was:1, list:null})), fadedOut = id => FADES.some(F => F.id === id && F.was < 0.5);
+const shareOf = F => clamp(interp(F.T, Q.play || 0), 0, 1);
 function fadeParts(){ FADES.forEach(F => {
-  const a = clamp(interp(F.T, Q.play || 0), 0, 1); if (Math.abs(a - F.was) < 0.004) return; F.was = a;
+  const a = shareOf(F); if (Math.abs(a - F.was) < 0.004) return; F.was = a;
   if (!F.list){ F.list = []; engine.traverse(o => { if (o.isMesh && o.userData.part === F.id && !o.userData.gone) F.list.push(o); }); }
   const off = a < 0.5; if (F.off !== off){ F.off = off; NAMES.forEach(N => { if (N.id === F.id) [N.el].concat(N.lines).forEach(q => { q.style.visibility = off ? 'hidden' : ''; }); }); LABELS.forEach(L => { if (L.id === F.id) L.el.style.opacity = off ? '0.35' : ''; }); }
   F.list.forEach(o => { if (o.userData.outer){      // a piece that is cut open: the cutaway has the say over its opacity (applyCut), so it keeps its share of that

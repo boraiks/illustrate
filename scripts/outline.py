@@ -586,9 +586,17 @@ def _sm(x):
     return x * x * (3 - 2 * x)
 
 
+def flow_ends(s, a, b, ray=False):
+    """how strong the page draws a streak at s of a flow from a to b, for the ends of its way alone (its flowEnds): both fades together take
+    at most two thirds of a short way"""
+    out = 0.4 if ray else 2.5
+    k = min(1.0, (b - a) / 1.5 / (2 + out)) or 1.0
+    return _sm((s - a) / (2 * k)) * _sm((b - s) / (out * k))
+
+
 def flow_alpha(f, z_entries, s, opening):
     """how strong the page draws a streak head at s (as its STREAKS.draw does), 0..1"""
-    ends = _sm((s - f["from"]) / 2) * _sm((f["to"] - s) / 2.5) * (0.6 if f.get("entry") is not None and s < f["entry"] else 1)
+    ends = flow_ends(s, f["from"], f["to"], f.get("kind") == "light") * (0.6 if f.get("entry") is not None and s < f["entry"] else 1)
     if opening:
         z = 1.0
     else:

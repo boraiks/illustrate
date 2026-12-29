@@ -390,6 +390,7 @@ LIVING = ("muscle", "tendon", "bone", "cartilage", "fat", "skin", "membrane", "t
 def leads(R, d, nodes, size, gap):
     """a tube with one end on what gives or takes current or a fluid (a plug, a coil, a motor, a pump, a tank): the other end sits on
     something too, comes out into the open, or lets out what flows through it. nodes: every solid as the page opens"""
+    import free as FR
     import outline as OL
     F, names = OL.Frame(d), {p["id"]: p.get("name") or "" for p in d["parts"]}
     say = lambda *t: re.sub(r"(?<=[a-z])(?=[A-Z])|[-_\d]", " ", " ".join(x or "" for x in t))
@@ -399,7 +400,7 @@ def leads(R, d, nodes, size, gap):
         sh, role = a.sh, ((d.get("materials") or {}).get(a.sh.get("material")) or {}).get("role", a.sh.get("material"))
         if not (sh["type"] == "tube" or sh.get("form") == "tube") or role in LIVING or sh.get("loose") or sh.get("tied") or sh.get("about") or sh.get("rides") or sh.get("_mech"):
             continue
-        P = [tuple(q[:3]) for q in (sh["pieces"][0].get("path") or [])] if sh.get("form") == "tube" else [OL.loc(*F.point(q)) for q in sh["path"]] if isinstance(sh["path"], list) else []
+        P = [FR.placed(sh["places"][0], q[:3]) for q in (sh["pieces"][0].get("path") or [])] if sh.get("form") == "tube" else [OL.loc(*F.point(q)) for q in sh["path"]] if isinstance(sh["path"], list) else []
         wide = max(sh["radius"]) if isinstance(sh.get("radius"), list) and all(isinstance(r, (int, float)) for r in sh["radius"]) else sh["radius"] if isinstance(sh.get("radius"), (int, float)) else sh["pieces"][0].get("r", 0) if sh.get("form") == "tube" else 0
         if len(P) < 2 or not isinstance(wide, (int, float)) or sum(math.dist(p, q) for p, q in zip(P, P[1:])) < 6 * wide:
             continue

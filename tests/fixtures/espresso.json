@@ -1,0 +1,3372 @@
+{
+ "format": "illustrate/1",
+ "space": "xyz",
+ "meta": {
+  "title": "Espresso makinesi",
+  "language": "tr",
+  "english": "espresso machine",
+  "intro": "Espresso makinesi, kahveyi basınçla demler. Pompası sıcak suyu sıkı kahvenin içinden iter; yarım dakikada koyu, köpüklü bir fincan dolar.",
+  "drawingLabel": "Ortadan kesilmiş bir ev tipi espresso makinesi: arkada su deposu ve pompa, üstte kazan, önde kahve kolu, fincan ve buhar çubuğu.",
+  "opening": "Oynat düğmesine bas, suyun fincana kadar giden yolunu izle."
+ },
+ "cut": {
+  "boxes": {
+   "case": {
+    "front": 0
+   },
+   "jug": {
+    "front": -3.5
+   }
+  }
+ },
+ "materials": {
+  "shell": {
+   "role": "paint-red"
+  },
+  "liner": {
+   "role": "plastic-light"
+  }
+ },
+ "motion": {
+  "play": {
+   "seconds": 16
+  },
+  "glow": {
+   "by": "hot"
+  },
+  "quantities": {
+   "hot": {
+    "type": "table",
+    "of": "play",
+    "points": [
+     [
+      0,
+      0.7
+     ],
+     [
+      0.12,
+      1
+     ],
+     [
+      0.6,
+      0.85
+     ],
+     [
+      1,
+      0.7
+     ]
+    ]
+   },
+   "press": {
+    "type": "table",
+    "of": "play",
+    "points": [
+     [
+      0.2,
+      0
+     ],
+     [
+      0.27,
+      1
+     ],
+     [
+      0.6,
+      1
+     ],
+     [
+      0.64,
+      0
+     ]
+    ]
+   },
+   "pour": {
+    "type": "table",
+    "of": "play",
+    "points": [
+     [
+      0.32,
+      0
+     ],
+     [
+      0.35,
+      1
+     ],
+     [
+      0.6,
+      1
+     ],
+     [
+      0.64,
+      0
+     ]
+    ]
+   },
+   "steam": {
+    "type": "table",
+    "of": "play",
+    "points": [
+     [
+      0.7,
+      0
+     ],
+     [
+      0.75,
+      1
+     ],
+     [
+      0.92,
+      1
+     ],
+     [
+      0.95,
+      0
+     ]
+    ]
+   }
+  }
+ },
+ "likeness": {
+  "knownBy": [
+   "shell",
+   "grip",
+   "cup",
+   "wand",
+   "knob",
+   "drip-tray"
+  ],
+  "size": [
+   24.1,
+   36.1,
+   20.3
+  ],
+  "of": "shell"
+ },
+ "parts": [
+  {
+   "id": "case",
+   "name": "Gövde",
+   "shapes": [
+    {
+     "type": "solid",
+     "form": "plan",
+     "name": "shell",
+     "at": [
+      0,
+      0,
+      0
+     ],
+     "depth": 10,
+     "outline": [
+      [
+       2.7,
+       0.5
+      ],
+      [
+       9.1,
+       0.5
+      ],
+      [
+       9.1,
+       18
+      ],
+      [
+       -2.9,
+       18
+      ],
+      [
+       -2.9,
+       12.4
+      ],
+      [
+       2.7,
+       12.4
+      ]
+     ],
+     "wall": 0.2,
+     "round": 0.35,
+     "cut": "case",
+     "material": "shell"
+    },
+    {
+     "type": "solid",
+     "form": "plan",
+     "name": "liner",
+     "at": [
+      0,
+      0,
+      -4.76
+     ],
+     "depth": 0.1,
+     "outline": [
+      [
+       2.9,
+       0.7
+      ],
+      [
+       8.9,
+       0.7
+      ],
+      [
+       8.9,
+       17.8
+      ],
+      [
+       -2.7,
+       17.8
+      ],
+      [
+       -2.7,
+       12.6
+      ],
+      [
+       2.9,
+       12.6
+      ]
+     ],
+     "material": "liner"
+    },
+    {
+     "type": "solid",
+     "form": "ball",
+     "name": "foot",
+     "at": [
+      3.6,
+      0.35,
+      -3.9
+     ],
+     "radius": [
+      0.5,
+      0.35,
+      0.5
+     ],
+     "repeat": {
+      "count": 2,
+      "step": [
+       4.6,
+       0,
+       0
+      ]
+     },
+     "mirror": "z",
+     "with": "case",
+     "material": "rubber"
+    },
+    {
+     "type": "solid",
+     "form": "box",
+     "name": "vent",
+     "at": [
+      4.4,
+      16.4,
+      5.0
+     ],
+     "size": [
+      2.4,
+      0.16,
+      0.08
+     ],
+     "repeat": {
+      "count": 5,
+      "step": [
+       0,
+       -0.45,
+       0
+      ]
+     },
+     "with": "case",
+     "material": "graphite"
+    },
+    {
+     "type": "solid",
+     "form": "box",
+     "name": "level-frame",
+     "at": [
+      7.3,
+      8,
+      5.0
+     ],
+     "size": [
+      0.9,
+      9.4,
+      0.1
+     ],
+     "round": 0.4,
+     "with": "case",
+     "material": "graphite"
+    },
+    {
+     "type": "solid",
+     "form": "box",
+     "name": "level-window",
+     "at": [
+      7.3,
+      8,
+      5.04
+     ],
+     "size": [
+      0.55,
+      9,
+      0.1
+     ],
+     "round": 0.25,
+     "with": "case",
+     "material": "water"
+    },
+    {
+     "type": "solid",
+     "form": "rod",
+     "name": "side-screw",
+     "from": [
+      3.3,
+      1.2,
+      4.9
+     ],
+     "to": [
+      3.3,
+      1.2,
+      5.08
+     ],
+     "radius": 0.18,
+     "repeat": [
+      {
+       "count": 2,
+       "step": [
+        5.2,
+        0,
+        0
+       ]
+      },
+      {
+       "count": 2,
+       "step": [
+        0,
+        16,
+        0
+       ]
+      }
+     ],
+     "with": "case",
+     "material": "bolt"
+    },
+    {
+     "type": "solid",
+     "form": "box",
+     "name": "switch-frame",
+     "at": [
+      -2.95,
+      14.8,
+      2.4
+     ],
+     "size": [
+      0.12,
+      1.7,
+      3.5
+     ],
+     "with": "case",
+     "material": "graphite"
+    },
+    {
+     "type": "solid",
+     "form": "box",
+     "name": "switch",
+     "at": [
+      -3.03,
+      14.8,
+      1.3
+     ],
+     "size": [
+      0.16,
+      1.2,
+      0.8
+     ],
+     "repeat": {
+      "count": 3,
+      "step": [
+       0,
+       0,
+       1.1
+      ]
+     },
+     "with": "case",
+     "material": "enamel"
+    },
+    {
+     "type": "solid",
+     "form": "rod",
+     "name": "rail-post",
+     "from": [
+      -2.3,
+      17.95,
+      -4.4
+     ],
+     "to": [
+      -2.3,
+      18.7,
+      -4.4
+     ],
+     "radius": 0.11,
+     "repeat": {
+      "count": 3,
+      "step": [
+       5.4,
+       0,
+       0
+      ]
+     },
+     "mirror": "z",
+     "with": "case",
+     "material": "chrome"
+    },
+    {
+     "type": "solid",
+     "form": "rod",
+     "name": "rail",
+     "from": [
+      -2.4,
+      18.7,
+      -4.4
+     ],
+     "to": [
+      8.6,
+      18.7,
+      -4.4
+     ],
+     "radius": 0.13,
+     "mirror": "z",
+     "with": "case",
+     "material": "chrome"
+    }
+   ]
+  },
+  {
+   "id": "tray",
+   "name": "Damlama tepsisi",
+   "shapes": [
+    {
+     "type": "solid",
+     "form": "box",
+     "name": "drip-tray",
+     "at": [
+      -0.35,
+      1.4,
+      0
+     ],
+     "size": [
+      6.2,
+      1.8,
+      9.8
+     ],
+     "wall": 0.16,
+     "open": "up",
+     "toward": "up",
+     "round": 0.3,
+     "cut": "case",
+     "material": "graphite"
+    },
+    {
+     "type": "solid",
+     "form": "box",
+     "name": "grille",
+     "at": [
+      -0.35,
+      2.35,
+      -4.6
+     ],
+     "size": [
+      6.1,
+      0.14,
+      0.2
+     ],
+     "repeat": {
+      "count": 17,
+      "step": [
+       0,
+       0,
+       0.575
+      ]
+     },
+     "with": "case",
+     "material": "chrome"
+    },
+    {
+     "type": "solid",
+     "form": "box",
+     "name": "grille-bar",
+     "at": [
+      -3.1,
+      2.3,
+      0
+     ],
+     "size": [
+      0.2,
+      0.16,
+      9.5
+     ],
+     "repeat": {
+      "count": 2,
+      "step": [
+       5.5,
+       0,
+       0
+      ]
+     },
+     "cut": "case",
+     "material": "chrome"
+    },
+    {
+     "type": "solid",
+     "form": "ball",
+     "name": "tray-foot",
+     "at": [
+      -2.4,
+      0.35,
+      -3.9
+     ],
+     "radius": [
+      0.45,
+      0.35,
+      0.45
+     ],
+     "mirror": "z",
+     "with": "case",
+     "material": "rubber"
+    }
+   ]
+  },
+  {
+   "id": "tank",
+   "name": "Su deposu",
+   "shapes": [
+    {
+     "type": "solid",
+     "form": "box",
+     "name": "tank-wall",
+     "at": [
+      7.35,
+      7.85,
+      0
+     ],
+     "size": [
+      2.9,
+      14.4,
+      9
+     ],
+     "wall": 0.14,
+     "open": "up",
+     "toward": "up",
+     "round": 0.4,
+     "cut": "case",
+     "material": "plastic-clear"
+    },
+    {
+     "type": "solid",
+     "form": "box",
+     "name": "tank-water",
+     "at": [
+      7.35,
+      6.9,
+      0
+     ],
+     "size": [
+      2.6,
+      12.2,
+      8.7
+     ],
+     "cut": "case",
+     "material": "water"
+    },
+    {
+     "type": "solid",
+     "form": "rod",
+     "name": "tank-valve",
+     "from": [
+      6.1,
+      1.4,
+      0
+     ],
+     "to": [
+      5.5,
+      1.4,
+      0
+     ],
+     "radius": 0.36,
+     "bore": 0.16,
+     "cut": "case",
+     "material": "plastic-dark"
+    }
+   ]
+  },
+  {
+   "id": "hose",
+   "name": "Hortum",
+   "shapes": [
+    {
+     "type": "solid",
+     "form": "tube",
+     "name": "low-hose",
+     "path": [
+      [
+       5.6,
+       1.4,
+       0
+      ],
+      [
+       4.2,
+       1.4,
+       0
+      ],
+      [
+       4.2,
+       2.8,
+       0
+      ]
+     ],
+     "radius": 0.2,
+     "bore": 0.12,
+     "bend": 0.5,
+     "material": "plastic-clear"
+    },
+    {
+     "type": "solid",
+     "form": "tube",
+     "name": "high-hose",
+     "path": [
+      [
+       4.2,
+       9.2,
+       0
+      ],
+      [
+       4.2,
+       15.6,
+       0
+      ],
+      [
+       2.0,
+       15.6,
+       0
+      ]
+     ],
+     "radius": 0.2,
+     "bore": 0.12,
+     "bend": 0.7,
+     "material": "plastic-clear"
+    }
+   ]
+  },
+  {
+   "id": "pump",
+   "name": "Pompa",
+   "shapes": [
+    {
+     "type": "solid",
+     "form": "turned",
+     "name": "pump-tube",
+     "at": [
+      4.2,
+      0,
+      0
+     ],
+     "profile": [
+      [
+       0.14,
+       2.7
+      ],
+      [
+       0.38,
+       2.7
+      ],
+      [
+       0.38,
+       3.2
+      ],
+      [
+       0.8,
+       3.2
+      ],
+      [
+       0.8,
+       8.3
+      ],
+      [
+       0.66,
+       8.3
+      ],
+      [
+       0.66,
+       3.4
+      ],
+      [
+       0.14,
+       3.4
+      ]
+     ],
+     "cut": "case",
+     "material": "plastic-dark"
+    },
+    {
+     "type": "solid",
+     "form": "turned",
+     "name": "coil",
+     "at": [
+      4.2,
+      0,
+      0
+     ],
+     "profile": [
+      [
+       0.8,
+       4.3
+      ],
+      [
+       1.25,
+       4.3
+      ],
+      [
+       1.25,
+       7.2
+      ],
+      [
+       0.8,
+       7.2
+      ]
+     ],
+     "cut": "case",
+     "material": "copper"
+    },
+    {
+     "type": "solid",
+     "form": "box",
+     "name": "yoke",
+     "at": [
+      4.2,
+      4.2,
+      -0.1
+     ],
+     "size": [
+      2.6,
+      0.2,
+      2.5
+     ],
+     "repeat": {
+      "count": 2,
+      "step": [
+       0,
+       3.1,
+       0
+      ]
+     },
+     "cut": "case",
+     "material": "steel"
+    },
+    {
+     "type": "solid",
+     "form": "box",
+     "name": "yoke-back",
+     "at": [
+      4.2,
+      5.75,
+      -1.4
+     ],
+     "size": [
+      2.6,
+      3.3,
+      0.18
+     ],
+     "material": "steel"
+    },
+    {
+     "type": "solid",
+     "form": "rod",
+     "name": "pump-mount",
+     "from": [
+      4.2,
+      5.75,
+      -1.4
+     ],
+     "to": [
+      4.2,
+      5.75,
+      -4.75
+     ],
+     "radius": 0.4,
+     "material": "rubber"
+    },
+    {
+     "type": "solid",
+     "form": "turned",
+     "name": "pump-outlet",
+     "at": [
+      4.2,
+      0,
+      0
+     ],
+     "profile": [
+      [
+       0.2,
+       7.9
+      ],
+      [
+       0.66,
+       7.9
+      ],
+      [
+       0.66,
+       8.3
+      ],
+      [
+       0.8,
+       8.3
+      ],
+      [
+       0.8,
+       8.6
+      ],
+      [
+       0.42,
+       8.7
+      ],
+      [
+       0.42,
+       9.4
+      ],
+      [
+       0.2,
+       9.4
+      ]
+     ],
+     "cut": "case",
+     "material": "brass"
+    }
+   ]
+  },
+  {
+   "id": "piston",
+   "name": "Piston",
+   "move": {
+    "when": [
+     [
+      0.2,
+      0
+     ],
+     [
+      0.22,
+      1
+     ],
+     [
+      0.24,
+      0
+     ],
+     [
+      0.26,
+      1
+     ],
+     [
+      0.28,
+      0
+     ],
+     [
+      0.3,
+      1
+     ],
+     [
+      0.32,
+      0
+     ],
+     [
+      0.34,
+      1
+     ],
+     [
+      0.36,
+      0
+     ],
+     [
+      0.38,
+      1
+     ],
+     [
+      0.4,
+      0
+     ],
+     [
+      0.42,
+      1
+     ],
+     [
+      0.44,
+      0
+     ],
+     [
+      0.46,
+      1
+     ],
+     [
+      0.48,
+      0
+     ],
+     [
+      0.5,
+      1
+     ],
+     [
+      0.52,
+      0
+     ],
+     [
+      0.54,
+      1
+     ],
+     [
+      0.56,
+      0
+     ],
+     [
+      0.58,
+      1
+     ],
+     [
+      0.6,
+      0
+     ]
+    ],
+    "slide": [
+     0,
+     -0.6,
+     0
+    ]
+   },
+   "shapes": [
+    {
+     "type": "solid",
+     "form": "rod",
+     "name": "plunger",
+     "from": [
+      4.2,
+      4.5,
+      0
+     ],
+     "to": [
+      4.2,
+      6.6,
+      0
+     ],
+     "radius": 0.62,
+     "material": "shaft-light"
+    },
+    {
+     "type": "solid",
+     "form": "rod",
+     "name": "plunger-tip",
+     "from": [
+      4.2,
+      6.6,
+      0
+     ],
+     "to": [
+      4.2,
+      8.1,
+      0
+     ],
+     "radius": 0.19,
+     "material": "polished"
+    }
+   ]
+  },
+  {
+   "id": "pump-spring",
+   "name": "Yay",
+   "shapes": [
+    {
+     "type": "solid",
+     "form": "spring",
+     "name": "return-spring",
+     "from": [
+      4.2,
+      3.4,
+      0
+     ],
+     "to": [
+      4.2,
+      4.5,
+      0
+     ],
+     "radius": 0.45,
+     "turns": 3,
+     "wire": 0.07,
+     "ends": {
+      "to": "piston"
+     },
+     "material": "steel"
+    }
+   ]
+  },
+  {
+   "id": "boiler",
+   "name": "Kazan",
+   "shapes": [
+    {
+     "type": "solid",
+     "form": "turned",
+     "name": "boiler-wall",
+     "at": [
+      0,
+      0,
+      0
+     ],
+     "profile": [
+      [
+       0.26,
+       12.9
+      ],
+      [
+       2.15,
+       12.9
+      ],
+      [
+       2.15,
+       16.6
+      ],
+      [
+       1.8,
+       16.6
+      ],
+      [
+       1.8,
+       13.3
+      ],
+      [
+       0.26,
+       13.3
+      ]
+     ],
+     "cut": "case",
+     "material": "brass"
+    },
+    {
+     "type": "solid",
+     "form": "turned",
+     "name": "boiler-lid",
+     "at": [
+      0,
+      0,
+      0
+     ],
+     "profile": [
+      [
+       0,
+       16.6
+      ],
+      [
+       2.4,
+       16.6
+      ],
+      [
+       2.4,
+       16.95
+      ],
+      [
+       0,
+       16.95
+      ]
+     ],
+     "cut": "case",
+     "material": "brass"
+    },
+    {
+     "type": "solid",
+     "form": "rod",
+     "name": "lid-bolt",
+     "from": [
+      2.1,
+      16.9,
+      -0.2
+     ],
+     "to": [
+      2.1,
+      17.12,
+      -0.2
+     ],
+     "radius": 0.18,
+     "repeat": {
+      "count": 8,
+      "round": "up",
+      "about": [
+       0,
+       0,
+       0
+      ]
+     },
+     "with": "case",
+     "material": "bolt"
+    },
+    {
+     "type": "solid",
+     "form": "turned",
+     "name": "boiler-water",
+     "at": [
+      0,
+      0,
+      0
+     ],
+     "profile": [
+      [
+       0,
+       13.3
+      ],
+      [
+       1.8,
+       13.3
+      ],
+      [
+       1.8,
+       16.0
+      ],
+      [
+       0,
+       16.0
+      ]
+     ],
+     "cut": "case",
+     "material": "water"
+    }
+   ]
+  },
+  {
+   "id": "heater",
+   "name": "Rezistans",
+   "shapes": [
+    {
+     "type": "solid",
+     "form": "spring",
+     "name": "heating-coil",
+     "from": [
+      0,
+      13.8,
+      0
+     ],
+     "to": [
+      0,
+      15.4,
+      0
+     ],
+     "radius": 1.25,
+     "turns": 3,
+     "wire": 0.14,
+     "cut": "case",
+     "material": "hot-wire"
+    },
+    {
+     "type": "solid",
+     "form": "tube",
+     "name": "heater-leg",
+     "path": [
+      [
+       0,
+       15.4,
+       -1.25
+      ],
+      [
+       0,
+       17.0,
+       -1.25
+      ]
+     ],
+     "radius": 0.12,
+     "material": "copper"
+    }
+   ]
+  },
+  {
+   "id": "thermostat",
+   "name": "Termostat",
+   "shapes": [
+    {
+     "type": "solid",
+     "form": "rod",
+     "name": "thermostat-body",
+     "from": [
+      1.0,
+      16.9,
+      -0.5
+     ],
+     "to": [
+      1.0,
+      17.3,
+      -0.5
+     ],
+     "radius": 0.45,
+     "material": "black"
+    },
+    {
+     "type": "solid",
+     "form": "box",
+     "name": "thermostat-tab",
+     "at": [
+      0.8,
+      17.4,
+      -0.5
+     ],
+     "size": [
+      0.08,
+      0.35,
+      0.25
+     ],
+     "repeat": {
+      "count": 2,
+      "step": [
+       0.4,
+       0,
+       0
+      ]
+     },
+     "material": "brass"
+    }
+   ]
+  },
+  {
+   "id": "group",
+   "name": "Grup başlığı",
+   "shapes": [
+    {
+     "type": "solid",
+     "form": "turned",
+     "name": "group-head",
+     "at": [
+      0,
+      0,
+      0
+     ],
+     "profile": [
+      [
+       0.26,
+       12.95
+      ],
+      [
+       2.3,
+       12.95
+      ],
+      [
+       2.3,
+       12.2
+      ],
+      [
+       2.1,
+       11.9
+      ],
+      [
+       2.1,
+       10.9
+      ],
+      [
+       1.8,
+       10.9
+      ],
+      [
+       1.8,
+       11.75
+      ],
+      [
+       0.26,
+       11.95
+      ]
+     ],
+     "cut": "case",
+     "material": "chrome"
+    },
+    {
+     "type": "solid",
+     "form": "turned",
+     "name": "gasket",
+     "at": [
+      0,
+      0,
+      0
+     ],
+     "profile": [
+      [
+       1.45,
+       11.35
+      ],
+      [
+       1.8,
+       11.35
+      ],
+      [
+       1.8,
+       11.56
+      ],
+      [
+       1.45,
+       11.56
+      ]
+     ],
+     "cut": "case",
+     "material": "rubber"
+    },
+    {
+     "type": "solid",
+     "form": "turned",
+     "name": "shower",
+     "at": [
+      0,
+      0,
+      0
+     ],
+     "profile": [
+      [
+       0,
+       11.54
+      ],
+      [
+       1.8,
+       11.54
+      ],
+      [
+       1.8,
+       11.66
+      ],
+      [
+       0,
+       11.66
+      ]
+     ],
+     "holes": [
+      {
+       "from": [
+        -1.35,
+        11.4,
+        0
+       ],
+       "to": [
+        -1.35,
+        11.8,
+        0
+       ],
+       "radius": 0.07,
+       "repeat": {
+        "count": 10,
+        "step": [
+         0.3,
+         0,
+         0
+        ]
+       }
+      }
+     ],
+     "cut": "case",
+     "material": "steel"
+    }
+   ]
+  },
+  {
+   "id": "portafilter",
+   "name": "Kahve kolu",
+   "shapes": [
+    {
+     "type": "solid",
+     "form": "turned",
+     "name": "holder",
+     "at": [
+      0,
+      0,
+      0
+     ],
+     "profile": [
+      [
+       1.5,
+       11.35
+      ],
+      [
+       1.74,
+       11.35
+      ],
+      [
+       1.74,
+       9.9
+      ],
+      [
+       0.9,
+       9.2
+      ],
+      [
+       0.36,
+       9.0
+      ],
+      [
+       0.36,
+       8.1
+      ],
+      [
+       0.2,
+       8.1
+      ],
+      [
+       0.2,
+       9.1
+      ],
+      [
+       0.85,
+       9.4
+      ],
+      [
+       1.5,
+       9.95
+      ]
+     ],
+     "cut": "case",
+     "material": "chrome"
+    },
+    {
+     "type": "solid",
+     "form": "turned",
+     "name": "basket",
+     "at": [
+      0,
+      0,
+      0
+     ],
+     "profile": [
+      [
+       1.4,
+       11.35
+      ],
+      [
+       1.5,
+       11.35
+      ],
+      [
+       1.5,
+       9.95
+      ],
+      [
+       0,
+       9.95
+      ],
+      [
+       0,
+       10.05
+      ],
+      [
+       1.4,
+       10.05
+      ]
+     ],
+     "holes": [
+      {
+       "from": [
+        -1.2,
+        9.8,
+        0
+       ],
+       "to": [
+        -1.2,
+        10.2,
+        0
+       ],
+       "radius": 0.05,
+       "repeat": {
+        "count": 13,
+        "step": [
+         0.2,
+         0,
+         0
+        ]
+       }
+      }
+     ],
+     "cut": "case",
+     "material": "steel"
+    },
+    {
+     "type": "solid",
+     "form": "rod",
+     "name": "neck",
+     "from": [
+      -1.68,
+      10.5,
+      0
+     ],
+     "to": [
+      -2.6,
+      10.45,
+      0
+     ],
+     "radius": 0.28,
+     "material": "chrome"
+    },
+    {
+     "type": "solid",
+     "form": "turned",
+     "name": "grip",
+     "at": [
+      -2.5,
+      10.45,
+      0
+     ],
+     "toward": [
+      -1,
+      -0.05,
+      0
+     ],
+     "curved": true,
+     "profile": [
+      [
+       0,
+       0
+      ],
+      [
+       0.36,
+       0
+      ],
+      [
+       0.45,
+       0.4,
+       1
+      ],
+      [
+       0.56,
+       1.7,
+       1
+      ],
+      [
+       0.62,
+       2.9,
+       1
+      ],
+      [
+       0.5,
+       3.8,
+       1
+      ],
+      [
+       0,
+       4.0
+      ]
+     ],
+     "material": "black"
+    }
+   ]
+  },
+  {
+   "id": "puck",
+   "name": "Kahve keki",
+   "shapes": [
+    {
+     "type": "solid",
+     "form": "turned",
+     "name": "coffee-cake",
+     "at": [
+      0,
+      0,
+      0
+     ],
+     "profile": [
+      [
+       0,
+       10.05
+      ],
+      [
+       1.4,
+       10.05
+      ],
+      [
+       1.38,
+       11.05
+      ],
+      [
+       0,
+       11.05
+      ]
+     ],
+     "material": "coffee-grounds",
+     "cut": "case"
+    }
+   ]
+  },
+  {
+   "id": "stream",
+   "name": "Kahve",
+   "fade": [
+    [
+     0,
+     0
+    ],
+    [
+     0.33,
+     0
+    ],
+    [
+     0.35,
+     1
+    ],
+    [
+     0.61,
+     1
+    ],
+    [
+     0.63,
+     0
+    ],
+    [
+     1,
+     0
+    ]
+   ],
+   "shapes": [
+    {
+     "type": "solid",
+     "form": "rod",
+     "name": "coffee-stream",
+     "from": [
+      0,
+      9.0,
+      0
+     ],
+     "to": [
+      0,
+      3.0,
+      0
+     ],
+     "radius": [
+      0.1,
+      0.05
+     ],
+     "loose": "akan kahve, süzgeçten fincana serbestçe düşer",
+     "material": "coffee"
+    }
+   ]
+  },
+  {
+   "id": "cup",
+   "name": "Fincan",
+   "shapes": [
+    {
+     "type": "solid",
+     "form": "turned",
+     "name": "cup",
+     "at": [
+      0,
+      0,
+      0
+     ],
+     "profile": [
+      [
+       0,
+       2.42
+      ],
+      [
+       0.85,
+       2.42
+      ],
+      [
+       0.9,
+       2.6
+      ],
+      [
+       1.32,
+       4
+      ],
+      [
+       1.47,
+       5.4
+      ],
+      [
+       1.34,
+       5.4
+      ],
+      [
+       1.19,
+       4.05
+      ],
+      [
+       0.73,
+       2.72
+      ],
+      [
+       0,
+       2.72
+      ]
+     ],
+     "cut": "case",
+     "material": "enamel"
+    },
+    {
+     "type": "solid",
+     "form": "tube",
+     "name": "cup-ear",
+     "path": [
+      [
+       -1.4,
+       5.0,
+       -0.12
+      ],
+      [
+       -2.2,
+       4.9,
+       -0.12
+      ],
+      [
+       -2.1,
+       3.9,
+       -0.12
+      ],
+      [
+       -1.25,
+       3.7,
+       -0.12
+      ]
+     ],
+     "radius": 0.12,
+     "bend": 0.4,
+     "material": "enamel"
+    }
+   ]
+  },
+  {
+   "id": "brew",
+   "name": "Espresso",
+   "fade": [
+    [
+     0,
+     1
+    ],
+    [
+     0.1,
+     1
+    ],
+    [
+     0.14,
+     0
+    ],
+    [
+     0.4,
+     0
+    ],
+    [
+     0.54,
+     1
+    ],
+    [
+     1,
+     1
+    ]
+   ],
+   "shapes": [
+    {
+     "type": "solid",
+     "form": "turned",
+     "name": "espresso",
+     "at": [
+      0,
+      0,
+      0
+     ],
+     "profile": [
+      [
+       0,
+       2.72
+      ],
+      [
+       0.73,
+       2.72
+      ],
+      [
+       1.17,
+       4.02
+      ],
+      [
+       1.18,
+       4.05
+      ],
+      [
+       0,
+       4.05
+      ]
+     ],
+     "material": "coffee",
+     "cut": "case"
+    }
+   ]
+  },
+  {
+   "id": "crema",
+   "name": "Köpük",
+   "fade": [
+    [
+     0,
+     1
+    ],
+    [
+     0.1,
+     1
+    ],
+    [
+     0.14,
+     0
+    ],
+    [
+     0.55,
+     0
+    ],
+    [
+     0.59,
+     1
+    ],
+    [
+     1,
+     1
+    ]
+   ],
+   "shapes": [
+    {
+     "type": "solid",
+     "form": "turned",
+     "name": "crema",
+     "at": [
+      0,
+      0,
+      0
+     ],
+     "profile": [
+      [
+       0,
+       4.05
+      ],
+      [
+       1.19,
+       4.05
+      ],
+      [
+       1.22,
+       4.35
+      ],
+      [
+       0,
+       4.35
+      ]
+     ],
+     "material": "oil"
+    }
+   ]
+  },
+  {
+   "id": "bubbles",
+   "name": "Kabarcıklar",
+   "fade": [
+    [
+     0,
+     0
+    ],
+    [
+     0.68,
+     0
+    ],
+    [
+     0.74,
+     1
+    ],
+    [
+     0.92,
+     1
+    ],
+    [
+     0.96,
+     0
+    ],
+    [
+     1,
+     0
+    ]
+   ],
+   "shapes": [
+    {
+     "type": "solid",
+     "form": "ball",
+     "name": "bubble",
+     "at": [
+      0,
+      14.7,
+      -0.5
+     ],
+     "radius": 0.13,
+     "repeat": {
+      "scatter": 22,
+      "in": [
+       3.0,
+       2.3,
+       0.8
+      ]
+     },
+     "loose": "kaynayan suda yükselen kabarcıklar",
+     "material": "enamel"
+    }
+   ]
+  },
+  {
+   "id": "wand",
+   "name": "Buhar çubuğu",
+   "shapes": [
+    {
+     "type": "solid",
+     "form": "tube",
+     "name": "steam-pipe",
+     "path": [
+      [
+       -0.9,
+       16.9,
+       -1.0
+      ],
+      [
+       -0.9,
+       17.4,
+       -1.0
+      ],
+      [
+       -1.9,
+       17.4,
+       -3.5
+      ],
+      [
+       -1.9,
+       15.6,
+       -3.5
+      ]
+     ],
+     "radius": 0.15,
+     "bend": 0.3,
+     "material": "copper"
+    },
+    {
+     "type": "solid",
+     "form": "rod",
+     "name": "wand",
+     "from": [
+      -1.9,
+      14.1,
+      -3.5
+     ],
+     "to": [
+      -1.8,
+      6.6,
+      -3.5
+     ],
+     "radius": 0.18,
+     "material": "chrome"
+    },
+    {
+     "type": "solid",
+     "form": "rod",
+     "name": "wand-end",
+     "from": [
+      -1.8,
+      6.65,
+      -3.5
+     ],
+     "to": [
+      -1.7,
+      4.0,
+      -3.5
+     ],
+     "radius": 0.18,
+     "material": "chrome"
+    },
+    {
+     "type": "solid",
+     "form": "ball",
+     "name": "wand-tip",
+     "at": [
+      -1.7,
+      4.0,
+      -3.5
+     ],
+     "radius": 0.24,
+     "material": "chrome"
+    }
+   ]
+  },
+  {
+   "id": "valve",
+   "name": "Buhar vanası",
+   "shapes": [
+    {
+     "type": "solid",
+     "form": "box",
+     "name": "valve-body",
+     "at": [
+      -1.9,
+      14.8,
+      -3.5
+     ],
+     "size": [
+      1.0,
+      1.7,
+      1.0
+     ],
+     "round": 0.15,
+     "material": "brass"
+    }
+   ]
+  },
+  {
+   "id": "knob",
+   "name": "Buhar düğmesi",
+   "move": {
+    "when": [
+     [
+      0.68,
+      0
+     ],
+     [
+      0.73,
+      1
+     ],
+     [
+      0.93,
+      1
+     ],
+     [
+      0.97,
+      0
+     ]
+    ],
+    "swing": 120,
+    "hinge": {
+     "at": [
+      -3,
+      14.8,
+      -3.5
+     ],
+     "toward": "left"
+    }
+   },
+   "shapes": [
+    {
+     "type": "solid",
+     "form": "rod",
+     "name": "knob-shaft",
+     "from": [
+      -2.3,
+      14.8,
+      -3.5
+     ],
+     "to": [
+      -3.2,
+      14.8,
+      -3.5
+     ],
+     "radius": 0.2,
+     "material": "steel"
+    },
+    {
+     "type": "solid",
+     "form": "gear",
+     "name": "knob",
+     "at": [
+      -3.5,
+      14.8,
+      -3.5
+     ],
+     "toward": "left",
+     "teeth": 14,
+     "radius": 0.95,
+     "tooth": 0.14,
+     "depth": 0.8,
+     "material": "black"
+    },
+    {
+     "type": "solid",
+     "form": "box",
+     "name": "knob-mark",
+     "at": [
+      -3.93,
+      15.25,
+      -3.5
+     ],
+     "size": [
+      0.08,
+      0.6,
+      0.14
+     ],
+     "material": "enamel"
+    }
+   ]
+  },
+  {
+   "id": "gauge",
+   "name": "Basınç göstergesi",
+   "shapes": [
+    {
+     "type": "solid",
+     "form": "rod",
+     "name": "gauge-rim",
+     "from": [
+      -2.85,
+      14.8,
+      -1.35
+     ],
+     "to": [
+      -3.2,
+      14.8,
+      -1.35
+     ],
+     "radius": 0.95,
+     "material": "chrome"
+    },
+    {
+     "type": "solid",
+     "form": "rod",
+     "name": "gauge-face",
+     "from": [
+      -3.18,
+      14.8,
+      -1.35
+     ],
+     "to": [
+      -3.24,
+      14.8,
+      -1.35
+     ],
+     "radius": 0.8,
+     "material": "enamel"
+    }
+   ]
+  },
+  {
+   "id": "needle",
+   "name": "İbre",
+   "move": {
+    "by": "press",
+    "when": [
+     [
+      0,
+      0
+     ],
+     [
+      1,
+      1
+     ]
+    ],
+    "swing": -150,
+    "hinge": {
+     "at": [
+      -3.2,
+      14.8,
+      -1.35
+     ],
+     "toward": "left"
+    }
+   },
+   "shapes": [
+    {
+     "type": "solid",
+     "form": "box",
+     "name": "needle",
+     "at": [
+      -3.28,
+      14.58,
+      -1.6
+     ],
+     "size": [
+      0.05,
+      0.1,
+      0.75
+     ],
+     "toward": "left",
+     "material": "plastic-red"
+    },
+    {
+     "type": "solid",
+     "form": "rod",
+     "name": "needle-hub",
+     "from": [
+      -3.22,
+      14.8,
+      -1.35
+     ],
+     "to": [
+      -3.32,
+      14.8,
+      -1.35
+     ],
+     "radius": 0.12,
+     "material": "black"
+    }
+   ]
+  },
+  {
+   "id": "jug",
+   "name": "Süt potu",
+   "shapes": [
+    {
+     "type": "solid",
+     "form": "turned",
+     "name": "milk-jug",
+     "at": [
+      -1.8,
+      0,
+      -3.5
+     ],
+     "profile": [
+      [
+       0,
+       2.42
+      ],
+      [
+       1.25,
+       2.42
+      ],
+      [
+       1.25,
+       4
+      ],
+      [
+       0.95,
+       5.2
+      ],
+      [
+       1.05,
+       5.7
+      ],
+      [
+       0.95,
+       5.7
+      ],
+      [
+       0.85,
+       5.2
+      ],
+      [
+       1.13,
+       4
+      ],
+      [
+       1.13,
+       2.54
+      ],
+      [
+       0,
+       2.54
+      ]
+     ],
+     "cut": "jug",
+     "material": "steel"
+    },
+    {
+     "type": "solid",
+     "form": "turned",
+     "name": "milk",
+     "at": [
+      -1.8,
+      0,
+      -3.5
+     ],
+     "profile": [
+      [
+       0,
+       2.54
+      ],
+      [
+       1.13,
+       2.54
+      ],
+      [
+       1.13,
+       4
+      ],
+      [
+       1.05,
+       4.4
+      ],
+      [
+       0,
+       4.4
+      ]
+     ],
+     "cut": "jug",
+     "material": "enamel"
+    }
+   ]
+  }
+ ],
+ "flows": [
+  {
+   "id": "f-water",
+   "kind": "liquid",
+   "rate": "press",
+   "path": [
+    [
+     7.3,
+     11,
+     0.05
+    ],
+    [
+     7.3,
+     1.4,
+     0.05
+    ],
+    [
+     4.2,
+     1.4,
+     0.05
+    ],
+    [
+     4.2,
+     3.3,
+     0.05
+    ]
+   ],
+   "count": 40
+  },
+  {
+   "id": "f-push",
+   "kind": "liquid",
+   "rate": "press",
+   "path": [
+    [
+     4.2,
+     8.3,
+     0.05
+    ],
+    [
+     4.2,
+     15.6,
+     0.05
+    ],
+    [
+     1.7,
+     15.6,
+     0.05
+    ],
+    [
+     1.2,
+     14.4,
+     0.05
+    ]
+   ],
+   "count": 40
+  },
+  {
+   "id": "f-shower",
+   "kind": "liquid",
+   "rate": "press",
+   "path": [
+    [
+     0,
+     15.6,
+     0.3
+    ],
+    [
+     0,
+     10.6,
+     0.3
+    ]
+   ],
+   "count": 30
+  },
+  {
+   "id": "f-rain",
+   "kind": "liquid",
+   "rate": "press",
+   "path": [
+    [
+     0,
+     11.5,
+     -0.3
+    ],
+    [
+     0,
+     9.5,
+     -0.3
+    ]
+   ],
+   "count": 90,
+   "spread": 0.9
+  },
+  {
+   "id": "f-steam",
+   "kind": "steam",
+   "rate": "steam",
+   "path": [
+    [
+     -0.9,
+     16.9,
+     -1.0
+    ],
+    [
+     -0.9,
+     17.4,
+     -0.8
+    ],
+    [
+     -1.9,
+     17.4,
+     -3.3
+    ],
+    [
+     -1.9,
+     9.5,
+     -3.3
+    ],
+    [
+     -1.7,
+     3.6,
+     -3.4
+    ]
+   ],
+   "count": 60
+  }
+ ],
+ "labels": [
+  {
+   "part": "tank",
+   "text": "Makinenin soğuk suyunu saklar."
+  },
+  {
+   "part": "pump",
+   "text": "Pistonu titreterek suyu iter."
+  },
+  {
+   "part": "boiler",
+   "text": "Suyu kaynama sınırına kadar ısıtır."
+  },
+  {
+   "part": "thermostat",
+   "text": "Su yeterince ısınınca akımı keser."
+  },
+  {
+   "part": "group",
+   "text": "Suyu kahveye yağdırır."
+  },
+  {
+   "part": "puck",
+   "text": "Suya direnir, basınç böyle doğar."
+  }
+ ],
+ "names": [
+  {
+   "part": "wand",
+   "shape": "wand",
+   "name": "Buhar çubuğu"
+  },
+  {
+   "part": "portafilter",
+   "shape": "grip",
+   "name": "Kahve kolu"
+  },
+  {
+   "part": "heater",
+   "shape": "heating-coil",
+   "name": "Rezistans"
+  },
+  {
+   "part": "knob",
+   "name": "Buhar düğmesi"
+  },
+  {
+   "part": "jug",
+   "shape": "milk-jug",
+   "name": "Süt potu"
+  },
+  {
+   "part": "tray",
+   "shape": "drip-tray",
+   "name": "Damlama tepsisi"
+  },
+  {
+   "part": "gauge",
+   "name": "Basınç göstergesi"
+  }
+ ],
+ "steps": [
+  {
+   "name": "Su",
+   "caption": "Düğmeye basınca pompa, depodaki soğuk suyu hortumdan çekmeye başlar.",
+   "zone": [
+    "tank",
+    "hose"
+   ],
+   "play": [
+    0.25,
+    0.45
+   ],
+   "flows": [
+    {
+     "flow": "f-water"
+    }
+   ],
+   "lens": {
+    "caption": "Hortum, deponun dibinden su alır",
+    "look": [
+     "low-hose",
+     "tank-valve"
+    ],
+    "zoom": 0.7
+   }
+  },
+  {
+   "name": "Pompa",
+   "caption": "Bobin pistonu bir çeker bir bırakır; yay her seferinde suyu ileri iter.",
+   "zone": [
+    "pump",
+    "piston",
+    "pump-spring"
+   ],
+   "play": [
+    0.25,
+    0.45
+   ],
+   "flows": [
+    {
+     "flow": "f-water"
+    },
+    {
+     "flow": "f-push"
+    }
+   ],
+   "lens": {
+    "caption": "Piston, bobinin içinde gidip gelir",
+    "look": [
+     "piston",
+     "coil"
+    ]
+   }
+  },
+  {
+   "name": "Isı",
+   "caption": "Su kazana girer, sıcak rezistansın çevresinde kaynamanın hemen altına kadar ısınır.",
+   "zone": [
+    "boiler",
+    "heater",
+    "thermostat"
+   ],
+   "play": [
+    0.25,
+    0.45
+   ],
+   "flows": [
+    {
+     "flow": "f-push"
+    }
+   ],
+   "lens": {
+    "caption": "Rezistans suyu içeriden ısıtır",
+    "look": [
+     "heating-coil"
+    ]
+   }
+  },
+  {
+   "name": "Duş",
+   "caption": "Sıcak su delikli süzgeçten geçer ve kahvenin her yerine eşit yağar.",
+   "zone": [
+    "group",
+    "puck"
+   ],
+   "play": [
+    0.25,
+    0.45
+   ],
+   "flows": [
+    {
+     "flow": "f-shower"
+    },
+    {
+     "flow": "f-rain"
+    }
+   ],
+   "lens": {
+    "caption": "Duş süzgeci suyu dağıtır",
+    "look": [
+     "shower",
+     "group-head",
+     "coffee-cake"
+    ],
+    "spot": "shower"
+   }
+  },
+  {
+   "name": "Kahve",
+   "caption": "Basınç suyu sıkı kahvenin içinden geçirir; tadını alan su fincana süzülür.",
+   "zone": [
+    "portafilter",
+    "puck",
+    "stream",
+    "cup",
+    "brew",
+    "crema"
+   ],
+   "play": [
+    0.33,
+    0.62
+   ],
+   "flows": [
+    {
+     "flow": "f-rain"
+    }
+   ],
+   "lens": {
+    "caption": "Kahve keki, süzgecin içinde",
+    "look": [
+     "coffee-cake"
+    ],
+    "zoom": 0.85,
+    "spot": "coffee-cake"
+   }
+  },
+  {
+   "name": "Buhar",
+   "caption": "Vana açılınca kazandaki buhar çubuktan fışkırır, sütü ısıtıp köpürtür.",
+   "zone": [
+    "wand",
+    "valve",
+    "knob",
+    "jug"
+   ],
+   "play": [
+    0.74,
+    0.9
+   ],
+   "flows": [
+    {
+     "flow": "f-steam"
+    }
+   ],
+   "lens": {
+    "caption": "Çubuğun ucu sütün içinde",
+    "look": [
+     "milk-jug",
+     "wand-tip",
+     "wand-end"
+    ],
+    "hide": [
+     "cup",
+     "brew",
+     "crema",
+     "stream",
+     "portafilter",
+     "puck"
+    ],
+    "spot": "wand-tip"
+   }
+  }
+ ],
+ "boxes": [
+  {
+   "title": "Çok ince öğütme!",
+   "kind": "related object",
+   "captions": [
+    "Kahve un gibi öğütülürse yer yer tıkanır, su oralara giremez.",
+    "Biraz iri öğütünce su her yere ulaşır; daha az kahve yeter."
+   ],
+   "bookPicture": {
+    "turn": -24,
+    "tilt": 14,
+    "items": [
+     {
+      "prop": "burrs"
+     }
+    ]
+   },
+   "sources": [
+    {
+     "name": "Hospitality Net, University of Portsmouth",
+     "url": "https://www.hospitalitynet.org/news/4096625/brewing-a-better-espresso-with-a-shot-of-maths",
+     "quote": [
+      "These clogged sections of the bed are wasted because the water cannot flow through them and access that tasty coffee that you want in your cup.",
+      "If we grind a bit coarser, we can access the whole bed and have a more efficient extraction.",
+      "we were using less coffee."
+     ]
+    }
+   ]
+  },
+  {
+   "title": "Suyu kahveden kim geçirir?",
+   "kind": "row",
+   "toScale": false,
+   "bookPicture": {
+    "turn": -24,
+    "tilt": 12
+   },
+   "frames": [
+    {
+     "caption": "**French press:** kahve suda bekler, süzgeci elin iter.",
+     "items": [
+      {
+       "prop": "coffeePress",
+       "push": 0.5
+      }
+     ]
+    },
+    {
+     "caption": "**Moka:** ısınan suyun buharı suyu yukarı iter.",
+     "items": [
+      {
+       "prop": "made",
+       "solids": [
+        {
+         "shape": "turned",
+         "profile": [
+          [
+           0.05,
+           0
+          ],
+          [
+           0.052,
+           0.01
+          ],
+          [
+           0.04,
+           0.075
+          ],
+          [
+           0.043,
+           0.08
+          ],
+          [
+           0.043,
+           0.088
+          ],
+          [
+           0,
+           0.088
+          ]
+         ],
+         "color": "steel",
+         "surface": "metal"
+        },
+        {
+         "shape": "turned",
+         "profile": [
+          [
+           0.043,
+           0.088
+          ],
+          [
+           0.036,
+           0.1
+          ],
+          [
+           0.047,
+           0.165
+          ],
+          [
+           0.049,
+           0.17
+          ],
+          [
+           0,
+           0.17
+          ]
+         ],
+         "color": "steel",
+         "surface": "metal"
+        },
+        {
+         "shape": "turned",
+         "profile": [
+          [
+           0.049,
+           0.17
+          ],
+          [
+           0.046,
+           0.176
+          ],
+          [
+           0.012,
+           0.188
+          ],
+          [
+           0,
+           0.188
+          ]
+         ],
+         "color": "steel",
+         "surface": "metal"
+        },
+        {
+         "shape": "ball",
+         "size": [
+          0.009
+         ],
+         "at": [
+          0,
+          0.197,
+          0
+         ],
+         "color": "black"
+        },
+        {
+         "shape": "limb",
+         "points": [
+          [
+           -0.04,
+           0.158,
+           0
+          ],
+          [
+           -0.085,
+           0.158,
+           0
+          ],
+          [
+           -0.093,
+           0.14,
+           0
+          ],
+          [
+           -0.086,
+           0.085,
+           0
+          ]
+         ],
+         "radii": [
+          0.007,
+          0.008,
+          0.009,
+          0.007
+         ],
+         "color": "black"
+        },
+        {
+         "shape": "limb",
+         "points": [
+          [
+           0.042,
+           0.145,
+           0
+          ],
+          [
+           0.066,
+           0.172,
+           0
+          ]
+         ],
+         "radii": [
+          0.013,
+          0.005
+         ],
+         "color": "steel",
+         "surface": "metal"
+        },
+        {
+         "shape": "ball",
+         "size": [
+          0.006
+         ],
+         "at": [
+          0.03,
+          0.06,
+          0.036
+         ],
+         "color": "brass",
+         "surface": "metal"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "caption": "**Espresso:** pompanın basıncı, elininkinin on sekiz katıdır.",
+     "items": [
+      {
+       "prop": "machine"
+      }
+     ]
+    }
+   ],
+   "sources": [
+    {
+     "name": "MDPI Beverages, brewing methods review",
+     "url": "https://www.mdpi.com/2306-5710/11/5/125",
+     "quote": [
+      "The plunger is pushed down manually; therefore, the pressure applied is typically 0.5 bar",
+      "when it reaches the boiling point, passes through a bed of compressed ground coffee into the upper part of the moka machine",
+      "The percolation time is considered ideal at about 30 s, with typically 9 bar of pressure"
+     ]
+    }
+   ]
+  }
+ ],
+ "facts": [
+  {
+   "text": "Kahve öğütülürken de yanardağ patlarken de tozlar elektriklenir; ikisini aynı bilim insanları inceledi.",
+   "bookPicture": {
+    "turn": -24,
+    "tilt": 12,
+    "items": [
+     {
+      "prop": "coffeeMill"
+     }
+    ]
+   },
+   "source": {
+    "name": "EurekAlert, Cell Press",
+    "url": "https://www.eurekalert.org/news-releases/1009566",
+    "quote": [
+     "The fracturing and friction of coffee beans during grinding generates electricity that causes coffee particles to clump together and stick to the grinder.",
+     "To identify factors associated with static electricity generation during coffee grinding, Hendon teamed up with volcanologists who study similar electrification processes during volcanic eruptions."
+    ]
+   }
+  },
+  {
+   "text": "Uzay bardağının keskin köşesi, yerçekimi olmadan da içeceği kendiliğinden dudağa taşır.",
+   "bookPicture": {
+    "turn": -34,
+    "tilt": 30,
+    "items": [
+     {
+      "prop": "made",
+      "solids": [
+       {
+        "shape": "plate",
+        "outline": [
+         [
+          -0.0648,
+          0.0
+         ],
+         [
+          -0.0619,
+          0.0018
+         ],
+         [
+          -0.0324,
+          0.0173
+         ],
+         [
+          0.0,
+          0.0295
+         ],
+         [
+          0.0252,
+          0.0266
+         ],
+         [
+          0.0418,
+          0.013
+         ],
+         [
+          0.0446,
+          0.0
+         ],
+         [
+          0.0418,
+          -0.013
+         ],
+         [
+          0.0252,
+          -0.0266
+         ],
+         [
+          0.0,
+          -0.0295
+         ],
+         [
+          -0.0324,
+          -0.0173
+         ],
+         [
+          -0.0619,
+          -0.0018
+         ]
+        ],
+        "smooth": true,
+        "thickness": 0.01,
+        "rot": [
+         -90,
+         0,
+         0
+        ],
+        "at": [
+         0,
+         0.005,
+         0
+        ],
+        "color": "white",
+        "surface": "gloss"
+       },
+       {
+        "shape": "plate",
+        "outline": [
+         [
+          -0.0756,
+          0.0
+         ],
+         [
+          -0.0722,
+          0.0021
+         ],
+         [
+          -0.0378,
+          0.0202
+         ],
+         [
+          0.0,
+          0.0344
+         ],
+         [
+          0.0294,
+          0.0311
+         ],
+         [
+          0.0487,
+          0.0151
+         ],
+         [
+          0.0521,
+          0.0
+         ],
+         [
+          0.0487,
+          -0.0151
+         ],
+         [
+          0.0294,
+          -0.0311
+         ],
+         [
+          0.0,
+          -0.0344
+         ],
+         [
+          -0.0378,
+          -0.0202
+         ],
+         [
+          -0.0722,
+          -0.0021
+         ]
+        ],
+        "smooth": true,
+        "thickness": 0.02,
+        "rot": [
+         -90,
+         0,
+         0
+        ],
+        "at": [
+         0,
+         0.02,
+         0
+        ],
+        "color": "sky",
+        "surface": "gloss"
+       },
+       {
+        "shape": "plate",
+        "outline": [
+         [
+          -0.0837,
+          0.0
+         ],
+         [
+          -0.08,
+          0.0023
+         ],
+         [
+          -0.0418,
+          0.0223
+         ],
+         [
+          0.0,
+          0.0381
+         ],
+         [
+          0.0326,
+          0.0344
+         ],
+         [
+          0.0539,
+          0.0167
+         ],
+         [
+          0.0577,
+          0.0
+         ],
+         [
+          0.0539,
+          -0.0167
+         ],
+         [
+          0.0326,
+          -0.0344
+         ],
+         [
+          0.0,
+          -0.0381
+         ],
+         [
+          -0.0418,
+          -0.0223
+         ],
+         [
+          -0.08,
+          -0.0023
+         ]
+        ],
+        "smooth": true,
+        "thickness": 0.025,
+        "rot": [
+         -90,
+         0,
+         0
+        ],
+        "at": [
+         0,
+         0.0425,
+         0
+        ],
+        "color": "sky",
+        "surface": "gloss"
+       },
+       {
+        "shape": "plate",
+        "outline": [
+         [
+          -0.09,
+          0
+         ],
+         [
+          -0.086,
+          0.0025
+         ],
+         [
+          -0.045,
+          0.024
+         ],
+         [
+          0.0,
+          0.041
+         ],
+         [
+          0.035,
+          0.037
+         ],
+         [
+          0.058,
+          0.018
+         ],
+         [
+          0.062,
+          0
+         ],
+         [
+          0.058,
+          -0.018
+         ],
+         [
+          0.035,
+          -0.037
+         ],
+         [
+          0.0,
+          -0.041
+         ],
+         [
+          -0.045,
+          -0.024
+         ],
+         [
+          -0.086,
+          -0.0025
+         ]
+        ],
+        "smooth": true,
+        "thickness": 0.025,
+        "rot": [
+         -90,
+         0,
+         0
+        ],
+        "at": [
+         0,
+         0.0675,
+         0
+        ],
+        "color": "sky",
+        "surface": "gloss"
+       },
+       {
+        "shape": "plate",
+        "outline": [
+         [
+          -0.0936,
+          0.0
+         ],
+         [
+          -0.0894,
+          0.0026
+         ],
+         [
+          -0.0468,
+          0.025
+         ],
+         [
+          0.0,
+          0.0426
+         ],
+         [
+          0.0364,
+          0.0385
+         ],
+         [
+          0.0603,
+          0.0187
+         ],
+         [
+          0.0645,
+          0.0
+         ],
+         [
+          0.0603,
+          -0.0187
+         ],
+         [
+          0.0364,
+          -0.0385
+         ],
+         [
+          0.0,
+          -0.0426
+         ],
+         [
+          -0.0468,
+          -0.025
+         ],
+         [
+          -0.0894,
+          -0.0026
+         ]
+        ],
+        "smooth": true,
+        "thickness": 0.005,
+        "rot": [
+         -90,
+         0,
+         0
+        ],
+        "at": [
+         0,
+         0.0825,
+         0
+        ],
+        "color": "white",
+        "surface": "gloss"
+       },
+       {
+        "shape": "plate",
+        "outline": [
+         [
+          -0.0837,
+          0.0
+         ],
+         [
+          -0.08,
+          0.0023
+         ],
+         [
+          -0.0418,
+          0.0223
+         ],
+         [
+          0.0,
+          0.0381
+         ],
+         [
+          0.0326,
+          0.0344
+         ],
+         [
+          0.0539,
+          0.0167
+         ],
+         [
+          0.0577,
+          0.0
+         ],
+         [
+          0.0539,
+          -0.0167
+         ],
+         [
+          0.0326,
+          -0.0344
+         ],
+         [
+          0.0,
+          -0.0381
+         ],
+         [
+          -0.0418,
+          -0.0223
+         ],
+         [
+          -0.08,
+          -0.0023
+         ]
+        ],
+        "smooth": true,
+        "thickness": 0.003,
+        "rot": [
+         -90,
+         0,
+         0
+        ],
+        "at": [
+         0,
+         0.0865,
+         0
+        ],
+        "color": "coffee",
+        "surface": "gloss"
+       },
+       {
+        "shape": "limb",
+        "points": [
+         [
+          0.055,
+          0.07,
+          0
+         ],
+         [
+          0.088,
+          0.066,
+          0
+         ],
+         [
+          0.09,
+          0.036,
+          0
+         ],
+         [
+          0.05,
+          0.028,
+          0
+         ]
+        ],
+        "radii": [
+         0.006,
+         0.006,
+         0.006,
+         0.006
+        ],
+        "color": "white"
+       }
+      ]
+     }
+    ]
+   },
+   "source": {
+    "name": "NASA, A Zero-Gravity Cup",
+    "url": "https://ntrs.nasa.gov/citations/20120006525",
+    "quote": "The angled channel acts as an open passage that contains only two sides where capillary forces move the liquid along the channel until it reaches the top lip where the forces reach an equilibrium and the flow stops."
+   }
+  }
+ ],
+ "simplified": [
+  "Elektrik kabloları, pompanın küçük kapakçıkları ve basınç boşaltma vanası çizilmedi.",
+  "Pompanın pistonu gerçekte gözle seçilemeyecek kadar hızlı titrer.",
+  "Rezistans suyun içinde kızarmaz; ısısı görünsün diye kırmızı çizildi."
+ ]
+}

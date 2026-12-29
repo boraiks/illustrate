@@ -10,7 +10,7 @@ Write `"space": "xyz"` in the file. **Every place in it is then `[x, y, z]`: x t
 - **Put 0 where the thing is cut**: z = 0 is the middle of its depth, x = 0 and y = 0 a line that much is built round (the middle of a lens, a hinge, a shaft).
 - **Write it square to the axes**, as in a section drawing, its way from left to right or top to bottom: a camera with the lens to the left, a lock with the key coming from the left. **Then turn it as a whole**: the reader stands a little to the left and above; with `"seen": "right"` on the other side, `"front"` nearly straight before it (best for a flat cut), `"above"` higher up, `50` 50 degrees round to the right (-50 to the left; `[50, 25]` from higher up).
 - **A long thin thing that a hand holds** (a pen, a key) keeps its real length, and slants: `"lean": 25` lifts its right end, -25 its left. **A tall thin one fills only the height**: shorten long plain stretches (a shaft, a handle, a cord), leave out what lies beyond the telling parts, and say so.
-- Leave `orientation` out.
+- Leave `orientation` out: the build takes what draws it larger.
 
 ### Solids
 
@@ -157,9 +157,9 @@ A heating wire has the material `hot-wire`; a material that changes says what in
 
 ### What flows
 
-A flow follows points: `{"id": "light", "kind": "light", "rate": "always", "path": [[-14, 0, 0], [0, 0, 0], [0, 6, 0]], "count": 30}`. Kinds: `light`, `cold` (air), `hot`, `liquid`, `steam`, `electric`, `smoke`, `powder`, `oil`. `rate` is `always`, or a quantity: `{"quantities": {"open": {"type": "table", "of": "play", "points": [[0.5, 0], [0.52, 1], [0.7, 1], [0.72, 0]]}}}` lets light through while the shutter is open. End a path just before what it hits.
+A flow follows points: `{"id": "light", "kind": "light", "rate": "always", "path": [[-14, 0, 0], [0, 0, 0], [0, 6, 0]], "count": 30}`. Kinds: `light`, `cold` (air), `hot`, `liquid`, `steam`, `electric`, `smoke`, `powder`, `oil`. `rate` is `always`, or a quantity: `{"quantities": {"open": {"type": "table", "of": "play", "points": [[0.5, 0], [0.52, 1], [0.7, 1], [0.72, 0]]}}}` lets light through an open shutter. End a path just before what it hits. **Through a solid** (a filter): `cut` it, and lead the path through its middle.
 
-A **liquid that stands** in a round vessel is a shape of another type, round the line x = 0, z = 0: `{"type": "contents", "name": "fill", "wall": "in", "from": 0.2, "level": 7, "liquid": "water", "layer": "case"}`, with `"walls": {"in": [[0.2, 2.9], [9, 3]]}`, the vessel's inside as [height y, radius]; the vessel stands on that line. In a flat-sided vessel it is a `box` in the material `water`.
+A **liquid** in a round vessel stands round the line x = 0, z = 0: `{"type": "contents", "name": "fill", "wall": "in", "from": 0.2, "level": 7, "liquid": "water", "layer": "case"}`, with `"walls": {"in": [[0.2, 2.9], [9, 3]]}`, the vessel's inside as [height y, radius]. In a flat-sided vessel it is a `box` in the material `water` or `coffee`.
 
 ### The story
 
@@ -182,7 +182,7 @@ A reader must know the thing before reading a word. How wide, high and deep is i
 {"likeness": {"size": [13, 10, 14], "knownBy": ["barrel", "hump", "button", "front-lens"]}}
 ```
 
-`size` is the real thing's [x, y, z] in any unit, with all that you draw but what is `loose` (a spool on its pin counts), from a section drawing or data sheet, not memory; the build says what is too tall or short. `knownBy` names three to eight parts or shapes that must be seen on the opening page.
+`size` is the real thing's [x, y, z] in any unit, with all that you draw but what is `loose`, from a section drawing or data sheet, not memory; the build says what is too tall or short. `knownBy` names three to eight parts or shapes that must be seen on the opening page.
 
 ### Detail
 

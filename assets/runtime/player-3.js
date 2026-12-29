@@ -467,6 +467,10 @@ const LENS = STEPS.every(S => S.lens) ? (function(){
       flameGroups.forEach((g, G) => { g.scale.copy(G.group.scale); });
       const q = allMats.map(m => [m.uniforms.quiet.value, m.uniforms.ink.value.w, m.uniforms.opacity.value, m.depthWrite, m.uniforms.white ? m.uniforms.white.value : 0]);
       allMats.forEach(m => { m.uniforms.quiet.value = 0; m.uniforms.ink.value.w = LENS_INK; m.uniforms.opacity.value = 1; m.depthWrite = true; if (m.uniforms.white) m.uniforms.white.value = 0; });   // a light ink at the enlarged scale
+      // a part that comes and goes with the clock shows as much of itself here as in the big drawing
+      const gone = {}; FADES.forEach(F => { gone[F.id] = shareOf(F); });
+      if (FADES.length) ks.forEach(o => { const a = gone[o.userData.part]; if (a === undefined) return; if (a <= 0.02) o.visible = false;
+        (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => { if (m.userData.clear || !m.uniforms || !m.uniforms.opacity) return; m.uniforms.opacity.value = a; m.transparent = true; m.depthWrite = a > 0.4; }); });
       const liq = allMats.filter(m => m.userData.clear && !m.userData.glass && !m.userData.gas), body = liq.map(m => m.uniforms.body.value);
       liq.forEach(m => { m.uniforms.body.value *= 0.45; });   // a liquid is clearer in the close-up, so what is in it shows
       lastDrawn = vi + ':' + ks.filter(o => o.visible).length;

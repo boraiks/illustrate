@@ -24,7 +24,7 @@ def paintable(d, sh):
     for m in mats:
         v = (d.get("materials") or {}).get(m) if isinstance(m, str) else None
         role = v.get("role") if isinstance(v, dict) else m
-        if isinstance(role, str) and role not in CLEAR + ("hot-wire", "marking", "oil") and not (isinstance(v, dict) and "becomes" in v):
+        if isinstance(role, str) and role not in CLEAR + ("hot-wire", "marking", "oil", "coffee", "coffee-grounds") and not (isinstance(v, dict) and "becomes" in v):
             return True
     return False
 

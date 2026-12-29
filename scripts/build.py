@@ -163,6 +163,7 @@ def assemble(data, tokens=False):
 
 
 def main(argv):
+    language.any_letter()
     args = [a for a in argv[1:] if a not in ("--draft", "--unopened")]
     OPEN[0] = "--unopened" not in argv
     validate.DRAFT[0] = "--draft" in argv

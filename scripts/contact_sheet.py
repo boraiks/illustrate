@@ -56,7 +56,9 @@ def main():
     sys.dont_write_bytecode = True
     sys.path.insert(0, str(HERE))
     import build
+    import language
     import validate
+    language.any_letter()
     lib = json.loads((HERE / "props.json").read_text(encoding="utf-8"))
     text = LIB_MD.read_text(encoding="utf-8")
     a, b = text.index(BEGIN) + len(BEGIN), text.index(END)

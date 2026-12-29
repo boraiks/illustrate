@@ -6,6 +6,7 @@ the file that is being checked (use).
 import json
 import pathlib
 import re
+import sys
 import unicodedata
 
 HERE = pathlib.Path(__file__).resolve().parent
@@ -19,6 +20,14 @@ RIGHT_TO_LEFT = ("ar", "fa", "he", "ur", "ps", "sd", "ug", "yi", "dv", "ckb")
 # what a language that brings its own words need not say: these read well enough without a word, or as another of its words
 PLAIN = {"nameEnd": ". ", "percent": "{n}%", "factOf": "{i} / {n}", "step": "{n}: {name}", "between": "{a} - {b}", "closeUp": "{name}"}
 AS = {"hintTouch": "hintMouse", "turnTouch": "turnMouse", "backTouch": "backMouse", "percentSaid": "percent", "closeUpAny": "cutaway"}
+
+
+def any_letter():
+    """what a script prints is UTF-8, wherever it goes: a file or a pipe on Windows else takes the letters of one old code page only,
+    and the first other one stops the script. Every script calls this before it prints"""
+    for out in (sys.stdout, sys.stderr):
+        if hasattr(out, "reconfigure"):
+            out.reconfigure(encoding="utf-8", errors="replace")
 
 
 def code_of(d):

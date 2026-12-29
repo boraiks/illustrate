@@ -10,6 +10,12 @@ Newest first.
 - `opaque`: a cut body that hides what passes behind it.
 - Label lines stay on their parts when a body swells or empties. `look.py --lever` sets a control for a picture.
 - The petrol engine example shows its left cam wheel on the opening page.
+- A tall machine is framed in the layout that draws it larger.
+- Short flows show, and a close-up shows each thing as the drawing does at that step.
+- With the cutaway shut, the label of a covered part is pale and has no line.
+- `coffee` and `coffee-grounds`: materials that stay dark where they are cut.
+- The scripts print any letter on Windows, also into a file or pipe.
+- Tried once in the Antigravity CLI with a Gemini model.
 
 ## 0.3.0 - 2026-12-28
 

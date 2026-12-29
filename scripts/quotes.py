@@ -197,11 +197,10 @@ def check(d, get=fetch):
 
 
 def main(argv):
+    LA.any_letter()
     if len(argv) < 2 or argv[1] in ("-h", "--help"):
         print(__doc__)
         return 2
-    if hasattr(sys.stdout, "reconfigure"):
-        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     if re.match(r"https?://", argv[1]):
         try:
             text = fetch(argv[1])

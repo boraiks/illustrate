@@ -816,6 +816,7 @@ def tables(k):
 
 
 def main(argv):
+    LA.any_letter()
     if len(argv) == 1:
         say("What to begin from? Ask by its name first: py scripts/start.py \"vacuum cleaner\"\n\nThe kinds:\n")
         for k, v in KINDS.items():

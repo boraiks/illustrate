@@ -5,6 +5,7 @@
 Every problem is reported with where it is (a JSON path), what is wrong and what to do. Exit code 1 when there is
 any error. build.py runs the same checks and builds nothing when one fails.
 """
+import collections
 import copy
 import functools
 import json
@@ -55,7 +56,7 @@ ROLES = ["paint", "paint-cowl", "paint-inner", "acoustic-panel", "casing", "fram
          "bolt", "bracket", "clamp-red", "fitting-brass", "copper", "rubber", "glass", "plastic-dark", "paint-red", "paint-blue", "paint-yellow",
          "paint-white", "paint-green", "plastic-light", "hot-wire", "mica", "wire", "enamel",
          "plastic-red", "plastic-blue", "plastic-white", "plastic-grey", "plastic-black", "plastic-yellow", "plastic-green",
-         "metal-brushed", "brass", "ceramic", "wood", "plastic-clear", "forged", "hull-dark", "hull-plate", "hull-light", "room-ochre", "room-green", "room-blue", "bread", "toast", "oil",
+         "metal-brushed", "brass", "ceramic", "wood", "plastic-clear", "forged", "hull-dark", "hull-plate", "hull-light", "room-ochre", "room-green", "room-blue", "bread", "toast", "oil", "coffee", "coffee-grounds",
          "muscle", "tendon", "bone", "cartilage", "fat", "skin", "membrane", "tissue", "tissue-dark", "tissue-white", "pulp", "gland", "nerve", "artery", "vein", "lining-blue", "lining-red", "cords", "leaflet", "iris", "jelly", "clear-tissue",
          "rock", "rock-dark", "soil", "lava", "water", "petrol", "black", "graphite", "leather", "chrome", "circuit-board", "steel"]
 SHAPE_TYPES = ["revolve", "lathe", "blades", "array", "tube", "coil", "ring", "box", "cylinder", "cone", "sphere", "plate", "loft", "flame", "spray",
@@ -716,6 +717,10 @@ def check_shape(R, C, path, sh, pid, extents):
         if winds and is_num(thin) and thin < 0.4:
             R.warn(path + "/clip", "a thin %s cut by the '%s' wedge shows as loose short arcs" % (t, sh["clip"]),
                    "Leave clip out: pieces that are not turned shapes stay whole unless they name a clip layer.")
+    if t == "contents" and C.d.get("orientation") != "upright":
+        R.err(path + "/type", "`contents` stand in a vessel that stands, and this thing is laid along its axis: the liquid would lie on its side", (
+              "Leave \"orientation\" out, or write \"upright\". If it has to lie, draw the liquid as a solid that stands where it belongs: {\"type\": \"solid\", \"form\": \"turned\" (or \"box\"), \"material\": \"water\"}."
+              if "space" in C.d else "Write \"orientation\": \"upright\"; in a tank of a machine that lies down water is a `pool`."))
     if t == "contents":
         if sh.get("wall") not in C.walls:
             R.err(path + "/wall", "contents fill up to a wall: name one from walls", "Trace the inside of the jar or tank as a wall and name it here.")
@@ -4065,6 +4070,8 @@ def resolve(R, d, ext):
             if fpts:
                 hints["_flowpts"] = fpts
             view, m, fails = LN.solve(d, LN.caption_order(d, L["look"], cap), hints, prev, ext)
+            if view and m.get("left"):        # (what does not show in this step at all is not missed there)
+                m["left"] = [k for k in m["left"] if k not in {sh["name"] for p in d["parts"] if p["id"] in MV.unseen(d, s_, i) for sh in p["shapes"]}]
             if view and m.get("left"):
                 mine = {sh["name"] for p in d["parts"] if p["id"] in {pid for pid, _ in LN.subject_shapes(d, L["look"])} for sh in p["shapes"]} & set(m["left"])
                 R.notes.append("the close-up of step %d leaves out what stood before its subject: %s%s" % (i + 1, ", ".join("'%s'" % k for k in m["left"]),
@@ -4146,9 +4153,49 @@ def resolve(R, d, ext):
 
 
 # ---------------- the whole file ----------------
+def turned(d, way):
+    """a copy of the file that says whether the thing stands or lies"""
+    return dict({k: v for k, v in d.items() if way == "upright" or k != "floats"}, orientation=way)       # (nothing that lies has a shadow under it)
+
+
+def standing_or_lying(d):
+    """a file whose places are x, y and z may leave out whether the thing stands between two columns of labels or lies with labels all
+    round it. The first guess goes by its shape (free.expand). Where the other way could show it clearly larger, both are framed, and
+    the one that shows it larger is taken. Tissue keeps the first guess: a body that stands has narrower columns beside it, and parts
+    of it swing out into the room round it"""
+    if not isinstance(d, dict) or d.get("space") != "xyz" or "orientation" in d or FR.stands_by_itself(d) or JT.flesh(d):
+        return _validate(d)
+    R, out = _validate(d, "larger")
+    if not isinstance(out, Framed):
+        return R, out
+    R, page = _validate(turned(d, out.other), out.size * CLEARLY)
+    if not isinstance(page, Framed) and not R.errors and not R.held:
+        ways = {"horizontal": "with labels all round it (\"orientation\": \"horizontal\")", "upright": "between two columns of labels (\"orientation\": \"upright\")"}
+        R.notes.append("the thing is framed %s: %s it would be drawn smaller" % (ways[out.other], ways[out.way]))
+        return R, page
+    return _validate(turned(d, out.way))
+
+
+CLEARLY = 1.1       # the first guess stays unless the thing is drawn so many times larger the other way
+Framed = collections.namedtuple("Framed", "way other size")     # which way it was framed, the other way, how large it is drawn
+
+
+def framed(fr, lost):
+    """how large the thing is drawn in this framing. Each label that found no room and lost its sentence counts as a tenth of it"""
+    way, other = ("upright", "horizontal") if OL.ORIENT["up"] else ("horizontal", "upright")
+    return Framed(way, other, 0.9 ** lost / fr[1] if fr else 0.0)
+
+
+def may_be_larger(scene):
+    """could the thing be drawn clearly larger on the stage it has the other way, if nothing but its edges held it?"""
+    at = [c for cell in scene.views[0]["occ"].values() for c in cell]
+    st = STAGE if OL.ORIENT["up"] else STAGE_NARROW
+    return bool(at) and min((st[2 + k] - st[k]) / max(1e-6, max(c[k] for c in at) - min(c[k] for c in at)) for k in (0, 1)) > CLEARLY
+
+
 def validate(d):
     try:
-        R, out = _validate(d)
+        R, out = standing_or_lying(d)
         if R.held:
             R.errors, out = R.held + [e for e in R.errors if e not in R.held], None
         MV.said_of(R)
@@ -4257,7 +4304,9 @@ def idle_control(R, d):
 HELD = []
 
 
-def _validate(d):
+def _validate(d, ask=None):
+    """ask (standing_or_lying): "larger" stops when the framing is found, and gives it (Framed) in place of the page, where the thing may be
+    drawn larger the other way; a number does so where it is drawn no larger than that"""
     HELD.clear()
     for kept in (BLOCK_CACHE, WARM, _FINE):     # these know a subject only by its id, which a later subject may get again
         kept.clear()
@@ -5125,6 +5174,9 @@ def _validate(d):
     for (pid, why), L in apart.items():
         R.notes.append("left apart on purpose: %s (%s)" % (SO.label(L[0]) if len(L) == 1 else "%d pieces of part '%s'" % (len(L), pid), why))
     if "_free" in out and not R.errors:
+        if any(f.get("path") for f in out.get("flows") or []):
+            size = max(ext_t[1] - ext_t[0], 2 * ext_t[2])
+            FR.through_whole(R, out, SO.nodes_of(out, size / 20), size)
         JT.contacts(R, out, ext_t)
         JT.webbed(R, out, OL.Frame(out))
     for i, j in shelves:
@@ -5183,12 +5235,14 @@ def _validate(d):
     MV.use(out, (MV.stands(out, None) or [None])[0])
     lasting_labels(out, ext_t)
     given = {l["part"]: copy.deepcopy(l["anchors"]) for l in out["labels"] if l.get("anchors")}
+    lost = 0
     while True:
         n_ = len(R.errors)
-        fr = _frame(R, C, out, ext_t) if DRAFT[0] else settle(C, out, ext_t, frame_subject(R, C, out, ext_t))
+        fr = _frame(R, C, out, ext_t) if DRAFT[0] and ask is None else frame_subject(R, C, out, ext_t)
         if fr or not out.get("_free") or len(out["labels"]) < 5 or not R.errors[n_:] or not all(e.startswith("labels") for e in R.errors[n_:]):
             break
         # no place for so many sentences round this drawing: the last label becomes a small one, by its name alone
+        lost += 1
         last = out["labels"].pop()
         d["labels"] = d["labels"][:-1]
         R.errors[n_:] = []
@@ -5197,8 +5251,14 @@ def _validate(d):
         R.warn("labels/%d" % len(out["labels"]), "there is no room for %d labels round this drawing: the last one, '%s', is now a small label, its name without its sentence" % (len(out["labels"]) + 1, last["part"]),
                "Leave it so, or shorten the others and let the build try again. The order of the labels says which goes first: put what the story needs most at the top.")
     MV.use(out)
+    if ask is not None:
+        size = framed(fr, lost)
+        if not fr or (may_be_larger(fr[3]) if ask == "larger" else size.size <= ask):
+            return R, size
     if not fr:
         return R, None
+    if not DRAFT[0]:
+        fr = settle(C, out, ext_t, fr)
     center, dist, off, scene, slots = fr
     for i, s_ in slots.items():
         out["labels"][i]["slot"] = s_
@@ -5300,6 +5360,7 @@ def _validate(d):
 
 
 def main(argv):
+    LA.any_letter()
     if len(argv) < 2:
         print("usage: validate.py subject.json")
         return 2

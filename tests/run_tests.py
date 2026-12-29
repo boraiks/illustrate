@@ -2085,6 +2085,139 @@ def swell_tests():
     return failed
 
 
+def pour_tests():
+    """a tall thing with short flows, parts that come and go and a drink in it, whose file leaves to the build what it can: how it is laid
+    out, what its close-ups and its labels show, and that every script can say its letters"""
+    import flicker
+    import build
+    import lens as LN
+    import moves as MV
+    import outline as OL
+    import shutil
+    import subprocess
+    import tempfile
+    failed = 0
+
+    def say(ok, text, why=""):
+        nonlocal failed
+        failed += not ok
+        print(("PASS" if ok else "FAIL") + "  pour: " + text + ("" if ok else ": %s" % (why,)))
+    plain = json.loads((HERE / "fixtures" / "espresso.json").read_text(encoding="utf-8"))
+    shape = lambda d, name: next(s for p in d["parts"] for s in p["shapes"] if s.get("name") == name)
+    part = lambda d, k: next(p for p in d["parts"] if p["id"] == k)
+
+    # what a script says goes to a file or a pipe in any letters
+    with tempfile.TemporaryDirectory() as t:
+        t = pathlib.Path(t)
+        (t / "\u0131.json").write_text("{", encoding="utf-8")
+        env, bad = dict(os.environ, PYTHONIOENCODING="cp1252", PYTHONUTF8="0"), []
+        for line in (["build.py", "\u0131.json"], ["validate.py", "\u0131.json"], ["look.py", "\u0131.html"], ["quotes.py", "\u0131.json"], ["measures.py", "\u0131"], ["start.py", "\u0131"]):
+            got = subprocess.run([sys.executable, str(ROOT / "scripts" / line[0])] + line[1:], capture_output=True, cwd=t, env=env)
+            if b"Traceback" in got.stderr or "\u0131" not in got.stdout.decode("utf-8", "replace"):
+                bad.append((line[0], got.stderr[-200:]))
+        say(not bad, "every script prints any letter into a pipe that is set to an old code page", bad)
+    lost = [p.name for p in sorted((ROOT / "scripts").glob("*.py")) if "__main__" in p.read_text(encoding="utf-8") and "any_letter()" not in p.read_text(encoding="utf-8")]
+    say(not lost, "and so does one that is added", lost)
+
+    # standing or lying: by how large the thing is drawn
+    R, out = validate.validate(copy.deepcopy(plain))
+    fill = next((int(m.group(1)) for m in (re.search(r"fills (\d+)% of the stage", n) for n in R.notes) if m), 0)
+    say(out and not R.warnings and out["orientation"] == "horizontal" and fill >= 80, "a tall machine that says nothing of it is laid out the way that fills the stage", (R.errors + R.warnings)[:2] or fill)
+    if not out:
+        return failed
+    F, asked = validate.Framed, []
+
+    def choose(first, other, d={"space": "xyz", "floats": True}, wrong=False):
+        """the way that is taken when the first guess and the other way are drawn so large"""
+        def stub(q, ask=None):
+            asked.append(q.get("orientation"))
+            R = validate.Report()
+            if ask == "larger":
+                return R, F("upright", "horizontal", first)
+            if ask is not None and other <= ask:
+                return R, F("horizontal", "upright", other)
+            if wrong and q["orientation"] == "horizontal":
+                R.errors = ["steps/0/lens: no"]
+            return R, q
+        kept, validate._validate = validate._validate, stub
+        del asked[:]
+        try:
+            return validate.standing_or_lying(d)[1]
+        finally:
+            validate._validate = kept
+    say(choose(1.0, 1.4) == {"space": "xyz", "orientation": "horizontal"} and choose(1.0, 1.05)["orientation"] == "upright" and choose(1.0, 1.05)["floats"], "the first guess stays unless the other way is clearly larger")
+    say(choose(1.0, 1.4, wrong=True)["orientation"] == "upright", "and where the other way does not build")
+    given = [choose(1.0, 1.4, d) == d and len(asked) == 1 for d in ({"space": "xyz", "orientation": "upright"}, {"parts": []}, {"space": "xyz", "parts": [{"shapes": [{"type": "contents"}]}]}, {"space": "xyz", "parts": [{"shapes": [{"type": "body"}]}]})]
+    say(all(given), "what the file says, a file without places in space, a liquid that stands and a body of tissue are left as they are", given)
+
+    # a liquid never lies on its side
+    d = copy.deepcopy(plain)
+    d["walls"] = {"in": [[13.3, 1.79], [16.6, 1.79]]}
+    w = shape(d, "boiler-water")
+    w.clear()
+    w.update({"type": "contents", "name": "boiler-water", "wall": "in", "from": 13.31, "level": 16.0, "liquid": "water", "layer": "case"})
+    E = validate.validate(dict(copy.deepcopy(d), orientation="horizontal"))[0].errors
+    say(E and "lie on its side" in E[0], "a liquid in a vessel that is laid down is refused", E[:2])
+    jar = json.loads((ROOT / "examples" / "kettle.json").read_text(encoding="utf-8"))
+    E = validate.validate(dict(jar, orientation="horizontal"))[0].errors
+    say(any("lie on its side" in e for e in E), "also in a machine described round its axis", E[:2])
+
+    # a short flow shows; a long one is drawn as ever
+    peak = lambda L, ray=False: max(OL.flow_ends(L * i / 200, 0, L, ray) for i in range(201))
+    sm = lambda x: (lambda t: t * t * (3 - 2 * t))(max(0.0, min(1.0, x)))
+    long_ = max(abs(OL.flow_ends(L * i / 50, 0, L) - sm(L * i / 50 / 2) * sm((L - L * i / 50) / 2.5)) for L in (7, 12, 40) for i in range(51))
+    say(min(peak(L, ray) for L in (0.5, 1.7, 3, 4.5) for ray in (False, True)) > 0.99 and long_ < 1e-9, "a flow shows in full however short its way is, and fades in and out over as much of a long one as before", (peak(1.7), long_))
+    if shutil.which("node"):
+        js = lambda f, r: re.search(r, (ROOT / "assets" / "runtime" / f).read_text(encoding="utf-8"), re.M).group(0)
+        code = "const clamp = (x, a, b) => Math.max(a, Math.min(b, x));" + js("base.js", r"^const smooth = .*$") + js("player-2.js", r"^function flowEnds\(.*$") + "console.log(JSON.stringify([[1.7, false], [4, true], [5, false], [20, false]].map(([L, ray]) => Array.from({length:21}, (_, i) => flowEnds(L*i/20, 0, L, ray)))));"
+        got = json.loads(subprocess.run(["node", "-e", code], capture_output=True, text=True).stdout or "[]")
+        want = [[OL.flow_ends(L * i / 20, 0, L, ray) for i in range(21)] for L, ray in ((1.7, False), (4, True), (5, False), (20, False))]
+        say(got and max(abs(a - b) for g, w in zip(got, want) for a, b in zip(g, w)) < 1e-9, "the page fades it as the build counts it", got)
+
+    # a flow through a solid, in the big drawing and in the close-ups
+    marks = [[m["kind"] for m in s["lens"].get("marks") or []] for s in out["steps"]]
+    say("liquid" in marks[3] and "liquid" in marks[4], "a close-up that names shapes shows the stream that runs through them", marks)
+    d = copy.deepcopy(plain)
+    shape(d, "coffee-cake").pop("cut")
+    told = lambda R: [n for n in R.notes if "is not seen there" in n and "'coffee-cake'" in n]
+    say(len(told(validate.validate(d)[0])) == 1 and not told(R), "a stream that a whole solid hides is told, one that runs over a cut face is not", told(R))
+
+    # a lead belongs to what stands at its end
+    d = copy.deepcopy(plain)
+    shape(d, "wand").update({"form": "tube", "path": [[-1.9, 14.1, -3.5], [-1.86, 11, -3.5], [-1.8, 6.6, -3.5]]})
+    for k in ("from", "to"):
+        shape(d, "wand").pop(k)
+    shape(d, "heater-leg")["path"][1][1] = 17.3
+    W = [w for w in validate.validate(d)[0].warnings if " leaves " in w]
+    say(len(W) == 1 and "'heater-leg' leaves 'heating-coil'" in W[0], "a tube is held against what stands at its ends, not at a place that only has like numbers", W)
+
+    # what does not show at a step does not show in its close-up; what a skin covers has a pale label without a line
+    say([MV.unseen({**plain, "motion": out["motion"], "parts": plain["parts"]}, {"sweep": {"of": "play", "from": a, "to": b}}, 3) for a, b in ((0.25, 0.33), (0.76, 0.9))] == [["stream", "brew", "crema", "bubbles"], ["stream"]], "the build knows which parts do not show at any moment of a step")
+    with tempfile.TemporaryDirectory() as t:
+        p = pathlib.Path(t) / "espresso.html"
+        p.write_text(build.assemble(out), encoding="utf-8")
+        V = flicker.ask(p, "SHOWN", "[[4, 0.3], [6, 0.8], [6, 0.71], [5, 0.5]]")
+    none = " (no browser answered: not looked at)" if V is None else ""
+    if V:
+        a, b, c, e = V["close"]
+        say("bubbles" not in a and "stream" not in a and "puck" in a, "a close-up leaves out what the big drawing does not show at that moment", a)
+        say("stream" in e and not any("bubbles" in q and q["bubbles"] > 0.6 for q in (c,)), "and shows it when it does, as much of it", (c, e))
+        hidden = {k for k, v in V["shut"].items() if v["pale"] and not v["line"]}
+        say(hidden == {"tank", "pump", "boiler", "thermostat", "puck"} and V["shut"]["group"] == {"pale": False, "line": True}, "with the cutaway shut the labels of what is inside are pale and have no line", V["shut"])
+        say(not any(v["pale"] for v in V["open"].values()), "and with it open none is", V["open"])
+    else:
+        say(True, "what the page shows" + none)
+
+    # a dark drink stays dark where it is cut
+    js = (ROOT / "assets" / "runtime" / "player-1.js").read_text(encoding="utf-8")
+    roles = dict(re.findall(r"^  '?([\w-]+)'?:(\{c:'#.*?\}),?(?: *//.*)?$", js[js.index("const ROLES"):js.index("the subject's frame")], re.M))
+    say(set(validate.ROLES) == set(roles), "every role that a file may name has a look on the page", set(validate.ROLES) ^ set(roles))
+    light = lambda c: sum(int(c[i:i + 2], 16) for i in (1, 3, 5)) / 765
+    dark = [light(re.search(r"cap:'(#\w+)'", roles[k]).group(1)) for k in ("coffee", "coffee-grounds")]
+    say(max(dark) < 0.35 and "`coffee-grounds`" in (ROOT / "reference" / "spec.md").read_text(encoding="utf-8"), "coffee and what it is made from are dark on a cut face, and the guide names them", dark)
+    return failed
+
+
 def main():
     from concurrent.futures import ProcessPoolExecutor
     failed, seen, t0 = 0, {}, time.time()
@@ -2095,7 +2228,7 @@ def main():
         n = sum(x.startswith("=") for x in names) + 40
         lines, bare = [ex.submit(one, x) for x in names[:n]], [ex.submit(build_one, (x, {"names": None})) for x in NAMED]
         ready = dict([(x[1:] + "{}", r.result()[3]) for x, r in zip(names, lines) if x.startswith("=")] + [r.result() for r in bare])
-        longer = [ex.submit(aside, (t, ready)) for t in ("language_tests", "outside_tests", "trunk_tests", "word_tests", "link_tests", "rod_tests", "face_tests", "height_tests", "starter_tests", "quote_tests", "firm_tests", "name_tests", "lens_gate_tests", "window_tests", "line_tests", "through_tests", "runtime_checks", "mech_tests", "driver_tests", "turning_tests", "change_tests", "follow_tests", "steam_tests", "closeup_tests", "surround_tests", "hidden_tests", "system_tests", "still_tests", "tissue_tests", "body_tests", "free_tests", "flesh_tests", "forms_tests", "face_and_draft_tests", "position_tests", "level_tests", "cut_tests", "arrow_tests", "cause_tests", "measure_tests", "place_tests", "chain_tests", "rolling_tests", "source_tests", "swell_tests", "seen_tests")]
+        longer = [ex.submit(aside, (t, ready)) for t in ("language_tests", "outside_tests", "trunk_tests", "word_tests", "link_tests", "rod_tests", "face_tests", "height_tests", "starter_tests", "quote_tests", "firm_tests", "name_tests", "lens_gate_tests", "window_tests", "line_tests", "through_tests", "runtime_checks", "mech_tests", "driver_tests", "turning_tests", "change_tests", "follow_tests", "steam_tests", "closeup_tests", "surround_tests", "hidden_tests", "system_tests", "still_tests", "tissue_tests", "body_tests", "free_tests", "flesh_tests", "forms_tests", "face_and_draft_tests", "position_tests", "level_tests", "cut_tests", "arrow_tests", "cause_tests", "measure_tests", "place_tests", "chain_tests", "rolling_tests", "source_tests", "swell_tests", "seen_tests", "pour_tests")]
         lines += [ex.submit(one, x) for x in names[n:]]
         for line, bad, sets, _ in (r.result() for r in lines):
             print(line, flush=True)
@@ -2628,8 +2761,8 @@ def system_tests():
     ok = set(tints) == set(SY.COLOURS) | {"plain"} and all(tints[c] in roles for c in SY.COLOURS)
     bad += say(ok, "the page knows the same colours, and each is the tint of one of its painted materials" + ("" if ok else ": %s" % tints))
     own = re.search(r"function tinted\(.*?return sp;", js, re.S).group(0)
-    ok = all(("role === '%s'" % r in own) and not SY.paintable({"materials": {}}, {"material": r}) for r in ("marking", "oil")) and SY.paintable({"materials": {}}, {"material": "casing"})
-    bad += say(ok, "page and build agree that lettering and oil keep their own colour")
+    ok = all(("role === '%s'" % r in own) and not SY.paintable({"materials": {}}, {"material": r}) for r in ("marking", "oil", "coffee", "coffee-grounds")) and SY.paintable({"materials": {}}, {"material": "casing"})
+    bad += say(ok, "page and build agree that lettering, oil and coffee keep their own colour")
     fills = lambda n: [{it["fill"] for it in st["thumb"]["items"] if it["piece"] == "path"} for st in validate.validate(json.loads((ROOT / "examples" / (n + ".json")).read_text(encoding="utf-8")))[1]["steps"]]
     pump, fan, S = fills("water-pump"), fills("ducted-fan"), {c: v[0] for c, v in TH.SORTED.items()}
     ok = not any("yellow" in f for t in pump for f in t) and S["blue"] in pump[1] and S["yellow"] in pump[2] and {S[None], S["yellow"]} <= pump[0] and all("url(#b7yellow)" in t for t in fan)
