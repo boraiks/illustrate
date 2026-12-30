@@ -296,7 +296,7 @@ def nodes_of(d, step):
                 n = Node(pid, sh)
                 if t == "body":
                     S = BD.solid(d, sh)      # (a vessel that is not cut open is as good as full: nobody looks through its wall)
-                    n.dist, n.pts = (lambda p, S=S: max(0.0, S.at(p)) if S.host is None and sh.get("clip") else max(0.0, S.out(p))), BD.points(d, sh, step)
+                    n.dist, n.pts = (lambda p, S=S, cut=sh.get("clip"): max(0.0, S.at(p)) if S.host is None and cut else max(0.0, S.out(p))), BD.points(d, sh, step)
                 else:
                     n.pts = BD.stand_in(d, sh)
                     n.dist = lambda p, P=n.pts, w=0.25 * sh["radius"]: max(0.0, min(math.dist(p, q) for q in P) - w)

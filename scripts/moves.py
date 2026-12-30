@@ -368,6 +368,8 @@ def alone(R, d):
                 after.setdefault(i, []).append(len(P))
             P.append(q)
             more.append((p["id"], new, {sh.get("name") for sh in shapes}))
+            if isinstance(shapes[0].get("name"), str):
+                R.pieces = dict(getattr(R, "pieces", {}), **{new: shapes[0]["name"]})      # (the new part is called after this shape, and the author knows it by that name)
     if after:
         late = {k for L in after.values() for k in L}
         order = [k for i in range(len(P)) if i not in late for k in [i] + after.get(i, [])]

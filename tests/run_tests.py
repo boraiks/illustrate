@@ -1848,6 +1848,19 @@ def seen_tests():
     load = lambda p: json.loads((ROOT / p).read_text(encoding="utf-8"))
     said = lambda R, words: [w for w in R.warnings if words in w]
 
+    # a body cut open is hollow to the eye, and one that is not cut is full, whichever part comes last in the file
+    import solids as SO
+    keep = dict(OL.ORIENT)
+    out = validate.validate(load("starters/solid-organ.json"))[1]
+    OL.set_orientation(out)
+    cut = next(s for p in out["parts"] for s in p["shapes"] if s["type"] == "body" and s.get("clip") and not s.get("over") and s.get("hollows"))
+    q = cut["hollows"][0]["limbs"][0]["path"]
+    room = OL.loc(*OL.Frame(out).point(q[len(q) // 2][:3]))
+    bodies = [[{"id": "b", "shapes": [dict(cut, clip=clip)]}, {"id": "c", "shapes": [dict(cut, name="other", clip=last)]}] for clip in (cut["clip"], None) for last in (cut["clip"], None)]
+    far = [next(n for n in SO.nodes_of(dict(out, parts=P), 0.5) if n.pid == "b").dist(room) for P in bodies]
+    OL.ORIENT.update(keep)
+    say(far[0] == far[1] > 0 and far[2] == far[3] == 0, "a cut body is open to the eye and an uncut one is not, whatever the last shape in the file is", far)
+
     # a drive that no view shows, and a lead that ends at the wall of a closed cover
     d = load("tests/fixtures/petrol-engine-hidden-chain.json")
     R, out = validate.validate(copy.deepcopy(d))
@@ -2095,6 +2108,7 @@ def sandbox_tests():
 def small_tests():
     """small pieces side by side that each move their own way (three bones in an ear): one part, one label, and a name for each"""
     import moves as MV
+    import route as RO
     failed = 0
 
     def say(ok, text, why=""):
@@ -2110,6 +2124,28 @@ def small_tests():
         box = {n["name"]: n["box"] for n in out.get("names") or []}
         gaps = [validate.gap(box[a], box[b]) for a, b in (("Hammer", "Anvil"), ("Anvil", "Stirrup"), ("Hammer", "Stirrup"))] if len(box) == 3 else []
         say(len(gaps) == 3 and min(gaps) >= 7, "and each has its name, side by side on the free paper", (box, gaps, [n for n in R.notes if "small labels" in n]))
+        r, names = out["routes"]["s2"], [n["name"] for n in out.get("names") or []]
+        say(r["lens"] and len(r["names"]) == 3 and all(r["names"]), "in the step about them the magnifier's line goes where it crosses none of their names", dict(zip(names, map(bool, r["names"]))))
+        wrong = []
+        for key, r in out["routes"].items():
+            other = [P for P in r["labels"] + [r["lens"]] + r["boxes"] if P]
+            for i, own in enumerate(r["names"]):
+                rest = other + [P for j, q in enumerate(r["names"]) if q and j != i for P in q]
+                if own and (any(RO.line_gap(P, S) < 4.9 for P in own for S in rest) or any(RO.hits(a, b, out["names"][i]["box"], 5.9) for S in rest for a, b in zip(S, S[1:]))):
+                    wrong.append((key, names[i]))
+        say(not wrong, "and in no view does a line touch a name or its line", wrong)
+    # a close-up too near to hold all that its caption speaks of: the message names the key and a value that helps
+    near = copy.deepcopy(d)
+    near.pop("names", None)
+    near["steps"][2]["lens"] = {"look": ["hammer", "anvil", "stirrup"], "caption": "The hammer, anvil and stirrup"}
+    R, _ = validate.validate(copy.deepcopy(near))
+    w = [x for x in R.warnings if x.startswith("steps/2/lens/caption")]
+    m = re.search(r'write "zoom": ([\d.]+) in this step', w[0]) if w else None
+    say(m and "\"look\": [" not in w[0], "a close-up too near for its caption is told to write `zoom`", R.errors + R.warnings)
+    if m:
+        near["steps"][2]["lens"]["zoom"] = float(m.group(1))
+        R, page = validate.validate(near)
+        say(page and not [x for x in R.warnings if x.startswith("steps/2/lens")], "and with that value the warning is gone", R.errors + R.warnings)
 
     def alone(**change):
         P = [dict({"id": "a", "shapes": [{"type": "x", "name": "one", "move": {"by": "q"}}, {"type": "x", "name": "two", "move": {"by": "r"}}]}, **change), {"id": "b", "shapes": []}]
@@ -4173,7 +4209,7 @@ def source_tests():
     said = [n for n in R.notes if n.startswith("simplified: ")]
     say(bare and "simplified" not in bare and bare == {k: v for k, v in with_.items() if k != "simplified"} and not R.warnings and len(said) == 1 and '"simplified": ["' in said[0], "a file without the list builds the same page, with a note that says what to write", (R.errors + R.warnings + said)[:2])
     for bad, says in (("The wiring is left out.", "1 to 3 short sentences"), ({"a": "b"}, "1 to 3 short sentences"), ([], "1 to 3 short sentences"), (None, "1 to 3 short sentences"), (told * 2, "1 to 3 short sentences"), ([3], "missing or empty"), ([" "], "missing or empty"), ([["The wiring."]], "missing or empty"),
-                      ([" ".join(["word"] * 15) + "."], "more than 14"), (["The wiring is left out. The valve is too."], "more than one sentence"), (["The wiring is <b>left out</b>."], "contains < or >"), (["The wiring \u2014 left out."], "long dash")):
+                      ([" ".join(["word"] * 15) + "."], "more than 14"), (["The wiring is left out. The valve is too."], "more than one sentence"), (["The wiring is left out. The valve is too."], "one sentence of up to 14 words"), (["The wiring is <b>left out</b>."], "contains < or >"), (["The wiring \u2014 left out."], "long dash")):
         R = validate.Report()
         validate.check_simplified(R, {"simplified": bad})
         say(any(e.startswith("simplified") and says in e for e in R.errors), "what is no such list is refused (%s)" % json.dumps(bad)[:40], R.errors[:2])

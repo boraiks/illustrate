@@ -21,6 +21,9 @@ Newest first.
 - A part whose shapes each have a different `move` is accepted: the shapes become parts of their own.
 - A title that is a sentence is no longer read as a name, and "turns X into Y" no longer counts as motion.
 - The guides state every text limit the validator enforces.
+- Whether a cut body counts as open no longer depends on the order of the parts.
+- A close-up's line takes another way when it would hide the name of a part its step is about.
+- The message about a close-up that misses its thing says what to write under `zoom` or `look`.
 - Tried once each in the Antigravity CLI with a Gemini model and in the Codex CLI.
 
 ## 0.3.0 - 2026-12-28

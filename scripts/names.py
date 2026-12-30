@@ -1,6 +1,7 @@
 """The small labels: bare names for parts that deserve a name but no sentence. They are placed last, when the framing, the
 labels, their lines, the magnifier and the boxes all stand: a name takes a place that is free then, or it is left out
-(the last in the list first), and nothing ever moves or shrinks for it. The page follows the same rule (player-2.js):
+(the last in the list first), and nothing moves or shrinks for it, but for one thing: in a step about its part the
+magnifier's line may go another way when it would run over the name or its line (led_round). The page follows the same rule (player-2.js):
 in every state the other lines come first, and a name shows only where the drawing and those lines leave it alone.
 Python standard library only."""
 import copy
@@ -18,6 +19,7 @@ import route as RO
 SPEC = RO.LAYOUT["names"]
 SIZE, LINE_H, CELL = SPEC["size"], SPEC["line"], 4
 GW, GH = 1280 // CELL, 800 // CELL
+DETOUR = 200        # how much more, in px of length, the magnifier's line may cost where it makes way for names
 
 
 class Field:
@@ -495,8 +497,12 @@ def place(V, R, d, center, dist, off, scene, states, sight):
              "turn": "".join("1" if f.free(r, M) else "0" for f in turned), "steps": "".join("1" if step_hero[i].free(r, M) else "0" for i in range(len(steps)))}
         out.append((j, r, len(lines), o))
     routes, count = d["routes"], {}
-    for key, st in states.items():
-        got, own, riding = list(st["lines"]), [], list(st.get("tied") or [])
+
+    def lay(key, st, spans):
+        """the names' lines in one view, after all its other lines: ([paths or None], {number of a name: how far its line
+        stays right}, the lines that ride)"""
+        got, own, riding, held = list(st["lines"]), [], list(st.get("tied") or []), {}
+        st = dict(st)
         for j, r, nl, o in out:
             i = int(key[1:]) if key[0] == "s" else None
             res = None
@@ -512,22 +518,73 @@ def place(V, R, d, center, dist, off, scene, states, sight):
                     else:
                         riding += tied
                     MX.use(d, st.get("theta"))
-            if res and st.get("stand") and met(d, F, st, res[0], routes[key].get("spans")):
+            if res and st.get("stand") and met(d, F, st, res[0], spans):
                 res = None
             if res and st.get("stand"):
                 end = [(P, next((e["a"] for g in E for e in g if e["p"] == P[-1]), None)) for P in res[0]]
                 w_ = [span(V, d, F, st, world, r, P, a, [q for q in end if q[0] is not P] + st["ride"], lambda b, j=j: (sight.at(pieces[j][0]) if pieces[j] and pieces[j][0] else sight).sees(OL.spot(F, b), names[j]["part"], st["cam"], st["cuts"])) for P, a in end]
                 if any(w_):
-                    routes[key].setdefault("spans", {}).setdefault("names", {})[str(len(own))] = w_
+                    held[str(len(own))] = w_
                 st["ride"] = st["ride"] + end
                 MV.use(d, st["stand"][-1])
             own.append([[[round(x, 2), round(y, 2)] for x, y in P] for P in res[0]] if res else None)
             if res:
                 got += res[0]
+        return own, held, st["ride"]
+
+    def led_round(key, st, was):
+        """in a step about a part, the magnifier's line lies across that part's name, which the drawing leaves alone: may the line go
+        another way, so that the name shows and none is lost? (the state with that line, its spans, what lay says of it), or None"""
+        i = int(key[1:])
+        zone = {k for k, (_, _, _, o) in enumerate(out) if o["part"] in steps[i]["zone"]}
+        miss = [k for k in zone if was[0][k] is None and (key[0] != "s" or out[k][3]["steps"][i] == "1")]
+        eye = st.get("eye")
+        if not miss or not eye or not st.get("eyes"):
+            return None
+        bare = dict(st, lines=[P for P in st["lines"] if P is not eye], ride=[q for q in st["ride"] if q[0] is not eye], eye=None, lens=None)
+        most = lay(key, bare, None)[0]          # what would show if the magnifier had no line
+        miss = [k for k in miss if most[k] is not None]
+        if not miss:
+            return None
+        ways, check = st["eyes"]
+        worth = lambda own: (sum(own[k] is not None for k in zone), sum(P is not None for P in own))
+        best, top = None, worth(most)
+        now, L = ways([out[k][1] for k, P in enumerate(most) if P is not None])
+        # (it had better still lead to the place it led to: another end counts for as far off as it is)
+        for more, P in sorted(((cost - now + math.dist(P[-1], eye[-1]), P) for cost, P in L), key=lambda q: q[0]):
+            if more > DETOUR:
+                break
+            got = check(P)
+            if got is None:
+                continue
+            new = dict(st, lines=[P if Q is eye else Q for Q in st["lines"]], ride=got["ride"], eye=P, eyes=None)
+            if d.get("_mech"):
+                new.update(tied=got["tied"], lens=P)
+            res = lay(key, new, got["spans"])
+            if all(a is None or b is not None for a, b in zip(was[0], res[0])) and worth(res[0])[0] > worth(was[0])[0] and worth(res[0]) > worth(best[2][0] if best else was[0]):
+                best = (new, got["spans"], res)
+                if worth(res[0]) == top:
+                    break
+        return best
+
+    for key, st in states.items():
+        spans = routes[key].get("spans")
+        got = lay(key, st, spans)
+        other = led_round(key, st, got) if any(P is None for P in got[0]) and key[1:].isdigit() else None
+        if other:
+            st, spans, got = other
+            states[key].update(st)
+            routes[key]["lens"] = [[round(x, 2), round(y, 2)] for x, y in st["eye"]]
+            routes[key].pop("spans", None)
+            if spans and (any(spans["labels"]) or spans["lens"]):
+                routes[key]["spans"] = spans
+        if got[1]:
+            routes[key].setdefault("spans", {})["names"] = got[1]
+        states[key]["ride"] = got[2]
         MX.use(d, None)
         MV.use(d)
-        routes[key]["names"] = own
-        count[key] = sum(q is not None for q in own)
+        routes[key]["names"] = got[0]
+        count[key] = sum(q is not None for q in got[0])
     if out:
         d["names"], st_ = [o for _, _, _, o in out], V.BD.Steady(d)
         for o in d["names"] if st_.on else []:

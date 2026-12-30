@@ -94,7 +94,7 @@ EMOJI = re.compile("[\U0001F000-\U0001FAFF\u2600-\u27BF\uFE0F\u200D\u2B00-\u2BFF
 DASH = re.compile("[\u2013\u2014]")
 
 
-def check_text(R, path, t, max_words=None, sentences=None, name="text"):
+def check_text(R, path, t, max_words=None, sentences=None, name="text", how=""):
     if not isinstance(t, str) or not t.strip():
         R.err(path, "%s is missing or empty" % name, "Write it in plain words.")
         return
@@ -105,9 +105,9 @@ def check_text(R, path, t, max_words=None, sentences=None, name="text"):
     if "<" in t or ">" in t:
         R.err(path, "%s contains < or >" % name, "Text is plain; no HTML.")
     if max_words is not None and words(t) > max_words:
-        R.err(path, "%s has %d words, more than %d" % (name, words(t), max_words), "Shorten it; do not squeeze, say less.")
+        R.err(path, "%s has %d words, more than %d" % (name, words(t), max_words), "Shorten it; do not squeeze, say less." + how)
     if sentences == 1 and LA.sentences(t.strip()) > 1:
-        R.err(path, "%s has more than one sentence" % name, "Make it one sentence.")
+        R.err(path, "%s has more than one sentence" % name, "Make it one sentence." + how)
 
 
 # ---------------- a small strict schema engine ----------------
@@ -1197,7 +1197,7 @@ def check_simplified(R, d):
         R.err("simplified", "simplified is a list of 1 to 3 short sentences", "Say what the drawing leaves out, enlarges or only estimates: %s." % how)
         return
     for i, t in enumerate(L):
-        check_text(R, "simplified/%d" % i, t, LIMITS["simplified"], 1, name="the entry")
+        check_text(R, "simplified/%d" % i, t, LIMITS["simplified"], 1, name="the entry", how=" An entry is one sentence of up to %d words; the list holds up to three." % LIMITS["simplified"])
 
 
 def check_credits(R, d):
@@ -2255,10 +2255,10 @@ def lens_gate(R, d):
             (R.warn if d.get("_free") else R.err)("steps/%d/lens/caption" % i, "the close-up of step %d does not show what it names: %s" % (i + 1, bad[0]), bad[1])
             if not d.get("_free"):
                 continue
-        lost = LN.not_there(d, cap, done.get(i) or {}) if d.get("_free") and not bad else []
+        lost = [(w, getattr(R, "pieces", {}).get(n, n)) for w, n in LN.not_there(d, cap, done.get(i) or {})] if d.get("_free") and not bad else []
         if lost:
             R.warn("steps/%d/lens/caption" % i, "the caption of step %d's close-up speaks of %s, and the circle does not show %s" % (i + 1, " and ".join("the %s ('%s')" % q for q in lost), "it" if len(lost) == 1 else "them"),
-                   "Look at both: \"look\": [%s]; or caption only what the circle shows." % ", ".join('"%s"' % x for x in dict.fromkeys(look + [n for _, n in lost])))
+                   LN.brought_in(d, st, look, words.get(i) or {}, cap, [n for _, n in lost], ext) + "; or caption only what the circle shows.")
         asked = (words.get(i) or {}).get("look") or []
         if isinstance(st.get("lens"), dict) and "eye" in st["lens"] and st["lens"].get("show") and asked and not bad:
             gone = LN.unseen(d, st["lens"], asked, done.get(i) or {}, {n for _, n in lost}) if list(asked) != list(st.get("zone") or []) else []       # (the parts of the step, looked at because nothing was asked for, may be more than one circle holds)
@@ -3546,7 +3546,7 @@ def route_lines(R, d, ext, center, dist, off, slots, scene=None, free=()):
         linked = [b for b in d.get("boxes") or [] if b.get("part")]
         mine = [blocks["the side box %d" % (d["boxes"].index(b) + 1)] for b in linked]
         bx = [{"ends": near(ends(b["part"], b.get("anchors"), 0, more.get(b["part"]) or [])), "own": r, "starts": RO.box_starts(r)} for b, r in zip(linked, mine)]
-        got = RO.page(jobs, lens, bx, world)
+        got, asks = RO.page(jobs, lens, bx, world), []        # asks: what the lines of this view were found clean for
         if d.get("_mech"):
             ask = dict(d=d, F=F, cam=cam, world=world, bx=bx, titles=titles, thetas=round_of(d["_mech"], st.get("crank") if key[0] == "s" else None))
             r = 1
@@ -3554,8 +3554,10 @@ def route_lines(R, d, ext, center, dist, off, slots, scene=None, free=()):
                 now, held, r = turning(got, jobs, lens, bans, dict(ask, thetas=round_of(d["_mech"], None)), most=14)
                 if not r:
                     got, bans = now, held
+                    asks.append(dict(ask, thetas=round_of(d["_mech"], None)))
             if r:
                 got, bans, r = turning(got, jobs, lens, bans, ask)
+            asks.append(ask)
             if r:
                 MX.use(d, th)
                 swap, say, help_ = way_out(d, labels, slots, free, scene, own, r, jobs, lens, ask)
@@ -3572,6 +3574,7 @@ def route_lines(R, d, ext, center, dist, off, slots, scene=None, free=()):
                 now, held, r = turning(got, jobs, lens, kept, dict(ask, thetas=places, yields=yields), most)
                 if not r:
                     got, kept = now, held
+                    asks.append(dict(ask, thetas=places, yields=yields))
                     break
                 if n == 1 and key == "open":        # would another place for a label serve the whole travel?
                     MV.use(d, plan)
@@ -3605,6 +3608,8 @@ def route_lines(R, d, ext, center, dist, off, slots, scene=None, free=()):
         states[key] = {"ride": ride if mv else [], "eye": got["lens"], "stand": stand, "cam": cam, "cuts": cuts, "step": vi, "theta": th, "world": world, "lines": [P for P in got["labels"] + [got["lens"]] + got["boxes"] if P]}
         if d.get("_mech"):
             states[key].update(tied=[q for q in tied if q[0] is not got["lens"]], lens=got["lens"])
+        if lens and got["lens"] and ("seen" in asks[-1] if mv and asks else asks or not (mv or d.get("_mech"))):
+            states[key]["eyes"] = other_eyes(d, got, jobs, lens, bx, world, mine, asks, mv, plan, th)
         for i, P in enumerate(got["labels"]):
             if P is None and jobs[i]["ends"] and (key == "open" or labels[i]["part"] in (st.get("zone") or [])):
                 (R.warn if key != "open" and mv and labels[i]["part"] in mv.mv and d.get("_free") else R.err)("labels/%d" % i, "on %s, no line can lead from the label of '%s' to its part without touching a text or another line" % (where, labels[i]["part"]),
@@ -3630,6 +3635,34 @@ def route_lines(R, d, ext, center, dist, off, slots, scene=None, free=()):
     if lost:
         R.notes.append("the magnifier's line is left out on %s: another label's line lies across every way there" % ", ".join(lost))
     return states, sight
+
+
+def other_eyes(d, got, jobs, lens, bx, world, mine, asks, mv, plan, th):
+    """the other ways the magnifier's line of one view may go, for the small labels (names.place): called with the boxes of the
+    names it is to keep clear of, [(cost, path)], the cheapest first; and a check of one of them: None when it is not clean
+    wherever the parts of this view go, else {"spans", "ride", "tied"}, what route_lines would have kept for it"""
+    others = [P for P in got["labels"] + got["boxes"] if P]
+    at_ = lambda P, J: next((e.get("a") for e in J["ends"] if e["p"] == P[-1]), None)
+
+    def ways(boxes):
+        most = max(1, len(got["lens"]) - 2)       # no more bends than one, or than it has already
+        now = min((c for c, _, P, _ in RO.options(dict(lens, ends=[e for e in lens["ends"] if e["p"] == got["lens"][-1]]), world, most, others) if P == got["lens"]), default=RO.length(got["lens"]))
+        return now, [(c, P) for c, _, P, _ in RO.options(lens, dict(world, rects=world["rects"] + boxes), most, others)]
+
+    def check(P):
+        new = dict(got, lens=P)
+        try:
+            if line_problems(new, world, mine) or any(turning(new, jobs, lens, frozenset(), a, 0)[2] for a in asks):
+                return None
+            MX.use(d, th)
+            MV.use(d, plan)
+            spans = reach(new, jobs, lens, asks[-1], mv, plan) if mv else None
+            tied = [(Q, at_(Q, J)) for Q, J in zip(new["labels"] + [P] + new["boxes"], jobs + [lens] + bx) if Q]
+            return {"spans": spans, "ride": tied if mv else [], "tied": [q for q in tied if q[0] is not P]}
+        finally:
+            MX.use(d, th)
+            MV.use(d, plan)
+    return ways, check
 
 
 def turning(got, jobs, lens, bans, ask, most=36):
@@ -5253,7 +5286,7 @@ def _validate(d, ask=None):
         for q in (d, out):
             q["names"] = [dict({"part": last["part"]}, **({"anchors": given[last["part"]]} if last["part"] in given else {}))] + [x for x in q.get("names") or [] if x.get("part") != last["part"] or "shape" in x][:LIMITS["names"] - 1]
         R.warn("labels/%d" % len(out["labels"]), "there is no room for %d labels round this drawing: the last one, '%s', is now a small label, its name without its sentence" % (len(out["labels"]) + 1, last["part"]),
-               "Leave it so, or shorten the others and let the build try again. The order of the labels says which goes first: put what the story needs most at the top.")
+               "Leave it so, or shorten the others (to no fewer than %d words) and let the build try again. The order of the labels says which goes first: put what the story needs most at the top." % (FEWEST if LA.english() else FEWEST - 1))
     MV.use(out)
     if ask is not None:
         size = framed(fr, lost)

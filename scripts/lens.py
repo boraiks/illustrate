@@ -1812,6 +1812,28 @@ def not_there(d, cap, m):
     return out
 
 
+def brought_in(d, step, look, L, cap, lost, ext):
+    """what to write so that the circle shows what its caption speaks of and it does not show: the keys of the step's lens, with a
+    zoom that has been tried where it takes one"""
+    have = set(look) | {sh.get("name") for _, sh in subject_shapes(d, look)}
+    want = list(look) + [n for n in dict.fromkeys(lost) if n not in have]
+    names = ", ".join('"%s"' % x for x in want)
+    most = L.get("zoom", 1.0)
+    for z in [most] * (len(want) > len(look)) + [z for z in (0.85, 0.7, 0.55, 0.45, 0.35) if z < most]:
+        ask = dict(L, look=want, caption=cap, zoom=z)
+        hints = dict({k: v for k, v in ask.items() if k not in ("look", "caption")}, _zone=(step or {}).get("zone") or [])
+        view, m, fails = solve(d, caption_order(d, want, cap), hints, None, ext)
+        if view and not fails and not not_there(d, cap, m) and proven(d, step, want, ask, None, ext):
+            if z == most:
+                break
+            if len(want) == len(look):
+                return "Its \"look\" names %s already, and the circle is too near to hold %s: write \"zoom\": %g in this step's `lens` (the build tried it)" % ((("it", "it") if len(set(lost)) == 1 else ("them", "all of them")) + (z,))
+            return "Look at both, from less near: \"look\": [%s], \"zoom\": %g in this step's `lens` (the build tried it)" % (names, z)
+    if len(want) == len(look):
+        return "Its \"look\" names %s already, and no \"zoom\" the build tried brings %s in: look from another side (\"from\"), or take away what stands before %s (\"hide\")" % (("it",) * 3 if len(set(lost)) == 1 else ("them",) * 3)
+    return "Look at both: \"look\": [%s]" % names
+
+
 def whole_mover(d, step, view, look, cap, hints, prev, ext):
     """in a step that sweeps a part to and fro, a corner of that part filling the circle does not say what rose or fell, and
     the circle is empty while the part is elsewhere. Returns (view, metrics) of a close-up with the whole of its way in it,
