@@ -470,10 +470,10 @@ def linked(kind, d):
 # what a guide leaves out of its field tables. PLAIN: keys that every starter already shows. SPARE: keys that few pages need,
 # named in one line under their table, unless the kind's own starter uses them
 PLAIN = {"top": {"format", "starter", "meta", "walls", "cut", "materials", "spools", "motion", "simplified"}, "lens-top": {"openCaption", "offCaption", "offView"}, "box": {"picture"}, "fact": {"picture"}}
-SPARE = {"top": {"hangs", "systems", "outsideStep", "likeness", "floats"}, "meta": {"language", "english", "words"}, "motion": {"glow", "hand"}, "part": {"air", "detail"}, "shape:revolve": {"swells", "curved", "holes", "materials", "faces", "segments", "inner", "windows", "clip", "vents", "scallop"},
+SPARE = {"top": {"hangs", "fields", "systems", "outsideStep", "likeness", "floats"}, "meta": {"language", "english", "words"}, "motion": {"glow", "hand"}, "part": {"air", "detail"}, "shape:revolve": {"swells", "curved", "holes", "materials", "faces", "segments", "inner", "windows", "clip", "vents", "scallop"},
          "shape:lathe": {"spline", "segments", "paint"}, "shape:array": {"merge", "phase"}, "small": {"offset", "sides"}, "shape:coil": {"phase", "sides", "clip", "former", "squeeze"}, "shape:tube": {"segments", "sides", "clamps", "wound", "bundles", "tendon", "ends", "roll", "hugs", "sheath", "swells", "tied"},
          "shape:blades": {"chordStep", "thicknessRatio", "mesh", "phase", "follow", "sweep"}, "shape:port": {"name", "fillet", "loose"}, "shape:gear": {"loose"}, "link-gears": {"behind"}, "shape:cylinder": {"sides", "offset", "part"}, "shape:sphere": {"offset"}, "shape:box": {"offset"},
-         "flow-band": {"entry", "heat"}, "flow-path": {"spread"}, "step": {"thumb", "crank", "moment", "pan"}, "lens-look": {"marks", "section"}, "box": {"part", "anchors"}, "box-wide": {"part", "anchors"}, "fact": {"part"}, "frame-strip": {"notes"},
+         "flow-band": {"entry", "heat"}, "flow-path": {"spread"}, "step": {"thumb", "crank", "moment", "pan", "fields"}, "lens-look": {"marks", "section"}, "box": {"part", "anchors"}, "box-wide": {"part", "anchors"}, "fact": {"part"}, "frame-strip": {"notes"},
          "book-scene": {"fov", "fit", "zoom", "shade", "patch"}, "solid": {"patternSize", "color2"}, "drive": {"off"}, "q-lag": {"off", "snap"}, "material": {"seams", "ribs", "rivets"}, "name": {"anchors"}}
 SPARE["top"].add("credits")
 NEEDS = {"crank": {"systems", "outsideStep", "hand", "crank", "moment"}, "rooms": {"systems", "outsideStep"}, "still": {"swells", "curved"}, "free": {"anchors", "glow"}, **{k: {"likeness", "floats", "swells", "bundles", "tendon", "ends", "roll", "sheath", "tied", "anchors"} for k in ("solid-organ", "joint")}, "organ": {"swells", "curved", "likeness", "floats", "scallop", "bundles", "tendon", "ends", "roll", "hugs", "sheath"}}
@@ -488,7 +488,7 @@ def keys_of(v):
 
 
 # keys that only a file placed by x, y and z has: no other kind's guide speaks of them
-SPACE = {"top": {"space", "seen", "lean"}, "part": {"rides", "fade", "shift"}, "cut": {"boxes"}, "motion": {"play", "position"}, "gauge": {"words", "from", "to", "unit"}, "step": {"play"}, "likeness": {"size"}, "flow-path": {"sharp"}, "shape:tube": {"tied", "flesh"}}
+SPACE = {"top": {"space", "seen", "lean", "fields"}, "part": {"rides", "fade", "shift"}, "cut": {"boxes"}, "motion": {"play", "position"}, "gauge": {"words", "from", "to", "unit"}, "step": {"play", "fields"}, "likeness": {"size"}, "flow-path": {"sharp"}, "shape:tube": {"tied", "flesh"}}
 
 SPACE["shape:tube"].add("trunk")
 

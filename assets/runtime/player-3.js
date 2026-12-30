@@ -342,6 +342,8 @@ const LENS = STEPS.every(S => S.lens) ? (function(){
     });
   }
   VIEWS.forEach((v, vi) => (v.show || []).forEach(item => show(item, vi)));
+  // the still lines of a field, in the close-up of each step that shows it
+  if (FIELDS) FIELDS.list.forEach(o => { const res = {value:new T.Vector2(box.w, box.h)}; VIEWS.forEach((v, vi) => { if (((STEPS[vi] || {}).fields || []).includes(o.fl.id)) o.pair(res).forEach(m => own(m, engine, vi, o.seen)); }); });
 
   // marks drawn over the close-up: cold air blue, hot gas orange, turning red
   const SMOKE = ['#b9b5bf', '#5f5a66'], POWDER = ['#c9a27c', '#7a4a24'], COLD = ['#9cc3ec', '#2f6fbf'], HOT = ['#f0a35a', '#d2581f'], LIQ = ['#8fd3dd', '#1f8a9a'], TURN = '#b3261e', MARKED = {steam:['#c3cbd9', '#74819a'], 'blood-red':['#ee9a90', '#b92722'], 'blood-blue':['#9db3e4', '#3657a5'], light:['#f3cf6a', '#c98a00'], petrol:['#f2de8e', '#b8921a']};

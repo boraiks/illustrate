@@ -41,7 +41,7 @@ Leave the references closed; a build message names the section you need, and `py
 - **Things that stand still**, cut open: a thermos, a light bulb, a volcano. No control and no `motion` are needed. Starter `still`.
 - Round bodies with rooms (a submarine), opened by stepped windows. Starter `rooms`; `examples/submarine.json` is a finished one.
 
-- **Any other physical thing**, from solids placed in space: boxes and cases, outlines with a depth, turned shapes, rods, tubes, springs, lenses, wheels, each where it really is; cut flat through the middle so that the outline stays whole; parts that swing or slide, in turn or by hand; light, current, air and water along their way. A camera, a lock, a stapler, a loudspeaker, a sewing machine. Starter `free`.
+- **Any other physical thing**, from solids placed in space: boxes and cases, outlines with a depth, turned shapes, rods, tubes, springs, lenses, wheels, each where it really is; cut flat through the middle so that the outline stays whole; parts that swing or slide, in turn or by hand; light, current, air and water along their way, and the field of a magnet as still lines. A camera, a lock, a stapler, a loudspeaker, a sewing machine. Starter `free`.
 
 **Does roughly** (readable and true, but plainer)
 

@@ -85,7 +85,7 @@ A part `move`s as one piece. Say how far, about what, and when:
 - **`play`** is a clock that goes round from 0 to 1 again and again. **`when`** lists [moment, place]: 0 is the part as written, 1 moved, and no place lies beyond. It goes evenly between them, or by a third word: `[0.34, 1, "faster"]` speeds up on the way there (a hammer, a trap), `"slower"` stops gently, `"soft"` does both. Write down the order of events before the numbers.
 - **`swing`** turns it about a `hinge` (a point of the line, and the way it points): with `"toward": "front"` anticlockwise as the reader sees it; with `"back"`, or a number below 0, clockwise. **`slide`** shifts it by [x, y, z], alone or with a swing.
 - **Round and round** (a drum, a wheel, a fan): `{"turns": 0.5, "hinge": {...}}`, half a turn a second, below 0 the other way. With a `when` its places are shares of that speed, -1 to 1: a drum tumbles one way, then the other, then spins fast.
-- **Two motions of one part** are a list, each with its own `when`: a key that goes in and then turns. Slides add up; a hinge goes along with its part. A wheel with 6 like teeth may end its round a sixth of a turn (60) further: it looks the same.
+- **Two motions of one part** are a list, each with its own `when`: a key that goes in and then turns. Slides add up; a hinge goes along with its part. A wheel with 6 like teeth may end its round a sixth of a turn (60) further.
 - **A part carried by another** says `"rides": "lever"`: it goes where that part goes (clothes in a drum), and its own `move` comes on top, written as if the lever stood still.
 - **A spring that is pressed, a link between two levers**: write the `spring` or `rod` at rest, in a part that neither moves nor rides, with `"ends": {"to": "lever"}`, or `from`, or both. That end goes along, the other stays.
 - **Write all parts as they stand at one moment**, where every place is 0: the crank up, the rod on its pin, the piston at the top.
@@ -157,7 +157,7 @@ A heating wire has the material `hot-wire`; a material that changes says what in
 
 ### What flows
 
-A flow follows points: `{"id": "light", "kind": "light", "rate": "always", "path": [[-14, 0, 0], [0, 0, 0], [0, 6, 0]], "count": 30}`. Kinds: `light`, `cold` (air), `hot`, `liquid`, `steam`, `electric`, `smoke`, `powder`, `oil`. `rate` is `always`, or a quantity: `{"quantities": {"open": {"type": "table", "of": "play", "points": [[0.5, 0], [0.52, 1], [0.7, 1], [0.72, 0]]}}}` lets light through an open shutter. End a path just before what it hits. **Through a solid** (a filter): `cut` it, and lead the path through its middle.
+A flow follows points: `{"id": "light", "kind": "light", "rate": "always", "path": [[-14, 0, 0], [0, 0, 0], [0, 6, 0]], "count": 30}`. Kinds: `light`, `cold` (air), `hot`, `liquid`, `steam`, `electric`, `smoke`, `powder`, `oil`. `rate` is `always`, or a quantity: `{"quantities": {"open": {"type": "table", "of": "play", "points": [[0.5, 0], [0.52, 1], [0.7, 1], [0.72, 0]]}}}` lets light through an open shutter. End a path just before what it hits. **Through a solid** (a filter): `cut` it, and lead the path through its middle. **A magnetic field** stands still: `fields` (`--section "Field lines"`).
 
 A **liquid** in a round vessel stands round the line x = 0, z = 0: `{"type": "contents", "name": "fill", "wall": "in", "from": 0.2, "level": 7, "liquid": "water", "layer": "case"}`, with `"walls": {"in": [[0.2, 2.9], [9, 3]]}`, the vessel's inside as [height y, radius]. In a flat-sided vessel it is a `box` in the material `water` or `coffee`.
 
@@ -209,4 +209,4 @@ Few large bare solids look like a toy; 40 to 100 pieces, most from a `repeat`, r
 5. Detail, ten pieces at a time. Build.
 6. The words, boxes, facts and pictures (the other guide), the title last.
 
-**Look at your page after each of these**: `py scripts/look.py subject.html` (Chrome or Edge; one to three minutes: in the background if commands are stopped sooner) shows the shut thing, the opening page and every step, and prints what the page's own check finds and what to do. Answer its questions, and: which of the five things do I not find?
+**Look at your page after each of these**: `py scripts/look.py subject.html` (Chrome or Edge; one to three minutes: in the background if commands are stopped sooner) shows the shut thing, the opening page and every step, and prints what the page's own check finds and what to do. Answer its questions.

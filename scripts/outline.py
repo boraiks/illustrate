@@ -637,6 +637,11 @@ def sample_flows(d, step, n_round, step_len):
                     a = 2 * math.pi * k / n_round
                     out.append((r * math.sin(a), s, r * math.cos(a), "flow " + f["id"]))
             s += step_len
+    for f in d.get("fields") or []:        # the still lines of a field, in every state they go through
+        if opening or f["id"] in ((step or {}).get("fields") or []):
+            for L in f["paths"]:
+                for P in L:
+                    out += [(P[k], P[k + 1], f["z"], "flow " + f["id"]) for k in range(0, len(P), 2)]
     return out
 
 

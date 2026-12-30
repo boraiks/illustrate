@@ -11,6 +11,9 @@ const LOOK = {
   flame:{o:'#e2702a', i:'#ffd08a'},
   flow:{across:2, per:4, len:1.3, rest:0.05, on:0.72, open:0.6, base:0.28,
         col:{cold:'#3f7fc6', hot:'#d8742c', gas:'#3f7fc6', liquid:'#2b8fa3', electric:'#d9a514', oil:'#8a5a1c', petrol:'#c9a52a', smoke:'#5f5a66', powder:'#7a4a24', steam:'#8794ab', 'blood-red':'#c62f2a', 'blood-blue':'#3f63b5', light:'#dd9f08'}, w:{cold:1.1, light:1.3, petrol:1.3}},
+  // the still lines of a field: a pale line with a thin darker edge, so that it reads on paper and on dark metal; how much of it
+  // shows on the opening page, and how much where a solid stands before it
+  field:{col:'#e4ecff', edge:'#6b7cc0', w:1.4, rim:0.75, on:0.95, open:0.6, behind:0.4, head:[9.5, 6.5]},
   turn:{w:1.5, hl:7, hw:7, push:[1.8, 9, 9], col:'#b3261e'},
   // (screen: cutEdge, how much of a whole pen line a cut face gets against the paper; in a step, lit: how far the outline of its own parts reaches, rest: how much ink the lines of the others keep, restWhite: where they turn white)
   // one colour for one system: the tints of the painted metals below (paint-blue and so on), no louder than one painted part

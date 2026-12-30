@@ -4,6 +4,7 @@ Newest first.
 
 ## Unreleased
 
+- `fields`: the field of a coil or magnet as still, pale lines, worked out by the build from the iron around it; they follow a quantity, so they come and go with the current.
 - Turning a page is steadier: surfaces lying in one place no longer show by turns, outlines no longer hop, and thin vessels no longer break into dots.
 - `fibres`: the direction of a muscle's fibres (`along`, `round`, `slant`).
 - `wave`: a squeeze that travels along a hollow body, and food that follows it.

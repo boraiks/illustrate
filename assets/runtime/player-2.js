@@ -596,6 +596,56 @@ void main(){
     }
   };
 })() : null;
+/* ---------------- fields: still lines worked out by the build (scripts/free.py, field_lines) ----------------
+   They lie on the flat of the cut and never run along themselves: they come and go with the quantity `by`, the ones nearest the
+   coil first, and take the shape that belongs to where the moving part stands. What stands before them leaves them fainter,
+   never cut off; with the cutaway shut there are none. */
+const FIELDS = (DATA.fields || []).length ? (function(){
+  const F = LOOK.field, n = DATA.fields[0].paths[0].length ? DATA.fields[0].paths[0][0].length/2 : 0, near = 0.012*Math.max(EXTENT.s1 - EXTENT.s0, 2*EXTENT.R);
+  const VS = `
+attribute vec3 before; attribute vec3 after; attribute vec2 corner; attribute float rank;
+uniform vec2 res; uniform float near, much, count; varying float vA; varying float vS;
+void main(){
+  vec4 m = modelViewMatrix*vec4(position, 1.0); m.xyz *= 1.0 - near/length(m.xyz);      // (a hair nearer the reader, on the same place of the page: it lies on a cut face without a fight)
+  vec4 p = projectionMatrix*m, a = projectionMatrix*modelViewMatrix*vec4(before, 1.0), b = projectionMatrix*modelViewMatrix*vec4(after, 1.0);
+  vec2 d = (b.xy/b.w - a.xy/a.w)*res; float l = length(d); d = l > 1e-4 ? d/l : vec2(1.0, 0.0);
+  p.xy += (d*corner.x + vec2(-d.y, d.x)*corner.y)*2.0/res*p.w;
+  float t = clamp(much*count - rank, 0.0, 1.0); vA = t*t*(3.0 - 2.0*t); vS = corner.y; gl_Position = p;
+}`;
+  const FS = `uniform vec3 col, edge; uniform float half_, rim, op, head; varying float vA; varying float vS;
+void main(){
+  float d = abs(vS), k = head > 0.5 ? 0.0 : smoothstep(half_ - 0.35, half_ + 0.35, d), a = head > 0.5 ? 1.0 : 1.0 - smoothstep(half_ + rim - 0.3, half_ + rim + 0.5, d);
+  gl_FragColor = vec4(mix(col, edge, k), a*op*vA*mix(1.0, 0.8, k));
+  #include <colorspace_fragment>
+}`;
+  const list = DATA.fields.map(fl => {
+    const half = F.w/2, out = half + F.rim + 0.5, L = fl.paths.length, V = L*(2*(n + 1) + 12), A = s => new T.BufferAttribute(new Float32Array(V*s), s), pos = A(3), before = A(3), after = A(3), corner = A(2), rank = A(1), idx = [], who = [];
+    let v = 0; const put = (l, i, x, y) => { corner.setXY(v, x, y); rank.setX(v, l >> 1); who.push([l, i]); return v++; };
+    for (let l=0;l<L;l++) for (let i=0;i<=n;i++){ const a = put(l, i, 0, -out); put(l, i, 0, out); if (i < n) idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); }
+    const lines = idx.length, [hl, hw] = F.head;      // two heads on each line, where it runs up or down: inside the coil and outside it, there not all at one height, for the lines may stand close
+    [[1.7, 1], [0, 0]].forEach(([more, dark]) => { for (let l=0;l<L;l++) [0, n/2 + ((l >> 1) % 2 ? -1.6 : 1.6)*n/72].forEach(i => { const a = put(l, i, hl/2 + more*1.2, 0); put(l, i, -hl/2 - more*0.6, -hw/2 - more*0.7); put(l, i, -hl/2 - more*0.6, hw/2 + more*0.7); idx.push(a, a + 2, a + 1); }); });
+    const g = new T.BufferGeometry(); Object.entries({position:pos, before, after, corner, rank}).forEach(([k, a]) => g.setAttribute(k, a)); g.setIndex(idx); [pos, before, after].forEach(a => a.setUsage(T.DynamicDrawUsage));
+    const heads = (idx.length - lines)/2; g.addGroup(0, lines, 0); g.addGroup(lines, heads, 1); g.addGroup(lines + heads, heads, 2);
+    const much = {value:0}, op = {value:0}, mats = (res, behind) => [0, 1, 2].map(k => { const share = {get value(){ return op.value*(behind ? F.behind : 1); }}; return new T.ShaderMaterial({uniforms:{res, near:{value:near}, much, count:{value:L/2}, col:{value:new T.Color(k === 1 ? F.edge : F.col)}, edge:{value:new T.Color(F.edge)}, half_:{value:half}, rim:{value:F.rim}, head:{value:k ? 1 : 0}, op:share},
+      vertexShader:VS, fragmentShader:FS, transparent:true, depthWrite:false, side:T.DoubleSide, depthFunc:behind ? T.GreaterDepth : T.LessEqualDepth}); });
+    const pair = res => [true, false].map(b => { const m = new T.Mesh(g, mats(res, b)); m.frustumCulled = false; m.renderOrder = 3; m.userData.noInk = true; return m; }), own = pair(RES); own.forEach(m => engine.add(m)); const seen = {visible:false, layers:{mask:1}};
+    let was = '';
+    const lay = () => {
+      const v0 = fl.goes && MOVERS[fl.goes] ? clamp(MOVERS[fl.goes].v, 0, 1) : 0, T0 = fl.at; let i = 1; while (i < T0.length - 1 && T0[i] < v0) i++;
+      const a = fl.state[Math.max(0, i - 1)], b = fl.state[Math.min(i, T0.length - 1)], f = T0.length > 1 ? clamp((v0 - T0[i-1])/((T0[i] - T0[i-1]) || 1), 0, 1) : 0, key = a + '/' + b + '/' + (a === b ? 0 : f.toFixed(4)); if (key === was) return; was = key;
+      const at = (l, i) => { const h = Math.floor(i), u = i - h, j = 2*((h % n + n) % n), k = (j + 2) % (2*n), P = fl.paths[l][a], R = fl.paths[l][b], c = q => { const x = P[j+q] + (R[j+q] - P[j+q])*f; return u ? x + (P[k+q] + (R[k+q] - P[k+q])*f - x)*u : x; }; return [c(0), c(1), fl.z]; };
+      who.forEach(([l, i], k) => { pos.setXYZ(k, ...at(l, i)); before.setXYZ(k, ...at(l, i - 1)); after.setXYZ(k, ...at(l, i + 1)); }); [pos, before, after].forEach(x => { x.needsUpdate = true; });
+    };
+    return {fl, much, op, own, pair, lay, seen};
+  });
+  const shows = (i, id) => i < 0 ? F.open : (STEPS[i].fields || []).includes(id) ? F.on : 0;
+  return {
+    list,
+    draw(){ const now = opening || overview ? -1 : stepIdx, from = prevStep;
+      list.forEach(o => { let w = shows(now, o.fl.id); if (now >= 0 && stepBlend < 1 && from !== now) w = shows(from, o.fl.id) + (w - shows(from, o.fl.id))*stepBlend;
+        o.much.value = clamp(Q[o.fl.by] || 0, 0, 1); o.op.value = w*smooth((cutFrac - 0.3)/0.7); const on = o.op.value*o.much.value > 0.004; o.own.forEach(m => { m.visible = on; }); o.seen.visible = on; if (on) o.lay(); }); }
+  };
+})() : null;
 // a thin red arrow: a line with a small filled head (force and motion marks)
 function fineArrow(pts, col, op, w, hl, hw){
   let L = 0; for (let i=1;i<pts.length;i++) L += Math.hypot(pts[i][0]-pts[i-1][0], pts[i][1]-pts[i-1][1]);
@@ -625,6 +675,7 @@ function goneLines(){
 }
 function drawArrows(){
   if (STREAKS) STREAKS.draw();
+  if (FIELDS) FIELDS.draw();
   let html = WINDOWED.length ? goneLines() : '';
   const TU = LOOK.turn, run = smooth(runningQ()*10); if (ZM.home) lookAtMarks();
   STEPS.forEach((S, k) => {

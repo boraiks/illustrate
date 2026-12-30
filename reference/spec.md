@@ -96,6 +96,21 @@ A material names a `role` and may add `seams`, `ribs`, `rivets`; a shape may als
 - `glow`: hot metal glows along `s` and `r`; `hot-wire` glows wherever it is. Both follow `glow.by`.
 - Flows through a passage ride between two radius tables; flows along a line follow a path (`electric` for a circuit: yellow streaks that run while `rate` is up). <!-- guide: still organ -->A flow has a kind: `cold`, `hot`, `gas`, `liquid`, `steam` (pale grey), `blood-red` (fresh from the lungs), `blood-blue` (spent), `light` (rays, drawn as lines), `electric` (current, nerve signals), `oil`, `petrol` (pale yellow), `smoke`, `powder`. <!-- /guide -->A streak that passes through a `loft` takes its section, so a flattened nozzle gives a flat stream.
 
+## Field lines
+
+A magnetic field cannot be seen. In a file with `space` it is shown by a few thin, pale lines that stand still. **You name what makes the field and what leads it; the build works out the curves** and changes them when a part of iron comes nearer:
+
+```json
+{"fields": [{"id": "pull", "kind": "magnetic", "of": "coil", "north": "down", "iron": ["core", "case", "plate"], "by": "current"}]}
+```
+
+- **What the lines mean**: their arrows show which way the north end of a compass needle would be pushed, and where they lie closer the field is stronger; nothing runs along them, so never use a flow for a field. They are worked out on the flat of the cut, as if the thing went on evenly toward the reader and away: true in shape, not a measurement. Say so under `simplified`.
+- `of` is the coil or the magnet, a part or one solid of it; the flat of the cut goes through it. `north` is the way the field runs inside it, up, down, left or right as you wrote the thing.
+- `iron` lists every part of iron or steel that the field can use, and nothing of copper, brass or aluminium. Without it the field spreads through the air, as round a bare magnet. One of these parts may move (or several together, by the same `by`).
+- `by` is a quantity from 0 to 1, usually the current: at 0 there is no line, and as it rises they appear one after the other from the coil outward. Leave it out for a permanent magnet.
+- A step shows a field that it names, `"fields": ["pull"]`, in the drawing and in its close-up; in other steps it is gone, on the opening page it is faint, and with the cutaway shut there is none. Name it in the step without current too: that nothing shows there is the point.
+- Cut open what the lines run through (its `cut`): they lie on the cut face. What stands whole before them leaves them faint.
+
 ## The lens
 
 Each step has a close-up in the magnifier. Write only its caption (or nothing): `"lens": {"caption": "The toothed coupling"}`. The build looks at the step's `zone` parts from about fifty directions, whole and cut in half, with what wraps round them hidden or cut, and keeps the view a reader can read best: the subject large, unobstructed and seen from its telling side, with a little of what surrounds it, a housing cut open to show what it holds, and a turn arrow, a swirl or flow dots on it. See-through parts never hide anything. With a long part named after a compact one (`["turbine", "shaft"]`) the view frames the first.
@@ -717,6 +732,7 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 | `likeness` | object | required for an organ | what the real thing is known by: parts that must be seen on the opening page, and proportions the build measures. See Likeness |
 | `parts` | list of 1 to 16 (32 with `space`) | required | the machine's parts |
 | `flows` | list | none | streaks of air, gas, liquid or current |
+| `fields` | list of 1 or 2 | none | with `space`: the still lines of a magnetic field, worked out by the build. See Field lines |
 | `labels` | list of 1 to 7 | required | labels with leaders: one for every part that does something in a step. Labels and names together: at least 6 (one or two fewer for a machine of two or three parts) |
 | `names` | list of up to 8 | none | small labels: bare names for further parts, most wanted first; placed in free room only, the last left out first |
 | `steps` | list of 4 to 6 | required | the story, one step each |
@@ -2498,6 +2514,22 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 {"id": "power", "kind": "electric", "rate": "power", "path": [[16, 2.5, 88], [8.6, 6.2, 80], [1.4, 4.2, 40]]}
 ```
 
+### fields[]
+
+| key | type and range | default | meaning |
+|---|---|---|---|
+| `id` | text | required | a step names it in its `fields` |
+| `kind` | "magnetic" | required |  |
+| `of` | part id, or name of a solid | required | the coil or the magnet that makes the field |
+| `north` | up, down, left or right | required | which way the field runs inside it |
+| `iron` | list of part ids or names of solids | none | what leads the field: iron and steel, not copper, brass or aluminium. One of them may move, by its own `move` |
+| `lines` | 4, 6, 8 or 10 | 8 | half of them on each side; a step shows 10 at most |
+| `by` | quantity name | always there | how strong it is, 0 to 1: at 0 no line is drawn, and as it rises they come one after the other, from the coil outward |
+
+```json
+{"id": "pull", "kind": "magnetic", "of": "coil", "north": "down", "iron": ["core", "plate"], "by": "current"}
+```
+
 ### flows[].heat
 
 | key | type and range | default | meaning |
@@ -2560,6 +2592,7 @@ Do not write new ones. A box or a fact of an old file may carry a small lit scen
 | `cut` | {layer: [from, to]} | none | open a layer wider |
 | `play` | [from, to], or one moment | none | with `space`: the stretch of the clock (0 to 1) this step shows again and again, or the moment it rests at |
 | `flows` | list | none | flows shown in this step |
+| `fields` | list of field ids | none | with `space`: fields shown in this step |
 | `marks` | list | none | red force and motion marks |
 | `mark` | in, squeeze, heat, turn, out | inferred | the key mark of the automatic thumbnail |
 | `lens` | object or "previous" | the build's own close-up of the zone | usually only a caption: the build chooses the view |

@@ -210,14 +210,14 @@ NUM_KEYS = {"entry", "turns", "wire", "bevel", "fov", "zoom", "idle", "start", "
 # the shape of the file: which members are objects and which are lists, checked before anything reads inside them
 STRUCT = {
     "": {"axes": dict, "links": dict, "cycle": dict, "meta": dict, "view": dict, "walls": dict, "cut": dict, "materials": dict, "spools": dict, "motion": dict, "parts": list,
-         "flows": list, "labels": list, "names": list, "steps": list, "lens": dict, "boxes": list, "facts": list},
+         "flows": list, "fields": list, "labels": list, "names": list, "steps": list, "lens": dict, "boxes": list, "facts": list},
     "cut": {"layers": dict}, "materials/*": {}, "spools/*": {},
     "motion": {"drive": dict, "quantities": dict, "gauges": list, "glow": dict, "hand": dict},
     "motion/quantities/*": {}, "motion/gauges/*": {},
     "parts/*": {"shapes": list, "air": dict}, "parts/*/shapes/*": {},
-    "flows/*": {"parts": list, "heat": dict, "path": list}, "flows/*/parts/*": {},
+    "flows/*": {"parts": list, "heat": dict, "path": list}, "flows/*/parts/*": {}, "fields/*": {"iron": list},
     "labels/*": {"anchors": list}, "names/*": {"anchors": list},
-    "steps/*": {"zone": list, "flows": list, "marks": list, "cut": dict, "camera": list, "thumb": dict}, "steps/*/flows/*": {}, "steps/*/marks/*": {}, "steps/*/lens": {"marks": list, "show": list},
+    "steps/*": {"zone": list, "flows": list, "fields": list, "marks": list, "cut": dict, "camera": list, "thumb": dict}, "steps/*/flows/*": {}, "steps/*/marks/*": {}, "steps/*/lens": {"marks": list, "show": list},
     "boxes/*": {"captions": list, "frames": list, "picture": dict, "bookPicture": dict, "sources": list, "anchors": list}, "boxes/*/bookPicture": {"items": list, "notes": list, "patch": dict}, "boxes/*/bookPicture/items/*": {}, "boxes/*/bookPicture/notes/*": {}, "boxes/*/sources/*": {}, "boxes/*/frames/*": {"change": dict, "add": list, "remove": list, "items": list, "notes": list}, "boxes/*/frames/*/add/*": {}, "boxes/*/frames/*/items/*": {}, "boxes/*/frames/*/notes/*": {}, "boxes/*/picture": {"items": list, "place": dict}, "boxes/*/picture/items/*": {},
     "facts/*": {"picture": dict, "bookPicture": dict, "source": dict}, "facts/*/bookPicture": {"items": list, "notes": list, "patch": dict}, "facts/*/bookPicture/items/*": {}, "facts/*/bookPicture/notes/*": {}, "facts/*/picture": {"items": list, "place": dict}, "facts/*/picture/items/*": {},
     "lens": {"opening": dict, "off": dict},
@@ -1657,6 +1657,8 @@ def what_holds(R, C, d, ext, center, dist, off, free):
             view, block, pid = bad[0]
             fact = "drawn any larger, " + describe(bad[0])
             if pid.startswith("flow "):
+                if pid[5:] in [f["id"] for f in d.get("fields") or []]:
+                    return fact, "Fewer `lines` keep the field nearer to what makes it; or bring the iron it runs through closer."
                 return fact, "Shorten that flow (its path, or \"from\" and \"to\" in the step)."
             if pid.startswith("the step"):
                 return fact, "Shorten or move that step's push arrow (marks)."
@@ -1678,7 +1680,7 @@ def one_way(d, scene, across, high):
     q = [c for cell in scene.views[0]["occ"].values() for c in cell]
     ends = [str(f(q, key=lambda c: c[k])[2]) for f in (min, max)]
     said = {p["id"]: p.get("name", p["id"]) for p in d["parts"]}
-    ends = ["the flow '%s'" % e[5:] if e.startswith("flow ") else "'%s'" % said.get(e, e) for e in ends]
+    ends = ["the %s '%s'" % ("field" if e[5:] in [f["id"] for f in d.get("fields") or []] else "flow", e[5:]) if e.startswith("flow ") else "'%s'" % said.get(e, e) for e in ends]
     return ("the drawing fills only %.0f%% of the stage because it is %s: it takes %.0f%% of the %s already, from %s to %s, and only %.0f%% of the %s. Its own shape is the limit, not the labels" % (
                 across * high * 100, ("wide and low", "tall and narrow")[k], (across, high)[k] * 100, ("width", "height")[k], ends[0 if k == 0 else 1], ends[1 if k == 0 else 0], (high, across)[k] * 100, ("height", "width")[k]),
             "To draw it larger, show less of what reaches furthest %s (leave it out, or end it with a cut nearer to the middle), or draw the thing %s if it may be seen so. If all of it is needed, leave it so." % (("to the left and right", "up and down")[k], ("standing", "lying down")[k]))
@@ -4329,7 +4331,7 @@ def idle_control(R, d):
     if any(sh.get("type") in ("charge", "flame", "spray", "spark") for p in d["parts"] for sh in p["shapes"]) or d.get("links"):
         return
     seen = [s.get("speed") for s in (d.get("spools") or {}).values()] + [(mo.get("glow") or {}).get("by")] + [m.get("by") for m in (d.get("materials") or {}).values() if isinstance(m, dict)]
-    seen += [x for f in d.get("flows") or [] for x in (f.get("rate"), (f.get("heat") or {}).get("by"))] + [(p.get("move") or {}).get("by") for p in d["parts"]]
+    seen += [f.get("by") for f in d.get("fields") or []] + [x for f in d.get("flows") or [] for x in (f.get("rate"), (f.get("heat") or {}).get("by"))] + [(p.get("move") or {}).get("by") for p in d["parts"]]
     for p in d["parts"]:
         for sh in p["shapes"]:
             seen += [sh.get(k) for k in ("by", "bubbles", "warm")] + [(sh.get(k) or {}).get(j) for k, j in (("level", "by"), ("pieces", "chop"), ("swells", "by"), ("wave", "by"), ("wave", "strength")) if isinstance(sh.get(k), dict)] + (sh["by"] if isinstance(sh.get("by"), list) else [])
@@ -4352,7 +4354,7 @@ def _validate(d, ask=None):
     if not isinstance(d, dict):
         R.err("", "the file should hold one JSON object", "See the example in reference/spec.md.")
         return R, None
-    top = {"format", "starter", "space", "seen", "lean", "orientation", "hangs", "floats", "face", "detail", "sidePictures", "outsideStep", "systems", "likeness", "meta", "view", "walls", "cut", "materials", "spools", "motion", "parts", "flows", "labels", "names", "steps", "lens", "boxes", "facts", "simplified", "credits", "axes", "links", "cycle"}
+    top = {"format", "starter", "space", "seen", "lean", "orientation", "hangs", "floats", "face", "detail", "sidePictures", "outsideStep", "systems", "likeness", "meta", "view", "walls", "cut", "materials", "spools", "motion", "parts", "flows", "fields", "labels", "names", "steps", "lens", "boxes", "facts", "simplified", "credits", "axes", "links", "cycle"}
     check_keys(R, "", d, top, {"format", "meta", "parts", "labels", "steps"})
     check_simplified(R, d)
     check_credits(R, d)
@@ -4785,6 +4787,14 @@ def _validate(d, ask=None):
         for j, c in enumerate(listof(R, fp + "/parts", f.get("parts"))):
             if check_keys(R, fp + "/parts/%d" % j, c, {"part", "from", "to"}, {"part"}) and c.get("part") not in C.parts:
                 R.err(fp + "/parts/%d/part" % j, "unknown part %r" % c.get("part"), "Name a part id.")
+    # fields (their lines are worked out before, in free.field_lines)
+    for i, f in enumerate(d.get("fields") or []):
+        if f.get("by") not in C.quantities:
+            R.err("fields/%d/by" % i, "unknown quantity %r" % f.get("by"), "Name the quantity that says how strong the field is, 0 to 1 (the current of a coil), or leave it out: the field is then always there.")
+    field_ids = {f["id"] for f in d.get("fields") or []}
+    unseen_ = sorted(field_ids - {k for s in d.get("steps") or [] if isinstance(s, dict) for k in s.get("fields") or [] if isinstance(k, str)})
+    if unseen_:
+        R.warn("fields", "no step shows the field '%s'" % unseen_[0], "Name it in the steps that tell of it: \"fields\": [\"%s\"]." % unseen_[0])
     if still:
         mo["still"] = True
     elif not R.errors:
@@ -4846,7 +4856,7 @@ def _validate(d, ask=None):
     names_known = set(C.names)
     for i, s in enumerate(steps):
         sp = "steps/%d" % i
-        if not check_keys(R, sp, s, {"name", "caption", "zone", "camera", "pan", "cut", "flows", "marks", "mark", "lens", "thumb", "hold", "crank", "moment", "sweep", "play"}, {"name", "caption", "zone"}):
+        if not check_keys(R, sp, s, {"name", "caption", "zone", "camera", "pan", "cut", "flows", "fields", "marks", "mark", "lens", "thumb", "hold", "crank", "moment", "sweep", "play"}, {"name", "caption", "zone"}):
             continue
         if "crank" in s:
             if "cycle" not in d:
@@ -4895,6 +4905,12 @@ def _validate(d, ask=None):
                 for k in ("from", "to"):
                     if k in f:
                         num(R, sp + "/flows/%d/%s" % (j, k), f[k])
+        shown = s.get("fields") or []
+        for j, k in enumerate(shown):
+            if not isinstance(k, str) or k not in field_ids:
+                R.err(sp + "/fields/%d" % j, "unknown field %r" % (k,), "Name a field id from fields.")
+        if sum(f["lines"] for f in d.get("fields") or [] if f["id"] in [k for k in shown if isinstance(k, str)]) > FR.FIELD_MOST:
+            R.err(sp + "/fields", "the fields of this step have more than %d lines together" % FR.FIELD_MOST, "Show one of them, or give each fewer `lines`.")
         for j, m in enumerate(s.get("marks") or []):
             mp = sp + "/marks/%d" % j
             if not isinstance(m, dict) or m.get("type") not in ("turn", "push"):

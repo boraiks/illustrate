@@ -109,6 +109,89 @@ def one(name):
     return ("PASS" if ok else "FAIL") + "  " + name + ": " + case["about"] + why, not ok, seen, None
 
 
+def field_tests():
+    """the still lines of a magnetic field: what the author may write, what the build works out, and where they show"""
+    import free as FR
+    import outline as OL
+    bad = 0
+
+    def say(ok, what, got=""):
+        print(("PASS" if ok else "FAIL") + "  field lines: " + what + ("" if ok else ": %s" % (got,)))
+        return not ok
+    start_ = json.loads((ROOT / "starters" / "free.json").read_text(encoding="utf-8"))
+    F = {"id": "pull", "kind": "magnetic", "of": "return-spring", "north": "up"}
+
+    def tried(field, step=None, base=start_, **more):
+        """the starter with a field round its spring, named by its first step"""
+        d = copy.deepcopy(base)
+        d["fields"] = field if isinstance(field, list) else [dict(F, **field)]
+        d["steps"][0]["fields"] = ["pull"] if step is None else step
+        d.update(more)
+        return validate.validate(d)
+    # what is refused, each with a word that says why
+    turning = copy.deepcopy(start_)
+    turning["parts"].append({"id": "rotor", "name": "Rotor", "move": {"turns": 1, "hinge": {"at": [-3, 2.5, 0], "toward": "front"}}, "shapes": [{"type": "solid", "form": "rod", "name": "bar", "from": [-5, 2.5, 0], "to": [-1, 2.5, 0], "radius": 0.4, "material": "steel"}]})
+    for what, field, step, base, word in (
+            ("twelve lines", {"lines": 12}, None, start_, "lines is 4, 6, 8 or 10"), ("an odd number of lines", {"lines": 7}, None, start_, "lines is 4, 6, 8 or 10"),
+            ("a kind that is not drawn", {"kind": "gravity"}, None, start_, "unknown kind of field"), ("a coil that is not there", {"of": "nothing"}, None, start_, "is called 'nothing'"),
+            ("iron that is not there", {"iron": ["nothing"]}, None, start_, "fields/0/iron/0"), ("a field toward the reader", {"north": "front"}, None, start_, "north says which way"),
+            ("a quantity that is not there", {"by": "nothing"}, None, start_, "fields/0/by: unknown quantity"), ("points written by hand", {"path": [[0, 0, 0], [0, 1, 0]]}, None, start_, "path"),
+            ("a step with a field that is not there", {}, ["push"], start_, "unknown field 'push'"), ("a part that turns on and on", {"iron": ["rotor"]}, None, turning, "turns on and on"),
+            ("three fields", [dict(F, id=k) for k in "abc"], ["a"], start_, "one or two fields"), ("sixteen lines in one step", [dict(F, id=k) for k in "ab"], ["a", "b"], start_, "more than 10 lines")):
+        R, _ = tried(field, step, base)
+        bad += say(any(word in e for e in R.errors), what + " is refused", R.errors[:2] or "no error")
+    R, _ = validate.validate(dict(json.loads((ROOT / "examples" / "kettle.json").read_text(encoding="utf-8")), fields=[F]))
+    bad += say(any("xyz" in e and e.startswith("fields") for e in R.errors), "a file described round an axis is told where they belong", R.errors[:2])
+    # a page with a field, and one without
+    R, out = tried({"iron": ["case"]})
+    f = out["fields"][0] if out else {}
+    bad += say(out and not R.errors and len(f["paths"]) == 8 and all(len(p) == 2 * FR.FIELD_POINTS for L in f["paths"] for p in L) and not {"of", "iron", "north"} & set(f), "a coil in the starter builds with eight closed lines", R.errors[:2])
+    if out:
+        drawn = lambda step: {q[3] for q in OL.sample_flows(out, step, 12, 1.0)}
+        bad += say("flow pull" in drawn(out["steps"][0]) and not any("flow pull" in drawn(s) for s in out["steps"][1:]) and "flow pull" in drawn(OL.OPENING), "they are counted in the step that names them and on the opening page, in no other step")
+    R, _ = tried({}, [])
+    bad += say(any("no step shows the field 'pull'" in w for w in R.warnings), "a field that no step shows is mentioned", R.warnings[:2])
+    R, plain = validate.validate(start_)
+    bad += say(plain and "fields" not in plain and not any("fields" in s for s in plain["steps"]), "a page that asks for none has none in its data")
+
+    # a round pot magnet over a plate that comes nearer: the lines worked out for it
+    def pot(north="down", iron=("case", "plate"), of="coil", turn=lambda p: p):
+        ring = lambda name, prof: {"type": "solid", "form": "turned", "name": name, "at": [0, 0, 0], "profile": prof, "cut": "all", "material": "steel"}
+        d = {"space": "xyz", "orientation": "upright", "cut": {"boxes": {"all": {"front": 0}}}, "motion": {"drive": {}, "quantities": {}}, "labels": [], "steps": [], "parts": [
+            {"id": "case", "name": "Case", "shapes": [ring("shell", [[0, 4.2], [9, 4.2], [9, 0], [8, 0], [8, 3], [4, 3], [4, 0], [0, 0]])]},
+            {"id": "coil", "name": "Coil", "shapes": [ring("winding", [[4.2, 0.5], [7.8, 0.5], [7.8, 2.8], [4.2, 2.8]])]},
+            {"id": "bar", "name": "Magnet", "shapes": [{"type": "solid", "form": "box", "name": "bar", "at": [0, 12, 0], "size": [2, 6, 2], "cut": "all", "material": "steel"}]},
+            {"id": "plate", "name": "Plate", "move": {"by": "lift", "slide": [0, 1.4, 0]}, "shapes": [{"type": "solid", "form": "box", "name": "sheet", "at": [0, -1.9, 0], "size": [20, 1, 16], "cut": "all", "material": "steel"}]}],
+            "fields": [{"id": "pull", "kind": "magnetic", "of": of, "north": north, "iron": list(iron)}]}
+        R = validate.Report()
+        FR.expand(R, d, validate.check_keys)
+        return R, d["fields"][0]
+    R, f = pot()
+    pts = lambda line, k: list(zip(line[k][::2], line[k][1::2]))
+    L, n = f["paths"], FR.FIELD_POINTS
+    bad += say(not R.errors and f["at"][0] == 0 and f["at"][-1] == 1 and f["goes"] == "plate" and len(L[0]) == len(set(f["state"])) > 2, "a plate that moves gives a set of lines for each of several places", R.errors[:2])
+    down = all(P[1][1] < P[-1][1] and P[n // 2 + 1][1] > P[n // 2 - 1][1] for line in L for k in range(len(line)) for P in [pts(line, k)])
+    inside = all(abs(P[0][0]) < 4.2 and abs(P[n // 2][0]) > 7.5 for line in L for k in range(len(line)) for P in [pts(line, k)])
+    bad += say(down and inside, "all go down through the core and up on the outer side, in every place of the plate")
+    # (the plate reaches from -2.4 to -1.4 where it lies, and touches the poles where it has come up)
+    through = lambda k, top: sum(min(y for _, y in pts(line, k)) < top for line in L)
+    bad += say(through(-1, 0) == 8 and through(0, -1.4) < 8, "with the gap closed every line runs through the plate, with the gap open some stay above it", (through(-1, 0), through(0, -1.4)))
+    wide = lambda k: max(abs(x) for line in L for x, _ in pts(line, k))
+    bad += say(wide(-1) < 9.2 < wide(0), "and they no longer bulge out beside the magnet", (wide(-1), wide(0)))
+    bad += say(all(abs(a[0] + b[0]) < 0.35 and abs(a[1] - b[1]) < 0.35 for i in range(0, 8, 2) for a, b in zip(pts(L[i], 0), pts(L[i + 1], 0))), "left and right are alike")
+    over = [abs(P[0][0]) for i in range(0, 8, 2) for P in [pts(L[i], -1)]]
+    bad += say(over == sorted(over, reverse=True) and min(a - b for a, b in zip(over, over[1:])) > 0.2, "no line crosses another, and those nearest the coil come first", over)
+    up = pot("up")[1]["paths"]
+    bad += say(all(P[1][1] > P[-1][1] for line in up for P in [pts(line, 0)]), "with the current the other way round every arrow turns")
+    R, f = pot("up", (), "bar")
+    P = [pts(line, 0) for line in f.get("paths", [])]
+    bad += say(not R.errors and len(P) == 8 and all(abs(q[0][0]) < 1.2 and q[1][1] > q[-1][1] and abs(q[n // 2][0]) > 1 for q in P), "a bar magnet by itself: up inside it, and back through the air", R.errors[:2])
+    js = (ROOT / "assets" / "runtime" / "player-2.js").read_text(encoding="utf-8")
+    own = js[js.index("const FIELDS = "):js.index("// a thin red arrow: a line with")]
+    bad += say(not re.search(r"advance|\bdt\b|tSec|clock\(|performance", own) and "cutFrac" in own, "in the page nothing runs along them, and they go with the cutaway")
+    return bad
+
+
 def through_tests():
     """which way a turning row drives what goes through it: only where the file says which way that goes"""
     import through as TF
@@ -2439,7 +2522,7 @@ def main():
         n = sum(x.startswith("=") for x in names) + 40
         lines, bare = [ex.submit(one, x) for x in names[:n]], [ex.submit(build_one, (x, {"names": None})) for x in NAMED]
         ready = dict([(x[1:] + "{}", r.result()[3]) for x, r in zip(names, lines) if x.startswith("=")] + [r.result() for r in bare])
-        longer = [ex.submit(aside, (t, ready)) for t in ("language_tests", "outside_tests", "trunk_tests", "word_tests", "link_tests", "rod_tests", "face_tests", "height_tests", "starter_tests", "quote_tests", "firm_tests", "name_tests", "lens_gate_tests", "window_tests", "line_tests", "through_tests", "runtime_checks", "mech_tests", "driver_tests", "turning_tests", "change_tests", "follow_tests", "steam_tests", "closeup_tests", "surround_tests", "hidden_tests", "system_tests", "still_tests", "tissue_tests", "body_tests", "free_tests", "flesh_tests", "forms_tests", "face_and_draft_tests", "position_tests", "level_tests", "cut_tests", "arrow_tests", "cause_tests", "measure_tests", "place_tests", "chain_tests", "rolling_tests", "source_tests", "swell_tests", "seen_tests", "pour_tests", "sandbox_tests", "small_tests")]
+        longer = [ex.submit(aside, (t, ready)) for t in ("field_tests", "language_tests", "outside_tests", "trunk_tests", "word_tests", "link_tests", "rod_tests", "face_tests", "height_tests", "starter_tests", "quote_tests", "firm_tests", "name_tests", "lens_gate_tests", "window_tests", "line_tests", "through_tests", "runtime_checks", "mech_tests", "driver_tests", "turning_tests", "change_tests", "follow_tests", "steam_tests", "closeup_tests", "surround_tests", "hidden_tests", "system_tests", "still_tests", "tissue_tests", "body_tests", "free_tests", "flesh_tests", "forms_tests", "face_and_draft_tests", "position_tests", "level_tests", "cut_tests", "arrow_tests", "cause_tests", "measure_tests", "place_tests", "chain_tests", "rolling_tests", "source_tests", "swell_tests", "seen_tests", "pour_tests", "sandbox_tests", "small_tests")]
         lines += [ex.submit(one, x) for x in names[n:]]
         for line, bad, sets, _ in (r.result() for r in lines):
             print(line, flush=True)

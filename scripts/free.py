@@ -737,6 +737,8 @@ def expand(R, d, check_keys):
             R.err("cut/boxes", "a box is cut away in a file whose places are x, y and z", "Write \"space\": \"xyz\", or cut by `layers`.")
         if isinstance(d.get("motion"), dict) and "play" in d["motion"] or any(isinstance(s, dict) and "play" in s for s in (d.get("steps") if isinstance(d.get("steps"), list) else [])):
             R.err("motion/play", "play belongs to a file whose places are x, y and z", "Write a quantity of type \"clock\", and let a step `sweep` it.")
+        if "fields" in d:
+            R.err("fields", "the lines of a field are worked out on the flat of a cut, in a file whose places are x, y and z", "Write \"space\": \"xyz\", or leave `fields` out.")
         if isinstance(d.get("motion"), dict) and "position" in d["motion"]:
             R.err("motion/position", "a position set by hand belongs to a file whose places are x, y and z", "Here the control is a `drive`.")
         return not R.errors
@@ -870,6 +872,7 @@ def expand(R, d, check_keys):
     ways(R, d, S, check_keys)
     boxes(R, d, S, check_keys)
     with_box(d)
+    field_lines(R, d, S, check_keys)
     return True         # (errors in these three: the rest can still be looked at)
 
 
@@ -1344,6 +1347,297 @@ def with_box(d):
                             L[key].append(stay["name"])
             APART[(p.get("id"), stay.get("name"))] = sh["with"]
             p["shapes"].append(stay)
+
+
+# ---------------- the lines of a field ----------------
+FIELD_KINDS = ("magnetic",)
+FIELD_MOST = 10         # lines that one view may show
+FIELD_POINTS = 72       # points of one line
+FIELD_CELLS = 50        # cells along the longer side of what makes and carries the field
+IRON = 150.0            # how much more easily the field runs in iron than in air: enough to be led by it, as in the real thing
+WORKED = {}             # what was worked out before: the build looks at one file up to three times
+
+
+def field_lines(R, d, S, check_keys):
+    """the lines of each of `fields`, worked out on the flat of the cut: what makes the field is a coil or a magnet, what leads it is
+    named as `iron`. The page gets closed lines in the machine's own frame, one set for each place of the part that moves among them"""
+    L = d.get("fields")
+    if L is None:
+        return
+    if not isinstance(L, list) or not 1 <= len(L) <= 2:
+        R.err("fields", "should list one or two fields", "[{\"id\": \"pull\", \"kind\": \"magnetic\", \"of\": \"coil\", \"north\": \"down\", \"iron\": [\"core\", \"plate\"], \"by\": \"current\"}]")
+        d.pop("fields")
+        return
+    P = {p["id"]: p for p in d["parts"] if isinstance(p, dict) and isinstance(p.get("id"), str)}
+    ids = [f.get("id") for f in L if isinstance(f, dict)]
+    for i, f in enumerate(L):
+        path, n0 = "fields/%d" % i, len(R.errors)
+        if not check_keys(R, path, f, {"id", "kind", "of", "north", "iron", "lines", "by"}, {"id", "kind", "of", "north"}):
+            L[i] = {"id": f["id"] if isinstance(f, dict) and isinstance(f.get("id"), str) else "", "kind": "magnetic", "lines": 0, "by": "always", "paths": [], "z": 0}        # (what is wrong has been said: the rest can be looked at)
+            continue
+        if not isinstance(f["id"], str) or ids.count(f["id"]) > 1:
+            R.err(path + "/id", "each field has an id of its own", "\"id\": \"pull\"; a step then names it: \"fields\": [\"pull\"].")
+        if f["kind"] not in FIELD_KINDS:
+            R.err(path + "/kind", "unknown kind of field %r" % (f["kind"],), "Use %s." % " or ".join('"%s"' % k for k in FIELD_KINDS))
+        n = f.setdefault("lines", 8)
+        if not (is_num(n) and n == int(n) and 4 <= n <= FIELD_MOST and n % 2 == 0):
+            R.err(path + "/lines", "lines is 4, 6, 8 or %d: half of them on each side" % FIELD_MOST, "8 is right for most. More would look like a solid thing, or like a stream.")
+        f.setdefault("by", "always")
+        way_ = way(f["north"])
+        flat = S.dir(way_) if way_ else (0.0, 0.0, 1.0)
+        if way_ is None or abs(flat[2]) > 0.3:
+            R.err(path + "/north", "north says which way the field runs inside the coil or the magnet, in the plane of the page: up, down, left or right", "Turn the thing so that the flat of the cut shows the coil from its side.")
+        named = []
+        for k, v in [("of", f["of"])] + [("iron/%d" % j, v) for j, v in enumerate(f.get("iron", []) if isinstance(f.get("iron", []), list) else [])]:
+            got = [(q, sh) for q in P.values() for sh in q["shapes"] if isinstance(sh, dict) and sh.get("type") == "solid" and (q["id"] == v or sh.get("name") and plain_name(sh["name"]) == v or sh.get("name") in (v, "%s-far" % v))] if isinstance(v, str) else []
+            if not got:
+                R.err("%s/%s" % (path, k), "no solid and no part made of solids is called %r" % (v,), "Name the coil or the magnet in `of`, and the parts of iron or steel in `iron`, by part id or by the name of a solid.")
+            named.append(got)
+        if not isinstance(f.get("iron", []), list):
+            R.err(path + "/iron", "iron is a list of parts or solids", "[\"core\", \"case\", \"plate\"]")
+        movers = {q["id"]: q["move"] for got in named for q, _ in got if isinstance(q.get("move"), dict)}
+        if any(m.get("turns") or any("turns" in e or "on" in e for e in m.get("each", [])) for m in movers.values()):
+            R.err(path, "a part that turns on and on is among what makes or leads this field", "Lines are drawn for parts that stand, or that go to and fro between two places.")
+        elif len({m["by"] for m in movers.values()}) > 1:
+            R.err(path, "%s move each by its own quantity" % " and ".join("'%s'" % k for k in movers), "Of what makes and leads one field, one part may move, or several together (the same `by`).")
+        if len(R.errors) > n0:
+            L[i] = {"id": f["id"] if isinstance(f["id"], str) else "", "kind": "magnetic", "lines": 0, "by": "always", "paths": [], "z": 0}
+            continue
+        z = next((c["lo"][2] for _, sh in sum(named, []) for c in [((d.get("cut") or {}).get("boxes") or {}).get(sh.get("clip"))] if isinstance(c, dict) and c["lo"][:2] == [None, None] and is_num(c["lo"][2]) and abs(c["lo"][2]) < 9e3), None)
+        if z is None:
+            q = [placed(M, c)[2] for _, sh in named[0] for M in sh["places"] for g in sh["pieces"] for c in corners(g)]
+            z = (min(q) + max(q)) / 2
+        lead = next(iter(movers), None)
+        at = [0.0] if lead is None else MV.moments(movers[lead]) if "each" in movers[lead] else [0.0, 0.25, 0.6, 0.88, 1.0]
+        states, place_ = [], []
+        for v in at:
+            poses = {k: MV.free_pose(m, v) for k, m in movers.items()}
+            key = repr([[[round(x, 3) for x in t]] if isinstance(t[0], float) else [[round(x, 3) for x in r] for r in t] for p_ in poses.values() for t in p_])
+            if key not in [k for k, _ in states]:
+                states.append((key, poses))
+            place_.append([k for k, _ in states].index(key))
+        got = field_of(named, [s for _, s in states], z, flat, int(n) // 2)
+        if isinstance(got, str):
+            R.err(path + "/of", got, "Name the coil (or the magnet) that the flat of the cut goes through, and let `north` run along its axis.")
+            L[i] = {"id": f["id"], "kind": "magnetic", "lines": 0, "by": f["by"], "paths": [], "z": 0}
+            continue
+        f.update(z=round(z, 5), at=[round(v, 5) for v in at], state=place_, paths=got)
+        f.pop("of")
+        f.pop("north")
+        f.pop("iron", None)
+        if lead:
+            f["goes"] = lead
+
+
+def field_of(named, states, z, north, half):
+    """[each line: its points [x, s, x, s, ...] for each state], the inner lines first, or why there are none. Lines are where one and the
+    same amount of the field lies between each and the next, so that they stand closer where it is stronger"""
+    n = math.hypot(north[0], north[1])
+    n = (north[0] / n, north[1] / n)
+    cross_ = (n[1], -n[0])      # across the axis
+    groups = [[(q["id"], [(distance(g), g) for g in sh["pieces"]], sh["places"], sh.get("voids") or []) for q, sh in got] for got in (named[0], [x for got in named[1:] for x in got])]
+    key = repr((z, n, half, [[(k, [g for _, g in G], M, V) for k, G, M, V in S_] for S_ in groups], states))
+    if key in WORKED:
+        return WORKED[key]
+    ends = []
+    for poses in states:
+        for S_ in groups:
+            for k, G, Ms, _ in S_:
+                ends += [MV.at(poses[k], placed(M, c)) if k in poses else placed(M, c) for M in Ms for _, g in G for c in corners(g)]
+    lo, hi = [min(p[a] for p in ends) for a in (0, 1)], [max(p[a] for p in ends) for a in (0, 1)]
+    h = max(hi[a] - lo[a] for a in (0, 1)) / FIELD_CELLS
+
+    def row(a, b):
+        """places along one side: even where the thing is, wider and wider outside it"""
+        m = max(6, int(math.ceil((b - a) / h)))
+        mid = [a + (b - a) * i / m for i in range(m + 1)]
+        out, w = [], h
+        for _ in range(11):
+            w *= 1.3
+            out.append((out[-1] if out else 0.0) + w)
+        return [a - x for x in reversed(out)] + mid + [b + x for x in out]
+    X, Y = row(lo[0], hi[0]), row(lo[1], hi[1])
+    result, sides = [[] for _ in range(2 * half)], None
+    for poses in states:
+        rooms = []
+        for S_ in groups:
+            rooms.append([])
+            for k, G, Ms, V in S_:
+                for M in Ms:
+                    c = [MV.at(poses[k], placed(M, c)) if k in poses else placed(M, c) for _, g in G for c in corners(g)]
+                    rooms[-1].append(([min(p[a] for p in c) for a in range(3)], [max(p[a] for p in c) for a in range(3)], poses.get(k), M, G, V))
+
+        def share(group, x0, x1, y0, y1):
+            """how much of a cell lies in one of these solids"""
+            near = [r for r in rooms[group] if r[0][0] <= x1 and r[1][0] >= x0 and r[0][1] <= y1 and r[1][1] >= y0 and r[0][2] <= z + 1e-6 and r[1][2] >= z - 1e-6]
+            hit = 0
+            for i in range(3) if near else ():
+                for j in range(3):
+                    p = (x0 + (x1 - x0) * (i + 0.5) / 3, y0 + (y1 - y0) * (j + 0.5) / 3, z - 1e-4 * h)
+                    for _, _, P, M, G, V in near:
+                        q = MV.back(P, p) if P else p
+                        if any(in_void(q, v) for v in V):
+                            continue
+                        w = local(M, q)
+                        if any(f(w) <= 1e-9 for f, _ in G):
+                            hit += 1
+                            break
+            return hit / 9
+        nx, ny = len(X), len(Y)
+        source = [[share(0, X[i], X[i + 1], Y[j], Y[j + 1]) for i in range(nx - 1)] for j in range(ny - 1)]
+        iron = [[share(1, X[i], X[i + 1], Y[j], Y[j + 1]) for i in range(nx - 1)] for j in range(ny - 1)]
+        mid = lambda i, j: ((X[i] + X[i + 1]) / 2, (Y[j] + Y[j + 1]) / 2)
+        cells = [(i, j, source[j][i]) for j in range(ny - 1) for i in range(nx - 1) if source[j][i] > 0]
+        if not cells:
+            return "the flat of the cut does not go through '%s'" % (named[0][0][1].get("name") or named[0][0][0]["id"])
+        off = [mid(i, j)[0] * cross_[0] + mid(i, j)[1] * cross_[1] for i, j, _ in cells]
+        axis = (min(off) + max(off)) / 2
+        open_ = sum(c[2] for c, o in zip(cells, off) if abs(o - axis) < 1.1 * h) < 0.25 * sum(c[2] for c in cells) * 2.2 * h / max(max(off) - min(off), h)
+        load = [[0.0] * nx for _ in range(ny)]
+        for (i, j, a), o in zip(cells, off):
+            dx, dy = X[i + 1] - X[i], Y[j + 1] - Y[j]
+            for u in (0, 1):
+                for v in (0, 1):
+                    if open_:       # a coil: the current comes toward the reader on one side and goes away on the other
+                        load[j + v][i + u] += a * dx * dy / 4 * (1 if o > axis else -1)
+                    else:           # a magnet: the same along its length
+                        load[j + v][i + u] += a * (n[0] * dx / 2 * (1 if v else -1) - n[1] * dy / 2 * (1 if u else -1))
+        F = potential(X, Y, [[1 / (1 + (IRON - 1) * iron[j][i]) for i in range(nx - 1)] for j in range(ny - 1)], load)
+        top, low = max(max(r) for r in F), min(min(r) for r in F)
+        most = max(top, -low)
+        if top <= 1e-9 * most or -low <= 1e-9 * most:
+            return "the flat of the cut shows only one side of '%s'" % (named[0][0][1].get("name") or named[0][0][0]["id"])
+        for k in range(half):
+            level = most * (1 - (k + 0.5) / half)
+            for side, (sg, peak) in enumerate(((1, top), (-1, low))):
+                loop = ring_at(X, Y, F, sg * min(level, 0.97 * abs(peak)))
+                result[2 * k + side].append(evenly(loop, n, cross_, axis))
+    WORKED[key] = result
+    return result
+
+
+def potential(X, Y, ease, load):
+    """the amount of field between each corner of the net and the edge of the sheet, where it is none: the balance of every corner with
+    its four neighbours, solved in one go, row by row (a banded matrix)"""
+    nx, ny = len(X) - 2, len(Y) - 2
+    turn = nx > ny          # (the band is as wide as the shorter side)
+    w, m = (ny, nx) if turn else (nx, ny)
+    A, b = [], []
+    for a in range(m):
+        for c in range(w):
+            i, j = (a + 1, c + 1) if turn else (c + 1, a + 1)
+            x0, x1, y0, y1 = X[i] - X[i - 1], X[i + 1] - X[i], Y[j] - Y[j - 1], Y[j + 1] - Y[j]
+            e = (ease[j - 1][i - 1], ease[j - 1][i], ease[j][i - 1], ease[j][i])
+            west, east, south, north = (e[0] * y0 + e[2] * y1) / 2 / x0, (e[1] * y0 + e[3] * y1) / 2 / x1, (e[0] * x0 + e[1] * x1) / 2 / y0, (e[2] * x0 + e[3] * x1) / 2 / y1
+            r = [0.0] * (w + 1)
+            r[0] = west + east + south + north
+            if c < w - 1:
+                r[1] = -(north if turn else east)
+            r[w] += -(east if turn else north) if a < m - 1 else 0.0
+            A.append(r)
+            b.append(load[j][i])
+    N = len(A)
+    for k in range(N):
+        r = A[k]
+        d0, bk = r[0], b[k]
+        for q in range(1, min(w, N - 1 - k) + 1):
+            f = r[q]
+            if f:
+                f /= d0
+                t = A[k + q]
+                A[k + q] = [x - f * y for x, y in zip(t, r[q:])] + t[w + 1 - q:]
+                b[k + q] -= f * bk
+    for k in range(N - 1, -1, -1):
+        r = A[k]
+        b[k] = (b[k] - sum(x * y for x, y in zip(r[1:], b[k + 1:k + 1 + w]))) / r[0]
+    F = [[0.0] * len(X) for _ in Y]
+    for k, v in enumerate(b):
+        a, c = divmod(k, w)
+        F[(c if turn else a) + 1][(a if turn else c) + 1] = v
+    return F
+
+
+def ring_at(X, Y, F, level):
+    """the longest closed line on which F has this value: [[x, y], ...]"""
+    at, next_ = {}, {}
+    cut_ = lambda a, b: (level - a) / (b - a)
+    for j in range(len(Y) - 1):
+        for i in range(len(X) - 1):
+            v = (F[j][i], F[j][i + 1], F[j + 1][i + 1], F[j + 1][i])
+            on = [x > level for x in v]
+            if all(on) or not any(on):
+                continue
+            ends = []
+            for k, e in enumerate(((0, i, j), (1, i + 1, j), (0, i, j + 1), (1, i, j))):
+                a, b = v[k], v[(k + 1) % 4]
+                if on[k] != on[(k + 1) % 4]:
+                    f = cut_(a, b)
+                    if e not in at:
+                        at[e] = [[X[i] + f * (X[i + 1] - X[i]), Y[j]], [X[i + 1], Y[j] + f * (Y[j + 1] - Y[j])], [X[i + 1] - f * (X[i + 1] - X[i]), Y[j + 1]], [X[i], Y[j + 1] - f * (Y[j + 1] - Y[j])]][k]
+                    ends.append(e)
+            for a, b in zip(ends[::2], ends[1::2]):
+                next_.setdefault(a, []).append(b)
+                next_.setdefault(b, []).append(a)
+    best, seen = [], set()
+    for s in next_:
+        if s in seen:
+            continue
+        run, was, now_ = [s], None, s
+        seen.add(s)
+        while True:
+            go = next((e for e in next_[now_] if e != was and e not in seen), None)
+            if go is None:
+                break
+            seen.add(go)
+            run.append(go)
+            was, now_ = now_, go
+        P = [at[e] for e in run]
+        if not best or measure(P) > measure(best):
+            best = P
+    return best
+
+
+def measure(P):
+    return sum(math.dist(a, b) for a, b in zip(P, P[1:] + P[:1]))
+
+
+def evenly(P, n, cross_, axis):
+    """a closed line in FIELD_POINTS points, softened. It begins where it is nearest the axis at the height of its middle and runs with
+    `north` there; its point half way round lies on the outer side. So one line can go over into the same line in another state"""
+    up, out = [p[0] * n[0] + p[1] * n[1] for p in P], [abs(p[0] * cross_[0] + p[1] * cross_[1] - axis) for p in P]
+    half, height = FIELD_POINTS // 2, (max(up) + min(up)) / 2
+    over = []           # where it crosses that height: (how far out, after which point, how far on)
+    for i in range(len(P)):
+        a, b = up[i] - height, up[(i + 1) % len(P)] - height
+        if (a <= 0) != (b <= 0):
+            f = a / (a - b)
+            over.append((out[i] + f * (out[(i + 1) % len(P)] - out[i]), i, f))
+    ends = [min(over), max(over)]
+    stretch = []
+    for (_, i, f), (_, j, g) in (ends, ends[::-1]):
+        a, b = ([p + t * (q - p) for p, q in zip(P[k], P[(k + 1) % len(P)])] for k, t in ((i, f), (j, g)))
+        k, run = (i + 1) % len(P), [a]
+        while k != (j + 1) % len(P):
+            run.append(P[k])
+            k = (k + 1) % len(P)
+        stretch.append(run + [b])
+    out_ = []
+    for run in stretch:
+        cum = [0.0]
+        for a, b in zip(run, run[1:]):
+            cum.append(cum[-1] + math.dist(a, b))
+        k = 0
+        for m in range(half):
+            t = cum[-1] * m / half
+            while k < len(run) - 2 and cum[k + 1] < t:
+                k += 1
+            f = (t - cum[k]) / ((cum[k + 1] - cum[k]) or 1)
+            out_.append([a + f * (b - a) for a, b in zip(run[k], run[k + 1])])
+    for _ in range(2):
+        out_ = [[(a[k] + 2 * b[k] + c[k]) / 4 for k in (0, 1)] for a, b, c in zip(out_[-1:] + out_[:-1], out_, out_[1:] + out_[:1])]
+    if (out_[1][0] - out_[-1][0]) * n[0] + (out_[1][1] - out_[-1][1]) * n[1] < 0:
+        out_ = out_[:1] + out_[:0:-1]
+    return [round(v, 3) for p in out_ for v in p]
 
 
 # ---------------- what the build measures ----------------
