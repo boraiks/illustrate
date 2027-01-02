@@ -25,7 +25,7 @@ Newest first.
 - Whether a cut body counts as open no longer depends on the order of the parts.
 - A close-up's line takes another way when it would hide the name of a part its step is about.
 - The message about a close-up that misses its thing says what to write under `zoom` or `look`.
-- Tried once each in the Antigravity CLI with a Gemini model and in the Codex CLI.
+- Tried in the Antigravity CLI with a Gemini model and in the Codex CLI; the README lists Codex as tested.
 
 ## 0.3.0 - 2026-12-28
 
